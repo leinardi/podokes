@@ -1,0 +1,56 @@
+{
+    "id": "com.leinardi.Podokes.FioSpike",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "51",
+    "sdk": "org.gnome.Sdk",
+    "command": "fio",
+    "finish-args": [
+        "--filesystem=/media",
+        "--filesystem=/run/media",
+        "--filesystem=/mnt"
+    ],
+    "cleanup": [
+        "/include",
+        "/share/man",
+        "*.a",
+        "/bin/fio-*",
+        "/bin/fio_*",
+        "/bin/genfio",
+        "/bin/fio2gnuplot",
+        "/bin/fiologparser*",
+        "/share/fio"
+    ],
+    "modules": [
+        {
+            "name": "libaio",
+            "buildsystem": "simple",
+            "build-commands": [
+                "make prefix=$FLATPAK_DEST install"
+            ],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://deb.debian.org/debian/pool/main/liba/libaio/libaio_0.3.113.orig.tar.gz",
+                    "sha256": "2c44d1c5fd0d43752287c9ae1eb9c023f04ef848ea8d4aafa46e9aedb678200b"
+                }
+            ]
+        },
+        {
+            "name": "fio",
+            "buildsystem": "simple",
+            "build-commands": [
+                "./configure --prefix=$FLATPAK_DEST --disable-native --disable-numa --disable-rdma --disable-rados --disable-rbd --disable-http --disable-gfapi --disable-libnfs --disable-pmem --disable-xnvme --disable-isal --disable-isal64 --disable-libblkio --disable-libzbc --disable-tcmalloc --disable-dfs",
+                "make -j$FLATPAK_BUILDER_N_JOBS",
+                "make install",
+                "install -Dm644 COPYING $FLATPAK_DEST/share/licenses/fio/COPYING"
+            ],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://github.com/axboe/fio/archive/refs/tags/fio-3.43.tar.gz",
+                    "sha256": "efa49b3f36eda9adf29294f27a87d7e457747d676cd0f73996d6365357832cfe"
+                }
+            ]
+        }
+    ]
+}
