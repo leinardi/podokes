@@ -28,6 +28,9 @@ LUKS, Samsung 990 PRO.
 On the SATA SSD (`/media/Dati_ext4`, reads only, three runs) the three variants overlap in every
 row.
 
+On a USB SSD (NTFS, reads only, two runs, machine under load) every row overlaps too, but two runs
+and a load of up to 22 make this a weak check.
+
 **The one row outside the spread** is random read at depth 32, 2.3 % lower. A second experiment with
 six runs gave 679.4 outside, 675.6 with a system call filter alone, and 672.6 in the Flatpak, with
 overlapping ranges. fio used a whole processor core in all three, so any cost per call shows here
@@ -56,4 +59,4 @@ psync work.
 
 ## Not shown
 
-- USB drives and hard disks (USB session), aarch64 (CI), an offline build.
+- Hard disks (USB session), aarch64 (CI), an offline build.

@@ -10,4 +10,4 @@ Findings and decisions behind Podokes. Internal, not user documentation.
 | [Spike 2](spikes/02-fio-control.md) | Can the application drive fio reliably? | Done but for USB |
 | [Spike 3](spikes/03-drive-behind-folder.md) | Which drive is behind a folder, and is the result real? | In progress |
 | Spike 4 | How repeatable is a result? | Waits for an idle machine |
-| Spike 5 | Can the drop in a sustained write be found? | Waits for an idle machine and the USB session |
+| [Spike 5](spikes/05-sustained-write.md) | Can the drop in a sustained write be found? | In progress |

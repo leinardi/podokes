@@ -10,6 +10,8 @@ machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
 | ext4, LVM, LUKS, NVMe | 990 PRO | 100 % | 4 % |
 | ext4, NVMe | 990 PRO | 100 % | 4 % |
 | ext4, SATA SSD | SanDisk | 100 % | 3 % |
+| NTFS, USB SSD | Extreme SSD | 100 % | 4 % |
+| exFAT, USB stick | DataTraveler 2.0 | 100 % | 4 % |
 | exFAT, NTFS, FAT32 in an image | The loop device only | 100 % of the loop device | 4 to 5 % |
 
 - `/sys` and `/proc/self/mountinfo` are enough. UDisks2 was not needed.
@@ -18,6 +20,11 @@ machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
   passed the check, because the loop device counts data that came from the page cache.
 - **The slot hint works:** the 990 PRO reports 8 GT/s of its 16, and the port above it has a maximum
   of 8, so the port is the limit. The link speed was the same idle and under load here.
+- **The kernel's "rotational" flag is wrong for the USB stick**, which says it is a spinning disk.
+  It cannot decide what the interface calls a drive, nor which limits a test gets.
+- **USB link:** the SSD runs at 5,000 Mb/s in a port that allows 10,000, the stick at 480. The
+  port's maximum is readable; what the drive itself could do is not certain, so the hint states the
+  link speed and does not blame the drive or the cable.
 - SATA model names are cut at 16 characters ("SanDisk SDSSDH32"). The full name needs another
   source, or is shown as it is.
 
@@ -29,4 +36,5 @@ since other programs use the drive too, and a run's warm-up is counted by the dr
 
 ## Still to do
 
-USB stick, USB hard disk, NTFS and Btrfs on a USB SSD, a second NVMe machine, ZFS, a network share.
+USB hard disk, Btrfs on the USB SSD (needs `btrfs-progs`), a second NVMe machine, ZFS, a network
+share.
