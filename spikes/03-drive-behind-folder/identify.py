@@ -34,6 +34,25 @@ def mount(folder):
     return key, best
 
 
+def longest(folder):
+    """The mount a folder is below, by path alone."""
+    best = None
+    for line in open("/proc/self/mountinfo"):
+        left, right = line.rstrip("\n").split(" - ")
+        l, r = left.split(), right.split()
+        if (str(folder) + "/").startswith(l[4].rstrip("/") + "/") and (best is None or len(l[4]) >= len(best[0])):
+            best = (l[4], r[0], r[1], r[2] if len(r) > 2 else "")
+    return best
+
+
+def by_source(source):
+    """The block device named by a mount, /dev/mapper names included. Says nothing of a second drive."""
+    for d in Path("/sys/class/block").iterdir():
+        if d.name == Path(source).name or text(d / "dm/name") == Path(source).name:
+            return d
+    return Path("/nonexistent")
+
+
 def walk(node):
     """(steps, physical disks) from a block device down."""
     steps, below = [], list((node / "slaves").iterdir()) if (node / "slaves").is_dir() else []
@@ -94,6 +113,9 @@ for arg in sys.argv[1:]:
     folder = Path(arg)
     key, m = mount(folder)
     node = Path(f"/sys/dev/block/{key}")
+    if not node.exists():  # Btrfs: its device numbers are anonymous, the mount's source is the way in
+        m = m or longest(folder)
+        node = by_source(m[2]) if m else node
     steps, disks = walk(node.resolve()) if node.exists() else ([], [])
     print(f"\n## {arg}\nmount {m} device {key}")
     print("chain", " > ".join(steps), "| drive", [(d.name, text(d / "device/model"), "rotational " + text(d / "queue/rotational"),

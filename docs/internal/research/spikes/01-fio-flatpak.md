@@ -59,4 +59,4 @@ psync work.
 
 ## Not shown
 
-- Hard disks (USB session), aarch64 (CI), an offline build.
+- aarch64 (CI), an offline build.

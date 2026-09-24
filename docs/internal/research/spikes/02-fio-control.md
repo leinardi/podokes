@@ -54,6 +54,14 @@ is killed outside a sandbox, fio keeps running to the end of its job.
 
 Plain text lines can come before the JSON on standard output.
 
+## The drive is pulled out
+
+The USB stick was pulled out about 0.4 s into a write, in the sandbox. fio ended by itself within
+0.1 s with exit 1 and error 5 (`Input/output error`) in the job's JSON. The mount and the folder
+were gone at once. The same job started again failed, because a user may not create folders below
+`/run/media/<user>`; a mount point in a place the user can write to is still open to the trap above.
+Only one pull was made, and early in the run.
+
 ## Cost
 
 | Workload | MB/s | Processor, of one core |
@@ -87,7 +95,6 @@ not tested.
 
 ## Not shown
 
-- Pulling out a drive during a run (USB session).
 - A filesystem that refuses direct I/O: none was at hand.
-- Whether fio's default buffers are incompressible enough for Btrfs compression and for controllers
-  that compress (USB session).
+- Controllers that compress. fio's default data is slightly compressible: with Btrfs compression 91
+  % of it reached the drive ([spike 3](03-drive-behind-folder.md)).

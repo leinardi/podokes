@@ -32,8 +32,11 @@ def drives(folder):
     """The physical drives behind a folder: its block device, then down through dm and partitions."""
     dev = os.stat(folder).st_dev
     start = Path(f"/sys/dev/block/{os.major(dev)}:{os.minor(dev)}")
-    if not start.exists():
-        return []
+    if not start.exists():  # Btrfs has anonymous device numbers; its mount names one of its devices
+        source = subprocess.run(["findmnt", "-nvo", "SOURCE", "-T", str(folder)], capture_output=True, text=True).stdout
+        start = Path("/sys/class/block") / Path(os.path.realpath(source.strip() or "/nonexistent")).name
+        if not start.exists():
+            return []
     found, todo = [], [start.resolve()]
     while todo:
         node = todo.pop()

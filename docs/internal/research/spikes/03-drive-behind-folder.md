@@ -12,6 +12,8 @@ machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
 | ext4, SATA SSD | SanDisk | 100 % | 3 % |
 | NTFS, USB SSD | Extreme SSD | 100 % | 4 % |
 | exFAT, USB stick | DataTraveler 2.0 | 100 % | 4 % |
+| ext4, USB hard disk | My Passport 0748 | 100 % | 3 % |
+| Btrfs, USB SSD, with and without compression | Extreme SSD | 100 to 102 % | 4 % |
 | exFAT, NTFS, FAT32 in an image | The loop device only | 100 % of the loop device | 4 to 5 % |
 
 - `/sys` and `/proc/self/mountinfo` are enough. UDisks2 was not needed.
@@ -28,6 +30,35 @@ machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
 - SATA model names are cut at 16 characters ("SanDisk SDSSDH32"). The full name needs another
   source, or is shown as it is.
 
+## Btrfs
+
+- Its device numbers are anonymous, so the drive is found through the source named by the mount.
+  That names one device only: a Btrfs of several drives has to be recognised and shown as "cannot be
+  verified". Not tested.
+- **Copy-on-write costs a lot.** Writes on the USB SSD, six runs each in alternating order, median
+  MB/s:
+
+  | Folder | Sequential 1 MiB | Random 4 KiB, depth 32 |
+  | --- | ---: | ---: |
+  | Normal | 260 | 40 |
+  | Without copy-on-write (`chattr +C`) | 463 | 178 |
+
+- **Compression** (`compress=zstd`), share of 256 MiB that reached the drive, with and without
+  direct I/O:
+
+  | Data | File allocated first (fio's default) | Not allocated |
+  | --- | ---: | ---: |
+  | Zeros | 100 % | 3 % |
+  | fio's default | 100 % | 91 to 95 % |
+  | Random (`--refill_buffers`) | 100 % | 100 % |
+
+  Allocating a file first turns compression off for it. The first version of this check only tested
+  allocated files and could not have failed.
+
+**Decisions.** The test file holds random data. On Btrfs the test folder is made without
+copy-on-write, so that the result is about the drive. This is recorded with the run and said in the
+result, because the user's own files do not get that speed. To be confirmed by the maintainer.
+
 ## Rule, so far
 
 Less than 90 % of fio's bytes on the drive's counters: not from the drive. Without a physical drive
@@ -36,5 +67,5 @@ since other programs use the drive too, and a run's warm-up is counted by the dr
 
 ## Still to do
 
-USB hard disk, Btrfs on the USB SSD (needs `btrfs-progs`), a second NVMe machine, ZFS, a network
+A second NVMe machine, ZFS, a network
 share.
