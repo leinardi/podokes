@@ -2,7 +2,9 @@
 
 Usage: repeat.py <folder> <result.json> [--smoke]
 Ten tests (three runs of each read row, one of each write row), then reads capped at 95 % and 90 %
-of their median, then a block-size curve. Stops before it has written more than LIMIT bytes.
+of their median, then a block-size curve. Every test starts with a new file, because random writes
+slow down later reads of the same file (scatter.py). Stops before it has written more than LIMIT
+bytes of its own. What other programs wrote during a run is in "others", to find disturbed runs.
 Refuses to start on battery, unless it is a smoke run. The rules are tried on the result afterwards.
 """
 
@@ -18,7 +20,7 @@ from fiolib import JOBS, counters, drives, fio, workdir  # noqa: E402
 
 base, out = sys.argv[1], Path(sys.argv[2])
 smoke = "--smoke" in sys.argv
-LIMIT = (1 if smoke else 20) * 10**9
+LIMIT = (1 if smoke else 30) * 10**9
 TESTS, READS, CAPPED = (1, 1, 1) if smoke else (10, 3, 5)
 SIZE = "128M" if smoke else "1G"
 CURVE = [4 * 2**i for i in range(13)]  # KiB, 4 KiB to 16 MiB
@@ -60,37 +62,52 @@ def trace(folder):
 
 if supply() is False and not smoke:
     raise SystemExit("on battery: not started")
-runs = []
+runs, own = [], 0
 with workdir(base) as d:
     disk = drives(d)[0]
-    start = counters(disk)[1]
 
     def save():
         out.write_text(json.dumps({"base": base, "disk": disk, "smoke": smoke, "runs": runs,
                                    "host": os.uname().nodename, "cpus": os.cpu_count()}))
 
-    def job(phase, row, number, options):
-        if counters(disk)[1] - start > LIMIT - (100 if smoke else 600) * 10**6:
+    def room(need):
+        if own + need > LIMIT:
             save()
             raise SystemExit("write limit reached")
+
+    def fresh():
+        """A new test file in place of the last one."""
+        global own
+        size = int(SIZE[:-1]) * (1024 if SIZE[-1] == "G" else 1)
+        room(size * 2**20)
+        (d / "test.dat").unlink(missing_ok=True)
+        with open(d / "test.dat", "wb") as f:
+            for _ in range(size):
+                f.write(os.urandom(2**20))
+            os.fsync(f.fileno())
+        own += size * 2**20
+
+    def job(phase, row, number, options):
+        global own
+        room(600 * 10**6 if "write" in row and not smoke else 0)
         before = time.monotonic()
         r = fio("host", d, f"{options} --write_bw_log={d}/bw --log_avg_msec=100", size=SIZE)
+        wrote = r["fio_bytes"] if "write" in row else 0
+        own += wrote
         r.update(phase=phase, row=row, number=number, took=time.monotonic() - before, trace=trace(d),
-                 mains=supply(), temperature=temperature(disk))
+                 mains=supply(), temperature=temperature(disk), others=r["drive_written"] - wrote)
         runs.append(r)
         return r
 
-    with open(d / "test.dat", "wb") as f:
-        for _ in range(int(SIZE[:-1]) * (1024 if SIZE[-1] == "G" else 1)):
-            f.write(os.urandom(2**20))
-        os.fsync(f.fileno())
     for n in range(TESTS):
+        fresh()
         for row, options in JOBS.items():
             for _ in range(READS if "read" in row else 1):
                 job("test", row, n, short(options))
         save()
         print("test", n + 1, {row: round(runs_[-1]["mbps"]) for row in JOBS
                               if (runs_ := [r for r in runs if r["row"] == row])}, flush=True)
+    fresh()
     for n in range(CAPPED):
         for row, options in JOBS.items():
             if "read" in row:
@@ -105,7 +122,8 @@ with workdir(base) as d:
             job("curve", f"{way}-{kib}k", 0, options.replace("256M", "16M").replace("=2", "=1") if smoke else options)
     save()
     print("curve took", round(time.monotonic() - began), "s")
-    print("drive wrote", round((counters(disk)[1] - start) / 1e9, 1), "GB since the start, others included")
+    print("written by this test", round(own / 1e9, 1), "GB; by others during the runs",
+          round(sum(r["others"] for r in runs) / 1e9, 1), "GB")
 for row in JOBS:
     v = sorted(r["mbps"] for r in runs if r["row"] == row and r["phase"] == "test")
     print(f"{row:18} median {statistics.median(v):8.1f}  range {v[0]:8.1f} to {v[-1]:8.1f} MB/s")

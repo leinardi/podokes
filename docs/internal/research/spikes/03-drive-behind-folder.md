@@ -10,6 +10,8 @@ machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
 | ext4, LVM, LUKS, NVMe | 990 PRO | 100 % | 4 % |
 | ext4, NVMe | 990 PRO | 100 % | 4 % |
 | ext4, SATA SSD | SanDisk | 100 % | 3 % |
+| ext4, LVM, LUKS, NVMe, laptop 1, on the host | 990 PRO 2 TB | 100 % | 1 % |
+| ext4, LUKS, SATA SSD, laptop 2, on the host | Micron 1100 | 100 % | 2 % |
 | NTFS, USB SSD | Extreme SSD | 100 % | 4 % |
 | exFAT, USB stick | DataTraveler 2.0 | 100 % | 4 % |
 | ext4, USB hard disk | My Passport 0748 | 100 % | 3 % |
@@ -89,4 +91,4 @@ since other programs use the drive too, and a run's warm-up is counted by the dr
 
 ## Still to do
 
-A second NVMe machine and a network share.
+A network share.
