@@ -3,8 +3,8 @@
 # SSD (checked by serial): one NTFS partition in the unused space after the last partition.
 # Stick (checked by serial): its first partition becomes exFAT. Nothing else is touched.
 set -euo pipefail
-SSD_SERIAL=REDACTED
-STICK_SERIAL=REDACTED
+: "${SSD_SERIAL:?the serial of the USB SSD, from lsblk -o NAME,SERIAL}"
+: "${STICK_SERIAL:?the serial of the USB stick}"
 MIB=1048576
 by_serial() { lsblk -dnro NAME,SERIAL | awk -v s="$1" '$2 == s {print $1}'; }
 ssd="$(by_serial "$SSD_SERIAL")"

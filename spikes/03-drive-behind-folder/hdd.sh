@@ -4,7 +4,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP=com.leinardi.Podokes.FioSpike
-SERIAL=REDACTED
+: "${SERIAL:?the serial of the hard disk, from lsblk -o NAME,SERIAL}"
 OUT="$HOME/.cache/podokes-spike"
 disk="$(lsblk -dnro NAME,SERIAL | awk -v s="$SERIAL" '$2 == s {print $1}')"
 [ -n "$disk" ]

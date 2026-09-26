@@ -5,7 +5,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP=com.leinardi.Podokes.FioSpike
-SSD_SERIAL=REDACTED
+: "${SSD_SERIAL:?the serial of the USB SSD, from lsblk -o NAME,SERIAL}"
 MIB=1048576
 ssd="$(lsblk -dnro NAME,SERIAL | awk -v s="$SSD_SERIAL" '$2 == s {print $1}')"
 [ -n "$ssd" ]
