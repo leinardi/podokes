@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 APP = "com.leinardi.Podokes.FioSpike"
-BUILD = Path.home() / ".cache/podokes-spike/01-fio/fb/build/files"
+BUILD = Path(os.environ.get("FIO_BUILD", Path.home() / ".cache/podokes-spike/01-fio/fb/build/files"))
 SECTOR = 512
 
 READ = "--runtime=5 --ramp_time=1 --time_based"
@@ -80,7 +80,7 @@ def fio(variant, folder, options, size="1G", engine="io_uring", name="job"):
         raise RuntimeError(f"{variant} {options}: {done.returncode} {done.stderr} {done.stdout[-400:]}")
     data = json.loads(done.stdout[done.stdout.index("{"):])
     job = data["jobs"][0]
-    way = "write" if "write" in options else "read"
+    way = "write" if "write" in options.split("--rw=")[1].split()[0] else "read"
     side = job[way]
     return {
         "variant": variant, "options": options, "mbps": side["bw_bytes"] / 1e6, "iops": side["iops"],
