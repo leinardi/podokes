@@ -55,9 +55,31 @@ machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
   Allocating a file first turns compression off for it. The first version of this check only tested
   allocated files and could not have failed.
 
-**Decisions.** The test file holds random data. On Btrfs the test folder is made without
-copy-on-write, so that the result is about the drive. This is recorded with the run and said in the
-result, because the user's own files do not get that speed. To be confirmed by the maintainer.
+**Decisions.** The test file holds random data. On Btrfs the write rows run twice (decided by the
+maintainer on 2026-09-26): in a folder without copy-on-write, which is the drive's result, and in a
+normal folder, which is what the user's own files get. Both are shown. Reads run once.
+
+## ZFS
+
+Run on castor (TrueNAS, ZFS 2.3.9, fio 3.33) with one file of 1 GiB on the mirrored boot pool, on
+the host and not in a sandbox.
+
+| Test | fio reports | Share from the drives |
+| --- | ---: | ---: |
+| Direct write 1 MiB | 153 MB/s | 201 %, once for each side of the mirror |
+| Direct read 1 MiB | 2,969 MB/s with libaio, 6,401 with io_uring | 100 % |
+| Buffered read 1 MiB | 3,446 MB/s | 10 % |
+| Direct read 4 KiB, after the buffered read | 567 MB/s | 0 % |
+
+- The mount names a dataset, not a device. The drives of the pool are found through the label udev
+  reads from each partition, without root. Inside the sandbox that needs
+  `--filesystem=/run/udev:ro`, which Cautes also asks for; not tested here.
+- **Direct I/O is not a promise on ZFS.** The 4 KiB reads asked for it and came from memory, because
+  the file was already in ZFS's cache. Only the counters showed it.
+- A mirror counts every write twice, so a share far above 100 % is normal there.
+
+**Decision.** In v1 ZFS is shown as "cannot be verified", with the reason. Finding the drives
+through udev is possible later without a change of design.
 
 ## Rule, so far
 
@@ -67,5 +89,4 @@ since other programs use the drive too, and a run's warm-up is counted by the dr
 
 ## Still to do
 
-A second NVMe machine, ZFS, a network
-share.
+A second NVMe machine and a network share.
