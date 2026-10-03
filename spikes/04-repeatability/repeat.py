@@ -20,7 +20,7 @@ from fiolib import JOBS, counters, drives, fio, workdir  # noqa: E402
 
 base, out = sys.argv[1], Path(sys.argv[2])
 smoke = "--smoke" in sys.argv
-LIMIT = (1 if smoke else 30) * 10**9
+LIMIT = (1 if smoke else 28) * 10**9
 TESTS, READS, CAPPED = (1, 1, 1) if smoke else (10, 3, 5)
 SIZE = "128M" if smoke else "1G"
 CURVE = [4 * 2**i for i in range(13)]  # KiB, 4 KiB to 16 MiB
@@ -89,7 +89,7 @@ with workdir(base) as d:
 
     def job(phase, row, number, options):
         global own
-        room(600 * 10**6 if "write" in row and not smoke else 0)
+        room(540 * 10**6 if "write" in row and not smoke else 0)
         before = time.monotonic()
         r = fio("host", d, f"{options} --write_bw_log={d}/bw --log_avg_msec=100", size=SIZE)
         wrote = r["fio_bytes"] if "write" in row else 0

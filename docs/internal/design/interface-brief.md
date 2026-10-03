@@ -118,7 +118,7 @@ else.
   % of the requests stay below, every single repeat, the processor use.
 - The numbers span four orders of magnitude: 3,500 MB/s and 0.6 MB/s can stand in the same column.
 - Settings: size of the test file, number of repeats, reading only. The defaults are fine for nearly
-  everybody. Reading only still writes the test file once, and says so.
+  everybody. Reading only still writes a test file in every round, and says so.
 
 ### Block sizes
 
@@ -156,8 +156,8 @@ processor heavily; a laptop runs on battery or in power-saver mode; the place go
 intermediary of section 4.
 
 **During a run**: what is being measured now, the live speed (it can change four times a second),
-results so far, progress and time left. First the test file is written, which is a visible phase:
-from a second to several minutes.
+results so far, progress and time left. A quick test has five rounds, and each round first writes a
+new test file. That is a visible phase: from a second to several minutes.
 
 **Stopping** is always possible and takes up to a few seconds, which is a visible state. Results
 that were complete are kept and the run is marked as stopped.
@@ -189,7 +189,8 @@ Independent of that, a value can have a **remark**:
 
 - *Limited by the processor*: one processor core was fully busy, so the drive could probably do
   more. This is common for "small pieces, many at once" on a fast internal SSD.
-- *Varied a lot*: the repeats are far apart.
+- *Varied a lot*: the repeats are far apart. This is not rare: one healthy drive wrote at either 255
+  or 515 MB/s from one round to the next. Only very large differences can be seen in such a row.
 - *Other activity*: other programs used the drive during the measurement.
 
 ## 8. What holds the drive back
@@ -396,9 +397,10 @@ These numbers come from measurements that are still to be made. Use the values g
 
 | Open | Use in the prototype |
 | --- | --- |
-| Repeats in the quick test | 5 |
-| Size of the test file | 1 GB |
-| Length of a quick test | About 2 minutes, longer on slow drives |
+| Repeats in the quick test | 5 rounds, measured |
+| Size of the test file | 1 GB, new in every round |
+| Written by a quick test | About 12 GB, or 5 GB when only reading. Shown before the start |
+| Length of a quick test | 2 to 3 minutes, longer on slow drives |
 | Length of a block-size test | About 2 minutes |
 | Default limit of the sustained write | 20 GB or 10 minutes, whichever comes first |
-| When a difference counts as meaningful | Above about 5 % |
+| When a difference counts as meaningful | Above 5 %, and the ranges of the two results do not overlap, measured |
