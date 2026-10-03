@@ -1,6 +1,8 @@
 # Research
 
-Findings and decisions behind Podokes. Internal, not user documentation.
+Findings and decisions behind Podokes. Internal, not user documentation. Last updated 2026-10-03.
+
+## Documents
 
 | Document | Question | State |
 | --- | --- | --- |
@@ -11,3 +13,118 @@ Findings and decisions behind Podokes. Internal, not user documentation.
 | [Spike 3](spikes/03-drive-behind-folder.md) | Which drive is behind a folder, and is the result real? | Waits for a network share |
 | [Spike 4](spikes/04-repeatability.md) | How repeatable is a result? | Done |
 | [Spike 5](spikes/05-sustained-write.md) | Can the drop in a sustained write be found? | Done, with one real drop |
+
+The brief for the designer of the interface is
+[../design/interface-brief.md](../design/interface-brief.md). The tools behind the spikes are in
+[`spikes/`](../../../spikes), one directory per spike. Their raw results are outside the repository,
+in `~/.cache/podokes-spike` on the development machine.
+
+## Decisions
+
+Decided by the maintainer unless marked otherwise. "From spike N" means the spike's finding decided
+it, with its evidence there.
+
+### Project
+
+- **Name** Podokes, application ID `com.leinardi.Podokes`. Final. (2026-10-03)
+- **Licence** GPL-3.0-or-later. (2026-10-03)
+- **Platforms**: x86-64 and aarch64; GNOME 50 or later. (2026-10-03)
+- **Distribution**: Flatpak is the main channel, and the application stays easy for distributions
+  to package. A Flathub submission is optional and decided later; if it happens, the maintainer
+  opens the submission. Until then the manifests are maintained here, and every design choice
+  respects Flathub's technical rules: minimal permissions, portals where they fit, an offline
+  build. (2026-10-03)
+- **Process**: the one of Cautes. Research and spikes, the interface brief, a prototype by a
+  designer with the Adwaita design system, then the architecture and the roadmap, `ui.md` from the
+  final prototype, and one planned milestone at a time up to `1.0.0`. (2026-10-03)
+- **Reuse** from Cautes and GX52 wherever it fits, and the shared tooling of the sibling projects
+  (make-common, rust-common). The shipped program has no git dependencies; only the `meta` tests
+  use rust-common's `repo-meta`, in a workspace of their own. (2026-10-03)
+- **Repository**: private at first, committed straight to `main` and reviewed with the ARL plugin.
+  It goes public when CI is needed; from then `main` is protected and every change is a pull
+  request. Before that, the drive serial numbers in three early commits are removed from the
+  history, with the maintainer's approval. (2026-10-03)
+- **No other product is named** in the application, its store listing or the design brief. The
+  research may name them. (2026-10-03)
+
+### Scope of the first version
+
+- Quick test, block sizes, sustained write, history with baseline and comparison, verified results,
+  hints on what holds a drive back, result card and export. (brainstorm, 2026-09-19)
+- **A command line for users** at the level of Cautes: run, list drives, history, export, report.
+  (2026-10-03)
+- **No background mode and no tray icon.** Closing the window during a test asks whether to stop it.
+  One notification when a run ends while the window is not in front. (2026-10-03)
+- **Not in the first version**: drive health and SMART, fake-capacity checks, raw devices, scores
+  and rankings, temperature, scheduled tests, mixed and copy workloads.
+
+### Sandbox and access
+
+- **Permissions**: `--filesystem=/media`, `/run/media` and `/mnt`. The home drive is tested in the
+  application's own storage. The folder portal is a labelled fallback whose results are never
+  compared with direct ones, since it distorts random and single-request results by up to 65 %.
+  (brainstorm and spike 1)
+- **No root and no helper.** `/sys` and `/proc/self/mountinfo` are enough to name the drive;
+  UDisks2 is not used. (spike 3)
+- A drive mounted after the start is visible if its parent folder existed at the start; otherwise
+  the application has to be restarted, and says so. (spike 1)
+
+### fio
+
+- **fio runs as a subprocess** with JSON output, bundled in the Flatpak with libaio. Distributions
+  may use theirs: minimum 3.41, the oldest tested. (spikes 1 and 2)
+- **Engine** io_uring, with libaio as the fallback where io_uring is blocked. (spike 1)
+- **The application writes the test file itself**, with random data and direct writes, syncs it and
+  uses it for one round only. fio never creates it. (spikes 2 and 4)
+- The folder is checked before every job: it exists and is on the same device. (spike 2)
+- **Live values come from the drive's counters, results from fio's JSON.** (spike 2)
+- **Stop** is SIGTERM, then SIGKILL after 2 s. fio must not outlive the application. (spike 2)
+- No `--refill_buffers`. A row that used 90 % of a processor core or more is marked as limited by
+  the processor. (spike 2)
+
+### Verified results
+
+- A result is **verified** when at least 90 % of fio's bytes appear on the drive's counters, **not
+  from the drive** below that, and **cannot be verified** when no physical drive is known: network
+  shares, loop devices, ZFS in the first version, Btrfs over several drives. More bytes than fio's
+  prove nothing. (spike 3)
+- A loop device is never counted as a drive. (spike 3)
+- **Btrfs**: the write rows run twice, in a folder without copy-on-write, which is the drive's
+  result, and in a normal folder, which is what the user's files get. Both are shown; reads run
+  once. (maintainer, 2026-09-26)
+
+### The tests
+
+- **Quick test**: five rounds, each with a new test file of 1 GiB and one run of every row. Within a
+  round all reads come before the writes and random writes come last. Reads run for 3 s after 1 s
+  of warm-up. A write run stops at its amount (512 MiB sequential, 128 MiB random at depth 32,
+  32 MiB random at depth 1) or after 5 s, whichever comes first. About 12 GB written on a fast
+  drive, 2 to 3 minutes. (spike 4; the time limit on writes from spike 5)
+- **Slow drives**: the size of the test file follows the drive. While the first file is written,
+  its size is set so that writing it takes about 15 s, rounded down to a power of two between
+  64 MiB and 1 GiB, and every round uses that size. The aim is at most 10 minutes for a quick test
+  on the slowest drive. By the speeds measured, about 6 minutes on the USB stick and 4 on the hard
+  disk; calculated, not yet run. A result names its file size and is compared only with results of
+  the same size. (2026-10-03)
+- **"Faster" or "slower"** only when the ranges of the two results do not overlap and their medians
+  differ by more than 5 %. Otherwise "no meaningful difference". (spike 4)
+- **Block sizes**: three rounds, each with a new test file; in each round all reads, 2 s for each
+  size, then all writes, 128 MiB or 2 s for each size. The result is the median and the range per
+  size. Comparisons overlay the curves and do not say "faster" or "slower", because no rule was
+  tested for them. About 6 GB written and 2 to 3 minutes on a fast drive; calculated from spike 4.
+  (2026-10-03)
+- **Sustained write**: a drop is a level, the median over 10 s, below 70 % of the best level so far,
+  held for at least 20 s. Default limit 20 GB or 10 minutes, whichever comes first; the result says
+  "No slowdown within 20 GB", never that the drive does not slow down. (spike 5)
+- **Other activity**: what the drive's counters show beyond the test's own bytes is recorded, and a
+  run with much of it is marked. (spike 4)
+
+## Open
+
+- A network share mounted from castor, for the wording of "cannot be verified". (spike 3)
+- The slow-drive rule and the block-size rounds on real drives: the USB stick and the hard disk.
+- Whether a smaller test file changes the results of a slow drive beyond its range.
+- An SSD with a large fast cache that drops within a limit people accept: none was at hand.
+- Inside the sandbox: the udev label that names the drives of a ZFS pool, for a later version.
+- Two tests of one drive on different days, to see whether the rule for a difference holds over
+  time.

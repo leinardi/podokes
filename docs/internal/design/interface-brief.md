@@ -113,10 +113,14 @@ else.
 | Small pieces, one request at a time | Random, 4 KiB, queue depth 1 | Starting programs, everyday responsiveness |
 
 - One button runs everything. A single row can be run alone.
-- Every cell is measured several times; the median is the result and the spread is known.
+- Every cell is measured five times, in five rounds; the median is the result and the range is
+  known. Results that vary a lot are normal for some drives and rows.
 - Per cell: MB/s first. In the details: operations per second, mean latency and the latency that 99
   % of the requests stay below, every single repeat, the processor use.
 - The numbers span four orders of magnitude: 3,500 MB/s and 0.6 MB/s can stand in the same column.
+- **Slow drives** get a smaller test file, chosen while the first one is written, so that a quick
+  test takes at most about 10 minutes even on a slow USB stick. The result names its file size, and
+  only results with the same size are compared.
 - Settings: size of the test file, number of repeats, reading only. The defaults are fine for nearly
   everybody. Reading only still writes a test file in every round, and says so.
 
@@ -124,7 +128,9 @@ else.
 
 Reading and writing speed for 13 block sizes from 4 KiB to 16 MiB, doubling each time. The result is
 a curve for reading and one for writing over a logarithmic axis of block sizes, with the point from
-which the speed no longer grows much. Exact values must be readable.
+which the speed no longer grows much. Exact values must be readable. Three rounds give each point a
+range. A comparison of two block-size runs overlays their curves and does not say "faster" or
+"slower".
 
 ### Sustained write
 
@@ -399,9 +405,9 @@ These numbers come from measurements that are still to be made. Use the values g
 | Open | Use in the prototype |
 | --- | --- |
 | Repeats in the quick test | 5 rounds, measured |
-| Size of the test file | 1 GB, new in every round |
-| Written by a quick test | About 12 GB, or 5 GB when only reading. Shown before the start |
-| Length of a quick test | 2 to 3 minutes, longer on slow drives |
-| Length of a block-size test | About 2 minutes |
+| Size of the test file | 1 GB, new in every round; 64 MB to 1 GB on slow drives |
+| Written by a quick test | About 12 GB, or 5 GB when only reading. On the USB stick about 2 GB. Shown before the start |
+| Length of a quick test | 2 to 3 minutes on fast drives, about 6 minutes on the USB stick and 4 on the hard disk |
+| Length of a block-size test | 2 to 3 minutes, about 6 GB written |
 | Default limit of the sustained write | 20 GB or 10 minutes, whichever comes first |
 | When a difference counts as meaningful | Above 5 %, and the ranges of the two results do not overlap, measured |
