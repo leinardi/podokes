@@ -116,6 +116,13 @@ it, with its evidence there.
 - **Sustained write**: a drop is a level, the median over 10 s, below 70 % of the best level so far,
   held for at least 20 s. Default limit 20 GB or 10 minutes, whichever comes first; the result says
   "No slowdown within 20 GB", never that the drive does not slow down. (spike 5)
+- **Stopped tests** keep the values of finished repeats, labelled with their number ("3 of 5
+  repeats"). Such values are never compared and cannot be a baseline. (2026-10-03)
+- **Numbers**: whole MB/s from 100 up, one decimal from 1 to 100, two significant digits below 1.
+  (2026-10-03)
+- **A drive plugged in** is selected only when a place is shown, nothing runs and no dialog is
+  open; otherwise a toast offers it. **Time estimates** may use facts such as the link speed, are
+  labelled as estimates and are refined during the run. (prototype review, 2026-10-03)
 - **Other activity**: what the drive's counters show beyond the test's own bytes is recorded, and a
   run with much of it is marked. (spike 4)
 

@@ -249,7 +249,8 @@ only one.
   test.
 - **Text** that reads well when pasted into a forum.
 - **Files** for further use: JSON for everything, CSV for tables and curves.
-- **The exact command** of the testing program behind a value, to copy.
+- **The exact command** of the testing program (fio) behind a value, to copy for the user's own use.
+  It holds the real folder path; it is not a shared result.
 - A shared result holds no serial number, no computer name, no user name and no folder path.
 
 ## 11. Preferences and the rest
@@ -342,8 +343,10 @@ and looks to the application just like D.
 
 ### F. Storage that cannot be verified
 
-A ZFS pool "tank" of 8 TB on several drives. Large reads 2,970* MB/s; small pieces 567* MB/s, of
-which nothing came from the drives. Its drives are unknown to the application. And a network share,
+A ZFS pool "tank" of 8 TB on several drives. Large reads 2,970* MB/s; small pieces 567* MB/s. Its
+drives are unknown to the application, so every value is "cannot be verified". (In the research the
+small reads turned out to come from memory, but the application has no way to see that, which is
+exactly why it cannot verify them.) And a network share,
 "media on nas", with invented values around 110 MB/s.
 
 ### G. Places that cannot be tested
@@ -393,8 +396,9 @@ guide to cost:
   content as text too.
 - **Text will be translated.** Labels grow by a third in some languages, and the layout is mirrored
   for right-to-left languages. Text on the result card is translated as well.
-- **Numbers.** Speeds in MB/s (decimal), with grouping and at most three significant digits after
-  rounding in the main view; block sizes in KiB and MiB; amounts of data in GB. Figures that change
+- **Numbers.** Speeds in MB/s (decimal), with grouping: whole numbers from 100 up (3,325), one
+  decimal from 1 to 100 (55.3), two significant digits below 1 (0.62). The range beside a value
+  shows how precise it is. Block sizes in KiB and MiB; amounts of data in GB. Figures that change
   every second must not make the layout jump: tabular figures.
 - **One main window.** Dialogs and preferences use libadwaita's dialogs.
 
