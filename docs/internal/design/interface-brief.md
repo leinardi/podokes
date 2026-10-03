@@ -305,7 +305,8 @@ about 100 GB.
 ### B. Internal SATA SSD
 
 "SanDisk SDSSDH32" (the name is cut off by the system), 2 TB, "Dati_ext4" (ext4, 762 GB, 360 free).
-Connected at 6 Gb/s. No hint.
+Connected at 6 Gb/s. No hint. **Sustained write:** 435 MB/s for the first minute, then 475 without a
+drop to a limit of 100 GB, 464 on average.
 
 ### C. External USB SSD with Btrfs
 

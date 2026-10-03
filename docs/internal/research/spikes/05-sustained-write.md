@@ -1,15 +1,24 @@
 # Spike 5: sustained write
 
-**In progress.** Three USB drives were measured on 2026-09-22, 8 to 10 GiB each, one sample a second
-from the drive's counters. The machine was in use. Tools: `spikes/05-sustained-write`.
+**Done** on 2026-10-03. One sample a second from the drive's counters: three USB drives with 8 to 10
+GiB each while the machine was in use, and the internal SATA SSD with 100 GB on an idle machine.
+Tools: `spikes/05-sustained-write`.
 
-## So far
+## Answer
+
+- The rule below finds the one real drop we have, and gives none on the other three drives.
+- **Only one real drive showed a drop**, the USB stick. For an SSD with a large fast cache the rule
+  is tested on made-up curves only.
+- Default limit: 20 GB or 10 minutes, whichever comes first, and the user can raise it.
+
+## Measured
 
 | Drive | Start | After that | Length |
 | --- | --- | --- | ---: |
 | USB 2.0 stick, exFAT | 20 MB/s for 9 s, about 180 MB | About 7.5 MB/s to the end | 19 min |
 | USB SSD, NTFS | 159, then 313 MB/s for the first 3 s | 465 MB/s, no drop within 8 GiB | 20 s |
 | USB hard disk, ext4 | 97 to 112 MB/s | 105 MB/s on average to the end | 103 s |
+| SATA SSD, ext4 | About 435 MB/s for the first 55 s | 475 MB/s, no drop within 100 GB | 216 s |
 
 - **The hard disk gives no drop**, as it should, but averages over 2 s swing between 71 and 113
   MB/s.
@@ -32,6 +41,25 @@ from the drive's counters. The machine was in use. Tools: `spikes/05-sustained-w
   start, and takes minutes on a slow stick. Write rows need a time limit, and the curve decides how
   long is long enough.
 
-## Still to do
+## The rule
 
-The SATA SSD up to 100 GB, and the rule itself on all curves.
+The level is the median over 10 s. There is a drop when the level falls below 70 % of the best level
+so far and stays there for at least 20 s, to the end of the recording. The sentence names the amount
+written until then, the best level before and the average after. `drop.py` holds the rule.
+
+| Curve | Expected | Found |
+| --- | --- | --- |
+| USB stick | Drop | After 9 s and 175 MB, from 19.9 to 7.3 MB/s |
+| USB SSD, USB hard disk, SATA SSD | None | None |
+| Made up: steady, one stall of 4 s, slow decline to 76 %, hard disk with swings | None | None |
+| Made up: step to 30 %, the same with strong swings, the same after a slow start | Drop | At the right second |
+| Made up: a drop 10 s before the end | None, too short to tell | None |
+
+- A decline of less than 30 % is not reported in words. The graph shows it.
+- A run should go on for some time after a drop, or the speed after it is a guess: 20 s at least.
+
+## The limit
+
+20 GB take 47 s on the SATA SSD. The stick writes about 4.5 GB in 10 minutes, far beyond its drop.
+20 GB will miss the drop of a drive with a larger cache, so the result says "No slowdown within 20
+GB" and offers a larger limit. How many drives that concerns was not measured.
