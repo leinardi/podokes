@@ -1,10 +1,10 @@
 # Podokes: brief for the interface prototype
 
 Draft of 2026-09-26. This is the complete input for designing the interface of Podokes. It is
-written for a designer who has the Adwaita design system and nothing else: not the research behind
-it, and no source code, since none exists yet. Everything the design has to know about the
-application, its data and its limits is in this document. Numbers that are not settled yet are
-listed in section 17; the design must not depend on them.
+written for a designer who has the Adwaita design system and the prototype of Cautes, and nothing
+else: not the research behind it, and no source code, since none exists yet. Everything the design
+has to know about the application, its data and its limits is in this document. Numbers that are
+not settled yet are listed in section 17; the design must not depend on them.
 
 ## 1. What is asked for
 
@@ -22,6 +22,13 @@ that behaves like the application, with the data of section 14, in light and dar
   short list of questions and proposals with the prototype.
 - Deliver also a list of every element that is not a stock component of the design system, so that
   each can be checked against what GTK can draw.
+
+**The prototype of Cautes**, a stress-testing application by the same author, is available to the
+designer as an artifact and is the model for how the prototype is built: an interactive main
+artboard with the review controls beside the window, an artboard of design notes, one component per
+complex element, and one style sheet for everything that is not a stock component. Reuse its
+structure, its review tools and any of its elements that fit, so that the two applications feel
+related. Its content and its look are not a model where this brief asks for something else.
 
 The prototype needs a way to switch between the drives of section 14 and the states of section 13,
 since most of the difficulty of this interface is in those two dimensions. That switcher is a tool
