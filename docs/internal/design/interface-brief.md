@@ -416,7 +416,7 @@ These numbers come from measurements that are still to be made. Use the values g
 | Open | Use in the prototype |
 | --- | --- |
 | Repeats in the quick test | 5 rounds, measured |
-| Size of the test file | 1 GB, new in every round; 64 MB to 1 GB on slow drives |
+| Size of the test file | 1 GB, new in every round; 64 or 256 MB on slow drives |
 | Written by a quick test | About 12 GB, or 5 GB when only reading. On the USB stick about 2 GB. Shown before the start |
 | Length of a quick test | 2 to 3 minutes on fast drives, about 6 minutes on the USB stick and 4 on the hard disk |
 | Length of a block-size test | 2 to 3 minutes, about 6 GB written |

@@ -101,11 +101,11 @@ it, with its evidence there.
   32 MiB random at depth 1) or after 5 s, whichever comes first. About 12 GB written on a fast
   drive, 2 to 3 minutes. (spike 4; the time limit on writes from spike 5)
 - **Slow drives**: the size of the test file follows the drive. While the first file is written,
-  its size is set so that writing it takes about 15 s, rounded down to a power of two between
-  64 MiB and 1 GiB, and every round uses that size. The aim is at most 10 minutes for a quick test
-  on the slowest drive. By the speeds measured, about 6 minutes on the USB stick and 4 on the hard
-  disk; calculated, not yet run. A result names its file size and is compared only with results of
-  the same size. (2026-10-03)
+  its size is set so that writing it takes about 15 s, rounded down to 64 MiB, 256 MiB or 1 GiB so
+  that similar drives match more often, and every round uses that size. The aim is at most 10
+  minutes for a quick test on the slowest drive. By the speeds measured, about 6 minutes on the USB
+  stick and 4 on the hard disk; calculated, not yet run. A result names its file size and is
+  compared only with results of the same size. (2026-10-03)
 - **"Faster" or "slower"** only when the ranges of the two results do not overlap and their medians
   differ by more than 5 %. Otherwise "no meaningful difference". (spike 4)
 - **Block sizes**: three rounds, each with a new test file; in each round all reads, 2 s for each
@@ -123,6 +123,12 @@ it, with its evidence there.
 - **A drive plugged in** is selected only when a place is shown, nothing runs and no dialog is
   open; otherwise a toast offers it. **Time estimates** may use facts such as the link speed, are
   labelled as estimates and are refined during the run. (prototype review, 2026-10-03)
+- **Baselines**: one per place and kind of test, and only a complete run qualifies. (prototype
+  review, 2026-10-03)
+- **Block sizes, full speed**: the smallest size that reaches 90 % of the highest median. A
+  definition, not measured. (prototype review, 2026-10-03)
+- **Sharing** leaves the note out unless the user includes it. **The support report** includes the
+  last five results, without notes, as Cautes does. (prototype review, 2026-10-03)
 - **Other activity**: what the drive's counters show beyond the test's own bytes is recorded, and a
   run with much of it is marked. (spike 4)
 
