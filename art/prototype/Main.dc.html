@@ -1,0 +1,1782 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Podokes prototype</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="ds/adw/components/bundle.css">
+<link rel="stylesheet" href="podokes.css">
+<script src="ds/adw/components/bundle.js"></script>
+<script src="ds/adw/components/icons/adwaita-51-symbolic-1.js"></script>
+<script src="ds/adw/components/icons/adwaita-51-symbolic-2.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
+</style>
+</helmet>
+<div class="adw-root pk-stage" data-theme="{{theme}}">
+  <div class="pk-winwrap" onKeyDown="{{onKey}}">
+    <sc-if value="{{windowVisible}}" hint-placeholder-val="{{ true }}">
+      <x-import component-from-global-scope="Adw.Window" width="{{winW}}" height="{{winH}}" theme="{{theme}}" dir="{{dir}}" large-text="{{largeText}}" label="Podokes">
+
+        <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+          <x-import component-from-global-scope="Adw.ToolbarView" top="{{loadTop}}">
+            <x-import component-from-global-scope="Adw.StatusPage" spinner="{{yes}}" title="Looking for Drives" description="Podokes is reading which drives are connected and how." compact="{{narrow}}"></x-import>
+          </x-import>
+        </sc-if>
+
+        <sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
+          <x-import component-from-global-scope="Adw.NavigationSplitView" collapsed="{{collapsed}}" show-content="{{showContent}}" on-show-content-change="{{onShowContent}}" min-sidebar-width="230" max-sidebar-width="290" sidebar-width-unit="px">
+            <x-import component-from-global-scope="Adw.Slot" name="sidebar">
+              <x-import component-from-global-scope="Adw.NavigationPage" title="Podokes" tag="sidebar">
+                <x-import component-from-global-scope="Adw.ToolbarView" top="{{sideTop}}">
+                  <x-import component-from-global-scope="Adw.Sidebar" sections="{{sections}}" selected="{{sideSel}}" on-select="{{onSide}}" mode="auto" label="Drives"></x-import>
+                  <sc-if value="{{hideNew}}" hint-placeholder-val="{{ false }}"><p class="pk-sidefoot">A drive plugged in while Podokes is open appears only after Podokes is started again.</p></sc-if>
+                </x-import>
+              </x-import>
+            </x-import>
+            <x-import component-from-global-scope="Adw.Slot" name="content">
+              <x-import component-from-global-scope="Adw.NavigationPage" title="{{contentTitle}}" tag="content">
+                <x-import component-from-global-scope="Adw.ToolbarView" top="{{contentTop}}">
+                  <div class="{{rootCls}}">
+
+                    <sc-if value="{{c.none}}" hint-placeholder-val="{{ false }}">
+                      <x-import component-from-global-scope="Adw.StatusPage" icon="drive-harddisk" title="No Drive Can Be Tested" description="Podokes measures a drive by writing a temporary file into it and reading it back. None of the drives here can take one now; each says why on the left." compact="{{narrow}}">
+                        <div class="pk-center"><x-import component-from-global-scope="Adw.Button" label="Test Another Folder…" shape="pill" on-click="{{openChooser}}"></x-import></div>
+                      </x-import>
+                    </sc-if>
+
+                    <sc-if value="{{c.gone}}" hint-placeholder-val="{{ false }}">
+                      <x-import component-from-global-scope="Adw.StatusPage" icon="drive-removable-media" title="The Drive Was Unplugged" description="{{c.goneText}}" compact="{{narrow}}"></x-import>
+                    </sc-if>
+
+                    <sc-if value="{{c.bad}}" hint-placeholder-val="{{ false }}">
+                      <x-import component-from-global-scope="Adw.StatusPage" icon="{{c.badIcon}}" title="{{c.badTitle}}" description="{{c.badText}}" compact="{{narrow}}">
+                        <sc-if value="{{c.badHasAct}}" hint-placeholder-val="{{ false }}"><div class="pk-center"><x-import component-from-global-scope="Adw.Button" label="{{c.badAct}}" shape="pill" on-click="{{c.onBadAct}}"></x-import></div></sc-if>
+                      </x-import>
+                    </sc-if>
+
+                    <sc-if value="{{c.ready}}" hint-placeholder-val="{{ true }}">
+                      <div class="pk-view">
+                        <section class="card pk-place" aria-label="{{p.name}}">
+                          <div class="pk-place-top">
+                            <div class="pk-place-icon"><x-import component-from-global-scope="Adw.Icon" name="{{p.icon}}" size="32"></x-import></div>
+                            <div class="pk-place-text">
+                              <div class="pk-row" style="gap: 10px; flex-wrap: wrap">
+                                <h2 class="title-2" style="margin: 0">{{p.name}}</h2>
+                                <sc-if value="{{p.hasTag}}" hint-placeholder-val="{{ false }}"><span class="{{p.tagCls}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{p.tagGcls}}" d="{{p.tagGd}}"></path></svg>{{p.tag}}</span></sc-if>
+                              </div>
+                              <span class="pk-model">{{p.model}}</span>
+                              <div class="pk-facts"><sc-for list="{{p.facts}}" as="f" hint-placeholder-count="4"><span>{{f}}</span></sc-for></div>
+                            </div>
+                          </div>
+                          <sc-if value="{{p.hasHints}}" hint-placeholder-val="{{ true }}">
+                            <div class="pk-hints">
+                              <sc-for list="{{p.hints}}" as="h" hint-placeholder-count="1">
+                                <div class="pk-note"><span class="pk-note-icon" aria-hidden="true"><svg viewBox="0 0 12 12" width="16" height="16"><path class="{{h.gcls}}" d="{{h.gd}}"></path></svg></span><span>{{h.text}}</span></div>
+                              </sc-for>
+                            </div>
+                          </sc-if>
+                          <sc-if value="{{p.hasWarns}}" hint-placeholder-val="{{ false }}">
+                            <div class="pk-go-warns" role="group" aria-label="Before you start">
+                              <sc-for list="{{p.warns}}" as="w" hint-placeholder-count="1">
+                                <div class="pk-note is-warn"><span class="pk-note-icon" aria-hidden="true"><x-import component-from-global-scope="Adw.Icon" name="dialog-warning"></x-import></span><span>{{w}}</span></div>
+                              </sc-for>
+                            </div>
+                          </sc-if>
+                          <div class="pk-go">
+                            <div class="pk-go-text">
+                              <h3 class="title-3" style="margin: 0">How Fast Is This Drive?</h3>
+                              <p class="body">{{p.goText}}</p>
+                              <p class="caption pk-dim">{{p.goMeta}}</p>
+                            </div>
+                            <div class="pk-go-acts">
+                              <x-import component-from-global-scope="Adw.Button" label="Start Quick Test" shape="pill" variant="suggested" disabled="{{p.startDisabled}}" on-click="{{p.onStart}}"></x-import>
+                              <x-import component-from-global-scope="Adw.MenuButton" icon="view-more" shape="circular" tooltip="More Ways to Test" menu="{{p.moreMenu}}" actions="{{p.moreActions}}" popup-halign="end" disabled="{{p.startDisabled}}"></x-import>
+                            </div>
+                          </div>
+                        </section>
+
+                        <x-import component-from-global-scope="Adw.PreferencesGroup" title="More Tests">
+                          <x-import component-from-global-scope="Adw.ActionRow" title="Block Sizes" subtitle="{{p.blkSub}}" icon="view-list" navigation="{{yes}}" disabled="{{p.startDisabled}}" on-activate="{{p.onBlocks}}"></x-import>
+                          <x-import component-from-global-scope="Adw.ActionRow" title="Sustained Write" subtitle="{{p.sustSub}}" icon="document-save" navigation="{{yes}}" disabled="{{p.startDisabled}}" on-activate="{{p.onSust}}"></x-import>
+                        </x-import>
+
+                        <sc-if value="{{p.hasEarlier}}" hint-placeholder-val="{{ true }}">
+                          <x-import component-from-global-scope="Adw.PreferencesGroup" title="Earlier Results" description="{{p.earlierDesc}}">
+                            <sc-for list="{{p.earlier}}" as="e" hint-placeholder-count="2">
+                              <x-import component-from-global-scope="Adw.ActionRow" title="{{e.title}}" subtitle="{{e.subtitle}}" navigation="{{yes}}" suffix="{{e.suffix}}" on-activate="{{e.open}}"></x-import>
+                            </sc-for>
+                            <sc-if value="{{p.hasMore}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.ButtonRow" title="{{p.moreTitle}}" end-icon="go-next" on-activate="{{p.onMore}}"></x-import></sc-if>
+                          </x-import>
+                        </sc-if>
+                      </div>
+                    </sc-if>
+
+                    <sc-if value="{{c.run}}" hint-placeholder-val="{{ false }}">
+                      <div class="pk-view">
+                        <dc-import name="RunView" rv="{{rv}}" hint-size="100%,900px"></dc-import>
+                      </div>
+                    </sc-if>
+
+                    <sc-if value="{{c.history}}" hint-placeholder-val="{{ false }}">
+                      <sc-if value="{{h.empty}}" hint-placeholder-val="{{ false }}">
+                        <x-import component-from-global-scope="Adw.StatusPage" icon="document-open-recent" title="No Results Yet" description="Every test is kept here with everything it measured, so you can look it up later, add a note, compare it or share it." compact="{{narrow}}"></x-import>
+                      </sc-if>
+                      <sc-if value="{{h.has}}" hint-placeholder-val="{{ true }}">
+                        <div class="pk-view">
+                          <div class="pk-hbar">
+                            <x-import component-from-global-scope="Adw.SearchEntry" value="{{h.q}}" placeholder="Search notes, drives and dates" label="Search results" on-change="{{h.onQ}}"></x-import>
+                            <x-import component-from-global-scope="Adw.DropDown" items="{{h.driveItems}}" selected="{{h.driveSel}}" on-select="{{h.onDrive}}" label="Drive"></x-import>
+                          </div>
+                          <p class="caption pk-dim">{{h.count}}</p>
+                          <sc-if value="{{h.noMatch}}" hint-placeholder-val="{{ false }}">
+                            <x-import component-from-global-scope="Adw.StatusPage" icon="edit-find" title="No Matching Results" description="Try other words, or all drives." compact="{{yes}}"></x-import>
+                          </sc-if>
+                          <sc-for list="{{h.groups}}" as="g" hint-placeholder-count="2">
+                            <x-import component-from-global-scope="Adw.PreferencesGroup" title="{{g.title}}" description="{{g.desc}}">
+                              <sc-for list="{{g.rows}}" as="x" hint-placeholder-count="3">
+                                <x-import component-from-global-scope="Adw.ActionRow" title="{{x.title}}" subtitle="{{x.subtitle}}" prefix="{{x.prefix}}" suffix="{{x.suffix}}" navigation="{{x.nav}}" activatable="{{yes}}" on-activate="{{x.open}}"></x-import>
+                              </sc-for>
+                              <sc-if value="{{g.hasMore}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.ButtonRow" title="{{g.moreTitle}}" on-activate="{{g.onMore}}"></x-import></sc-if>
+                            </x-import>
+                          </sc-for>
+                        </div>
+                      </sc-if>
+                    </sc-if>
+
+                  </div>
+                </x-import>
+              </x-import>
+            </x-import>
+          </x-import>
+        </sc-if>
+
+        <x-import component-from-global-scope="Adw.AlertDialog" open="{{alertOpen}}" heading="{{alert.heading}}" body="{{alert.body}}" responses="{{alert.responses}}" default-response="{{alert.def}}" close-response="{{alert.close}}" on-response="{{onAlertResponse}}"></x-import>
+
+        <x-import component-from-global-scope="Adw.Dialog" open="{{setupOpen}}" title="{{su.title}}" content-width="520" on-close="{{closeSetup}}">
+          <x-import component-from-global-scope="Adw.ToolbarView" top="{{dlgTop}}">
+            <div class="pk-dlg">
+              <p class="body">{{su.text}}</p>
+              <sc-if value="{{su.isSust}}" hint-placeholder-val="{{ false }}">
+                <x-import component-from-global-scope="Adw.PreferencesGroup" title="Limit" description="It writes for this long, unless it reaches the amount first. Preferences set the default.">
+                  <x-import component-from-global-scope="Adw.SpinRow" title="Time" subtitle="Minutes" value="{{su.min}}" min="1" max="240" step="1" on-change="{{su.onMin}}"></x-import>
+                  <x-import component-from-global-scope="Adw.SpinRow" title="Amount, at Most" subtitle="GB" value="{{su.gb}}" min="0.1" max="{{su.gbMax}}" step="{{su.gbStep}}" digits="{{su.gbDigits}}" on-change="{{su.onGB}}"></x-import>
+                </x-import>
+              </sc-if>
+              <div class="pk-notes">
+                <sc-for list="{{su.notes}}" as="n" hint-placeholder-count="1">
+                  <div class="{{n.cls}}"><span class="pk-note-icon" aria-hidden="true"><svg viewBox="0 0 12 12" width="16" height="16"><path class="{{n.gcls}}" d="{{n.gd}}"></path></svg></span><span>{{n.text}}</span></div>
+                </sc-for>
+              </div>
+              <p class="caption pk-dim">{{su.meta}}</p>
+              <div class="pk-center"><x-import component-from-global-scope="Adw.Button" label="{{su.startLabel}}" shape="pill" variant="suggested" disabled="{{su.disabled}}" on-click="{{su.onStart}}"></x-import></div>
+            </div>
+          </x-import>
+        </x-import>
+
+        <x-import component-from-global-scope="Adw.Dialog" open="{{resOpen}}" title="{{resTitle}}" content-width="860" on-close="{{closeResult}}">
+          <x-import component-from-global-scope="Adw.ToolbarView" top="{{resTop}}">
+            <div class="{{dlgCls}}">
+              <sc-if value="{{resOpen}}" hint-placeholder-val="{{ false }}">
+                <x-import component-from-global-scope="Adw.BoxedList">
+                  <x-import component-from-global-scope="Adw.EntryRow" title="Note" value="{{resNote}}" on-change="{{onResNote}}"></x-import>
+                </x-import>
+                <dc-import name="RunView" rv="{{resRV}}" hint-size="100%,800px"></dc-import>
+              </sc-if>
+            </div>
+          </x-import>
+        </x-import>
+
+        <x-import component-from-global-scope="Adw.Dialog" open="{{shareOpen}}" title="Share Result" content-width="620" on-close="{{closeShare}}">
+          <x-import component-from-global-scope="Adw.ToolbarView" top="{{dlgTop}}">
+            <div class="pk-dlg">
+              <div class="pk-center"><x-import component-from-global-scope="Adw.ToggleGroup" items="{{shTabs}}" selected="{{sh.tab}}" on-select="{{sh.onTab}}" label="Share as" homogeneous="{{yes}}"></x-import></div>
+              <sc-if value="{{sh.isImage}}" hint-placeholder-val="{{ true }}">
+                <div class="pk-wrap" style="justify-content: space-between"><span class="body">An image for a forum or a chat, always 800 × 450.</span><x-import component-from-global-scope="Adw.ToggleGroup" items="{{styleItems}}" selected="{{sh.styleSel}}" on-select="{{sh.onStyle}}" label="Style of the image"></x-import></div>
+                <div class="pk-cardbox" style="{{sh.boxStyle}}"><div style="{{sh.innerStyle}}"><dc-import name="ResultCard" card="{{sh.card}}" hint-size="800px,450px"></dc-import></div></div>
+                <div class="pk-wrap" style="justify-content: flex-end"><x-import component-from-global-scope="Adw.Button" label="Save Image…" on-click="{{sh.onSaveImg}}"></x-import><x-import component-from-global-scope="Adw.Button" label="Copy Image" variant="suggested" on-click="{{sh.onCopyImg}}"></x-import></div>
+              </sc-if>
+              <sc-if value="{{sh.isText}}" hint-placeholder-val="{{ false }}">
+                <span class="body">Text that keeps its columns when pasted into a forum’s code block.</span>
+                <pre class="pk-share-text">{{sh.text}}</pre>
+                <div class="pk-wrap" style="justify-content: flex-end"><x-import component-from-global-scope="Adw.Button" label="Copy Text" variant="suggested" on-click="{{sh.onCopyText}}"></x-import></div>
+              </sc-if>
+              <sc-if value="{{sh.isFiles}}" hint-placeholder-val="{{ false }}">
+                <x-import component-from-global-scope="Adw.BoxedList">
+                  <x-import component-from-global-scope="Adw.ActionRow" title="JSON" subtitle="Everything this run measured, with its settings, for other programs" suffix="{{sh.jsonSuffix}}"></x-import>
+                  <x-import component-from-global-scope="Adw.ActionRow" title="CSV" subtitle="{{sh.csvSub}}" suffix="{{sh.csvSuffix}}"></x-import>
+                </x-import>
+              </sc-if>
+              <div class="pk-note"><span class="pk-note-icon" aria-hidden="true"><x-import component-from-global-scope="Adw.Icon" name="channel-secure"></x-import></span><span>A shared result leaves out the drive’s serial number, the computer’s name, your user name and folder paths. The note stays out too, unless you include it.</span></div>
+              <x-import component-from-global-scope="Adw.BoxedList">
+                <x-import component-from-global-scope="Adw.SwitchRow" title="Include the Note" subtitle="{{sh.noteSub}}" active="{{sh.withNote}}" disabled="{{sh.noNote}}" on-toggle="{{sh.onWithNote}}"></x-import>
+              </x-import>
+            </div>
+          </x-import>
+        </x-import>
+
+        <x-import component-from-global-scope="Adw.Dialog" open="{{cmpOpen}}" title="{{cmpTitle}}" content-width="920" on-close="{{closeCmp}}">
+          <x-import component-from-global-scope="Adw.ToolbarView" top="{{dlgTop}}">
+            <div class="{{dlgCls}}">
+              <sc-if value="{{cmpOpen}}" hint-placeholder-val="{{ false }}"><dc-import name="Compare" cmp="{{cmp}}" hint-size="100%,640px"></dc-import></sc-if>
+            </div>
+          </x-import>
+        </x-import>
+
+        <x-import component-from-global-scope="Adw.Dialog" open="{{chooserOpen}}" title="Select a Folder" content-width="440" on-close="{{closeChooser}}">
+          <x-import component-from-global-scope="Adw.ToolbarView" top="{{dlgTop}}">
+            <div class="pk-dlg">
+              <p class="caption pk-dim">Prototype stand-in for the system’s file chooser, which Podokes opens but does not draw.</p>
+              <x-import component-from-global-scope="Adw.BoxedList">
+                <sc-for list="{{folders}}" as="f" hint-placeholder-count="3"><x-import component-from-global-scope="Adw.ActionRow" title="{{f.title}}" subtitle="{{f.sub}}" icon="folder" activatable="{{yes}}" on-activate="{{f.pick}}"></x-import></sc-for>
+              </x-import>
+            </div>
+          </x-import>
+        </x-import>
+
+        <x-import component-from-global-scope="Adw.Dialog" open="{{reportOpen}}" title="Save Support Report" content-width="540" on-close="{{closeReport}}">
+          <x-import component-from-global-scope="Adw.ToolbarView" top="{{dlgTop}}">
+            <div class="pk-dlg">
+              <p class="body">When Podokes misbehaves, this file gives its developer the facts that are hard to collect by hand. Save it and attach it to a bug report; Podokes sends nothing by itself.</p>
+              <x-import component-from-global-scope="Adw.PreferencesGroup" title="Contents">
+                <x-import component-from-global-scope="Adw.ActionRow" icon="computer" title="System" subtitle="Distribution, kernel, Podokes and fio versions, and how Podokes is installed"></x-import>
+                <x-import component-from-global-scope="Adw.ActionRow" icon="drive-harddisk" title="Drives" subtitle="{{repDrives}}"></x-import>
+                <x-import component-from-global-scope="Adw.ActionRow" icon="dialog-information" title="Last Test" subtitle="{{repLast}}"></x-import>
+                <x-import component-from-global-scope="Adw.ActionRow" icon="document-open-recent" title="Last Five Results" subtitle="{{repFive}}"></x-import>
+                <x-import component-from-global-scope="Adw.ExpanderRow" title="Show the Report">
+                  <x-import component-from-global-scope="Adw.ActionRow" title="{{repText}}" class-name="monospace"></x-import>
+                </x-import>
+              </x-import>
+              <div class="pk-note"><span class="pk-note-icon" aria-hidden="true"><x-import component-from-global-scope="Adw.Icon" name="channel-secure"></x-import></span><span>Left out: serial numbers, the computer’s name, your user name, folder paths and your notes.</span></div>
+              <div class="pk-wrap" style="justify-content: flex-end"><x-import component-from-global-scope="Adw.Button" label="Save…" variant="suggested" on-click="{{saveReport}}"></x-import></div>
+            </div>
+          </x-import>
+        </x-import>
+
+        <x-import component-from-global-scope="Adw.PreferencesDialog" open="{{prefsOpen}}" on-close="{{closePrefs}}">
+          <x-import component-from-global-scope="Adw.PreferencesPage" name="tests" title="Tests" icon="preferences-system">
+            <x-import component-from-global-scope="Adw.PreferencesGroup" title="Quick Test" description="The defaults suit nearly everybody.">
+              <x-import component-from-global-scope="Adw.ComboRow" title="Test File Size" subtitle="{{sizeSub}}" items="{{sizeItems}}" selected="{{set.size}}" on-select="{{onSize}}"></x-import>
+              <x-import component-from-global-scope="Adw.SpinRow" title="Repeats" subtitle="Each value is the median of its repeats. Results are compared only with the same number" value="{{set.repeats}}" min="1" max="9" on-change="{{onRepeats}}"></x-import>
+              <x-import component-from-global-scope="Adw.SwitchRow" title="Reading Only" subtitle="Every round still writes a test file to read back" active="{{set.readOnly}}" on-toggle="{{onReadOnly}}"></x-import>
+              <x-import component-from-global-scope="Adw.PropertyRow" title="Written by a quick test" value="{{writtenNote}}"></x-import>
+            </x-import>
+            <x-import component-from-global-scope="Adw.PreferencesGroup" title="Sustained Write" description="The default limit: it writes for this long, unless the amount is reached first. At least 10 % of the free space always remains. Both can be changed before each start.">
+              <x-import component-from-global-scope="Adw.SpinRow" title="Time" subtitle="Minutes" value="{{set.sMin}}" min="1" max="240" step="1" on-change="{{onSMin}}"></x-import>
+              <x-import component-from-global-scope="Adw.SpinRow" title="Amount, at Most" subtitle="Percent of the drive’s capacity" value="{{set.sPct}}" min="1" max="90" step="5" on-change="{{onSPct}}"></x-import>
+            </x-import>
+            <x-import component-from-global-scope="Adw.PreferencesGroup">
+              <x-import component-from-global-scope="Adw.ButtonRow" title="Reset to Defaults" on-activate="{{resetPrefs}}"></x-import>
+            </x-import>
+          </x-import>
+          <x-import component-from-global-scope="Adw.PreferencesPage" name="history" title="History" icon="document-open-recent">
+            <x-import component-from-global-scope="Adw.PreferencesGroup" title="History" description="{{histNote}}">
+              <x-import component-from-global-scope="Adw.ComboRow" title="Keep Results" subtitle="Baselines are kept until you remove them" items="{{keepItems}}" selected="{{set.keep}}" on-select="{{onKeep}}"></x-import>
+              <x-import component-from-global-scope="Adw.ButtonRow" title="Clear History…" variant="destructive" on-activate="{{askClear}}"></x-import>
+            </x-import>
+          </x-import>
+        </x-import>
+
+        <x-import component-from-global-scope="Adw.ShortcutsDialog" open="{{shortcutsOpen}}" on-close="{{closeShortcuts}}">
+          <x-import component-from-global-scope="Adw.ShortcutsSection" title="Tests">
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Start the Quick Test" accelerator="&lt;Control&gt;Return"></x-import>
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Stop the Test" accelerator="&lt;Control&gt;period"></x-import>
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Test Another Folder" accelerator="&lt;Control&gt;o"></x-import>
+          </x-import>
+          <x-import component-from-global-scope="Adw.ShortcutsSection" title="Results">
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Show History" accelerator="&lt;Control&gt;h"></x-import>
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Search History" accelerator="&lt;Control&gt;f"></x-import>
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Share the Result" accelerator="&lt;Shift&gt;&lt;Control&gt;s"></x-import>
+          </x-import>
+          <x-import component-from-global-scope="Adw.ShortcutsSection" title="General">
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Preferences" accelerator="&lt;Control&gt;comma"></x-import>
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Main Menu" accelerator="F10"></x-import>
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Keyboard Shortcuts" accelerator="&lt;Control&gt;question"></x-import>
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Close Window" accelerator="&lt;Control&gt;w"></x-import>
+            <x-import component-from-global-scope="Adw.ShortcutsItem" title="Quit" accelerator="&lt;Control&gt;q"></x-import>
+          </x-import>
+        </x-import>
+
+        <x-import component-from-global-scope="Adw.AboutDialog" open="{{aboutOpen}}" on-close="{{closeAbout}}" application-icon="{{appIcon}}" application-name="Podokes" developer-name="Roberto Leinardi" version="0.1.0" comments="Measure how fast a drive reads and writes, and check that every number really came from the drive." website="https://github.com/leinardi/podokes" issue-url="https://github.com/leinardi/podokes/issues" developers="{{developers}}" copyright="© 2026 Roberto Leinardi" license-type="GPL-3.0-or-later" acknowledgement-sections="{{ackSections}}"></x-import>
+
+      </x-import>
+      <div class="pk-toastlayer" style="{{toastStyle}}">
+        <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+          <x-import component-from-global-scope="Adw.Toast" title="{{toast.title}}" action-label="{{toast.action}}" on-action="{{onToastAction}}" on-dismiss="{{dismissToast}}"></x-import>
+        </sc-if>
+      </div>
+    </sc-if>
+    <sc-if value="{{windowHidden}}" hint-placeholder-val="{{ false }}">
+      <div class="pk-hidden" style="{{hiddenStyle}}">
+        <img src="assets/e0928fab1d8981bb3af512ed4541210c.svg" alt="">
+        <span class="title-3">Podokes Is Not Running</span>
+        <p class="body pk-dim">The window was closed. Podokes does not keep testing in the background.</p>
+        <x-import component-from-global-scope="Adw.Button" label="Launch Podokes" shape="pill" on-click="{{launch}}"></x-import>
+      </div>
+    </sc-if>
+  </div>
+
+  <aside class="pk-panel" aria-label="Review controls">
+    <div class="pk-panel-head">
+      <span class="pk-panel-tag">Prototype</span>
+      <span class="title-4">Review Controls</span>
+      <span class="caption pk-dim">Switch drives and states, and simulate the system. Not part of Podokes.</span>
+    </div>
+    <div class="pk-panel-body">
+      <x-import component-from-global-scope="Adw.PreferencesGroup" title="Drive" description="{{pickNote}}">
+        <x-import component-from-global-scope="Adw.ComboRow" title="Drive" items="{{pickItems}}" selected="{{pickSel}}" on-select="{{onPick}}"></x-import>
+      </x-import>
+      <x-import component-from-global-scope="Adw.PreferencesGroup" title="State" description="{{presetNote}}">
+        <x-import component-from-global-scope="Adw.ComboRow" title="Show" items="{{presetItems}}" selected="{{presetSel}}" on-select="{{onPreset}}" enable-search="{{yes}}"></x-import>
+      </x-import>
+
+      <x-import component-from-global-scope="Adw.PreferencesGroup" title="Window and Desktop">
+        <x-import component-from-global-scope="Adw.ActionRow" title="Style">
+          <x-import component-from-global-scope="Adw.Slot" name="suffix"><x-import component-from-global-scope="Adw.ToggleGroup" items="{{styleItems}}" selected="{{themeIdx}}" on-select="{{onTheme}}" label="Style" valign="center"></x-import></x-import>
+        </x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Narrow Window" subtitle="360 px wide: the adaptive layout" active="{{narrow}}" on-toggle="{{onNarrow}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Right-to-Left" subtitle="The window mirrored, as in Arabic or Hebrew" active="{{rtl}}" on-toggle="{{onRtl}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Large Text" subtitle="GNOME’s text scale of 1.25" active="{{largeText}}" on-toggle="{{onLarge}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Window in Front" subtitle="Off: a test that ends sends a notification" active="{{front}}" on-toggle="{{onFront}}"></x-import>
+        <x-import component-from-global-scope="Adw.ButtonRow" title="Close the Window" disabled="{{windowHidden}}" on-activate="{{closeWindow}}"></x-import>
+      </x-import>
+
+      <section class="pk-block" aria-label="Notifications">
+        <div class="pk-blockhead">
+          <span class="heading">Top Bar and Notifications</span>
+          <span class="caption pk-dim">Podokes has no tray icon</span>
+        </div>
+        <div class="pk-topbar" data-theme="dark">
+          <span class="pk-topbar-pill" aria-hidden="true"></span>
+          <span class="pk-topbar-clock">{{topClock}}</span>
+          <div class="pk-topbar-tray">
+            <x-import component-from-global-scope="Adw.Icon" name="network-wireless-signal-excellent"></x-import>
+            <x-import component-from-global-scope="Adw.Icon" name="audio-volume-high"></x-import>
+          </div>
+        </div>
+        <sc-for list="{{notifs}}" as="n" hint-placeholder-count="0">
+          <div class="pk-notif" role="status">
+            <div class="pk-notif-head">
+              <img src="assets/e0928fab1d8981bb3af512ed4541210c.svg" alt="">
+              <span class="heading pk-grow">{{n.title}}</span>
+              <x-import component-from-global-scope="Adw.Button" icon="window-close" variant="flat" shape="circular" tooltip="Dismiss" on-click="{{n.onDismiss}}"></x-import>
+            </div>
+            <p class="caption">{{n.body}}</p>
+          </div>
+        </sc-for>
+      </section>
+
+      <x-import component-from-global-scope="Adw.PreferencesGroup" title="Plugged In" description="Plug the USB drives in and out at any time, during a test too.">
+        <sc-for list="{{plugRows}}" as="x" hint-placeholder-count="4"><x-import component-from-global-scope="Adw.SwitchRow" title="{{x.title}}" subtitle="{{x.sub}}" active="{{x.on}}" disabled="{{x.disabled}}" on-toggle="{{x.onToggle}}"></x-import></sc-for>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="New Drives Need a Restart" subtitle="Some systems show a drive plugged in while Podokes is open only after a restart" active="{{hideNew}}" on-toggle="{{onHideNew}}"></x-import>
+      </x-import>
+
+      <x-import component-from-global-scope="Adw.PreferencesGroup" title="Before and During a Test" description="Conditions Podokes warns about before the start, and what happens during a test.">
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Other Programs Use the Drive" subtitle="Marks the values measured meanwhile" active="{{conds.busyDrive}}" on-toggle="{{onBusyDrive}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Other Programs Load the Processor" active="{{conds.busyCpu}}" on-toggle="{{onBusyCpu}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="On Battery, Power Saver" subtitle="Laptop H only" active="{{conds.battery}}" disabled="{{notLaptop}}" on-toggle="{{onBattery}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Memory Answers Small Reads" subtitle="The next quick test: small reads come from memory, not from the drive" active="{{conds.mem}}" on-toggle="{{onMem}}"></x-import>
+      </x-import>
+
+      <x-import component-from-global-scope="Adw.PreferencesGroup" title="Failures" description="{{failNote}}">
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Starting Fails" subtitle="The testing program is missing" active="{{startFails}}" on-toggle="{{onStartFails}}"></x-import>
+        <x-import component-from-global-scope="Adw.ButtonRow" title="Unplug the Drive" disabled="{{noUnplug}}" on-activate="{{failUnplug}}"></x-import>
+        <x-import component-from-global-scope="Adw.ButtonRow" title="Drive Becomes Full" disabled="{{noLive}}" on-activate="{{failFull}}"></x-import>
+        <x-import component-from-global-scope="Adw.ButtonRow" title="Drive Becomes Read-Only" disabled="{{noLive}}" on-activate="{{failRo}}"></x-import>
+        <x-import component-from-global-scope="Adw.ButtonRow" title="Read Error" disabled="{{noLive}}" on-activate="{{failRead}}"></x-import>
+        <x-import component-from-global-scope="Adw.ButtonRow" title="Write Error" disabled="{{noLive}}" on-activate="{{failWrite}}"></x-import>
+      </x-import>
+
+      <x-import component-from-global-scope="Adw.PreferencesGroup" title="Simulation" description="Simulated time can run faster. The live speed changes four times a second.">
+        <x-import component-from-global-scope="Adw.ActionRow" title="Speed">
+          <x-import component-from-global-scope="Adw.Slot" name="suffix"><x-import component-from-global-scope="Adw.ToggleGroup" items="{{speedItems}}" selected="{{speedSel}}" on-select="{{onSpeed}}" label="Simulation speed" valign="center"></x-import></x-import>
+        </x-import>
+        <x-import component-from-global-scope="Adw.ButtonRow" title="Start Podokes Again" on-activate="{{restart}}"></x-import>
+      </x-import>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1716,"height":920}}'>
+var APP_ICON = 'assets/e0928fab1d8981bb3af512ed4541210c.svg';
+var USER_HOME = '/home/alex';
+
+/* glyphs for states and remarks: a shape for every state, never colour alone (12 × 12) */
+var GL = {
+  run: { d: 'M3.6 2.4v7.2L9.8 6z', fill: true }, ok: { d: 'M2.6 6.3l2.3 2.3 4.6-4.9' }, fail: { d: 'M3.2 3.2l5.6 5.6M8.8 3.2l-5.6 5.6' },
+  stop: { d: 'M3 3h6v6H3z', fill: true }, warn: { d: 'M6 2.4v4.6M6 9.4v.2' }, info: { d: 'M6 5.4v3.8M6 2.9v.2' },
+  unk: { d: 'M4.2 4.5a1.85 1.85 0 1 1 2.7 1.6c-.6.33-.9.7-.9 1.3v.35M6 9.5v.1' },
+  cpu: { d: 'M3.6 3.6h4.8v4.8H3.6zM5 1.6v2M7 1.6v2M5 8.4v2M7 8.4v2M1.6 5h2M1.6 7h2M8.4 5h2M8.4 7h2' },
+  wave: { d: 'M1.4 6c.9-2.6 1.9-2.6 2.9 0s1.9 2.6 2.9 0 1.9-2.6 2.9 0' },
+  act: { d: 'M2 4.2h7M7.2 2.4L9 4.2 7.2 6M10 7.8H3M4.8 6L3 7.8l1.8 1.8' },
+  file: { d: 'M3.2 1.8h3.9l1.9 1.9v6.5H3.2zM7.1 1.8v1.9h1.9' },
+  lock: { d: 'M3.2 5.6h5.6v4.6H3.2zM4.4 5.6V4.1a1.6 1.6 0 0 1 3.2 0v1.5' },
+  plug: { d: 'M4.3 1.6v2.2M7.7 1.6v2.2M3 3.8h6v1.6a3 3 0 0 1-6 0zM6 8.4v2' },
+  ind: { d: 'M1.6 6h2.3M8.1 6h2.3M3.9 3.8h4.2v4.4H3.9z' },
+  fs: { d: 'M2.4 3.2h7.2M2.4 6h7.2M2.4 8.8h4.4' },
+  up: { d: 'M6 9.6V2.6M2.9 5.6L6 2.5l3.1 3.1' }, down: { d: 'M6 2.4v7M2.9 6.4L6 9.5l3.1-3.1' }, eq: { d: 'M2.6 4.6h6.8M2.6 7.4h6.8' },
+  cmp: { d: 'M1.8 9.6V5.4M4.6 9.6V2.4M7.4 9.6V6.6M10.2 9.6V4' }, flag: { d: 'M3 10.4V1.8M3 2.2h5.8L7.4 4.4l1.4 2.2H3', fill: false }
+};
+function gl(k) { var g = GL[k] || GL.info; return { gd: g.d, gcls: 'pk-g' + (g.fill ? ' is-fill' : '') }; }
+
+/* ---------- the workloads of the quick test ---------- */
+var WL = [
+  { title: 'Large files, many requests at once', tech: 'Sequential · 1 MiB · queue depth 8', what: 'Copying big files at full speed.', short: 'large files, many at once', txt: 'SEQ 1 MiB Q8', seq: true, qd: 8, bs: '1M', rw: ['read', 'write'] },
+  { title: 'Large files, one request at a time', tech: 'Sequential · 1 MiB · queue depth 1', what: 'Playing or loading one big file.', short: 'large files, one at a time', txt: 'SEQ 1 MiB Q1', seq: true, qd: 1, bs: '1M', rw: ['read', 'write'] },
+  { title: 'Small pieces, many requests at once', tech: 'Random · 4 KiB · queue depth 32', what: 'Heavy parallel work.', short: 'small pieces, many at once', txt: 'RND 4 KiB Q32', seq: false, qd: 32, bs: '4k', rw: ['randread', 'randwrite'] },
+  { title: 'Small pieces, one request at a time', tech: 'Random · 4 KiB · queue depth 1', what: 'Starting programs, everyday responsiveness.', short: 'small pieces, one at a time', txt: 'RND 4 KiB Q1', seq: false, qd: 1, bs: '4k', rw: ['randread', 'randwrite'] }
+];
+var DIRS = ['reading', 'writing'];
+var KIB = [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384];
+function kib(k) { return k >= 1024 ? (k / 1024) + ' MiB' : k + ' KiB'; }
+
+/* ---------- the drives of the brief ----------
+   cells: quick test, m = median MB/s, sp = spread, bi = the repeats themselves; fileMB/f: the automatic test file and seconds to write it;
+   c, cb: seconds per quick-test and block-size measurement; blk: block-size curve [at 4 KiB, at most, KiB to two thirds] */
+var DRV = {
+  A: { model: 'Samsung SSD 990 PRO 4TB', size: '4 TB', conn: 'NVMe, PCIe 3.0', icon: 'drive-harddisk', fileMB: 1024, f: 1, c: 3.5, cb: 1.9, p99: 2.2, jit: 0.02, link: 'fast',
+    hints: [{ g: 'plug', t: 'This drive supports PCIe 4.0, but its slot only offers PCIe 3.0. That limits it to about 3,900 MB/s.' }],
+    cells: [[{ m: 3325, sp: .012 }, { m: 3532, sp: .01 }], [{ m: 2096, sp: .015 }, { m: 2344, sp: .012 }], [{ m: 669, sp: .02, cpu: true }, { m: 303, sp: .03 }], [{ m: 70, sp: .03 }, { m: 158, sp: .025 }]],
+    blk: { r: [180, 3320, 300], w: [160, 3520, 260], sp: .02 } },
+  B: { model: 'SanDisk SDSSDH32', size: '2 TB', conn: 'SATA, 6 Gb/s', icon: 'drive-harddisk', fileMB: 1024, f: 2, c: 3.5, cb: 1.9, p99: 2.5, jit: 0.02, link: 'fast',
+    cells: [[{ m: 548, sp: .01 }, { m: 502, sp: .012 }], [{ m: 456, sp: .015 }, { bi: [509, 258, 512, 255, 515] }], [{ m: 367, sp: .02 }, { m: 330, sp: .03 }], [{ m: 31, sp: .03 }, { m: 85, sp: .04 }]],
+    blk: { r: [60, 550, 120], w: [55, 505, 128], sp: .02 } },
+  C: { model: 'Extreme SSD', size: '1 TB', conn: 'USB, 5 Gb/s', usb: true, icon: 'drive-removable-media', fileMB: 1024, f: 4, c: 3.5, cb: 2, p99: 2.8, jit: 0.03, link: 'usb3',
+    hints: [{ g: 'plug', t: 'Connected at 5 Gb/s. This port supports 10 Gb/s.' }],
+    cells: [[{ m: 470, sp: .012 }, { m: 463, sp: .012, alt: 260 }], [{ m: 414, sp: .015 }, { m: 420, sp: .015, alt: 235 }], [{ m: 207, sp: .02 }, { m: 178, sp: .03, alt: 40 }], [{ m: 25, sp: .03 }, { m: 70, sp: .04, alt: 15 }]],
+    blk: { r: [45, 472, 140], w: [40, 465, 150], sp: .02 } },
+  D: { model: 'DataTraveler 2.0', size: '16 GB', conn: 'USB 2.0, 480 Mb/s', usb: true, icon: 'drive-removable-media', fileMB: 256, f: 15, c: 7, cb: 4, p99: 4, jit: 0.16, link: 'usb2', swingy: true,
+    hints: [{ g: 'plug', t: 'Connected at 480 Mb/s (USB 2.0). That limits it to about 40 MB/s.' }],
+    cells: [[{ m: 19, sp: .04 }, { m: 13, sp: .05 }], [{ m: 18, sp: .04 }, { m: 12, sp: .06 }], [{ m: 4.2, sp: .06 }, { m: 0.031, sp: .1 }], [{ m: 3.1, sp: .05 }, { m: 0.022, sp: .12 }]],
+    blk: { r: [3.8, 19.5, 64], w: [1.2, 13.5, 192], sp: .05 } },
+  E: { model: 'My Passport 0748', size: '1 TB', conn: 'USB, 5 Gb/s', usb: true, icon: 'drive-removable-media', fileMB: 1024, f: 10, c: 4.5, cb: 2.6, p99: 3.5, jit: 0.14, link: 'usb3', swingy: true,
+    cells: [[{ m: 95, sp: .18 }, { m: 111, sp: .06 }], [{ m: 111, sp: .1 }, { m: 108, sp: .06 }], [{ m: 0.6, sp: .05 }, { m: 1.2, sp: .08 }], [{ m: 0.6, sp: .05 }, { m: 1.1, sp: .08 }]],
+    blk: { r: [28, 108, 48], w: [30, 110, 40], sp: .08 } },
+  F: { model: 'ZFS pool on several drives', size: '8 TB', conn: 'Its drives are unknown', icon: 'drive-multidisk', fileMB: 1024, f: 1, c: 3.5, cb: 1.9, p99: 2.5, jit: 0.03, unk: true, link: 'fast',
+    hints: [{ g: 'unk', t: 'Podokes can’t see which drives hold this pool, so it can’t check where the data came from. Its values are marked “Not verified”: they may be right.' }],
+    cells: [[{ m: 2970, sp: .02 }, { m: 1400, sp: .03 }], [{ m: 1850, sp: .02 }, { m: 1100, sp: .03 }], [{ m: 567, sp: .02 }, { m: 160, sp: .04 }], [{ m: 410, sp: .03 }, { m: 45, sp: .05 }]],
+    blk: { r: [160, 2980, 320], w: [120, 1400, 300], sp: .03 } },
+  N: { model: 'Network share', size: '', conn: 'Network', icon: 'folder-remote', fileMB: 1024, f: 10, c: 4, cb: 2.6, p99: 3, jit: 0.06, unk: true, link: 'net',
+    hints: [{ g: 'unk', t: 'This is a network share. Podokes can’t check where the data came from, so its values are marked “Not verified”. They include the speed of the network.' }],
+    cells: [[{ m: 112, sp: .03 }, { m: 108, sp: .03 }], [{ m: 105, sp: .04 }, { m: 98, sp: .04 }], [{ m: 9.5, sp: .06 }, { m: 4.8, sp: .06 }], [{ m: 2.1, sp: .06 }, { m: 1.3, sp: .08 }]],
+    blk: { r: [12, 112, 96], w: [8, 108, 96], sp: .04 } },
+  H: { model: 'KIOXIA KBG40ZNS512G', size: '512 GB', conn: 'NVMe, PCIe 3.0', icon: 'drive-harddisk', fileMB: 1024, f: 1, c: 3.5, cb: 1.9, p99: 2.2, jit: 0.02, link: 'fast',
+    cells: [[{ m: 2280, sp: .015 }, { m: 1640, sp: .02 }], [{ m: 1510, sp: .02 }, { m: 1390, sp: .02 }], [{ m: 498, sp: .03, cpu: true }, { m: 356, sp: .03 }], [{ m: 52, sp: .03 }, { m: 131, sp: .03 }]],
+    blk: { r: [150, 2290, 260], w: [130, 1650, 240], sp: .02 } },
+  G1: { model: 'WDC WD20EZAZ-00G', size: '2 TB', conn: 'SATA, 6 Gb/s', icon: 'drive-harddisk' },
+  G2: { model: 'SD Card Reader', size: '64 GB', conn: 'USB 2.0, 480 Mb/s', usb: true, icon: 'drive-removable-media' },
+  G3: { model: 'ST2000DM008-2FR102', size: '2 TB', conn: 'SATA, 6 Gb/s', icon: 'drive-harddisk' }
+};
+var DRIVE_ORDER = ['A', 'B', 'C', 'D', 'E', 'F', 'N', 'H'];
+/* the sustained write: drop point in MB, and the limit the brief uses for that drive */
+var SUST_DROP = { A: 100000, D: 180, H: 20000 };
+/* the default limit: a time, with a cap on the amount: at most a share of the drive's capacity, and never so much that less than 10 % of the free space remains */
+var SUST_DEF = { min: 2, pct: 10 };
+function sustSpeed(dk, t, mb, o) {
+  var n = Math.sin(t * 5.1) * 0.6 + Math.sin(t * 1.7 + 2) * 0.4, drop = o.drop || SUST_DROP[dk];
+  switch (dk) {
+    case 'A': return (mb < drop ? 3380 : 1550) * (1 + 0.012 * n);
+    case 'B': return (t < 60 ? 435 : 475) * (1 + 0.015 * n);
+    case 'C': return (t < 1 ? 159 : t < 3 ? 313 : 465) * (1 + 0.01 * n);
+    case 'D': if (mb < drop) return 20 * (1 + 0.03 * n); if ((t % 60) >= 30 && (t % 60) < 31.5) return 0; return Math.max(5.5, Math.min(8.5, 7.55 + 1.5 * Math.sin(t * 1.4) + 0.4 * n));
+    case 'E': { var v = 105 + 7 * Math.sin(t * 1.3) + 4 * Math.sin(t * 0.37); if (((t * 3.1) % 29) < 1.2) v = 71 + 10 * Math.abs(n); return Math.min(113, v); }
+    case 'F': return 1350 * (1 + 0.04 * n);
+    case 'N': return 108 * (1 + 0.05 * n);
+    case 'H': return (mb < drop ? 1600 : 380) * (1 + 0.03 * n);
+  }
+  return 100;
+}
+
+/* ---------- places: a filesystem on a drive where Podokes may write its test file ---------- */
+var PLACES = [
+  { id: 'a-home', d: 'A', name: 'Home', fs: 'ext4', enc: true, total: '771 GB', free: '115 GB', sec: 'pc', mount: USER_HOME + '/.var/app/io.github.leinardi.Podokes/data' },
+  { id: 'a-steam', d: 'A', name: 'Steam', fs: 'ext4', total: '2.6 TB', free: '456 GB', sec: 'pc', mount: '/mnt/Steam' },
+  { id: 'b', d: 'B', name: 'Dati_ext4', fs: 'ext4', total: '762 GB', free: '360 GB', sec: 'pc', mount: '/mnt/Dati_ext4' },
+  { id: 'g-full', d: 'G1', name: 'Archive', fs: 'ext4', total: '1.8 TB', free: '0.4 GB', sec: 'pc', bad: 'full' },
+  { id: 'g-win', d: 'G3', name: 'ST2000DM008-2FR102', sec: 'pc', bad: 'unmounted' },
+  { id: 'c', d: 'C', name: 'Backup', fs: 'Btrfs', total: '1 TB', free: '612 GB', sec: 'usb', btrfs: true, mount: '/run/media/alex/Backup' },
+  { id: 'd', d: 'D', name: 'KINGSTON', fs: 'exFAT', total: '15.5 GB', free: '9.8 GB', sec: 'usb', mount: '/run/media/alex/KINGSTON' },
+  { id: 'e', d: 'E', name: 'Passport', fs: 'ext4', total: '1 TB', free: '480 GB', sec: 'usb', mount: '/run/media/alex/Passport' },
+  { id: 'g-ro', d: 'G2', name: 'Photos', fs: 'exFAT', total: '64 GB', free: '22 GB', sec: 'usb', bad: 'readonly' },
+  { id: 'f', d: 'F', name: 'tank', fs: 'ZFS', total: '8 TB', free: '3.1 TB', sec: 'other', mount: '/tank' },
+  { id: 'nas', d: 'N', name: 'media on nas', fs: 'SMB', total: '12 TB', free: '4.2 TB', sec: 'other', mount: '/run/user/1000/gvfs/smb-share:server=nas,share=media' }
+];
+var LAPTOP = [{ id: 'h-home', d: 'H', name: 'Home', fs: 'ext4', total: '476 GB', free: '211 GB', sec: 'pc', mount: USER_HOME + '/.var/app/io.github.leinardi.Podokes/data' }];
+var BARE = [{ id: 'x-home', d: 'H', name: 'Home', fs: 'ext4', total: '476 GB', free: '0.6 GB', sec: 'pc', bad: 'full' }, PLACES[4], PLACES[8]];
+var ALLP = PLACES.concat(LAPTOP);
+var FOLDERS = [['Projects', '~/Projects'], ['Videos', '~/Videos'], ['Games', '~/Games']];
+var SECTIONS = [['pc', 'This Computer'], ['usb', 'Plugged In'], ['other', 'Other Storage']];
+var USB_IDS = ['c', 'd', 'e', 'g-ro'];
+var BAD = {
+  full: { short: 'Full', icon: 'drive-harddisk', title: 'Not Enough Free Space', text: function (p) { return p.name + ' has ' + p.free + ' free. The quick test needs room for its test file and a little more: free at least 2 GB and come back.'; } },
+  readonly: { short: 'Read-only', icon: 'changes-prevent', title: 'This Drive Is Read-Only', text: function (p) { return p.name + ' is open for reading only, so Podokes can’t write its test file there.'; } },
+  unmounted: { short: 'Not opened', icon: 'drive-harddisk', title: 'Open This Drive in Files First', text: function (p) { var d = DRV[p.d]; return 'Podokes tests a drive by writing a temporary file into it, so the drive has to be open, and Podokes can’t open drives itself. This ' + d.size + ' drive (' + d.model + ') has 4 partitions from Windows: open one of them in Files, then come back.'; }, act: 'Open Files' },
+  noaccess: { short: 'No access', icon: 'action-unavailable', title: 'No Access', text: function (p) { return 'Podokes isn’t allowed to write to ' + p.name + '.'; } }
+};
+
+var PICKS = [
+  ['a-home', 'A · Fast internal SSD, encrypted home', 'Two places on one NVMe drive. Limited by its slot (PCIe 3.0); “small pieces, many at once” is limited by the processor. History: two quick tests (one the baseline), two block-size runs, a sustained write with a drop after 100 GB.'],
+  ['a-steam', 'A · Same SSD, “Steam”', 'The second place on drive A: not encrypted, same drive and history.'],
+  ['b', 'B · Internal SATA SSD', 'Its name is cut off by the system. “Large files, one at a time” writes at either 255 or 515 MB/s: varied a lot. Sustained write: no drop within 100 GB.'],
+  ['c', 'C · External USB SSD, Btrfs', 'Btrfs: every writing value is measured twice. Connected at 5 Gb/s in a 10 Gb/s port. History: a stopped quick test.'],
+  ['d', 'D · Slow USB stick', 'USB 2.0, about 20 MB/s at first, so a 256 MB test file. Values span four orders of magnitude. Sustained write: drops after about 180 MB. The drive to unplug. History: one run with a 1 GB file, not comparable.'],
+  ['e', 'E · External hard disk', 'Large files vary between 78 and 112 MB/s; small pieces 0.6 MB/s. History: three runs with different cables, mixed results.'],
+  ['f', 'F · ZFS pool, cannot be verified', 'The drives behind it are unknown: every value is “Not verified”.'],
+  ['nas', 'F · Network share', 'Cannot be verified; includes the network.'],
+  ['g-full', 'G · Full drive', 'Mounted, 0.4 GB free.'],
+  ['g-ro', 'G · Read-only drive', 'An SD card mounted for reading only.'],
+  ['g-win', 'G · Drive that is not mounted', 'An internal drive with Windows partitions.'],
+  ['dir', 'Another folder, reached indirectly', 'Picked in the system’s file chooser. Small transfers are slowed down a lot; the result is labelled and never compared with direct ones.'],
+  ['h-home', 'H · Laptop, nothing plugged in', 'One internal SSD with one place: no sidebar, no question with one answer. History: quick tests before and after a firmware update (mixed), two sustained writes.']
+];
+var PRESETS = [
+  ['first', 'Start · First start, nothing measured yet'], ['loading', 'Start · Reading the drives'], ['none', 'Start · No drive can be tested'],
+  ['ready', 'Start · Ready, with earlier results'], ['ready-new', 'Start · Ready, no earlier results for this drive'], ['p-other', 'Start · Earlier results only from another place of the drive'], ['warn', 'Start · Warnings before the start'],
+  ['leftover', 'Start · A test file from last time was removed'],
+  ['file', 'Quick · Writing the test file'], ['running', 'Quick · Running'], ['stopping', 'Quick · Stopping'], ['done', 'Quick · Finished'],
+  ['done-base', 'Quick · Finished, compared with the baseline'], ['no-base', 'Quick · Finished, no baseline yet'], ['mem', 'Quick · Values not from the drive'], ['stopped', 'Quick · Stopped by the user'],
+  ['f-unplug', 'Failure · Drive unplugged'], ['f-full', 'Failure · Drive became full'], ['f-read', 'Failure · Read error'], ['f-write', 'Failure · Write error'], ['f-nostart', 'Failure · Could not start'],
+  ['closing', 'Window · Closing during a test'], ['gone', 'Window · Drive unplugged while selected'], ['plugged', 'Window · Drive plugged in while a result is shown'],
+  ['b-setup', 'Block sizes · Before the start'], ['b-run', 'Block sizes · Running'], ['b-done', 'Block sizes · Finished'],
+  ['s-setup', 'Sustained · Before the start'], ['s-big', 'Sustained · A very large write'], ['s-run', 'Sustained · Running'], ['s-drop', 'Sustained · Finished, a drop found'],
+  ['s-nodrop', 'Sustained · Finished, no slowdown within the limit'], ['s-stop', 'Sustained · Stopped'],
+  ['h-empty', 'History · Empty'], ['h-few', 'History · A few runs'], ['h-many', 'History · Hundreds of runs'], ['h-nomatch', 'History · A search with no results'], ['h-select', 'History · Selecting runs to compare'], ['h-open', 'History · A result opened'],
+  ['c-empty', 'Compare · Nothing to compare'], ['c-same', 'Compare · No meaningful difference anywhere'], ['c-mixed', 'Compare · Mixed results'], ['c-three', 'Compare · Three runs'], ['c-not', 'Compare · Not comparable'],
+  ['c-blocks', 'Compare · Block sizes, overlaid'], ['c-sust', 'Compare · Sustained writes, overlaid'],
+  ['share', 'Share · A quick test'], ['share-b', 'Share · Block sizes'], ['share-s', 'Share · A sustained write'], ['share-t', 'Share · Text for forums'],
+  ['prefs', 'Dialogs · Preferences'], ['report', 'Dialogs · Support report'], ['keys', 'Dialogs · Keyboard shortcuts'], ['about', 'Dialogs · About']
+];
+var SIZE_ITEMS = ['Automatic', '64 MB', '256 MB', '1 GB', '4 GB'];
+var SIZE_MB = [0, 64, 256, 1024, 4096];
+var KIND = { quick: 'Quick test', blocks: 'Block sizes', sust: 'Sustained write' };
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+var DT = 0.25;
+
+/* ---------- numbers ---------- */
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function group(n) { return Math.round(n).toLocaleString('en-US'); }
+/* whole MB/s from 100 up, one decimal from 1 to 100, two significant digits below 1 */
+function fmtV(v) {
+  if (v == null || isNaN(v)) return '—';
+  if (v >= 99.95) return group(v);
+  if (v >= 1) return v.toFixed(1);
+  return String(Number(v.toPrecision(2)));
+}
+function fmtLat(sec) { var us = sec * 1e6; if (us < 1000) return Math.round(us) + ' µs'; var ms = us / 1000; return (ms < 10 ? ms.toFixed(1) : String(Math.round(ms))) + ' ms'; }
+function fmtDur(s) { s = Math.max(0, Math.round(s)); var mi = Math.floor(s / 60), x = s % 60; if (mi) return mi + ' min' + (x ? ' ' + pad(x) + ' s' : ''); return x + ' s'; }
+function fmtLeft(s) { if (s < 45) return 'Less than a minute left'; var m = Math.round(s / 60 * 2) / 2; if (m < 1) m = 1; return 'About ' + String(m).replace('.5', '½') + ' min left'; }
+function fmtAbout(s) { var m = Math.round(s / 60 * 2) / 2; if (m <= 1) return 'About 1 min'; var lo = Math.floor(m), hi = Math.ceil(m + 0.01); return m % 1 ? 'About ' + lo + '–' + hi + ' min' : 'About ' + m + ' min'; }
+function fmtDate(ts) { var d = new Date(ts), now = new Date(); var hm = pad(d.getHours()) + ':' + pad(d.getMinutes()); if (d.toDateString() === now.toDateString()) return 'Today, ' + hm; return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ', ' + hm; }
+function fmtDay(ts) { var d = new Date(ts); return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+function fmtAmt(mb) { if (mb < 995) { var p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(mb, 1))) - 1)); return Math.round(mb / p) * p + ' MB'; } if (mb < 9950) return (mb / 1000).toFixed(1) + ' GB'; return Math.round(mb / 1000) + ' GB'; }
+function fmtGB(gb) { if (gb >= 1000) return String(Math.round(gb / 100) / 10) + ' TB'; return (gb < 10 ? String(Math.round(gb * 10) / 10) : String(Math.round(gb))) + ' GB'; }
+function stepLabel(mb) { return mb < 1000 ? mb + ' MB' : String(Math.round(mb / 100) / 10) + ' GB'; }
+function mbLabel(mb) { return mb >= 1024 ? (mb / 1024) + ' GB' : mb + ' MB'; }
+function plural(n, w, ws) { return n + ' ' + (n === 1 ? w : (ws || w + 's')); }
+function median(a) { if (!a || !a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; }
+function mean(a) { if (!a.length) return null; var s = 0; a.forEach(function (x) { s += x; }); return s / a.length; }
+function mn(a) { return Math.min.apply(null, a); }
+function mx(a) { return Math.max.apply(null, a); }
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+function parseGB(s) { var m = /([\d.]+)\s*(TB|GB)/.exec(s || ''); if (!m) return 1e9; return parseFloat(m[1]) * (m[2] === 'TB' ? 1000 : 1); }
+function niceMax(v) { if (v <= 0) return 1; var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+var _uid = 1; function uid() { return 'r' + (_uid++); }
+
+/* ---------- repeats: deterministic, each pattern has its median at 0 ---------- */
+var PAT = [[-1, 0.3, 0, -0.25, 1], [0.4, -0.8, 0, 1, -0.3], [0, 0.6, -1, 0.35, -0.2], [-0.4, 0, 0.9, -0.7, 0.2]];
+var PAT3 = [[-0.8, 0, 0.9], [0.5, -0.7, 0], [0, 0.8, -0.6], [-0.5, 0.6, 0]];
+function isMem(run, row, dir) { return run.kind === 'quick' && run.mem && dir === 0 && row >= 2; }
+function val(run, row, dir, k, alt) {
+  var d = DRV[run.d], f = run.factor || 1;
+  if (run.kind === 'blocks') {
+    var b = d.blk[dir ? 'w' : 'r'], h = b[2] * (run.bh || 1), kb = KIB[row], v = b[0] + (b[1] - b[0]) * (1 - Math.exp(-(kb - 4) / h));
+    return v * (1 + d.blk.sp * PAT3[(row + dir) % 4][k % 3]) * f;
+  }
+  if (isMem(run, row, dir)) return [1950, 2620][row - 2] * (1 + 0.01 * PAT[row % 4][k % 5]);
+  var c = d.cells[row][dir];
+  if (run.rf && run.rf[row]) f *= run.rf[row][dir];
+  if (run.portal && row >= 2) f *= 0.42;
+  if (c.bi && !alt) return c.bi[k % 5] * f;
+  var m = alt ? c.alt : c.m, p = PAT[(row * 2 + dir) % 4][k % 5] * (k >= 5 ? 0.7 : 1);
+  return m * (1 + c.sp * p) * f;
+}
+
+/* ---------- runs: a schedule of segments; every state is derived from the time t ---------- */
+function baseRun(place, kind, known) {
+  return { id: uid(), kind: kind, placeId: place.id, placeName: place.name, d: place.d, t: 0, phase: 'run', end: null, startedAt: Date.now(), known: !!known,
+    spark: [], flags: {}, factor: 1, portal: !!place.portal, btrfs: !!place.btrfs, unk: !!DRV[place.d].unk, mount: place.mount || '', note: '', baseline: false };
+}
+function makeQuick(place, opt, set, known, mem) {
+  var d = DRV[place.d], r = baseRun(place, 'quick', known), rows = opt.rows || [0, 1, 2, 3], dirs = set.readOnly ? [0] : [0, 1], rounds = set.repeats;
+  var auto = set.size === 0, fileMB = auto ? d.fileMB : SIZE_MB[set.size], fd = auto ? d.f : Math.max(1, Math.round(d.f * fileMB / d.fileMB)), segs = [], t = 0;
+  for (var k = 0; k < rounds; k++) {
+    segs.push({ type: 'file', k: k, t0: t, dur: fd }); t += fd;
+    rows.forEach(function (row) { dirs.forEach(function (dir) { segs.push({ type: 'cell', k: k, row: row, dir: dir, t0: t, dur: d.c }); t += d.c; }); });
+  }
+  return Object.assign(r, { rows: rows, dirs: dirs, rounds: rounds, segs: segs, total: t, slow: auto && d.fileMB < 1024, fileLabel: mbLabel(fileMB), fileMB: fileMB,
+    readOnly: !!set.readOnly, one: rows.length === 1, mem: !!mem });
+}
+function makeBlocks(place, known) {
+  var d = DRV[place.d], r = baseRun(place, 'blocks', known), segs = [], t = 0, rows = KIB.map(function (x, i) { return i; });
+  for (var k = 0; k < 3; k++) {
+    segs.push({ type: 'file', k: k, t0: t, dur: d.f }); t += d.f;
+    rows.forEach(function (row) { [0, 1].forEach(function (dir) { segs.push({ type: 'cell', k: k, row: row, dir: dir, t0: t, dur: d.cb }); t += d.cb; }); });
+  }
+  return Object.assign(r, { rows: rows, dirs: [0, 1], rounds: 3, segs: segs, total: t, fileLabel: mbLabel(d.fileMB), fileMB: d.fileMB });
+}
+function capacityGB(place) { var d = DRV[place.d]; return d.size ? parseGB(d.size) : parseGB(place.total); }
+function freeCap(place) { return Math.max(0.1, Math.floor(parseGB(place.free) * 0.9 * 10) / 10); }
+function sustCap(place, gb) { return Math.min(gb, freeCap(place)); }
+function autoCap(place, pct) { var c = capacityGB(place) * pct / 100; return Math.floor(Math.min(c, freeCap(place)) * (c < 10 ? 10 : 1)) / (c < 10 ? 10 : 1); }
+function defLim(place, set) { return { min: set.sMin, gb: autoCap(place, set.sPct) }; }
+function makeSust(place, lim, known, o) {
+  o = o || {};
+  var r = baseRun(place, 'sust', known), capGB = sustCap(place, lim.gb), samples = [], cum = [], mb = 0, t = 0;
+  while (t < lim.min * 60 - 1e-9 && mb < capGB * 1000) { var v = sustSpeed(place.d, t, mb, o); samples.push(v); mb += v * DT; cum.push(mb); t += DT; }
+  var D = detectDrop(samples);
+  return Object.assign(r, { samples: samples, cum: cum, total: t, limGB: lim.gb, capGB: capGB, capped: capGB < lim.gb, limMin: lim.min,
+    endBy: mb >= capGB * 1000 - 1 ? 'amount' : 'time', dropIdx: D.drop, confIdx: D.conf, best: D.best, dropMB: D.drop >= 0 ? cum[D.drop] : null, rounds: 1, rows: [], dirs: [1], segs: [] });
+}
+/* level: the median over 10 s; a drop: a level below 70 % of the best level so far that holds for 20 s; it began half a window earlier */
+var LW = 40, HOLD = 80;
+function detectDrop(sm) {
+  var best = 0, bestAtDrop = 0, cand = -1;
+  for (var i = LW - 1; i < sm.length; i++) {
+    var L = median(sm.slice(i - LW + 1, i + 1));
+    if (L < 0.7 * best) { if (cand < 0) { cand = i; bestAtDrop = best; } else if (i - cand >= HOLD) return { drop: Math.max(0, cand - LW / 2), conf: i, best: bestAtDrop }; }
+    else { cand = -1; if (L > best) best = L; }
+  }
+  return { drop: -1, conf: -1, best: best };
+}
+function segAt(run, t) { if (!run.segs) return null; for (var i = 0; i < run.segs.length; i++) { var s = run.segs[i]; if (t >= s.t0 && t < s.t0 + s.dur) return s; } return null; }
+function resultsAt(run, t) {
+  var out = {};
+  (run.segs || []).forEach(function (s) { if (s.type === 'cell' && s.t0 + s.dur <= t + 1e-9) { var key = s.row + '-' + s.dir; (out[key] = out[key] || []).push(val(run, s.row, s.dir, s.k)); if (run.kind === 'quick') (out[key + 'a'] = out[key + 'a'] || []).push(val(run, s.row, s.dir, s.k, true)); } });
+  return out;
+}
+function liveAt(run, t) {
+  if (run.kind === 'sust') { var n = Math.min(run.samples.length, Math.floor(t / DT)); return n ? run.samples[n - 1] : null; }
+  var s = segAt(run, t); if (!s) return null;
+  var d = DRV[run.d], nz = Math.sin(t * 7.3 + (s.row || 0)) * 0.6 + Math.sin(t * 2.1 + 1) * 0.4, stall = d.swingy && run.d === 'D' && (Math.floor(t) % 60) >= 58;
+  if (s.type === 'file') { var c = d.cells[0][1], w = run.btrfs ? c.alt : (c.bi ? 500 : c.m); if (run.d === 'D') w = 20; return stall ? 0 : w * (1 + d.jit * nz); }
+  return stall ? 0 : val(run, s.row, s.dir, s.k) * (1 + d.jit * nz);
+}
+function roundOf(run, t) { var s = segAt(run, t); return s ? s.k : run.rounds - 1; }
+function hasAny(res) { for (var k in res) if (res[k] && res[k].length) return true; return false; }
+function complete(run) { return run.phase === 'done' && run.end === 'complete'; }
+/* a sustained write at time t: what it wrote, whether the drop has been seen, the levels */
+function sustInfo(run, t) {
+  var n = Math.min(run.samples.length, Math.round(t / DT)), mb = n ? run.cum[n - 1] : 0, s = run.samples;
+  var seen = run.dropIdx >= 0 && n > run.confIdx, before = null, after = null;
+  if (seen) { before = run.best; after = median(s.slice(run.dropIdx + LW, n)); }
+  return { n: n, mb: mb, t: n * DT, seen: seen, before: before, after: after, avg: n ? mean(s.slice(0, n)) : null, dropT: run.dropIdx * DT };
+}
+function sustSentence(run, I) {
+  var drop = I.seen ? 'After about ' + fmtAmt(run.dropMB) + ' the speed fell from ' + fmtV(I.before) + ' to ' + fmtV(I.after) + ' MB/s.' : '';
+  if (run.end === 'stop' || run.end === 'fail') return (run.end === 'stop' ? 'Stopped after ' + fmtDur(I.t) + ' and ' + fmtAmt(I.mb) + '. ' : '') + (drop || (run.end === 'stop' ? 'No slowdown until then.' : ''));
+  if (drop) return drop;
+  return run.endBy === 'amount' ? 'No slowdown within ' + fmtGB(run.capGB) + ' (' + fmtDur(I.t) + ').' : 'No slowdown within ' + plural(run.limMin, 'minute') + ' (' + fmtAmt(I.mb) + ').';
+}
+/* block sizes: the medians, and where the speed stops growing */
+function blkMedians(run, t, dir) { var res = resultsAt(run, t); return KIB.map(function (x, i) { var v = res[i + '-' + dir]; return v && v.length ? { med: median(v), lo: mn(v), hi: mx(v), n: v.length } : null; }); }
+function kneeOf(meds) { var have = meds.filter(Boolean); if (have.length < 13) return -1; var top = mx(have.map(function (m) { return m.med; })); for (var i = 0; i < meds.length; i++) if (meds[i].med >= 0.9 * top) return i; return -1; }
+
+/* ---------- earlier results ---------- */
+function seedHistory(machine, set) {
+  var day = 86400000, now = Date.now(), out = [];
+  function P(id) { return ALLP.filter(function (x) { return x.id === id; })[0]; }
+  function done(r, ago, note, base) { r.t = r.total; r.phase = 'done'; r.end = 'complete'; r.startedAt = now - ago * day - 3600000 * (ago % 7); r.note = note || ''; r.baseline = !!base; out.push(r); return r; }
+  var std = { size: 0, repeats: 5, readOnly: false };
+  if (machine === 'laptop') {
+    done(makeQuick(P('h-home'), {}, std, true), 232, 'Before the firmware update', true);
+    var h2 = done(makeQuick(P('h-home'), {}, std, true), 30, 'After the firmware update'); h2.rf = [[1.12, 1], [1, 1], [1, 0.9], [1, 1]];
+    done(makeSust(P('h-home'), defLim(P('h-home'), { sMin: 2, sPct: 10 }), true, { drop: 20000 }), 231, 'Before the firmware update');
+    done(makeSust(P('h-home'), defLim(P('h-home'), { sMin: 2, sPct: 10 }), true, { drop: 28000 }), 29, 'After the firmware update');
+    done(makeBlocks(P('h-home'), true), 230, '');
+    return out;
+  }
+  var a1 = done(makeQuick(P('a-home'), {}, std, true), 281, 'After the firmware update'); a1.factor = 0.99;
+  var a2 = done(makeQuick(P('a-home'), {}, std, true), 413, 'New drive', true); a2.factor = 1.01;
+  var b1 = done(makeBlocks(P('a-home'), true), 281, 'After the firmware update'); b1.bh = 0.8;
+  done(makeBlocks(P('a-home'), true), 413, 'New drive', true);
+  done(makeSust(P('a-steam'), defLim(P('a-steam'), { sMin: 2, sPct: 10 }), true), 300, '');
+  done(makeQuick(P('a-steam'), {}, std, true), 120, '');
+  done(makeQuick(P('b'), {}, std, true), 173, '');
+  done(makeSust(P('b'), defLim(P('b'), { sMin: 2, sPct: 10 }), true), 170, '');
+  var cs = makeQuick(P('c'), {}, std, true); cs.startedAt = now - 60 * day; cs.note = 'Old cable'; var s3 = cs.segs.filter(function (x) { return x.type === 'file' && x.k === 3; })[0]; cs.t = s3.t0; cs.phase = 'done'; cs.end = 'stop'; out.push(cs);
+  done(makeQuick(P('d'), {}, std, true), 465, '', true);
+  done(makeQuick(P('d'), {}, { size: 3, repeats: 5, readOnly: false }, true), 470, 'With a 1 GB test file');
+  done(makeSust(P('d'), defLim(P('d'), { sMin: 2, sPct: 10 }), true), 460, '');
+  done(makeQuick(P('e'), {}, std, true), 334, 'Old cable', true);
+  var e2 = done(makeQuick(P('e'), {}, std, true), 300, 'New cable'); e2.rf = [[1, 1.12], [1.15, 1], [0.94, 1], [1, 1]];
+  var e3 = done(makeQuick(P('e'), {}, std, true), 250, 'Front port'); e3.rf = [[1, 0.8], [1, 0.85], [1, 1], [1, 1]];
+  done(makeQuick(P('f'), {}, std, true), 90, '');
+  return out;
+}
+function seedMany() {
+  var out = [], now = Date.now(), day = 86400000, ids = ['a-home', 'a-home', 'a-steam', 'b', 'b', 'c', 'd', 'e', 'e', 'f', 'nas'], notes = ['', '', '', 'New cable', 'After the update', '', 'Front port', '', 'Rear port', ''];
+  for (var i = 0; i < 236; i++) {
+    var p = ALLP.filter(function (x) { return x.id === ids[i % ids.length]; })[0], k = i % 9, r;
+    if (k === 4) r = makeBlocks(p, true); else if (k === 7) r = makeSust(p, defLim(p, { sMin: 2, sPct: 10 }), true); else r = makeQuick(p, {}, { size: 0, repeats: 5, readOnly: false }, true);
+    r.t = r.total; r.phase = 'done'; r.end = 'complete'; r.startedAt = now - (i * 7.7 + 2) * day; r.note = notes[i % notes.length]; r.factor = 1 + 0.03 * Math.sin(i);
+    out.push(r);
+  }
+  return out;
+}
+
+/* ---------- comparing ---------- */
+function runNC(a, b) {
+  if (a.kind !== b.kind) return 'They are different kinds of test.';
+  if (a.kind === 'quick') {
+    if (a.fileMB !== b.fileMB) return 'Different test file sizes, ' + a.fileLabel + ' and ' + b.fileLabel + '.';
+    if (a.rounds !== b.rounds) return 'Different numbers of repeats.';
+    if (a.readOnly !== b.readOnly) return 'One run measured reading only.';
+  }
+  if (a.portal !== b.portal) return 'One run went through a folder reached indirectly.';
+  return null;
+}
+function verdict(a, b, row, dir) {
+  var ra = resultsAt(a, a.t)[row + '-' + dir], rb = resultsAt(b, b.t)[row + '-' + dir];
+  if (!ra || !rb || !ra.length || !rb.length) return { k: 'nc', why: 'One of the two was not measured.' };
+  if (isMem(a, row, dir) || isMem(b, row, dir)) return { k: 'nc', why: 'One value is not from the drive.' };
+  if (ra.length < a.rounds || rb.length < b.rounds) return { k: 'nc', why: 'One value has fewer than ' + a.rounds + ' repeats.' };
+  var ma = median(ra), mb = median(rb), pct = (mb / ma - 1) * 100, overlap = !(mn(rb) > mx(ra) || mx(rb) < mn(ra));
+  if (Math.abs(pct) > 5 && !overlap) return { k: pct > 0 ? 'faster' : 'slower', pct: pct };
+  return { k: 'same', pct: pct };
+}
+var VERD = {
+  faster: { cls: 'pk-verd is-faster', g: 'up', word: function (v) { return 'Faster, +' + Math.round(v.pct) + ' %'; } },
+  slower: { cls: 'pk-verd is-slower', g: 'down', word: function (v) { return 'Slower, −' + Math.round(-v.pct) + ' %'; } },
+  same: { cls: 'pk-verd is-same', g: 'eq', word: function () { return 'No meaningful difference'; } },
+  nc: { cls: 'pk-verd is-nc', g: 'fail', word: function () { return 'Not comparable'; } }
+};
+function compareSummary(ref, run) {
+  var nc = runNC(ref, run); if (nc) return { nc: nc };
+  var c = { faster: 0, slower: 0, same: 0, nc: 0, n: 0 };
+  WL.forEach(function (w, row) { [0, 1].forEach(function (dir) { if (run.dirs.indexOf(dir) < 0 && ref.dirs.indexOf(dir) < 0) return; var v = verdict(ref, run, row, dir); c[v.k]++; c.n++; }); });
+  var parts = [];
+  if (c.faster) parts.push('faster in ' + c.faster); if (c.slower) parts.push('slower in ' + c.slower);
+  var text = !c.faster && !c.slower && !c.nc ? 'No meaningful difference in any of the ' + c.n + ' values.' :
+    cap(parts.concat(c.same ? ['no meaningful difference in ' + c.same] : []).concat(c.nc ? ['not comparable in ' + c.nc] : []).join(', ')) + ' of ' + c.n + ' values.';
+  return { text: text, c: c };
+}
+function baselineOf(hist, run) { return hist.filter(function (h) { return h.baseline && h.placeId === run.placeId && h.kind === run.kind && h.id !== run.id; })[0] || null; }
+function canBase(run) { return complete(run) && !(run.kind === 'quick' && run.one); }
+
+/* ---------- graphs ---------- */
+function frame(W, H) { return { fx: 58, fy: 16, fx2: W - 14, fy2: H - 38 }; }
+function gBase(W, H, ymax, aria, yTitle, xTitle) {
+  var F = frame(W, H), grid = [], steps = 5;
+  for (var i = 0; i <= steps; i++) { var v = ymax * i / steps, y = F.fy2 - (F.fy2 - F.fy) * i / steps; grid.push({ y: y.toFixed(1), ty: (y + 4).toFixed(1), lx: F.fx - 8, label: fmtV(v).replace('.0', '') }); }
+  return { vb: '0 0 ' + W + ' ' + H, aria: aria, fx: F.fx, fy: F.fy, fx2: F.fx2, fy2: F.fy2, fw: F.fx2 - F.fx, fh: F.fy2 - F.fy, grid: grid, xt: [], xty: F.fy2 + 18, ytty: F.fy - 4, xtty: H - 2,
+    yTitle: yTitle || 'MB/s', xTitle: xTitle || '', bands: [], areas: [], lines: [], vlines: [], circles: [], rects: [], polys: [], labels: [], legend: [], hasLegend: false, hasHover: false, hasReadout: false };
+}
+function legendItem(label, lcls, shape, mcls, sub) { return { label: label, lcls: lcls, mcls: mcls, isC: shape === 'c', isR: shape === 'r', isT: shape === 't', isD: shape === 'd', hasSub: !!sub, sub: sub || '' }; }
+function marker(g, shape, x, y, cls, r) {
+  r = r || 3.5;
+  if (shape === 'c') g.circles.push({ cx: x.toFixed(1), cy: y.toFixed(1), r: r, cls: cls });
+  else if (shape === 'r') g.rects.push({ x: (x - r).toFixed(1), y: (y - r).toFixed(1), w: (2 * r).toFixed(1), cls: cls });
+  else if (shape === 't') g.polys.push({ pts: x.toFixed(1) + ',' + (y - r - 1).toFixed(1) + ' ' + (x + r + 0.5).toFixed(1) + ',' + (y + r).toFixed(1) + ' ' + (x - r - 0.5).toFixed(1) + ',' + (y + r).toFixed(1), cls: cls });
+  else g.polys.push({ pts: x.toFixed(1) + ',' + (y - r - 1).toFixed(1) + ' ' + (x + r + 1).toFixed(1) + ',' + y.toFixed(1) + ' ' + x.toFixed(1) + ',' + (y + r + 1).toFixed(1) + ' ' + (x - r - 1).toFixed(1) + ',' + y.toFixed(1), cls: cls });
+}
+var SHAPES = ['c', 'r', 't', 'd'];
+function fmtTick(s) { if (s < 60) return Math.round(s) + ' s'; var m = s / 60; return (m % 1 ? Math.floor(m) + '½' : m) + ' min'; }
+function timeTicks(T) { var steps = [5, 10, 15, 30, 60, 120, 180, 300, 600, 900, 1800], st = steps[steps.length - 1]; for (var i = 0; i < steps.length; i++) if (T / steps[i] <= 6) { st = steps[i]; break; } var out = []; for (var t = 0; t <= T + 1e-6; t += st) out.push(t); return out; }
+function readoutStyle(g, hx, W) { var px = hx / W * 100; return px > 60 ? { right: (100 - px + 1.5) + '%', top: '8px' } : { left: (px + 1.5) + '%', top: '8px' }; }
+
+/* sustained write over time */
+function sustGraph(run, t, live, hover, onMove, onLeave, narrow) {
+  var W = narrow ? 420 : 820, H = narrow ? 260 : 300, I = sustInfo(run, t), n = I.n, s = run.samples;
+  var T = live ? Math.max(run.total, t) : Math.max(I.t, 1), top = niceMax(mx(s.slice(0, Math.max(n, 1)).concat([1])) * 1.12);
+  if (live) top = niceMax(mx(s.slice(0, Math.max(n, 40))) * 1.12);
+  var g = gBase(W, H, top, 'Speed over time of the sustained write, ' + fmtDur(I.t) + ', ' + fmtAmt(I.mb) + ' written. ' + (live ? (I.seen ? 'The speed fell after about ' + fmtAmt(run.dropMB) + '.' : '') : sustSentence(run, I) + ' The speed every 10 seconds is listed below the graph.'), 'MB/s', 'Time');
+  var X = function (tt) { return g.fx + g.fw * tt / T; }, Y = function (v) { return g.fy2 - g.fh * Math.min(v, top) / top; };
+  timeTicks(T).forEach(function (tt) { g.xt.push({ x: X(tt).toFixed(1), label: fmtTick(tt) }); });
+  if (I.seen) g.bands.push({ x: X(I.dropT).toFixed(1), y: g.fy, w: (X(I.t) - X(I.dropT)).toFixed(1), h: g.fh, cls: 'pk-gband' });
+  if (live && I.t < T) g.bands.push({ x: X(I.t).toFixed(1), y: g.fy, w: (X(T) - X(I.t)).toFixed(1), h: g.fh, cls: 'pk-gfuture' });
+  var step = Math.max(1, Math.floor(n / (narrow ? 300 : 600))), pts = [];
+  for (var i = 0; i < n; i += step) pts.push(X(i * DT).toFixed(1) + ' ' + Y(s[i]).toFixed(1));
+  if (pts.length > 1) { var line = 'M' + pts.join('L'); g.lines.push({ d: line, cls: 'pk-gl r0 is-thin' }); g.areas.push({ d: line + 'L' + X((n - 1) * DT).toFixed(1) + ' ' + g.fy2 + 'L' + g.fx + ' ' + g.fy2 + 'Z', cls: 'pk-ga is-speed' }); }
+  if (I.seen) {
+    var xd = X(I.dropT);
+    g.vlines.push({ x1: xd.toFixed(1), x2: xd.toFixed(1), y1: g.fy, y2: g.fy2, cls: 'pk-gdrop' });
+    g.vlines.push({ x1: g.fx, x2: xd.toFixed(1), y1: Y(I.before).toFixed(1), y2: Y(I.before).toFixed(1), cls: 'pk-glevel' });
+    g.vlines.push({ x1: xd.toFixed(1), x2: X(I.t).toFixed(1), y1: Y(I.after).toFixed(1), y2: Y(I.after).toFixed(1), cls: 'pk-glevel' });
+    var right = xd > g.fx + g.fw * 0.6;
+    g.labels.push({ x: (xd + (right ? -6 : 6)).toFixed(1), y: g.fy + 14, t: 'Fell after about ' + fmtAmt(run.dropMB), cls: 'pk-glabel' + (right ? ' is-end' : '') });
+    var early = xd < g.fx + g.fw * 0.15;
+    g.labels.push({ x: (early ? xd + 6 : g.fx + 6).toFixed(1), y: (early ? Math.max(Y(I.before) + 4, g.fy + 34) : Y(I.before) - 6).toFixed(1), t: (early ? 'Before: ' : '') + fmtV(I.before) + ' MB/s', cls: 'pk-glabel is-dim' });
+    g.labels.push({ x: (X(I.t) - 6).toFixed(1), y: (Y(I.after) - 8).toFixed(1), t: fmtV(I.after) + ' MB/s', cls: 'pk-glabel is-dim is-end' });
+  }
+  if (live) {
+    g.vlines.push({ x1: X(T).toFixed(1), x2: X(T).toFixed(1), y1: g.fy, y2: g.fy2, cls: 'pk-glimit' });
+    g.labels.push({ x: (X(T) - 6).toFixed(1), y: g.fy2 - 8, t: 'Limit', cls: 'pk-glabel is-dim is-end' });
+  }
+  if (hover != null && n) {
+    var hi = Math.max(0, Math.min(n - 1, Math.round((hover - g.fx) / g.fw * T / DT))), hx = X(hi * DT), sec = s.slice(Math.max(0, hi - 3), hi + 1);
+    g.hasHover = true; g.hx = hx.toFixed(1); g.hasReadout = true;
+    g.readout = { style: readoutStyle(g, hx, W), title: fmtDur(hi * DT), rows: [{ k: 'Speed', v: fmtV(mean(sec)) + ' MB/s' }, { k: 'Written', v: fmtAmt(run.cum[hi]) }] };
+  }
+  g.onMove = onMove; g.onLeave = onLeave;
+  return g;
+}
+/* speed over block size */
+function blkGraph(run, t, live, hover, onMove, onLeave, narrow) {
+  var W = narrow ? 420 : 820, H = narrow ? 260 : 300, R = blkMedians(run, t, 0), Wm = blkMedians(run, t, 1), all = R.concat(Wm).filter(Boolean);
+  var b = DRV[run.d].blk, top = niceMax(Math.max(b.r[1], b.w[1]) * 1.1);
+  if (all.length) top = niceMax(mx(all.map(function (m) { return m.hi; })) * 1.08);
+  var g = gBase(W, H, top, 'Reading and writing speed for 13 block sizes from 4 KiB to 16 MiB. The values are in the table below.', 'MB/s', 'Block size');
+  var X = function (i) { return g.fx + 10 + (g.fw - 20) * i / 12; }, Y = function (v) { return g.fy2 - g.fh * v / top; };
+  KIB.forEach(function (k, i) { if (!narrow || i % 2 === 0) g.xt.push({ x: X(i).toFixed(1), label: kib(k).replace(' ', '\u00a0') }); });
+  [[R, 's-read', 'c'], [Wm, 's-write', 'r']].forEach(function (S) {
+    var meds = S[0], have = []; meds.forEach(function (m, i) { if (m) have.push(i); });
+    if (have.length > 1) {
+      var up = have.map(function (i) { return X(i).toFixed(1) + ' ' + Y(meds[i].hi).toFixed(1); }), dn = have.slice().reverse().map(function (i) { return X(i).toFixed(1) + ' ' + Y(meds[i].lo).toFixed(1); });
+      g.areas.push({ d: 'M' + up.join('L') + 'L' + dn.join('L') + 'Z', cls: 'pk-ga ' + S[1] });
+      g.lines.push({ d: 'M' + have.map(function (i) { return X(i).toFixed(1) + ' ' + Y(meds[i].med).toFixed(1); }).join('L'), cls: 'pk-gl ' + S[1] });
+    }
+    have.forEach(function (i) { marker(g, S[2], X(i), Y(meds[i].med), 'pk-gp ' + S[1]); });
+    var kn = kneeOf(meds); if (kn >= 0) g.circles.push({ cx: X(kn).toFixed(1), cy: Y(meds[kn].med).toFixed(1), r: 8, cls: 'pk-gknee' });
+  });
+  g.hasLegend = true;
+  g.legend = [legendItem('Reading', 'pk-gl s-read', 'c', 'pk-gp s-read'), legendItem('Writing', 'pk-gl s-write', 'r', 'pk-gp s-write'), legendItem('Full speed reached', 'pk-gl is-none', 'c', 'pk-gknee'), legendItem('Range of 3 repeats', 'pk-gl is-none', 'r', 'pk-ga s-read')];
+  if (hover != null) {
+    var hi = Math.max(0, Math.min(12, Math.round((hover - g.fx - 10) / (g.fw - 20) * 12))), hx = X(hi);
+    g.hasHover = true; g.hx = hx.toFixed(1); g.hasReadout = true;
+    g.readout = { style: readoutStyle(g, hx, W), title: kib(KIB[hi]), rows: [{ k: 'Reading', v: R[hi] ? fmtV(R[hi].med) + ' MB/s' : '—' }, { k: 'Writing', v: Wm[hi] ? fmtV(Wm[hi].med) + ' MB/s' : '—' }] };
+  }
+  g.onMove = onMove; g.onLeave = onLeave;
+  return g;
+}
+function runLabel(r, multiDrive) { return fmtDay(r.startedAt) + (r.note ? ' · ' + r.note : '') + (multiDrive ? ' · ' + DRV[r.d].model : ''); }
+function overlayGraph(runs, dir, narrow) {
+  var W = narrow ? 420 : 820, H = narrow ? 260 : 300, multi = runs.some(function (r) { return r.d !== runs[0].d; }), g;
+  if (runs[0].kind === 'blocks') {
+    var series = runs.map(function (r) { return blkMedians(r, r.t, dir); }), top = niceMax(mx([].concat.apply([], series).filter(Boolean).map(function (m) { return m.med; })) * 1.1);
+    g = gBase(W, H, top, 'Block-size curves of ' + runs.length + ' runs, ' + DIRS[dir] + '.', 'MB/s', 'Block size');
+    var X = function (i) { return g.fx + 10 + (g.fw - 20) * i / 12; }, Y = function (v) { return g.fy2 - g.fh * v / top; };
+    KIB.forEach(function (k, i) { if (!narrow || i % 2 === 0) g.xt.push({ x: X(i).toFixed(1), label: kib(k).replace(' ', '\u00a0') }); });
+    series.forEach(function (meds, ri) {
+      g.lines.push({ d: 'M' + meds.map(function (m, i) { return X(i).toFixed(1) + ' ' + Y(m.med).toFixed(1); }).join('L'), cls: 'pk-gl r' + ri });
+      meds.forEach(function (m, i) { marker(g, SHAPES[ri], X(i), Y(m.med), 'pk-gp r' + ri); });
+    });
+  } else {
+    var maxMB = mx(runs.map(function (r) { return r.cum[r.cum.length - 1]; })), top2 = niceMax(mx(runs.map(function (r) { return mx(r.samples); })) * 1.1), xmax = niceMax(maxMB / 1000);
+    g = gBase(W, H, top2, 'Speed against the amount written, for ' + runs.length + ' sustained writes.', 'MB/s', 'Written, GB');
+    var X2 = function (mb) { return g.fx + g.fw * (mb / 1000) / xmax; }, Y2 = function (v) { return g.fy2 - g.fh * v / top2; };
+    for (var q = 0; q <= 5; q++) g.xt.push({ x: X2(xmax * 1000 * q / 5).toFixed(1), label: String(Math.round(xmax * q / 5 * 10) / 10) });
+    runs.forEach(function (r, ri) {
+      var pts = []; for (var i = 0; i < r.samples.length; i += 4) { var sl = r.samples.slice(i, i + 4); pts.push(X2(r.cum[i]).toFixed(1) + ' ' + Y2(mean(sl)).toFixed(1)); }
+      g.lines.push({ d: 'M' + pts.join('L'), cls: 'pk-gl r' + ri });
+      var last = r.samples.length - 1; marker(g, SHAPES[ri], X2(r.cum[last]), Y2(mean(r.samples.slice(-8))), 'pk-gp r' + ri);
+    });
+  }
+  g.hasLegend = true;
+  g.legend = runs.map(function (r, ri) { return legendItem(runLabel(r, multi), 'pk-gl r' + ri, SHAPES[ri], 'pk-gp r' + ri); });
+  return g;
+}
+/* the small curve on the result card (728 × 170) */
+function cardCurve(run) {
+  var out = { grid: [], xt: [], areas: [], lines: [], vlines: [], labels: [] }, x0 = 44, x1 = 724, y0 = 150, y1 = 8;
+  if (run.kind === 'blocks') {
+    var R = blkMedians(run, run.t, 0), Wm = blkMedians(run, run.t, 1), top = niceMax(mx(R.concat(Wm).filter(Boolean).map(function (m) { return m.med; })) * 1.1);
+    var X = function (i) { return x0 + (x1 - x0) * i / 12; }, Y = function (v) { return y0 - (y0 - y1) * v / top; };
+    [0, 0.5, 1].forEach(function (f) { var y = Y(top * f); out.grid.push({ y: y.toFixed(1), ty: (y + 4).toFixed(1), label: fmtV(top * f).replace('.0', '') }); });
+    [0, 4, 8, 12].forEach(function (i) { out.xt.push({ x: X(i).toFixed(1), label: kib(KIB[i]) }); });
+    [[R, 's-read'], [Wm, 's-write']].forEach(function (S) { if (S[0].every(Boolean)) out.lines.push({ d: 'M' + S[0].map(function (m, i) { return X(i).toFixed(1) + ' ' + Y(m.med).toFixed(1); }).join('L'), cls: 'pk-gl ' + S[1] }); });
+    out.labels.push({ x: x1, y: 20, t: 'Reading — solid, writing — dashed', cls: 'pk-gtxt is-end' });
+  } else {
+    var I = sustInfo(run, run.t), s = run.samples.slice(0, I.n), top2 = niceMax(mx(s.concat([1])) * 1.1), T = Math.max(I.t, 1);
+    var X2 = function (t) { return x0 + (x1 - x0) * t / T; }, Y2 = function (v) { return y0 - (y0 - y1) * v / top2; }, pts = [];
+    [0, 0.5, 1].forEach(function (f) { var y = Y2(top2 * f); out.grid.push({ y: y.toFixed(1), ty: (y + 4).toFixed(1), label: fmtV(top2 * f).replace('.0', '') }); });
+    timeTicks(T).forEach(function (tt, i, a) { if (i % Math.ceil(a.length / 4) === 0) out.xt.push({ x: X2(tt).toFixed(1), label: fmtTick(tt) }); });
+    for (var i = 0; i < s.length; i += Math.max(1, Math.floor(s.length / 400))) pts.push(X2(i * DT).toFixed(1) + ' ' + Y2(s[i]).toFixed(1));
+    var line = 'M' + pts.join('L'); out.lines.push({ d: line, cls: 'pk-gl r0 is-thin' }); out.areas.push({ d: line + 'L' + X2(T).toFixed(1) + ' ' + y0 + 'L' + x0 + ' ' + y0 + 'Z', cls: 'pk-ga is-speed' });
+    if (I.seen) out.vlines.push({ x: X2(I.dropT).toFixed(1), cls: 'pk-gdrop' });
+  }
+  return out;
+}
+
+/* ---------- the quick test results table ---------- */
+function stripOf(vals, med, newest) {
+  var lo = mn(vals), hi = mx(vals), dev = Math.max(0.5, (hi / med) - 1, 1 - (lo / med));
+  function x(v) { return Math.max(2, Math.min(90, 46 + ((v / med) - 1) / dev * 44)); }
+  return { mid: 46, x1: x(lo), x2: x(hi), dots: vals.map(function (v, i) { return { cx: x(v).toFixed(1), cls: 'pk-strip-dot' + (newest && i === vals.length - 1 ? ' is-new' : '') }; }) };
+}
+function cellInfo(run, row, dir, t, live) {
+  var d = DRV[run.d], c = d.cells[row][dir], key = row + '-' + dir, res = resultsAt(run, t), vals = res[key] || [], alts = res[key + 'a'] || [];
+  var measured = run.rows.indexOf(row) >= 0 && run.dirs.indexOf(dir) >= 0, s = live ? segAt(run, t) : null, now = !!(s && s.type === 'cell' && s.row === row && s.dir === dir);
+  var med = median(vals), spread = vals.length > 1 ? (mx(vals) - mn(vals)) / med : 0, mem = isMem(run, row, dir);
+  return { c: c, vals: vals, alts: alts, med: med, altMed: median(alts), measured: measured, now: now, mem: mem, unk: run.unk && !mem, cpu: !!c.cpu && vals.length > 0 && !mem,
+    varied: vals.length >= 3 && spread > 0.25, act: !!run.flags[key], alt: run.btrfs && dir === 1 && c.alt != null };
+}
+function fioCmd(run, row, dir) {
+  var w = WL[row], path = (run.mount || '') + '/podokes-test.tmp', size = run.fileMB >= 1024 ? (run.fileMB / 1024) + 'G' : run.fileMB + 'M';
+  return 'fio --name=podokes --filename=' + path + ' --size=' + size + ' --direct=1 --ioengine=io_uring --rw=' + w.rw[dir] + ' --bs=' + w.bs + ' --iodepth=' + w.qd + ' --runtime=3 --time_based';
+}
+function buildTable(s, run, t, live, self) {
+  var rows = WL.map(function (w, row) {
+    var okey = run.id + ':' + row, open = !!s.open[okey];
+    var cells = [0, 1].map(function (dir) {
+      var I = cellInfo(run, row, dir, t, live), marks = [], out;
+      if (I.mem && I.vals.length) marks.push({ cls: 'pk-mark is-bad', tip: 'Not from the drive', gd: gl('fail').gd, gcls: gl('fail').gcls });
+      if (I.unk && I.vals.length) marks.push({ cls: 'pk-mark', tip: 'Not verified', gd: gl('unk').gd, gcls: gl('unk').gcls });
+      if (I.cpu) marks.push({ cls: 'pk-mark', tip: 'Limited by the processor', gd: gl('cpu').gd, gcls: gl('cpu').gcls });
+      if (I.varied) marks.push({ cls: 'pk-mark is-warn', tip: 'Varied a lot', gd: gl('wave').gd, gcls: gl('wave').gcls });
+      if (I.act && I.vals.length) marks.push({ cls: 'pk-mark is-warn', tip: 'Other programs used the drive', gd: gl('act').gd, gcls: gl('act').gcls });
+      if (!I.measured) out = { value: '—', hasUnit: false, valCls: 'pk-val is-wait', sub: run.readOnly && dir === 1 ? 'Reading only' : 'Not part of this test', subCls: '', hasStrip: false };
+      else if (I.now && !I.vals.length) out = { value: fmtV(liveAt(run, t)), hasUnit: true, valCls: 'pk-val', sub: 'Repeat 1 of ' + run.rounds + ', now', subCls: '', hasStrip: false };
+      else if (!I.vals.length) out = { value: '—', hasUnit: false, valCls: 'pk-val is-wait', sub: live ? 'Waiting' : 'Not measured', subCls: '', hasStrip: false };
+      else {
+        var n = I.vals.length, done = n >= run.rounds;
+        out = { value: fmtV(I.med), hasUnit: true, valCls: 'pk-val' + (I.mem ? ' is-bad' : ''), hasStrip: !I.mem, strip: stripOf(I.vals, I.med, live && !done) };
+        if (I.mem) { out.sub = 'Not from the drive'; out.subCls = 'pk-badword'; }
+        else if (I.now) { out.sub = 'Repeat ' + (n + 1) + ' of ' + run.rounds + ', now'; out.subCls = ''; }
+        else if (!done) { out.sub = n + ' of ' + run.rounds + ' repeats'; out.subCls = ''; }
+        else { out.sub = fmtV(mn(I.vals)) + '–' + fmtV(mx(I.vals)); out.subCls = 'pk-range'; }
+      }
+      var tip = [cap(DIRS[dir])]; marks.forEach(function (m) { tip.push(m.tip); });
+      var sr = cap(DIRS[dir]) + ': ' + (out.hasUnit ? out.value + ' MB/s' : out.sub) + (out.hasUnit ? (I.vals.length ? ', median of ' + plural(I.vals.length, 'repeat') + (I.vals.length > 1 ? ', from ' + fmtV(mn(I.vals)) + ' to ' + fmtV(mx(I.vals)) : '') : ', measuring now') : '') + (I.mem ? ', not from the drive, not compared' : '') + (I.alt && I.alts.length ? ', normal files ' + fmtV(I.altMed) + ' MB/s' : '') + (marks.filter(function (m) { return !/Not from|Not verified/.test(m.tip); }).map(function (m) { return ', ' + m.tip.toLowerCase(); }).join('')) + (I.unk && I.vals.length ? ', not verified' : '') + '.';
+      return Object.assign({ sr: sr, dir: cap(DIRS[dir]), cls: 'pk-cell' + (I.now ? ' is-now' : ''), tip: tip.join(' · '), marks: marks, hasMarks: marks.length > 0, hasAlt: I.alt && I.alts.length > 0, alt: I.altMed != null ? fmtV(I.altMed) + ' MB/s' : '', strip: { dots: [] } }, out);
+    });
+    /* the opened row: only what the row does not already show */
+    var info = [0, 1].map(function (dir) { return cellInfo(run, row, dir, t, live); }), det = [];
+    function metric(k, f) { det.push({ k: k, r: info[0].vals.length && !info[0].mem ? f(info[0], 0) : '—', w: info[1].vals.length && !info[1].mem ? f(info[1], 1) : '—', rc: '', wc: '' }); }
+    function iops(I) { return I.med * 1e6 / (w.seq ? 1048576 : 4096); }
+    metric('Operations per second', function (I) { return group(iops(I)); });
+    metric('Mean latency', function (I) { return fmtLat(w.qd / iops(I)); });
+    metric('99 % of requests below', function (I) { return fmtLat(w.qd / iops(I) * DRV[run.d].p99); });
+    metric('Processor use', function (I) { return I.cpu ? 'One core at 100 %' : (w.seq ? '4 %' : '22 %'); });
+    if (info[0].mem || info[1].mem) det.push({ k: 'Source', r: info[0].mem ? 'Not from the drive' : '—', w: info[1].mem ? 'Not from the drive' : '—', rc: info[0].mem ? 'is-bad' : '', wc: info[1].mem ? 'is-bad' : '' });
+    var cmds = run.dirs.map(function (dir) { return fioCmd(run, row, dir); });
+    return { title: w.title, tech: w.tech, what: w.what, expanded: open, aria: w.title + ', ' + w.tech + (open ? '. Hide details' : '. Show details'), chevCls: 'pk-wl-chev' + (open ? ' is-open' : ''),
+      onToggle: function () { var o = Object.assign({}, self.state.open); o[okey] = !o[okey]; self.setState({ open: o }); }, cells: cells, det: det, detailLabel: 'Details of ' + w.title,
+      copyLabel: cmds.length > 1 ? 'Copy Commands' : 'Copy Command', cmdNote: 'fio, on ' + (run.mount || 'the test folder'), onCopy: function () { self.toast(cmds.length > 1 ? 'Reading and writing commands copied' : 'Command copied'); } };
+  });
+  return { rows: rows, writeHead: run.btrfs ? 'Writing · drive / normal files' : 'Writing', notes: tableNotes(run, t, live), hasFoot: true };
+}
+function N(cls, g, lead, text) { var G = gl(g); return { cls: 'pk-note' + cls, gd: G.gd, gcls: G.gcls, lead: lead, text: text }; }
+function tableNotes(run, t, live) {
+  var n = [], cpu = [], varied = [], act = [], mem = [], unk = false;
+  WL.forEach(function (w, row) { [0, 1].forEach(function (dir) {
+    var I = cellInfo(run, row, dir, t, live), label = w.short + ', ' + DIRS[dir]; if (!I.vals.length) return;
+    if (I.cpu) cpu.push(label); if (I.varied) varied.push(label); if (I.act) act.push(label); if (I.mem) mem.push(label); if (I.unk) unk = true;
+  }); });
+  if (mem.length) n.push(N(' is-err', 'fail', 'Not from the drive:', cap(mem.join('; ')) + '. The drive’s counters show that most of this data came from memory, so ' + (mem.length > 1 ? 'these values are' : 'this value is') + ' struck through and never compared.'));
+  if (unk && live) n.push(N('', 'unk', 'Not verified:', 'Podokes can’t see where this place’s data comes from. The values may be right.'));
+  if (cpu.length) n.push(N('', 'cpu', 'Limited by the processor:', cap(cpu.join('; ')) + '. One processor core was fully busy, so the drive could probably do more.'));
+  if (varied.length) n.push(N(' is-warn', 'wave', 'Varied a lot:', cap(varied.join('; ')) + '. The repeats were far apart, which is normal for some drives. Only very large differences can be seen in ' + (varied.length > 1 ? 'these rows.' : 'this row.')));
+  if (act.length) n.push(N(' is-warn', 'act', 'Other activity:', cap(act.join('; ')) + '. Other programs used the drive meanwhile, so these values are probably lower than the drive can do.'));
+  if (run.btrfs) n.push(N('', 'fs', 'Btrfs:', 'writing is measured twice. The first value is what the drive can do; “normal files” is what ordinary files get on this filesystem, which writes them in a way that costs speed.'));
+  if (run.slow && t >= 3) n.push(N('', 'file', 'Test file of ' + run.fileLabel + ',', 'about 15 seconds of writing on this drive. Only results with the same file size are compared.'));
+  if (run.portal) n.push(N(' is-warn', 'ind', 'Reached indirectly:', 'this folder goes through a system service that slows small transfers down by more than half. The result is labelled and never compared with direct results.'));
+  if (run.readOnly) n.push(N('', 'info', 'Reading only:', 'writing was not measured. Every round still wrote a test file to read back.'));
+  if (live && !mem.length && !unk && hasAny(resultsAt(run, t))) n.push(N('', 'ok', 'Verified:', 'the drive’s own counters confirm that every value so far came from the drive.'));
+  return n;
+}
+
+/* ---------- the run view ---------- */
+var FAIL = {
+  unplug: { title: 'The Drive Was Unplugged', text: function (x) { return x.model + ' disappeared during the test, so it ended. Plug it in again to start a new test. Its temporary file is removed when it is back.'; } },
+  full: { title: 'The Drive Became Full', text: function (x) { return 'Something else filled ' + x.name + ' while the test was writing. Free at least 2 GB and run the test again. The temporary file was removed.'; } },
+  readonly: { title: 'The Drive Became Read-Only', text: function (x) { return 'The system switched ' + x.name + ' to read-only during the test, so it could not go on. The system can do this after an error on the drive; Podokes can’t tell why.'; } },
+  read: { title: 'The Drive Reported a Read Error', text: function () { return 'The drive could not read back part of its test file. Drives report errors rarely, so take it seriously: if this drive holds files you need, copy them elsewhere. Podokes measures speed and can’t tell the cause.'; } },
+  write: { title: 'The Drive Reported a Write Error', text: function () { return 'The drive could not write part of its test file. Drives report errors rarely, so take it seriously: if this drive holds files you need, copy them elsewhere. Podokes measures speed and can’t tell the cause.'; } },
+  nostart: { title: 'The Test Could Not Start', text: function () { return 'Podokes could not find fio, the program it measures with. fio comes with Podokes, so this installation is incomplete; reinstalling Podokes should fix it. A support report helps the developer find out why.'; } }
+};
+function testName(run) { return run.kind === 'quick' ? (run.one ? 'Quick Test, One Workload' : 'Quick Test') : run.kind === 'blocks' ? 'Block Sizes' : 'Sustained Write'; }
+function buildRV(s, run, mode, self) {
+  var live = run.phase === 'run' || run.phase === 'stopping', t = run.t, d = DRV[run.d], seg = live ? segAt(run, t) : null, k = roundOf(run, t), stopping = run.phase === 'stopping';
+  var rv = { live: live, done: !live, table: null, hasTable: false, hasBlk: false, hasSust: false, head: {}, v: { figs: [], notes: [] } };
+  var detail = run.placeName + ' · ' + d.model + (run.kind === 'sust' ? ' · for ' + run.limMin + ' min, up to ' + fmtGB(run.capGB) : ' · ' + plural(run.rounds, 'round') + ', ' + run.fileLabel + ' test file');
+  var hoverOn = s.hover && s.hover.run === run.id ? s.hover.x : null, onMove = function (e) { self.onHover(run.id, e); }, onLeave = function () { self.setState({ hover: null }); };
+  if (live) {
+    var lv = stopping ? null : liveAt(run, t), sub, pill = stopping ? 'Stopping' : 'Measuring', g = stopping ? 'stop' : 'run', isFile = false, pgLeft, pgRight, prog, liveWhat;
+    var estimating = !run.known && run.kind !== 'sust' && t < (run.segs[0] ? run.segs[0].dur : 0);
+    if (run.kind === 'sust') {
+      var I = sustInfo(run, t);
+      sub = stopping ? 'Stopping. What was written so far is kept.' : 'Writing one long stream: ' + fmtAmt(I.mb) + ' so far.' + (I.seen ? ' The speed fell after about ' + fmtAmt(run.dropMB) + '.' : '');
+      pgLeft = fmtDur(t) + ' · ' + fmtAmt(I.mb) + ' written'; pgRight = stopping ? '' : 'Stops after ' + run.limMin + ' min, or at ' + fmtGB(run.capGB);
+      prog = Math.max(I.mb / (run.capGB * 1000), t / (run.limMin * 60)); liveWhat = 'Now, writing';
+    } else {
+      if (!seg) seg = run.segs[run.segs.length - 1];
+      isFile = seg.type === 'file';
+      var lbl = isFile ? '' : run.kind === 'blocks' ? kib(KIB[seg.row]) + ' blocks' : WL[seg.row].short;
+      if (stopping) sub = 'Stopping. The values measured so far are kept.';
+      else if (isFile) { var fl = run.slow && seg.k === 0 && t < 3 ? '1 GB' : run.fileLabel; sub = 'Round ' + (k + 1) + ' of ' + run.rounds + ': writing a new ' + fl + ' test file.'; pill = 'Writing test file'; g = 'file'; }
+      else sub = 'Round ' + (k + 1) + ' of ' + run.rounds + ': ' + lbl + ', ' + DIRS[seg.dir] + '.';
+      pgLeft = fmtDur(t) + ' of about ' + fmtDur(Math.round(run.total / 10) * 10); pgRight = stopping ? '' : (estimating ? 'Estimate: ' : '') + fmtLeft(run.total - t);
+      prog = t / run.total; liveWhat = stopping ? 'Stopping' : isFile ? 'Writing the test file, now' : 'Now, ' + DIRS[seg.dir] + (run.kind === 'blocks' ? ' ' + kib(KIB[seg.row]) : '');
+    }
+    var sp = run.spark.slice(-80), top = Math.max.apply(null, sp.concat([1])) * 1.1, span = Math.max(sp.length, seg ? Math.round(seg.dur / 0.25) : 80, 2);
+    var pts = sp.map(function (v, i) { return [(300 * i / (span - 1)).toFixed(1), (30 - (v / top) * 27).toFixed(1)]; });
+    var line = pts.length ? 'M' + pts.map(function (p) { return p.join(' '); }).join('L') : '';
+    rv.head = { title: testName(run), detail: detail, sub: sub, pillCls: 'pk-pill ' + (stopping ? 'v-stop' : 'v-run'), pillText: pill, gd: gl(g).gd, gcls: gl(g).gcls,
+      pgLeft: pgLeft, pgRight: pgRight, progress: Math.min(1, prog), showStop: !stopping, stopping: stopping, onStop: self.stop,
+      liveWhat: liveWhat, liveNum: lv == null ? '—' : fmtV(lv), liveUnit: lv == null ? '' : 'MB/s', hasSpark: run.kind !== 'sust' && !stopping,
+      sparkScale: sp.length ? 'This measurement · highest ' + fmtV(mx(sp)) + ' MB/s' : '', sparkTop: sp.length ? fmtV(mx(sp)) : '', sparkLine: line, sparkArea: line ? line + 'L' + pts[pts.length - 1][0] + ' 32L' + pts[0][0] + ' 32Z' : '',
+      hasLimit: run.kind === 'sust', limitText: run.capped ? 'At most ' + fmtGB(run.capGB) + ', to keep 10 % of the free space' : '',
+      hasNote: run.slow && seg && seg.k === 0 && isFile && t >= 3, note: 'This drive writes slowly, so Podokes uses a ' + run.fileLabel + ' test file: about 15 seconds of writing. The test then takes about 6 minutes.' };
+  } else {
+    var v = rv.v, bl = baselineOf(s.hist, run), place = self.placeById(run.placeId);
+    v.caption = (mode === 'history' ? KIND[run.kind] + ' · ' : '') + run.placeName + ' · ' + d.model + ' · ' + fmtDate(run.startedAt) + (run.baseline ? ' · Baseline' : '');
+    v.showDone = mode === 'test'; v.showAgain = mode === 'test'; v.onDone = self.done; v.showShare = run.end !== 'fail' || hasAny(resultsAt(run, t)); v.onShare = function () { self.openShare(run.id); };
+    v.onAgain = function () { self.again(run); }; v.againDisabled = !place; v.canReport = false; v.hasText = false; v.hasSentence = false; v.hasCmp = false;
+    if (run.end === 'complete') { v.iconCls = 'pk-vicon v-none'; Object.assign(v, gl('ok')); v.title = mode === 'history' && run.note ? '“' + run.note + '”' : testName(run) + ' Finished'; }
+    else if (run.end === 'stop') { v.iconCls = 'pk-vicon v-stop'; Object.assign(v, gl('stop')); v.title = run.kind === 'sust' ? 'Sustained Write Stopped' : 'Stopped in Round ' + (k + 1) + ' of ' + run.rounds; if (run.kind !== 'sust') { v.hasText = true; v.text = 'The values of finished repeats are kept and say how many they have. They are never compared, and this run can’t be a baseline.'; } }
+    else {
+      var F = FAIL[run.fail]; v.iconCls = 'pk-vicon v-fail'; Object.assign(v, gl(run.fail === 'nostart' ? 'fail' : 'warn')); v.title = F.title; v.hasText = true;
+      v.text = F.text({ name: run.placeName, model: d.model }) + (run.kind !== 'sust' && hasAny(resultsAt(run, t)) ? ' The values measured before are below.' : '');
+      v.canReport = run.fail === 'nostart'; v.onReport = self.openReport; v.showAgain = mode === 'test' && run.fail !== 'unplug';
+    }
+    var notes = [], figs = [];
+    if (run.kind === 'quick') {
+      var figRow = run.rows[0];
+      run.dirs.forEach(function (dir) {
+        var I = cellInfo(run, figRow, dir, t, false); if (!I.vals.length) return;
+        var sub = I.mem ? 'Not from the drive' : I.unk ? 'Not verified' : I.vals.length < run.rounds ? I.vals.length + ' of ' + run.rounds + ' repeats' : 'From ' + fmtV(mn(I.vals)) + ' to ' + fmtV(mx(I.vals)) + ' in ' + run.rounds + ' repeats';
+        figs.push({ label: cap(DIRS[dir]), num: fmtV(I.med), unit: 'MB/s', numCls: 'pk-fig-num' + (I.mem ? ' is-bad' : ''), sub: sub + (I.varied ? ', varied a lot' : ''), hasAlt: I.alt, alt: I.alt ? 'Normal files on Btrfs: ' + fmtV(I.altMed) + ' MB/s' : '' });
+      });
+      v.figsNote = cap(WL[figRow].title) + ': ' + WL[figRow].what.toLowerCase().replace(/\.$/, '') + (figRow === 0 ? '. Drives are usually sold with this figure. All four ways are in the table.' : '.');
+      var nMem = 0, nAll = 0;
+      run.rows.forEach(function (row) { run.dirs.forEach(function (dir) { var I = cellInfo(run, row, dir, t, false); if (I.vals.length) { nAll++; if (I.mem) nMem++; } }); });
+      if (nAll) {
+        if (nMem) notes.push(N(' is-err', 'fail', plural(nMem, 'value') + ' did not come from the drive.', 'They are struck through and never compared. The table says which.'));
+        else if (run.unk) notes.push(N('', 'unk', 'Not verified.', 'Podokes can’t see where this place’s data comes from, so it can’t check it. The values may be right.'));
+        else notes.push(N('', 'ok', 'Verified.', 'The drive’s own counters confirm that ' + (nAll > 1 ? 'all ' + nAll + ' values' : 'the value') + ' came from the drive.'));
+      }
+      rv.hasTable = run.end !== 'fail' || hasAny(resultsAt(run, t));
+    } else if (run.kind === 'blocks') {
+      var R = blkMedians(run, t, 0), Wm = blkMedians(run, t, 1), kr = kneeOf(R), kw = kneeOf(Wm);
+      if (kr >= 0 && kw >= 0) {
+        v.hasSentence = true; v.sentence = kr === kw ? 'Reading and writing reach full speed from ' + kib(KIB[kr]) + ' blocks.' : 'Reading reaches full speed from ' + kib(KIB[kr]) + ' blocks, writing from ' + kib(KIB[kw]) + '.';
+        figs.push({ label: 'Reading, at most', num: fmtV(mx(R.map(function (m) { return m.med; }))), unit: 'MB/s', numCls: 'pk-fig-num is-mid', sub: 'Full speed from ' + kib(KIB[kr]), hasAlt: false });
+        figs.push({ label: 'Writing, at most', num: fmtV(mx(Wm.map(function (m) { return m.med; }))), unit: 'MB/s', numCls: 'pk-fig-num is-mid', sub: 'Full speed from ' + kib(KIB[kw]), hasAlt: false });
+      }
+      v.figsNote = '“Full speed” is the smallest block size that reaches 90 % of the highest speed. Programs that use larger blocks don’t get faster on this drive.';
+      if (run.unk) notes.push(N('', 'unk', 'Not verified.', 'Podokes can’t see where this place’s data comes from. The values may be right.'));
+      else if (R.concat(Wm).filter(Boolean).length) notes.push(N('', 'ok', 'Verified.', 'The drive’s own counters confirm that every value came from the drive.'));
+    } else {
+      var I2 = sustInfo(run, t); v.hasSentence = true; v.sentence = sustSentence(run, I2);
+      figs.push({ label: 'Average', num: fmtV(I2.avg), unit: 'MB/s', numCls: 'pk-fig-num is-mid', sub: I2.seen ? fmtV(I2.before) + ' before the drop, ' + fmtV(I2.after) + ' after' : 'Over the whole run', hasAlt: false });
+      figs.push({ label: 'Written', num: fmtAmt(I2.mb).split(' ')[0], unit: fmtAmt(I2.mb).split(' ')[1], numCls: 'pk-fig-num is-mid', sub: 'Limit ' + fmtGB(run.capGB), hasAlt: false });
+      figs.push({ label: 'Time', num: fmtDur(I2.t), unit: '', numCls: 'pk-fig-num is-mid', sub: 'Limit ' + run.limMin + ' min', hasAlt: false });
+      v.figsNote = run.end === 'complete' ? 'The limit was ' + plural(run.limMin, 'minute') + ', up to ' + fmtGB(run.capGB) + '; ' + (run.endBy === 'amount' ? 'the amount' : 'the time') + ' came first.' : '';
+      if (run.unk) notes.push(N('', 'unk', 'Not verified.', 'Podokes can’t see where this place’s data comes from. The values may be right.'));
+      else notes.push(N('', 'ok', 'Verified.', 'The drive’s own counters confirm that the data went to the drive.'));
+    }
+    v.figs = figs; v.hasFigs = figs.length > 0; v.figsCls = 'pk-headline' + (figs.length === 1 ? ' is-one' : figs.length === 3 ? ' is-three' : '');
+    /* the baseline: a difference for quick tests, the overlay for curves */
+    if (run.end === 'complete' && !run.baseline && bl) {
+      if (run.kind === 'quick') { var sm = compareSummary(bl, run); notes.push(N('', 'cmp', 'Compared with the baseline of ' + fmtDay(bl.startedAt) + ':', sm.nc ? 'not comparable. ' + sm.nc : sm.text.charAt(0).toLowerCase() + sm.text.slice(1))); }
+      else notes.push(N('', 'cmp', 'Baseline:', 'this place has one from ' + fmtDay(bl.startedAt) + '. Compare overlays the two curves.'));
+      v.hasCmp = true; v.onCmp = function () { self.openCompare([bl.id, run.id], bl.id); };
+    }
+    v.canMark = false;
+    if (canBase(run) && !run.baseline && !bl) { notes.push(N('', 'flag', 'No baseline for this place yet:', 'mark a result as the baseline, and later ' + KIND[run.kind].toLowerCase() + 's here show how they differ from it.')); v.canMark = true; v.onMark = function () { self.setBaseline(run, true); }; }
+    if (run.kind === 'quick' && run.end === 'stop') notes.push(N('', 'info', 'Fewer repeats:', 'not compared, and can’t be a baseline, because a comparison needs all ' + run.rounds + ' repeats.'));
+    if (run.portal) notes.push(N(' is-warn', 'ind', 'Reached indirectly.', 'Small transfers are much slower this way; this result is never compared with direct ones.'));
+    if (run.end !== 'fail' || hasAny(resultsAt(run, t))) {
+      (d.hints || []).forEach(function (h) { if (h.g !== 'unk') notes.push(N('', h.g, '', h.t)); });
+      var pl = ALLP.filter(function (x) { return x.id === run.placeId; })[0];
+      if (pl && pl.enc) notes.push(N('', 'lock', '', 'This drive is encrypted. The results include the cost of encryption.'));
+    }
+    v.notes = notes;
+  }
+  if (run.kind === 'quick') { if (live) rv.hasTable = true; rv.table = rv.hasTable ? buildTable(s, run, t, live, self) : null; }
+  if (run.kind === 'blocks' && (live || run.end !== 'fail' || hasAny(resultsAt(run, t)))) {
+    var R2 = blkMedians(run, t, 0), W2 = blkMedians(run, t, 1), kr2 = kneeOf(R2), kw2 = kneeOf(W2), seg2 = live ? segAt(run, t) : null;
+    rv.hasBlk = true;
+    rv.blk = { g: blkGraph(run, t, live, hoverOn, onMove, onLeave, s.narrow), sub: 'Median of 3 repeats; the band is their range',
+      rows: KIB.map(function (kb, i) {
+        var a = R2[i], b = W2[i], now = seg2 && seg2.type === 'cell' && seg2.row === i;
+        return { size: kib(kb), sCls: now ? 'is-knee' : '', r: a ? fmtV(a.med) : (live ? '…' : '—'), rr: a && a.n > 1 ? fmtV(a.lo) + '–' + fmtV(a.hi) : a ? a.n + ' of 3' : '', w: b ? fmtV(b.med) : (live ? '…' : '—'), wr: b && b.n > 1 ? fmtV(b.lo) + '–' + fmtV(b.hi) : b ? b.n + ' of 3' : '',
+          rCls: i === kr2 ? 'is-knee' : '', wCls: i === kw2 ? 'is-knee' : '' };
+      }),
+      notes: live ? [] : [N('', 'info', 'In bold:', 'where reading and writing reach full speed.')] };
+  }
+  if (run.kind === 'sust') {
+    var I3 = sustInfo(run, t), sn = [];
+    if (d.swingy) sn.push(N('', 'wave', 'An uneven curve:', 'the speed swings ' + (run.d === 'D' ? 'every few seconds and stands still for a moment now and then' : 'by about a third') + '. The sentence gives the level around which it moves.'));
+    if (run.capped) sn.push(N('', 'info', 'Limited by the free space:', run.placeName + ' has ' + (ALLP.filter(function (x) { return x.id === run.placeId; })[0] || {}).free + ' free, so the test wrote at most ' + fmtGB(run.capGB) + ', keeping 10 % of it free.'));
+    rv.hasSust = true;
+    var lv10 = []; for (var q = 40; q <= I3.n; q += 40) lv10.push({ title: fmtDur(q * DT) + ' · ' + fmtAmt(run.cum[q - 1]) + ' written', value: fmtV(median(run.samples.slice(q - 40, q))) + ' MB/s' });
+    rv.sust = { g: sustGraph(run, t, live, hoverOn, onMove, onLeave, s.narrow), sub: live ? 'The dashed box is what is left up to the limit' : (I3.seen ? 'Shaded after the drop' : 'The speed as measured, with its swings'), notes: sn,
+      levels: lv10, hasLevels: !live && lv10.length > 0, levelsTitle: 'Speed Every 10 Seconds', levelsSub: plural(lv10.length, 'value') + ', the median of each 10 seconds' };
+  }
+  return rv;
+}
+
+/* ---------- sharing ---------- */
+function trustLine(run) {
+  if (run.kind === 'quick' && run.mem) return { g: 'fail', t: 'Some values did not come from the drive; they are struck through' };
+  if (run.unk) return { g: 'unk', t: 'Not verified: Podokes can’t see where this place’s data comes from' };
+  return { g: 'ok', t: 'Verified with the drive’s own counters' };
+}
+function placeLine(run) {
+  var d = DRV[run.d], p = ALLP.filter(function (x) { return x.id === run.placeId; })[0] || { fs: 'ext4' };
+  return [d.conn, p.fs + (p.enc ? ', encrypted' : ''), run.kind === 'sust' ? 'for ' + run.limMin + ' min, up to ' + fmtGB(run.capGB) : run.fileLabel + ' test file'].concat(run.portal ? ['reached indirectly'] : []).join(' · ');
+}
+function buildCard(run, theme, withNote) {
+  var c = { theme: theme, kind: KIND[run.kind] + (run.end === 'stop' ? ', stopped' : ''), date: fmtDay(run.startedAt) + (withNote && run.note ? ' · “' + run.note + '”' : ''), drive: DRV[run.d].model, sub: placeLine(run), version: '0.1.0', isQuick: run.kind === 'quick', isCurve: run.kind !== 'quick', repeats: run.rounds };
+  var tl = trustLine(run), G = gl(tl.g); c.trust = tl.t; c.trustGd = G.gd; c.trustGcls = G.gcls;
+  if (run.kind === 'quick') {
+    var res = resultsAt(run, run.t);
+    c.rows = WL.map(function (w, row) {
+      function cell(dir) { var v = res[row + '-' + dir], mem = isMem(run, row, dir); if (!v || !v.length) return { v: '—', sub: '', cls: '' }; return { v: fmtV(median(v)), sub: mem ? 'Not from the drive' : v.length < run.rounds ? v.length + ' of ' + run.rounds + ' repeats' : (dir === 1 && run.btrfs ? 'Normal files ' + fmtV(median(res[row + '-1a'])) : ''), cls: mem ? 'is-bad' : '' }; }
+      var a = cell(0), b = cell(1);
+      return { title: cap(w.short), tech: w.txt, r: a.v, rSub: a.sub, rCls: a.cls, w: b.v, wSub: b.sub, wCls: b.cls };
+    });
+  } else {
+    Object.assign(c, cardCurve(run));
+    if (run.kind === 'blocks') { var R = blkMedians(run, run.t, 0), Wm = blkMedians(run, run.t, 1), kr = kneeOf(R), kw = kneeOf(Wm); c.sentence = kr >= 0 && kw >= 0 ? 'Full speed from ' + kib(KIB[kr]) + ' reading, ' + kib(KIB[kw]) + ' writing' : 'Speed by block size'; c.curveNote = 'Median of 3 repeats at 13 block sizes, 4 KiB to 16 MiB · reading up to ' + fmtV(mx(R.filter(Boolean).map(function (m) { return m.med; }))) + ' MB/s, writing up to ' + fmtV(mx(Wm.filter(Boolean).map(function (m) { return m.med; }))) + ' MB/s'; }
+    else { var I = sustInfo(run, run.t); c.sentence = sustSentence(run, I); c.curveNote = 'Speed over time · average ' + fmtV(I.avg) + ' MB/s · ' + fmtAmt(I.mb) + ' written in ' + fmtDur(I.t); }
+  }
+  return c;
+}
+function padR(s, n) { s = String(s); while (s.length < n) s += ' '; return s; }
+function padL(s, n) { s = String(s); while (s.length < n) s = ' ' + s; return s; }
+function shareText(run, withNote) {
+  var d = DRV[run.d], L = [];
+  L.push('Podokes 0.1.0 · ' + KIND[run.kind] + (run.end === 'stop' ? ' (stopped)' : '') + ' · ' + fmtDay(run.startedAt) + (withNote && run.note ? ' · "' + run.note + '"' : ''));
+  L.push(d.model + ' · ' + placeLine(run));
+  L.push('');
+  if (run.kind === 'quick') {
+    var res = resultsAt(run, run.t);
+    L.push('Median of ' + run.rounds + ' repeats, MB/s (range)');
+    L.push(padR('', 28) + padL('Reading', 20) + padL('Writing', 20));
+    WL.forEach(function (w, row) {
+      function cell(dir) { var v = res[row + '-' + dir]; if (!v || !v.length) return '—'; if (isMem(run, row, dir)) return 'not from drive'; return fmtV(median(v)) + ' (' + fmtV(mn(v)) + '–' + fmtV(mx(v)) + ')'; }
+      L.push(padR(cap(w.short), 28) + padL(cell(0), 20) + padL(cell(1), 20));
+      L.push(padR('  ' + w.txt, 28) + (run.btrfs ? padL('', 20) + padL('normal files ' + fmtV(median(res[row + '-1a'] || [0])), 20) : ''));
+    });
+  } else if (run.kind === 'blocks') {
+    var R = blkMedians(run, run.t, 0), Wm = blkMedians(run, run.t, 1);
+    L.push('Median of 3 repeats, MB/s');
+    L.push(padR('Block size', 12) + padL('Reading', 12) + padL('Writing', 12));
+    KIB.forEach(function (k, i) { L.push(padR(kib(k), 12) + padL(R[i] ? fmtV(R[i].med) : '—', 12) + padL(Wm[i] ? fmtV(Wm[i].med) : '—', 12)); });
+    var kr = kneeOf(R), kw = kneeOf(Wm); if (kr >= 0) L.push('', 'Full speed from ' + kib(KIB[kr]) + ' (reading) and ' + kib(KIB[kw]) + ' (writing).');
+  } else {
+    var I = sustInfo(run, run.t);
+    L.push(sustSentence(run, I));
+    L.push('Average ' + fmtV(I.avg) + ' MB/s · ' + fmtAmt(I.mb) + ' written in ' + fmtDur(I.t) + '.');
+  }
+  L.push('', trustLine(run).t + '.');
+  return L.join('\n');
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    var self = this;
+    Object.getOwnPropertyNames(Component.prototype).forEach(function (n) {
+      if (['constructor', 'renderVals', 'componentDidMount', 'componentWillUnmount'].indexOf(n) < 0 && typeof self[n] === 'function') self[n] = self[n].bind(self);
+    });
+    var set = { size: 0, repeats: 5, readOnly: false, sPct: 10, sMin: 2, keep: 0 };
+    var base = { theme: 'light', narrow: false, speed: 1, front: true, set: set, conds: { busyDrive: false, busyCpu: false, battery: false, mem: false }, startFails: false, hideNew: false,
+      notifs: [], open: {}, windowShown: true, presetIdx: 3, pickIdx: 0 };
+    this.state = Object.assign(base, this.presetState('ready', 'a-home', base));
+  }
+  componentDidMount() { var self = this; this._tick = setInterval(function () { self.tick(); }, 250); this.maybeLoad(); }
+  componentWillUnmount() { clearInterval(this._tick); clearTimeout(this._tt); clearTimeout(this._lt); }
+
+  /* ---------- the machine ---------- */
+  placesOf(s) {
+    var list = s.machine === 'laptop' ? LAPTOP.slice() : s.machine === 'bare' ? BARE.slice() : PLACES.filter(function (p) { return USB_IDS.indexOf(p.id) < 0 || s.plugged[p.id]; });
+    if (s.dir) list.push(s.dir);
+    return list;
+  }
+  placeById(id) { return this.placesOf(this.state).filter(function (p) { return p.id === id; })[0] || null; }
+  anyDialog(s) { return !!(s.alert || s.prefsOpen || s.shortcutsOpen || s.aboutOpen || s.reportOpen || s.chooserOpen || s.resultId || s.shareId || s.cmp || s.setup); }
+  known(s, d, kind) { return s.hist.some(function (h) { return h.d === d && h.kind === kind && h.end === 'complete'; }); }
+  findRun(s, d, kind, filt) { return s.hist.filter(function (h) { return h.d === d && h.kind === kind && h.phase === 'done' && (!filt || filt(h)); }).sort(function (a, b) { return b.startedAt - a.startedAt; })[0] || null; }
+
+  /* ---------- presets ---------- */
+  presetState(key, pick, cur) {
+    var machine = pick === 'h-home' ? 'laptop' : 'desk', sel = pick, dir = null, self = this;
+    if (pick === 'dir') { dir = { id: 'dir', d: 'A', name: 'Projects', fs: 'ext4', total: '771 GB', free: '115 GB', sec: 'other', portal: true, path: '~/Projects', mount: '/run/user/1000/doc/3f1a2b7c/Projects' }; sel = 'dir'; }
+    var p0 = (dir && sel === 'dir') ? dir : ALLP.filter(function (x) { return x.id === sel; })[0];
+    function force(id) { sel = id; p0 = ALLP.filter(function (x) { return x.id === id; })[0]; machine = id === 'h-home' ? 'laptop' : 'desk'; if (id !== 'dir') dir = null; }
+    var testable = ['none', 'gone', 'f-unplug', 'loading'].indexOf(key) < 0 && key.indexOf('c-') !== 0 && key.indexOf('h-') !== 0;
+    if (testable && p0.bad) force('a-home');
+    if ((key === 'f-unplug' || key === 'gone' || key === 'plugged') && USB_IDS.indexOf(sel) < 0 || ((key === 'f-unplug' || key === 'gone') && sel === 'g-ro')) force(key === 'plugged' ? 'a-home' : 'd');
+    if (key === 'plugged' && USB_IDS.indexOf(sel) >= 0) force('a-home');
+    if (key === 's-drop' && !SUST_DROP[p0.d]) force('d');
+    if ((key === 's-drop' || key === 's-run') && p0.d === 'A') force('a-steam');
+    if (key === 's-nodrop' && SUST_DROP[p0.d]) force('b');
+    if (key === 's-big' && freeCap(p0) / capacityGB(p0) < 0.15) force('b');
+    if (key === 'c-same' || key === 'c-blocks' || key === 'c-empty') force('a-home');
+    if (key === 'p-other') force('a-steam');
+    if (key === 'no-base' && ['A', 'D', 'E', 'H'].indexOf(p0.d) >= 0 && p0.id !== 'a-steam') force('b');
+    if (key === 'c-three') force('e');
+    if (key === 'c-not') force('d');
+    if (key === 'c-mixed' || key === 'c-sust') force('h-home');
+    if (key === 'share-b') force(p0.d === 'H' ? 'h-home' : 'a-home');
+    if (key === 'share-s') force(p0.d === 'H' ? 'h-home' : 'd');
+    var set = Object.assign({}, cur.set);
+    var p = { machine: machine, sel: sel, dir: dir, plugged: { c: true, d: true, e: true, 'g-ro': true }, run: null, hist: seedHistory(machine, set), loading: false, gone: null, showContent: true, view: 'place',
+      alert: null, toast: null, notifs: [], prefsOpen: false, shortcutsOpen: false, aboutOpen: false, reportOpen: false, chooserOpen: false, resultId: null, shareId: null, cmp: null, setup: null, open: {}, windowShown: true,
+      conds: { busyDrive: false, busyCpu: false, battery: false, mem: false }, startFails: false, presetKey: key, hq: '', hDrive: 0, hSel: false, hPicked: {}, hMore: {}, hover: null, shareTab: 0, cardTheme: 'light', shareNote: false, undo: null };
+    var known = function (kind) { return p.hist.some(function (h) { return h.d === p0.d && h.kind === kind; }); };
+    function Q(frac, phase, mem) { var r = makeQuick(p0, {}, set, known('quick'), mem); r.t = Math.round(r.total * frac * 4) / 4; r.phase = phase || 'run'; r.spark = self.fakeSpark(r); return r; }
+    function done(r, end, fail) { r.phase = 'done'; r.end = end; if (fail) r.fail = fail; if (end === 'complete') r.t = r.total; p.hist = [r].concat(p.hist); return r; }
+    function lim() { return defLim(p0, set); }
+    function latest(kind, filt) { return p.hist.filter(function (h) { return h.kind === kind && (!filt || filt(h)); }).sort(function (a, b) { return b.startedAt - a.startedAt; })[0]; }
+    function byNote(d, kind, note) { return p.hist.filter(function (h) { return h.d === d && h.kind === kind && h.note === note; })[0]; }
+    switch (key) {
+      case 'first': p.hist = []; break;
+      case 'loading': p.loading = true; break;
+      case 'none': p.machine = 'bare'; p.sel = null; p.dir = null; break;
+      case 'ready-new': p.hist = p.hist.filter(function (h) { return h.d !== p0.d; }); break;
+      case 'p-other': p.hist = p.hist.filter(function (h) { return h.placeId !== 'a-steam'; }); break;
+      case 'no-base': p.run = done(Q(1), 'complete'); break;
+      case 'h-nomatch': p.view = 'history'; p.hq = 'firmware 2019'; break;
+      case 'c-empty': { var one = byNote('A', 'quick', 'New drive'); p.view = 'history'; p.cmp = { ids: [one.id, 'deleted'], ref: one.id, dir: 0 }; break; }
+      case 'warn': p.conds = { busyDrive: true, busyCpu: false, battery: machine === 'laptop', mem: false }; break;
+      case 'leftover': p.toast = { id: uid(), title: 'Removed a ' + mbLabel(DRV[p0.d].fileMB) + ' test file that an interrupted test left on ' + p0.name }; break;
+      case 'file': { var rf = Q(0); var s1 = rf.segs.filter(function (x) { return x.type === 'file' && x.k === 2; })[0]; rf.t = s1.t0 + s1.dur * 0.45; rf.spark = self.fakeSpark(rf); p.run = rf; break; }
+      case 'running': p.run = Q(0.47); break;
+      case 'stopping': p.run = Q(0.55, 'stopping'); p.run.stopReal = Date.now() + 4000; break;
+      case 'done': p.run = done(Q(1), 'complete'); break;
+      case 'done-base': if (!p.hist.some(function (h) { return h.baseline && h.d === p0.d && h.kind === 'quick'; })) { force('a-home'); p.sel = sel; p.machine = machine; p.dir = null; p.hist = seedHistory(machine, set); } p.run = done(Q(1), 'complete'); break;
+      case 'mem': p.run = done(Q(1, 'run', true), 'complete'); break;
+      case 'stopped': p.run = done(this.atCellEnd(Q(0.5)), 'stop'); break;
+      case 'f-unplug': p.run = done(this.atCellEnd(Q(0.32)), 'fail', 'unplug'); p.plugged[sel] = false; break;
+      case 'f-full': p.run = done(this.atCellEnd(Q(0.62)), 'fail', 'full'); break;
+      case 'f-read': p.run = done(this.atCellEnd(Q(0.41)), 'fail', 'read'); break;
+      case 'f-write': p.run = done(this.atCellEnd(Q(0.71)), 'fail', 'write'); break;
+      case 'f-nostart': { var rn = Q(0); rn.t = 0; done(rn, 'fail', 'nostart'); p.run = rn; p.startFails = true; break; }
+      case 'closing': p.run = Q(0.4); p.alert = this.closeAlert(); break;
+      case 'gone': p.plugged[sel] = false; p.gone = { name: p0.name, model: DRV[p0.d].model, id: sel }; break;
+      case 'plugged': p.run = done(Q(1), 'complete'); p.toast = { id: uid(), title: 'Backup (Extreme SSD) was connected', action: 'Show', kind: 'show', target: 'c' }; break;
+      case 'b-setup': p.setup = { kind: 'blocks' }; break;
+      case 'b-run': { var rb = makeBlocks(p0, known('blocks')); rb.t = Math.round(rb.total * 0.58 * 4) / 4; rb.spark = self.fakeSpark(rb); p.run = rb; break; }
+      case 'b-done': { var rb2 = makeBlocks(p0, true); p.run = done(rb2, 'complete'); break; }
+      case 's-setup': p.setup = { kind: 'sust', gb: autoCap(p0, set.sPct), min: set.sMin }; break;
+      case 's-big': p.setup = { kind: 'sust', gb: Math.round(Math.min(freeCap(p0), capacityGB(p0) * 0.15)), min: 10 }; break;
+      case 's-run': { var rs = makeSust(p0, lim(), true); rs.t = Math.round(rs.total * (p0.d === 'D' ? 0.12 : 0.55) * 4) / 4; p.run = rs; break; }
+      case 's-drop': p.run = done(makeSust(p0, lim(), true), 'complete'); break;
+      case 's-nodrop': p.run = done(makeSust(p0, lim(), true), 'complete'); break;
+      case 's-stop': { var rs2 = makeSust(p0, lim(), true); rs2.t = Math.round(rs2.total * 0.4 * 4) / 4; p.run = done(rs2, 'stop'); break; }
+      case 'h-empty': p.hist = []; p.view = 'history'; break;
+      case 'h-few': p.view = 'history'; break;
+      case 'h-many': p.hist = p.hist.concat(seedMany()); p.view = 'history'; break;
+      case 'h-select': { p.view = 'history'; p.hSel = true; var q1 = byNote('A', 'quick', 'New drive'), q2 = byNote('A', 'quick', 'After the firmware update'); if (q1 && q2) { p.hPicked[q1.id] = true; p.hPicked[q2.id] = true; } break; }
+      case 'h-open': { p.view = 'history'; var ho = latest('quick'); if (ho) p.resultId = ho.id; break; }
+      case 'c-same': { var a = byNote('A', 'quick', 'New drive'), b = byNote('A', 'quick', 'After the firmware update'); p.view = 'history'; p.cmp = { ids: [a.id, b.id], ref: a.id, dir: 0 }; break; }
+      case 'c-mixed': { var h1 = byNote('H', 'quick', 'Before the firmware update'), h2 = byNote('H', 'quick', 'After the firmware update'); p.view = 'history'; p.cmp = { ids: [h1.id, h2.id], ref: h1.id, dir: 0 }; break; }
+      case 'c-three': { var e1 = byNote('E', 'quick', 'Old cable'), e2 = byNote('E', 'quick', 'New cable'), e3 = byNote('E', 'quick', 'Front port'); p.view = 'history'; p.cmp = { ids: [e1.id, e2.id, e3.id], ref: e1.id, dir: 1 }; break; }
+      case 'c-not': { var dd = p.hist.filter(function (h) { return h.d === 'D' && h.kind === 'quick'; }); p.view = 'history'; p.cmp = { ids: [dd[0].id, dd[1].id], ref: dd[0].id, dir: 0 }; break; }
+      case 'c-blocks': { var bb = p.hist.filter(function (h) { return h.d === 'A' && h.kind === 'blocks'; }); p.view = 'history'; p.cmp = { ids: [bb[1].id, bb[0].id], ref: bb[1].id, dir: 0 }; break; }
+      case 'c-sust': { var ss = p.hist.filter(function (h) { return h.d === 'H' && h.kind === 'sust'; }); p.view = 'history'; p.cmp = { ids: [ss[0].id, ss[1].id], ref: ss[0].id, dir: 0 }; break; }
+      case 'share': p.run = done(Q(1), 'complete'); p.shareId = p.run.id; break;
+      case 'share-t': p.run = done(Q(1), 'complete'); p.shareId = p.run.id; p.shareTab = 1; break;
+      case 'share-b': { var sb = latest('blocks', function (h) { return h.d === p0.d; }); p.shareId = sb.id; p.view = 'history'; break; }
+      case 'share-s': { var sss = latest('sust', function (h) { return h.d === p0.d; }); p.shareId = sss.id; p.view = 'history'; p.cardTheme = 'dark'; break; }
+      case 'prefs': p.prefsOpen = true; break;
+      case 'report': p.reportOpen = true; break;
+      case 'keys': p.shortcutsOpen = true; break;
+      case 'about': p.aboutOpen = true; break;
+    }
+    return p;
+  }
+  atCellEnd(r) { var s = segAt(r, r.t); if (s) r.t = s.t0; r.spark = this.fakeSpark(r); return r; }
+  fakeSpark(r) { var sg = segAt(r, r.t), out = []; r.sparkSeg = r.segs.indexOf(sg); for (var i = 79; i >= 0; i--) { var tt = r.t - i * 0.25; if (tt < 0 || (sg && tt < sg.t0)) continue; var v = liveAt(r, tt); out.push(v == null ? 0 : v); } return out; }
+  applyPreset(i, pickIdx) {
+    var pk = pickIdx == null ? this.state.pickIdx : pickIdx, p = this.presetState(PRESETS[i][0], PICKS[pk][0], this.state);
+    p.presetIdx = i; p.pickIdx = pk; this.setState(p, this.maybeLoad);
+  }
+  onPreset(i) { this.applyPreset(i); }
+  onPick(i) { var key = PRESETS[this.state.presetIdx][0]; if (['none', 'gone', 'f-unplug', 'plugged'].indexOf(key) >= 0 || key.indexOf('c-') === 0) this.applyPreset(3, i); else this.applyPreset(this.state.presetIdx, i); }
+  maybeLoad() { var self = this; clearTimeout(this._lt); if (this.state.loading) this._lt = setTimeout(function () { self.setState({ loading: false }); }, 2600); }
+  restart() { var p = this.presetState('ready', PICKS[this.state.pickIdx][0], this.state); p.loading = true; p.hist = this.state.hist; p.presetIdx = 1; this.setState(p, this.maybeLoad); }
+
+  /* ---------- clock ---------- */
+  tick() {
+    var s = this.state, r = s.run;
+    if (!r || r.phase === 'done') { if (this._clk !== new Date().getMinutes()) { this._clk = new Date().getMinutes(); this.forceUpdate(); } return; }
+    r = Object.assign({}, r);
+    if (r.phase === 'stopping') { if (Date.now() - r.stopReal > 2200) { this.finish(r, 'stop'); return; } this.setState({ run: r }); return; }
+    var seg = segAt(r, r.t);
+    if (seg && seg.type === 'cell' && s.conds.busyDrive) { r.flags = Object.assign({}, r.flags); r.flags[seg.row + '-' + seg.dir] = true; }
+    r.t = Math.min(r.total, r.t + 0.25 * s.speed);
+    if (r.kind !== 'sust') { var si = r.segs.indexOf(segAt(r, r.t)); if (si !== r.sparkSeg) { r.spark = []; r.sparkSeg = si; } var lv = liveAt(r, r.t); r.spark = r.spark.concat([lv == null ? 0 : lv]).slice(-80); }
+    if (r.t >= r.total - 1e-9) { r.t = r.total; this.finish(r, 'complete'); return; }
+    this.setState({ run: r });
+  }
+  finish(r, end, fail) {
+    var s = this.state; r = Object.assign({}, r); r.phase = 'done'; r.end = end; if (fail) r.fail = fail;
+    if (end !== 'complete' && r.kind !== 'sust') { var sg = segAt(r, r.t); if (sg) r.t = sg.t0; }
+    var upd = { run: r, hist: [r].concat(s.hist.filter(function (h) { return h.id !== r.id; })) };
+    if (!s.front || !s.windowShown) {
+      var body;
+      if (end === 'fail') body = r.placeName + ': ' + FAIL[fail].title.charAt(0).toLowerCase() + FAIL[fail].title.slice(1) + '.';
+      else if (r.kind === 'quick') { var res = resultsAt(r, r.t), c0 = res['0-0'], c1 = res['0-1']; body = r.placeName + ' on ' + DRV[r.d].model + ': large files ' + (c0 ? 'read at ' + fmtV(median(c0)) + ' MB/s' : '') + (c1 ? ', written at ' + fmtV(median(c1)) + ' MB/s' : '') + (end === 'stop' ? '. Stopped early.' : '.'); }
+      else if (r.kind === 'blocks') { var kr = kneeOf(blkMedians(r, r.t, 0)); body = r.placeName + ': ' + (kr >= 0 ? 'reading reaches full speed from ' + kib(KIB[kr]) + ' blocks.' : 'stopped early.'); }
+      else body = r.placeName + ': ' + sustSentence(r, sustInfo(r, r.t));
+      upd.notifs = [{ id: uid(), title: testName(r) + (end === 'complete' ? ' Finished' : end === 'stop' ? ' Stopped' : ' Failed'), body: body }].concat(s.notifs).slice(0, 3);
+    }
+    if (s.closeAfterStop) { upd.windowShown = false; upd.closeAfterStop = false; }
+    this.setState(upd);
+  }
+
+  /* ---------- actions ---------- */
+  start(opt) {
+    var s = this.state, p = this.placeById(s.sel); if (!p || p.bad || (s.run && s.run.phase !== 'done')) return;
+    var r = makeQuick(p, opt || {}, s.set, this.known(s, p.d, 'quick'), s.conds.mem);
+    this.launchRun(r);
+  }
+  startBlocks() { var s = this.state, p = this.placeById(s.sel); if (!p || p.bad) return; this.setState({ setup: null }); this.launchRun(makeBlocks(p, this.known(s, p.d, 'blocks'))); }
+  startSust() { var s = this.state, p = this.placeById(s.sel); if (!p || p.bad) return; var lim = { gb: s.setup.gb, min: s.setup.min }; this.setState({ setup: null }); this.launchRun(makeSust(p, lim, this.known(s, p.d, 'sust'))); }
+  launchRun(r) {
+    var s = this.state; if (s.run && s.run.phase !== 'done') return;
+    if (s.startFails) { r.phase = 'done'; r.end = 'fail'; r.fail = 'nostart'; r.t = 0; this.setState({ run: r, hist: [r].concat(s.hist), open: {}, view: 'place', sel: r.placeId }); return; }
+    this.setState({ run: r, open: {}, view: 'place', sel: r.placeId, showContent: true });
+  }
+  again(run) {
+    var s = this.state, p = this.placeById(run.placeId); if (!p) return;
+    this.setState({ resultId: null, sel: p.id, view: 'place' });
+    if (run.kind === 'quick') this.launchRun(makeQuick(p, run.one ? { rows: run.rows } : {}, s.set, true, s.conds.mem));
+    else if (run.kind === 'blocks') this.launchRun(makeBlocks(p, true));
+    else this.setState({ setup: { kind: 'sust', gb: sustCap(p, run.limGB), min: run.limMin } });
+  }
+  stop() { var r = this.state.run; if (!r || r.phase !== 'run') return; r = Object.assign({}, r, { phase: 'stopping', stopReal: Date.now() }); this.setState({ run: r }); }
+  done() {
+    var r = this.state.run, upd = { run: null, open: {}, hover: null };
+    if (r && !this.placeById(r.placeId)) { var P = ALLP.filter(function (x) { return x.id === r.placeId; })[0]; if (P) upd.gone = { name: P.name, model: DRV[P.d].model, id: P.id }; }
+    this.setState(upd);
+  }
+  inject(kind) {
+    var s = this.state, r = s.run; if (!r || r.phase !== 'run') return;
+    if (kind === 'unplug') { var pl = Object.assign({}, s.plugged); pl[r.placeId] = false; this.setState({ plugged: pl }); }
+    this.finish(r, 'fail', kind);
+  }
+  setPlug(id, on) {
+    var s = this.state, pl = Object.assign({}, s.plugged); pl[id] = on;
+    var upd = { plugged: pl }, r = s.run, live = r && r.phase !== 'done', P = PLACES.filter(function (x) { return x.id === id; })[0], name = P.name + ' (' + DRV[P.d].model + ')';
+    if (!on) {
+      if (live && r.placeId === id) { this.setState(upd); this.finish(r, 'fail', 'unplug'); return; }
+      if (s.sel === id && !(r && r.placeId === id)) upd.gone = { name: P.name, model: DRV[P.d].model, id: id };
+    } else {
+      if (s.hideNew) { this.toast('Prototype: on this system the drive appears after Podokes is started again'); return; }
+      /* selected only when a place page is shown, nothing runs and no dialog is open */
+      var placePage = s.view === 'place' && !(r && r.placeId === s.sel);
+      if (s.gone && s.gone.id === id && !live && !this.anyDialog(s)) { upd.gone = null; upd.sel = id; }
+      else if (placePage && !live && !this.anyDialog(s)) { upd.sel = id; upd.gone = null; upd.showContent = true; this.toastLater({ title: name + ' was connected' }); }
+      else this.toastLater({ title: name + ' was connected', action: 'Show', kind: 'show', target: id });
+    }
+    this.setState(upd);
+  }
+  selectPlace(id) { this.setState({ sel: id, gone: null, showContent: true, view: 'place' }); }
+  showHistory(driveKey) { var idx = driveKey ? DRIVE_ORDER.filter(this.driveHasRuns).indexOf(driveKey) + 1 : 0; this.setState({ view: 'history', showContent: true, hDrive: Math.max(0, idx), hq: '' }); }
+  driveHasRuns(k) { return this.state.hist.some(function (h) { return h.d === k; }); }
+  onSide(i) {
+    var s = this.state, it = this.flatItems(s)[i]; if (!it) return;
+    if (it.action === 'folder') { this.openChooser(); return; }
+    if (it.action === 'history') { this.setState({ view: 'history', showContent: true }); return; }
+    this.selectPlace(it.id);
+  }
+  flatItems(s) {
+    var list = this.placesOf(s), out = [{ action: 'history', id: '__history' }];
+    SECTIONS.forEach(function (sec) { list.forEach(function (p) { if (p.sec === sec[0]) out.push(p); }); if (sec[0] === 'other') out.push({ action: 'folder', id: '__folder' }); });
+    return out;
+  }
+  openChooser() { this.setState({ chooserOpen: true }); }
+  pickFolder(f) {
+    var s = this.state, d = s.machine === 'desk' ? 'A' : 'H';
+    var dir = { id: 'dir', d: d, name: f[0], fs: 'ext4', total: d === 'H' ? '476 GB' : '771 GB', free: d === 'H' ? '211 GB' : '115 GB', sec: 'other', portal: true, path: f[1], mount: '/run/user/1000/doc/3f1a2b7c/' + f[0] };
+    this.setState({ dir: dir, sel: 'dir', chooserOpen: false, gone: null, showContent: true, view: 'place' });
+  }
+  closeAlert() { return { id: 'close', heading: 'Stop the Test?', body: 'Podokes can’t keep testing with its window closed. What was measured so far is kept.', responses: [{ id: 'keep', label: 'Keep Testing' }, { id: 'stop', label: 'Stop and Close', appearance: 'destructive' }], def: 'keep', close: 'keep' }; }
+  closeWindow() {
+    var s = this.state; if (!s.windowShown) return;
+    if (s.run && s.run.phase === 'run') { this.setState({ alert: this.closeAlert() }); return; }
+    this.setState({ windowShown: false });
+  }
+  onAlertResponse(id) {
+    var a = this.state.alert; this.setState({ alert: null }); if (!a) return;
+    if (a.id === 'close' && id === 'stop') { this.setState({ closeAfterStop: true }); this.stop(); }
+    if (a.id === 'clear' && id === 'ok') { this.setState({ hist: [], undo: null }); this.toast('History cleared'); }
+  }
+  launch() { this.setState({ windowShown: true, run: this.state.run && this.state.run.phase === 'done' ? null : this.state.run }); }
+  toast(t) { var self = this; if (typeof t === 'string') t = { title: t }; t.id = uid(); clearTimeout(this._tt); this.setState({ toast: t }); this._tt = setTimeout(function () { self.setState({ toast: null }); }, t.action ? 7000 : 4000); }
+  toastLater(t) { var self = this; setTimeout(function () { self.toast(t); }, 0); }
+  dismissToast() { this.setState({ toast: null }); }
+  onToastAction() {
+    var t = this.state.toast; this.setState({ toast: null }); if (!t) return;
+    if (t.kind === 'show') this.setState({ sel: t.target, gone: null, view: 'place', run: this.state.run && this.state.run.phase === 'done' ? null : this.state.run, resultId: null, shareId: null, cmp: null, setup: null });
+    if (t.kind === 'undo' && this.state.undo) this.setState({ hist: this.state.undo, undo: null });
+  }
+  openReport() { this.setState({ reportOpen: true }); }
+  openShare(id) { this.setState({ shareId: id, shareTab: 0, shareNote: false }); }
+  openCompare(ids, ref) { this.setState({ cmp: { ids: ids, ref: ref || ids[0], dir: 0 }, resultId: null }); }
+  deleteRuns(ids) {
+    var s = this.state, prev = s.hist, keep = prev.filter(function (h) { return ids.indexOf(h.id) < 0; });
+    this.setState({ hist: keep, undo: prev, resultId: null, hPicked: {}, hSel: false });
+    this.toast({ title: ids.length > 1 ? plural(ids.length, 'result') + ' deleted' : 'Result deleted', action: 'Undo', kind: 'undo' });
+  }
+  setBaseline(run, on) {
+    var hist = this.state.hist.map(function (h) {
+      if (h.id === run.id) return Object.assign({}, h, { baseline: on });
+      if (on && h.baseline && h.placeId === run.placeId && h.kind === run.kind) return Object.assign({}, h, { baseline: false });
+      return h;
+    });
+    this.setState({ hist: hist }); this.toast(on ? 'Marked as the ' + KIND[run.kind].toLowerCase() + ' baseline of ' + run.placeName : 'Baseline removed');
+  }
+  setNote(id, note) { this.setState({ hist: this.state.hist.map(function (h) { return h.id === id ? Object.assign({}, h, { note: note }) : h; }) }); }
+  onHover(id, e) {
+    var el = e.currentTarget, r = el.getBoundingClientRect(), vb = (el.getAttribute('viewBox') || '0 0 820 300').split(' ').map(Number);
+    this.setState({ hover: { run: id, x: (e.clientX - r.left) / r.width * vb[2] } });
+  }
+  onKey(e) {
+    var k = e.key, c = e.ctrlKey || e.metaKey, s = this.state;
+    if (c && k === 'Enter') { e.preventDefault(); this.start({}); }
+    else if (c && k === '.') { e.preventDefault(); this.stop(); }
+    else if (c && k === ',') { e.preventDefault(); this.setState({ prefsOpen: true }); }
+    else if (c && (k === '?' || (e.shiftKey && k === '/'))) { e.preventDefault(); this.setState({ shortcutsOpen: true }); }
+    else if (c && (k === 'w' || k === 'W' || k === 'q' || k === 'Q')) { e.preventDefault(); this.closeWindow(); }
+    else if (c && (k === 'o' || k === 'O')) { e.preventDefault(); this.openChooser(); }
+    else if (c && (k === 'h' || k === 'H' || k === 'f' || k === 'F')) { e.preventDefault(); this.setState({ view: 'history', showContent: true }); }
+    else if (c && e.shiftKey && (k === 's' || k === 'S')) { e.preventDefault(); var r = s.resultId || (s.run && s.run.phase === 'done' && s.run.id); if (r) this.openShare(r); }
+  }
+
+  /* ---------- the place page ---------- */
+  estimate(p, kind, total, known) {
+    if (known) return fmtAbout(total);
+    var d = DRV[p.d], lo = Math.max(1, Math.floor(total * 0.75 / 60)), hi = Math.max(lo + 1, Math.ceil(total * 1.4 / 60));
+    return 'Estimated ' + lo + '–' + hi + ' min from its ' + (d.link === 'net' ? 'network' : 'connection');
+  }
+  buildPlace(s, p, live) {
+    var d = DRV[p.d], self = this, set = s.set, kq = this.known(s, p.d, 'quick');
+    var facts = [d.conn]; if (d.size) facts.push(d.size + (d.unk ? ' in all' : ' drive')); facts.push(p.fs + (p.enc ? ', encrypted' : '')); facts.push(p.free + ' free of ' + p.total);
+    if (p.portal) facts.splice(0, 0, p.path);
+    var hints = (d.hints || []).map(function (h) { var G = gl(h.g); return { gd: G.gd, gcls: G.gcls, text: h.t }; });
+    if (p.enc) hints.push(Object.assign({ text: 'This drive is encrypted. The results include the cost of encryption.' }, gl('lock')));
+    if (p.btrfs) hints.push(Object.assign({ text: 'This place uses Btrfs. Writing is measured twice: what the drive can do, and what normal files get on this filesystem.' }, gl('fs')));
+    if (p.portal) hints.push(Object.assign({ text: 'Podokes reaches this folder through a system service that slows small transfers down by more than half. The result is labelled and never compared with direct results.' }, gl('ind')));
+    var warns = this.warnsFor(s);
+    var probe = makeQuick(p, {}, set, kq), mb = set.size === 0 ? d.fileMB : SIZE_MB[set.size], gb = Math.max(1, Math.round(set.repeats / 5 * (set.readOnly ? 5 : 12) * mb / 1024));
+    if (set.size === 0 && d.fileMB < 1024) gb = Math.max(1, Math.round(set.repeats / 5 * 2));
+    var noHist = !s.hist.some(function (h) { return h.d === p.d; });
+    var goText = (noHist ? 'Podokes measures how fast this drive reads and writes, and checks that every number really came from the drive. ' : '') + 'The quick test measures four ways of working, ' + plural(set.repeats, 'time') + ' each' + (set.readOnly ? ', reading only.' : '.');
+    var goMeta = this.estimate(p, 'quick', probe.total, kq) + ' · writes about ' + gb + ' GB to a temporary file, which is removed afterwards. Your own files are not touched.';
+    var otherLive = live && s.run.placeId !== p.id;
+    if (otherLive) goMeta = 'Another test is running, on ' + s.run.placeName + '. One test runs at a time.';
+    var menu = [{ label: 'Run Only', section: WL.map(function (w, i) { return { label: cap(w.short), action: 'q.one', target: i }; }) }, { section: [{ label: 'Quick Test Settings…', action: 'q.set' }, { label: 'Test Another Folder…', action: 'q.dir' }] }];
+    var actions = { 'q.one': { activate: function (t) { self.start({ rows: [Number(t)] }); } }, 'q.set': { activate: function () { self.setState({ prefsOpen: true }); } }, 'q.dir': { activate: self.openChooser } };
+    var mine = s.hist.filter(function (h) { return h.d === p.d && h.phase === 'done'; }).sort(function (a, b) { return b.startedAt - a.startedAt; });
+    var multi = this.placesOf(s).filter(function (x) { return x.d === p.d && !x.portal; }).length > 1;
+    var earlier = mine.slice(0, 4).map(function (h) { var row = self.histRow(s, h, multi || h.placeId !== p.id); return { title: row.title, subtitle: row.subtitle, suffix: row.suffix, open: function () { self.setState({ resultId: h.id }); } }; });
+    var tag = null;
+    if (p.portal) tag = { text: 'Indirect', cls: 'pk-pill is-small v-warn', g: 'ind' };
+    else if (d.unk) tag = { text: 'Cannot be verified', cls: 'pk-pill is-small v-unk', g: 'unk' };
+    var bProbe = makeBlocks(p, this.known(s, p.d, 'blocks')), lim = defLim(p, set);
+    return { name: p.name, icon: p.portal ? 'folder' : d.icon, model: p.portal ? 'Folder on ' + d.model : d.model, facts: facts, hints: hints, hasHints: hints.length > 0, warns: warns, hasWarns: warns.length > 0 && !otherLive,
+      hasTag: !!tag, tag: tag ? tag.text : '', tagCls: tag ? tag.cls : '', tagGd: tag ? gl(tag.g).gd : '', tagGcls: tag ? gl(tag.g).gcls : '',
+      goText: goText, goMeta: goMeta, startDisabled: !!live, onStart: function () { self.start({}); }, moreMenu: menu, moreActions: actions,
+      blkSub: 'At which block size the drive reaches its full speed. ' + this.estimate(p, 'blocks', bProbe.total, this.known(s, p.d, 'blocks')) + ', writes about ' + Math.max(1, Math.round(6 * d.fileMB / 1024)) + ' GB.',
+      sustSub: 'Whether the drive slows down when a lot is written, and when. Writes for ' + lim.min + ' min, up to ' + fmtGB(lim.gb) + '.',
+      onBlocks: function () { self.setState({ setup: { kind: 'blocks' } }); }, onSust: function () { self.setState({ setup: { kind: 'sust', gb: autoCap(p, set.sPct), min: set.sMin } }); },
+      earlier: earlier, hasEarlier: earlier.length > 0,
+      earlierDesc: mine.length && mine.every(function (h) { return h.placeId !== p.id; }) ? 'Measured in ' + mine[0].placeName + ', another place on this drive. They are not a reference for ' + p.name + ', which has no results of its own yet.' : (multi ? 'On this drive, in all its places' : 'On this drive') + (mine.some(function (h) { return h.baseline && h.placeId === p.id; }) ? '' : ' · no baseline for ' + p.name + ' yet'),
+      hasMore: mine.length > 4, moreTitle: 'All ' + mine.length + ' Results of This Drive', onMore: function () { self.showHistory(p.d); } };
+  }
+  warnsFor(s) {
+    var w = [];
+    if (s.conds.busyDrive) w.push('Other programs are using this drive heavily. The results would be lower than the drive can do; the affected values will be marked.');
+    if (s.conds.busyCpu) w.push('Other programs keep the processor busy. Fast drives may measure lower.');
+    if (s.conds.battery && s.machine === 'laptop') w.push('This laptop runs on battery in power-saver mode, which can slow the drive and the processor down.');
+    return w;
+  }
+  runSummary(h) {
+    if (h.end === 'fail') return FAIL[h.fail].title.replace(/^The /, '');
+    if (h.kind === 'quick') { var res = resultsAt(h, h.t), r0 = res['0-0'], w0 = res['0-1'], b = []; if (r0) b.push('Reading ' + fmtV(median(r0)) + ' MB/s'); if (w0) b.push((r0 ? 'writing ' : 'Writing ') + fmtV(median(w0)) + ' MB/s'); if (h.slow || h.fileMB !== 1024) b.push(h.fileLabel + ' test file'); return b.join(', ') || 'No values'; }
+    if (h.kind === 'blocks') { var kr = kneeOf(blkMedians(h, h.t, 0)), kw = kneeOf(blkMedians(h, h.t, 1)); return kr >= 0 ? 'Full speed from ' + kib(KIB[kr]) + ' reading, ' + kib(KIB[kw]) + ' writing' : 'Not finished'; }
+    return sustSentence(h, sustInfo(h, h.t));
+  }
+  histRow(s, h, showPlace) {
+    var tags = [];
+    if (h.baseline) tags.push({ type: 'Text', className: 'pk-tag is-accent', children: 'Baseline' });
+    if (h.end === 'stop') tags.push({ type: 'Text', className: 'pk-tag', children: 'Stopped' });
+    if (h.end === 'fail') tags.push({ type: 'Text', className: 'pk-tag is-bad', children: 'Failed' });
+    if (h.portal) tags.push({ type: 'Text', className: 'pk-tag is-warn', children: 'Indirect' });
+    if (h.kind === 'quick' && h.mem) tags.push({ type: 'Text', className: 'pk-tag is-bad', children: 'Not from the drive' });
+    var bits = [this.runSummary(h).replace(/\.$/, '')];
+    if (showPlace) bits.push('on ' + h.placeName);
+    if (h.note) bits.push('“' + h.note + '”');
+    return { title: KIND[h.kind] + ' · ' + fmtDate(h.startedAt), subtitle: bits.join(' · '), suffix: tags };
+  }
+  buildHistory(s) {
+    var self = this, drives = DRIVE_ORDER.filter(function (k) { return s.hist.some(function (h) { return h.d === k; }); });
+    var dk = s.hDrive > 0 ? drives[s.hDrive - 1] : null, q = (s.hq || '').toLowerCase();
+    var list = s.hist.filter(function (h) { return h.phase === 'done' && (!dk || h.d === dk); });
+    if (q) list = list.filter(function (h) { return [h.note, DRV[h.d].model, h.placeName, KIND[h.kind], fmtDate(h.startedAt)].join(' ').toLowerCase().indexOf(q) >= 0; });
+    list.sort(function (a, b) { return b.startedAt - a.startedAt; });
+    var groups = drives.filter(function (k) { return list.some(function (h) { return h.d === k; }); }).map(function (k) {
+      var runs = list.filter(function (h) { return h.d === k; }), places = {}; runs.forEach(function (h) { places[h.placeName] = 1; });
+      var multi = Object.keys(places).length > 1, limit = s.hMore[k] || q ? runs.length : 5, base = s.hist.filter(function (h) { return h.d === k && h.baseline; });
+      return { title: DRV[k].model, desc: plural(runs.length, 'result') + (base.length ? ' · baselines: ' + base.map(function (b) { return KIND[b.kind].toLowerCase() + ' of ' + fmtDay(b.startedAt) + (multi ? ' in ' + b.placeName : ''); }).join(', ') : ' · no baseline yet'),
+        rows: runs.slice(0, limit).map(function (h) {
+          var row = self.histRow(s, h, multi), picked = !!s.hPicked[h.id];
+          return { title: row.title, subtitle: row.subtitle, suffix: row.suffix, nav: !s.hSel,
+            prefix: s.hSel ? { type: 'CheckButton', checked: picked, tooltip: 'Select', onToggle: function () { self.togglePick(h.id); } } : undefined,
+            open: function () { if (self.state.hSel) self.togglePick(h.id); else self.setState({ resultId: h.id }); } };
+        }),
+        hasMore: runs.length > limit, moreTitle: 'Show All ' + runs.length + ' Results', onMore: function () { var m = Object.assign({}, self.state.hMore); m[k] = true; self.setState({ hMore: m }); } };
+    });
+    var total = s.hist.filter(function (h) { return h.phase === 'done'; }).length;
+    return { empty: total === 0, has: total > 0, q: s.hq, onQ: function (v) { self.setState({ hq: v }); },
+      driveItems: ['All Drives'].concat(drives.map(function (k) { return DRV[k].model; })), driveSel: s.hDrive, onDrive: function (i) { self.setState({ hDrive: i }); },
+      count: list.length === total ? plural(total, 'result') + ', newest first' : list.length + ' of ' + plural(total, 'result'), noMatch: list.length === 0 && total > 0, groups: groups };
+  }
+  togglePick(id) { var p = Object.assign({}, this.state.hPicked); if (p[id]) delete p[id]; else p[id] = true; this.setState({ hPicked: p }); }
+
+  /* ---------- comparison ---------- */
+  buildCompare(s) {
+    var self = this, runs = s.cmp.ids.map(function (id) { return s.hist.filter(function (h) { return h.id === id; })[0]; }).filter(Boolean);
+    if (runs.length < 2) return { isEmpty: true, notEmpty: false, title: 'Compare', isQuick: false, isCurve: false, hasRef: false, noRef: false, hasDir: false };
+    runs.sort(function (a, b) { return a.startedAt - b.startedAt; });
+    var multi = runs.some(function (r) { return r.d !== runs[0].d; }), kind = runs[0].kind, dirSel = s.cmp.dir || 0;
+    var c = { isEmpty: false, notEmpty: true, narrow: !!s.narrow, rootCls: 'pk-cmp' + (s.narrow ? ' is-narrow' : ''), isQuick: kind === 'quick', isCurve: kind !== 'quick', hasRef: kind === 'quick', noRef: kind !== 'quick', hasDir: kind !== 'sust', dirItems: [{ label: 'Reading' }, { label: 'Writing' }], dirSel: dirSel,
+      onDir: function (i) { self.setState({ cmp: Object.assign({}, self.state.cmp, { dir: i }) }); } };
+    if (kind === 'quick') {
+      var ref = runs.filter(function (r) { return r.id === s.cmp.ref; })[0] || runs[0];
+      c.refItems = runs.map(function (r) { return runLabel(r, multi) + (r.baseline ? ' (baseline)' : ''); }); c.refSel = runs.indexOf(ref);
+      c.onRef = function (i) { self.setState({ cmp: Object.assign({}, self.state.cmp, { ref: runs[i].id }) }); };
+      c.gridStyle = { gridTemplateColumns: (s.narrow ? '' : 'minmax(200px,1.4fr) ') + runs.map(function () { return s.narrow ? 'minmax(96px,1fr)' : 'minmax(150px,1fr)'; }).join(' ') };
+      c.head = runs.map(function (r) { var nc = r === ref ? null : runNC(ref, r); return { title: fmtDay(r.startedAt), sub: [r.note || r.placeName].concat(multi ? [DRV[r.d].model] : []).concat(nc ? ['Not comparable: ' + nc] : []).join(' · '), isRef: r === ref, cls: 'h' + (r === ref ? ' is-ref' : '') }; });
+      c.rows = WL.map(function (w, row) {
+        return { title: cap(w.short), tech: w.tech, cells: runs.map(function (r) {
+          var vals = resultsAt(r, r.t)[row + '-' + dirSel], has = vals && vals.length, mem = isMem(r, row, dirSel), out = { sr: 'Reference, ' + runLabel(r, multi) + ', ' + w.short + ', ' + DIRS[dirSel] + ': ' + (has ? fmtV(median(vals)) + ' MB/s' : 'not measured') + (mem ? ', not from the drive' : '') + '.', cls: r === ref ? 'is-ref' : '', value: has ? fmtV(median(vals)) : '—', hasUnit: !!has, valCls: 'pk-val' + (mem ? ' is-bad' : ''), hasVerd: false, hasSub: false };
+          if (has && vals.length < r.rounds) { out.hasSub = true; out.sub = vals.length + ' of ' + r.rounds + ' repeats'; }
+          if (mem) { out.hasSub = true; out.sub = 'Not from the drive'; }
+          if (r !== ref) {
+            var nc = runNC(ref, r), v = nc ? { k: 'nc', why: nc } : verdict(ref, r, row, dirSel), V = VERD[v.k], G = gl(V.g);
+            out.hasVerd = true; out.vcls = V.cls; out.word = V.word(v); out.gd = G.gd; out.gcls = G.gcls; out.tip = v.why || (v.k === 'same' ? 'A difference of ' + Math.abs(Math.round(v.pct)) + ' %, within the normal variation' : '');
+            out.sr = runLabel(r, multi) + ', ' + w.short + ', ' + DIRS[dirSel] + ': ' + (has ? out.value + ' MB/s' : 'not measured') + '. ' + (v.k === 'faster' ? 'Faster than the reference by ' + Math.round(v.pct) + ' percent.' : v.k === 'slower' ? 'Slower than the reference by ' + Math.round(-v.pct) + ' percent.' : v.k === 'same' ? 'No meaningful difference from the reference.' : 'Not comparable: ' + v.why);
+            if (v.k === 'nc' && !nc) { out.hasSub = true; out.sub = v.why; }
+          }
+          return out;
+        }) };
+      });
+      c.sums = runs.filter(function (r) { return r !== ref; }).map(function (r) {
+        var sm = compareSummary(ref, r);
+        return sm.nc ? N('', 'fail', runLabel(r, multi) + ':', 'not comparable. ' + sm.nc) : N('', sm.c.faster || sm.c.slower ? 'cmp' : 'eq', runLabel(r, multi) + ':', sm.text.charAt(0).toLowerCase() + sm.text.slice(1));
+      });
+      c.title = 'Compare Quick Tests';
+    } else {
+      c.g = overlayGraph(runs, dirSel, s.narrow);
+      c.curveIntro = runs.length + ' runs, overlaid. Curves are compared by eye: Podokes doesn’t call one faster.';
+      c.lines = runs.map(function (r, i) { return { lcls: 'pk-gl r' + i, title: runLabel(r, multi) + '.', text: self.runSummary(r) + (r.kind === 'sust' ? ' Average ' + fmtV(mean(r.samples)) + ' MB/s.' : '.') }; });
+      if (kind === 'blocks') {
+        c.hasVt = true;
+        var series = runs.map(function (r) { return blkMedians(r, r.t, dirSel); });
+        c.vt = { first: 'Block size', gridStyle: { gridTemplateColumns: 'minmax(110px,1fr) ' + runs.map(function () { return 'minmax(130px,1fr)'; }).join(' ') }, head: runs.map(function (r) { return runLabel(r, multi); }),
+          rows: KIB.map(function (k, i) { return { size: kib(k), cells: series.map(function (m) { return m[i] ? fmtV(m[i].med) + ' MB/s' : '—'; }) }; }) };
+        c.curveNote = 'Each line is the median of 3 repeats at each block size, ' + DIRS[dirSel] + '. The table has the exact values.';
+        c.title = 'Compare Block Sizes';
+      } else {
+        var maxMB = mx(runs.map(function (r) { return r.cum[r.cum.length - 1]; })), steps = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000], st = steps[steps.length - 1];
+        for (var si = 0; si < steps.length; si++) if (maxMB / steps[si] <= 30) { st = steps[si]; break; }
+        var rowsV = [];
+        for (var A = st; A <= maxMB + st - 1; A += st) rowsV.push({ size: stepLabel(A), cells: runs.map(function (r) {
+          var sel = []; for (var i = 0; i < r.samples.length; i++) if (r.cum[i] > A - st && r.cum[i] <= A) sel.push(r.samples[i]);
+          return sel.length ? fmtV(median(sel)) + ' MB/s' : '—'; }) });
+        c.hasVt = true;
+        c.vt = { first: 'Written', gridStyle: { gridTemplateColumns: 'minmax(90px,0.8fr) ' + runs.map(function () { return s.narrow ? 'minmax(96px,1fr)' : 'minmax(150px,1fr)'; }).join(' ') }, head: runs.map(function (r) { return runLabel(r, multi); }), rows: rowsV };
+        c.curveNote = 'Drawn and listed against the amount written, so that a cache that fills up shows at the same place for every run. Each value is the median speed over the last ' + stepLabel(st) + '; a dash means that run had stopped.';
+        c.title = 'Compare Sustained Writes';
+      }
+    }
+    return c;
+  }
+
+  /* ---------- render ---------- */
+  renderVals() {
+    var s = this.state, self = this, narrow = s.narrow;
+    var places = this.placesOf(s), items = this.flatItems(s), live = !!(s.run && s.run.phase !== 'done');
+    var single = places.length === 1 && s.machine === 'laptop';
+    var mainMenu = { type: 'MenuButton', icon: 'open-menu', tooltip: 'Main Menu', primary: true,
+      menu: [{ section: [{ label: 'History', action: 'win.history', accel: '<Control>h' }, { label: 'Test Another Folder…', action: 'app.dir', accel: '<Control>o' }] }, { section: [{ label: 'Save Support Report…', action: 'app.report' }] },
+        { section: [{ label: 'Preferences', action: 'app.prefs', accel: '<Control>comma' }, { label: 'Keyboard Shortcuts', action: 'win.keys', accel: '<Control>question' }, { label: 'About Podokes', action: 'app.about' }] }],
+      actions: { 'win.history': { activate: function () { self.setState({ view: 'history', showContent: true }); } }, 'app.dir': { activate: this.openChooser }, 'app.report': { activate: this.openReport }, 'app.prefs': { activate: function () { self.setState({ prefsOpen: true }); } },
+        'win.keys': { activate: function () { self.setState({ shortcutsOpen: true }); } }, 'app.about': { activate: function () { self.setState({ aboutOpen: true }); } } } };
+
+    /* sidebar */
+    var sections = [{ items: [{ title: 'History', icon: 'document-open-recent', subtitle: plural(s.hist.filter(function (h) { return h.phase === 'done'; }).length, 'result') }] }], selIdx = s.view === 'history' ? 0 : -1;
+    SECTIONS.forEach(function (sec) {
+      var its = [];
+      items.forEach(function (it, idx) {
+        if (it.action === 'history') return;
+        if (it.action === 'folder' ? sec[0] !== 'other' : it.sec !== sec[0]) return;
+        if (it.action === 'folder') { its.push({ title: 'Another Folder…', icon: 'folder-open', tooltip: 'Test a folder you choose' }); return; }
+        var d = DRV[it.d], running = live && s.run.placeId === it.id;
+        if (it.id === s.sel && s.view === 'place') selIdx = idx;
+        its.push({ title: it.name, subtitle: it.bad ? BAD[it.bad].short : it.portal ? 'Folder, reached indirectly' : d.model, icon: it.portal ? 'folder' : d.icon,
+          suffix: running ? { type: 'Spinner', size: 16, label: 'Testing' } : undefined, tooltip: it.bad ? BAD[it.bad].short : d.model + (d.size ? ', ' + d.size : '') });
+      });
+      if (its.length) sections.push({ title: sec[1], items: its });
+    });
+    if (s.gone && s.view === 'place') selIdx = -1;
+
+    /* content */
+    var p = s.sel ? this.placeById(s.sel) : null, run = s.run, c = { none: false, gone: false, bad: false, ready: false, run: false, history: false };
+    var showRun = s.view === 'place' && !!(run && run.placeId === s.sel);
+    var placeV = { facts: [], hints: [], warns: [], earlier: [], moreMenu: [], moreActions: {} }, rv = null, title = 'Podokes', hv = { groups: [], driveItems: [] };
+    var contentTop = [{ type: 'HeaderBar', showBackButton: !single, end: single ? [mainMenu] : [] }];
+    if (s.view === 'history') {
+      c.history = true; title = 'History'; hv = this.buildHistory(s);
+      var picked = Object.keys(s.hPicked).map(function (id) { return s.hist.filter(function (h) { return h.id === id; })[0]; }).filter(Boolean), kinds = {}; picked.forEach(function (h) { kinds[h.kind] = 1; });
+      var okCmp = picked.length >= 2 && Object.keys(kinds).length === 1;
+      if (s.hSel) {
+        contentTop = [{ type: 'HeaderBar', title: picked.length ? plural(picked.length, 'Result') + ' Selected' : 'Select Results', showBackButton: false, start: [{ type: 'Button', label: 'Cancel', onClick: function () { self.setState({ hSel: false, hPicked: {} }); } }],
+          end: [{ type: 'Button', label: 'Compare', variant: 'suggested', disabled: !okCmp, tooltip: okCmp ? 'Compare the selected results' : 'Select two or more results of the same kind', onClick: function () { var ids = picked.map(function (h) { return h.id; }), bl = picked.filter(function (h) { return h.baseline; })[0]; self.setState({ hSel: false, hPicked: {} }); self.openCompare(ids, bl ? bl.id : null); } },
+            { type: 'Button', icon: 'user-trash', tooltip: 'Delete the Selected Results', disabled: !picked.length, onClick: function () { self.deleteRuns(picked.map(function (h) { return h.id; })); } }] }];
+        if (Object.keys(kinds).length > 1) contentTop.push({ type: 'Banner', title: 'Only results of the same kind of test can be compared' });
+      } else if (hv.has) contentTop = [{ type: 'HeaderBar', showBackButton: !single, end: (single ? [mainMenu] : []).concat([{ type: 'Button', label: 'Select', tooltip: 'Select results to compare or delete', onClick: function () { self.setState({ hSel: true, hPicked: {} }); } }]) }];
+    }
+    else if (!s.sel && !s.gone) { c.none = true; }
+    else if (showRun) { c.run = true; rv = buildRV(s, run, 'test', self); title = run.placeName; }
+    else if (s.gone || !p) { c.gone = true; var g = s.gone || { name: 'The drive', model: '' }; c.goneText = g.name + (g.model ? ' (' + g.model + ')' : '') + ' is no longer connected. Plug it in again to test it; its earlier results are kept in History.'; title = g.name; }
+    else if (p.bad) { var B = BAD[p.bad]; c.bad = true; c.badIcon = B.icon; c.badTitle = B.title; c.badText = B.text(p); c.badHasAct = !!B.act; c.badAct = B.act || ''; c.onBadAct = function () { self.toast('Prototype: Files opens'); }; title = p.name; }
+    else { c.ready = true; placeV = this.buildPlace(s, p, live); title = p.name; }
+    if (live && !showRun) contentTop.push({ type: 'Banner', title: testName(run) + ' running on ' + run.placeName, buttonLabel: 'Show', onButtonClick: function () { self.selectPlace(run.placeId); } });
+    var collapsed = narrow || single;
+
+    /* the result dialog */
+    var resRun = s.resultId ? s.hist.filter(function (h) { return h.id === s.resultId; })[0] : null, resRV = resRun ? buildRV(s, resRun, 'history', self) : null, resTop = [{ type: 'HeaderBar' }];
+    if (resRun) {
+      var bl = baselineOf(s.hist, resRun), resPlace = this.placeById(resRun.placeId);
+      resTop = [{ type: 'HeaderBar', end: [
+        { type: 'MenuButton', icon: 'view-more', tooltip: 'Result Menu', popupHalign: 'end',
+          menu: [{ section: [{ label: 'Run Again', action: 'r.again' }] },
+            { section: [{ label: resRun.baseline ? 'Remove Baseline' : 'Mark as Baseline', action: 'r.base' }, { label: 'Compare With Baseline', action: 'r.cmp' }] },
+            { section: [{ label: 'Delete', action: 'r.del' }] }],
+          actions: { 'r.again': { enabled: !!resPlace && !live, activate: function () { self.again(resRun); } }, 'r.base': { enabled: resRun.baseline || canBase(resRun), activate: function () { self.setBaseline(resRun, !resRun.baseline); } },
+            'r.cmp': { enabled: !!bl && complete(resRun), activate: function () { self.openCompare([bl.id, resRun.id], bl.id); } }, 'r.del': { activate: function () { self.deleteRuns([resRun.id]); } } } },
+        { type: 'Button', icon: 'send-to', tooltip: 'Share', onClick: function () { self.openShare(resRun.id); } }] }];
+    }
+
+    /* setup dialogs: block sizes and the sustained write */
+    var su = { notes: [] }, setP = s.setup ? p : null;
+    if (s.setup && setP) {
+      var d0 = DRV[setP.d], warns = this.warnsFor(s).map(function (w) { return Object.assign({ cls: 'pk-note is-warn', text: w }, gl('warn')); });
+      if (s.setup.kind === 'blocks') {
+        var bp = makeBlocks(setP, this.known(s, setP.d, 'blocks'));
+        su = { title: 'Block Sizes', isSust: false, text: 'Measures reading and writing at 13 block sizes, from 4 KiB to 16 MiB, three times each, and shows from which size the speed stops growing. Useful for choosing settings in programs that let you pick a block size.',
+          notes: warns, meta: this.estimate(setP, 'blocks', bp.total, this.known(s, setP.d, 'blocks')) + ' · writes about ' + Math.max(1, Math.round(6 * d0.fileMB / 1024)) + ' GB to a temporary file, removed afterwards.',
+          startLabel: 'Start Block Sizes', disabled: live, onStart: this.startBlocks };
+      } else {
+        var gbL = s.setup.gb, minL = s.setup.min, capGB = sustCap(setP, gbL), sp = makeSust(setP, { gb: gbL, min: minL }, true), share = capGB / capacityGB(setP), auto = autoCap(setP, s.set.sPct);
+        var snotes = warns.slice();
+        snotes.push(Object.assign({ cls: 'pk-note', text: 'The amount is capped at ' + s.set.sPct + ' % of the drive’s capacity and never leaves less than 10 % of the free space: ' + fmtGB(auto) + ' here. You can raise it up to ' + fmtGB(freeCap(setP)) + '.' }, gl('info')));
+        if (capGB < gbL) snotes.push(Object.assign({ cls: 'pk-note', text: setP.name + ' has ' + setP.free + ' free, so the test writes at most ' + fmtGB(capGB) + ', keeping 10 % of it free.' }, gl('info')));
+        if (share > 0.105 && d0.size) snotes.push(Object.assign({ cls: 'pk-note is-warn', text: 'That is up to ' + Math.round(share * 100) + ' % of this drive’s size, written in one go. Writing wears flash memory slightly; the file is removed afterwards.' }, gl('warn')));
+        var est = this.known(s, setP.d, 'sust') && sp.endBy === 'amount' ? 'Probably about ' + fmtDur(Math.round(sp.total / 10) * 10) + ', when the amount is reached' : 'Up to ' + minL + ' min';
+        su = { title: 'Sustained Write', isSust: true, gbMax: freeCap(setP), gbStep: capGB < 10 ? 0.5 : 5, gbDigits: capGB < 10 ? 1 : 0, text: 'Writes one long stream and shows the speed over time. Many drives write fast into a cache and slow down when it is full; the answer says when, and by how much.',
+          gb: gbL, min: minL, onGB: function (v) { self.setState({ setup: Object.assign({}, self.state.setup, { gb: v < 10 ? Math.round(v * 10) / 10 : Math.round(v) }) }); }, onMin: function (v) { self.setState({ setup: Object.assign({}, self.state.setup, { min: Math.round(v) }) }); },
+          notes: snotes, meta: est + ' · writes up to ' + fmtGB(capGB) + ' to a temporary file, which is removed afterwards. Your own files are not touched.',
+          startLabel: 'Write for ' + minL + ' min, up to ' + fmtGB(capGB), disabled: live, onStart: this.startSust };
+      }
+    }
+
+    /* sharing */
+    var shRun = s.shareId ? s.hist.filter(function (h) { return h.id === s.shareId; })[0] : null, sh = { card: null };
+    if (shRun) {
+      var dlgW = narrow ? 312 : 572, sc = dlgW / 800, slug = fmtDay(shRun.startedAt).replace(/ /g, '-') + '-' + KIND[shRun.kind].toLowerCase().replace(/ /g, '-');
+      sh = { tab: s.shareTab, onTab: function (i) { self.setState({ shareTab: i }); }, isImage: s.shareTab === 0, isText: s.shareTab === 1, isFiles: s.shareTab === 2,
+        styleSel: s.cardTheme === 'dark' ? 1 : 0, onStyle: function (i) { self.setState({ cardTheme: i ? 'dark' : 'light' }); },
+        card: buildCard(shRun, s.cardTheme, s.shareNote), boxStyle: { width: dlgW + 'px', height: Math.round(450 * sc) + 'px' }, innerStyle: { transform: 'scale(' + sc.toFixed(4) + ')', width: '800px', height: '450px' },
+        onSaveImg: function () { self.toast('Saved as podokes-' + slug + '.png'); }, onCopyImg: function () { self.toast('Image copied'); },
+        text: shareText(shRun, s.shareNote), onCopyText: function () { self.toast('Text copied'); },
+        jsonSuffix: [{ type: 'Button', label: 'Save…', valign: 'center', onClick: function () { self.toast('Saved as podokes-' + slug + '.json'); } }],
+        csvSuffix: [{ type: 'Button', label: 'Save…', valign: 'center', onClick: function () { self.toast('Saved as podokes-' + slug + '.csv'); } }],
+        csvSub: shRun.kind === 'quick' ? 'The table: every workload, reading and writing, with each repeat' : shRun.kind === 'blocks' ? 'The values at each block size, with each repeat' : 'The speed and the amount written, every second',
+        withNote: s.shareNote, noNote: !shRun.note, noteSub: shRun.note ? '“' + shRun.note + '”' : 'This result has no note', onWithNote: function (v) { self.setState({ shareNote: v }); } };
+    }
+
+    /* comparison */
+    var cmp = s.cmp ? this.buildCompare(s) : null;
+
+    /* panel */
+    var pick = PICKS[s.pickIdx], now = new Date();
+    var plugRows = [['c', 'C · Extreme SSD'], ['d', 'D · DataTraveler 2.0'], ['e', 'E · My Passport 0748'], ['g-ro', 'G · SD card, read-only']].map(function (x) {
+      return { title: x[1], sub: s.machine === 'desk' ? '' : 'On the desktop machine only', on: !!s.plugged[x[0]], disabled: s.machine !== 'desk', onToggle: function (v) { self.setPlug(x[0], v); } };
+    });
+    var liveR = live && run.phase === 'run', usbLive = liveR && USB_IDS.indexOf(run.placeId) >= 0;
+    var winW = narrow ? 360 : 1220, winH = narrow ? 820 : 856;
+    var a = s.alert || { heading: '', body: '', responses: [{ id: 'ok', label: 'OK' }], def: 'ok', close: 'ok' };
+    var speeds = [1, 10, 60];
+    var gbNow = Math.max(1, Math.round(s.set.repeats / 5 * (s.set.readOnly ? 5 : 12) * (s.set.size ? SIZE_MB[s.set.size] / 1024 : 1)));
+    var byDate = s.hist.filter(function (h) { return h.phase === 'done'; }).sort(function (x, y) { return y.startedAt - x.startedAt; }), lastRun = byDate[0], last5 = byDate.slice(0, 5);
+
+    return {
+      yes: true, theme: s.theme, narrow: narrow, appIcon: APP_ICON, onKey: this.onKey,
+      winW: winW, winH: winH, windowVisible: s.windowShown, windowHidden: !s.windowShown, hiddenStyle: { width: winW + 'px', height: winH + 'px' }, launch: this.launch, toastStyle: { width: winW + 'px' },
+      loading: !!s.loading, ready: !s.loading, loadTop: [{ type: 'HeaderBar', title: 'Podokes' }],
+      collapsed: collapsed, showContent: single ? true : s.showContent, onShowContent: function (v) { self.setState({ showContent: v }); },
+      sideTop: [{ type: 'HeaderBar', end: [mainMenu] }], sections: sections, sideSel: selIdx, onSide: this.onSide, hideNew: s.hideNew && s.machine === 'desk',
+      contentTitle: title, contentTop: contentTop, rootCls: 'pk-root' + (narrow ? ' pk-narrow' : ''),
+      c: c, p: placeV, rv: rv, h: hv, openChooser: this.openChooser,
+      alertOpen: !!s.alert, alert: a, onAlertResponse: this.onAlertResponse,
+      setupOpen: !!(s.setup && setP), su: su, closeSetup: function () { self.setState({ setup: null }); },
+      resOpen: !!resRV, resRV: resRV, resTop: resTop, resTitle: resRun ? KIND[resRun.kind] + ', ' + fmtDay(resRun.startedAt) : 'Result', closeResult: function () { self.setState({ resultId: null, hover: null }); },
+      resNote: resRun ? resRun.note : '', onResNote: function (v) { if (resRun) self.setNote(resRun.id, v); },
+      shareOpen: !!shRun, sh: sh, closeShare: function () { self.setState({ shareId: null }); }, shTabs: [{ label: 'Image' }, { label: 'Text' }, { label: 'Files' }],
+      cmpOpen: !!cmp, cmp: cmp, cmpTitle: cmp ? cmp.title : 'Compare', closeCmp: function () { self.setState({ cmp: null }); },
+      dlgTop: [{ type: 'HeaderBar' }], dlgCls: 'pk-dlg' + (narrow ? ' pk-narrow' : ''),
+      chooserOpen: !!s.chooserOpen, closeChooser: function () { self.setState({ chooserOpen: false }); },
+      folders: FOLDERS.map(function (f) { return { title: f[0], sub: f[1], pick: function () { self.pickFolder(f); } }; }),
+      reportOpen: !!s.reportOpen, closeReport: function () { self.setState({ reportOpen: false }); }, saveReport: function () { self.setState({ reportOpen: false }); self.toast('Saved as podokes-support-report.txt'); },
+      repDrives: plural(places.length, 'place') + ' on ' + plural(Object.keys(places.reduce(function (o, x) { o[x.d] = 1; return o; }, {})).length, 'drive') + ': model, connection, filesystem and free space',
+      repLast: lastRun ? KIND[lastRun.kind] + ' of ' + fmtDay(lastRun.startedAt) + (lastRun.end === 'fail' ? ', failed: ' + FAIL[lastRun.fail].title.toLowerCase() : '') + ': settings and fio’s output' : 'No test yet',
+      repFive: last5.length ? last5.length + ' most recent: kind, date, drive, settings and values, without notes' : 'No results yet',
+      repText: 'Podokes 0.1.0 (Flatpak, io.github.leinardi.Podokes) · fio 3.38 · GNOME 51 · Linux 6.18 · Fedora 44\n' + places.map(function (x) { var d = DRV[x.d]; return x.name.replace(/./g, function (ch, i) { return i ? '*' : ch; }) + ' · ' + d.model + ' · ' + (d.conn || '') + ' · ' + (x.fs || '—'); }).join('\n') + '\n' + last5.map(function (h) { return KIND[h.kind] + ' · ' + fmtDay(h.startedAt) + ' · ' + DRV[h.d].model + ' · ' + self.runSummary(h); }).join('\n'),
+      prefsOpen: !!s.prefsOpen, closePrefs: function () { self.setState({ prefsOpen: false }); }, set: s.set,
+      sizeItems: SIZE_ITEMS, sizeSub: s.set.size === 0 ? 'About 15 seconds of writing on each drive, from 64 MB to 1 GB' : 'The same size on every drive; results are compared only with the same size',
+      onSize: function (i) { self.setState({ set: Object.assign({}, self.state.set, { size: i }) }); },
+      onRepeats: function (v) { self.setState({ set: Object.assign({}, self.state.set, { repeats: Math.round(v) }) }); },
+      onReadOnly: function (v) { self.setState({ set: Object.assign({}, self.state.set, { readOnly: v }) }); },
+      onSPct: function (v) { self.setState({ set: Object.assign({}, self.state.set, { sPct: Math.round(v) }) }); },
+      onSMin: function (v) { self.setState({ set: Object.assign({}, self.state.set, { sMin: Math.round(v) }) }); },
+      resetPrefs: function () { self.setState({ set: { size: 0, repeats: 5, readOnly: false, sPct: 10, sMin: 2, keep: self.state.set.keep } }); self.toast('Test settings reset'); },
+      writtenNote: 'About ' + gbNow + ' GB on a fast drive, shown before every start', keepItems: ['Forever', 'For a year', 'For 3 months'], onKeep: function (i) { self.setState({ set: Object.assign({}, self.state.set, { keep: i }) }); },
+      histNote: plural(s.hist.filter(function (h) { return h.phase === 'done'; }).length, 'result') + ' kept.',
+      askClear: function () { self.setState({ prefsOpen: false, alert: { id: 'clear', heading: 'Clear the History?', body: 'Every earlier result is deleted, with its notes and baselines. This can’t be undone.', responses: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Clear History', appearance: 'destructive' }], def: 'cancel', close: 'cancel' } }); },
+      shortcutsOpen: !!s.shortcutsOpen, closeShortcuts: function () { self.setState({ shortcutsOpen: false }); },
+      aboutOpen: !!s.aboutOpen, closeAbout: function () { self.setState({ aboutOpen: false }); }, developers: ['Roberto Leinardi https://github.com/leinardi'],
+      ackSections: [{ name: 'Measures With', people: ['fio, by Jens Axboe and contributors https://github.com/axboe/fio'] }],
+      hasToast: !!s.toast, toast: s.toast || { title: '' }, dismissToast: this.dismissToast, onToastAction: this.onToastAction,
+      /* panel */
+      pickItems: PICKS.map(function (x) { return x[1]; }), pickSel: s.pickIdx, onPick: this.onPick, pickNote: pick[2],
+      presetItems: PRESETS.map(function (x) { return x[1]; }), presetSel: s.presetIdx, onPreset: this.onPreset,
+      presetNote: 'Puts Podokes into a state of the brief, on this drive where it can. A test then goes on live. Comparisons use the drives that have the runs.',
+      styleItems: [{ label: 'Light' }, { label: 'Dark' }], themeIdx: s.theme === 'dark' ? 1 : 0, onTheme: function (i) { self.setState({ theme: i ? 'dark' : 'light' }); },
+      onNarrow: function (v) { self.setState({ narrow: v, hover: null }); }, rtl: !!s.rtl, dir: s.rtl ? 'rtl' : 'ltr', onRtl: function (v) { self.setState({ rtl: v }); }, largeText: !!s.largeText, onLarge: function (v) { self.setState({ largeText: v }); }, front: s.front, onFront: function (v) { self.setState({ front: v }); }, closeWindow: this.closeWindow,
+      topClock: DAYS[now.getDay()] + ' ' + now.getDate() + ' ' + MONTHS[now.getMonth()] + '  ' + pad(now.getHours()) + ':' + pad(now.getMinutes()),
+      notifs: s.notifs.map(function (n) { return { title: n.title, body: n.body, onDismiss: function () { self.setState({ notifs: self.state.notifs.filter(function (x) { return x.id !== n.id; }) }); } }; }),
+      plugRows: plugRows, onHideNew: function (v) { self.setState({ hideNew: v }); },
+      conds: s.conds, notLaptop: s.machine !== 'laptop',
+      onBusyDrive: function (v) { self.setState({ conds: Object.assign({}, self.state.conds, { busyDrive: v }) }); },
+      onBusyCpu: function (v) { self.setState({ conds: Object.assign({}, self.state.conds, { busyCpu: v }) }); },
+      onBattery: function (v) { self.setState({ conds: Object.assign({}, self.state.conds, { battery: v }) }); },
+      onMem: function (v) { self.setState({ conds: Object.assign({}, self.state.conds, { mem: v }) }); },
+      startFails: s.startFails, onStartFails: function (v) { self.setState({ startFails: v }); },
+      failNote: liveR ? 'Ends the running test with this failure.' : 'Start a test first; “Starting fails” applies to the next start.',
+      noLive: !liveR, noUnplug: !usbLive,
+      failUnplug: function () { self.inject('unplug'); }, failFull: function () { self.inject('full'); }, failRo: function () { self.inject('readonly'); }, failRead: function () { self.inject('read'); }, failWrite: function () { self.inject('write'); },
+      speedItems: [{ label: '1×' }, { label: '10×' }, { label: '60×' }], speedSel: Math.max(0, speeds.indexOf(s.speed)), onSpeed: function (i) { self.setState({ speed: speeds[i] }); },
+      restart: this.restart
+    };
+  }
+}
+</script>
+</body>
+</html>

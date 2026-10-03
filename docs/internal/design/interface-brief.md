@@ -420,5 +420,5 @@ These numbers come from measurements that are still to be made. Use the values g
 | Written by a quick test | About 12 GB, or 5 GB when only reading. On the USB stick about 2 GB. Shown before the start |
 | Length of a quick test | 2 to 3 minutes on fast drives, about 6 minutes on the USB stick and 4 on the hard disk |
 | Length of a block-size test | 2 to 3 minutes, about 6 GB written |
-| Default limit of the sustained write | 20 GB or 10 minutes, whichever comes first |
+| Default limit of the sustained write | 2 minutes, at most 10 % of the drive's capacity and leaving 10 % of the free space |
 | When a difference counts as meaningful | Above 5 %, and the ranges of the two results do not overlap, measured |

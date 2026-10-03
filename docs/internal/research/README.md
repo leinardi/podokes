@@ -114,8 +114,11 @@ it, with its evidence there.
   tested for them. About 6 GB written and 2 to 3 minutes on a fast drive; calculated from spike 4.
   (2026-10-03)
 - **Sustained write**: a drop is a level, the median over 10 s, below 70 % of the best level so far,
-  held for at least 20 s. Default limit 20 GB or 10 minutes, whichever comes first; the result says
-  "No slowdown within 20 GB", never that the drive does not slow down. (spike 5)
+  held for at least 20 s, so the live view can name a drop only about 20 s after it began. Default
+  limit: 2 minutes, at most 10 % of the drive's capacity, and never leaving less than 10 % of the
+  free space; the user can raise both. The result names the limit that came first, "No slowdown
+  within 2 minutes (55 GB)", never that the drive does not slow down. (spike 5; the limit from the
+  prototype review, 2026-10-03, because 20 GB takes 6 s on a fast drive, too short for the rule)
 - **Stopped tests** keep the values of finished repeats, labelled with their number ("3 of 5
   repeats"). Such values are never compared and cannot be a baseline. (2026-10-03)
 - **Numbers**: whole MB/s from 100 up, one decimal from 1 to 100, two significant digits below 1.
@@ -131,6 +134,40 @@ it, with its evidence there.
   last five results, without notes, as Cautes does. (prototype review, 2026-10-03)
 - **Other activity**: what the drive's counters show beyond the test's own bytes is recorded, and a
   run with much of it is marked. (spike 4)
+
+## Interface
+
+Designed as an interactive prototype from the [brief](../design/interface-brief.md), with the
+Adwaita design system and the structure of the prototype of Cautes, reviewed in three rounds on
+2026-10-03 and exported to [`art/prototype`](../../../art/prototype). What the review settled
+beyond the brief and the decisions above:
+
+- **Structure**: a sidebar of places in three groups (This Computer, Plugged In, Other Storage),
+  with History as its first row and "Another Folder…" as its last. Places that cannot be tested are
+  listed with their reason. With only one place there is no sidebar.
+- **The place page** asks "How Fast Is This Drive?" with one button, the time and the amount it
+  writes, and no confirmation. Block Sizes and Sustained Write start from a short dialog. A test
+  takes the place of the page while it runs and when it ends, as in Cautes.
+- **The answer of a quick test** is large files, many requests at once, reading and writing, with
+  their ranges; all four workloads are in the table. Each value has a strip with every repeat on a
+  scale relative to its median. No score, no colour for good or bad.
+- **The live graph of a quick test** starts over at each workload, shows its highest value, and
+  disappears when the test ends; the speed traces stay in the saved run.
+- **"Not from the drive"** is struck through wherever the value appears. ZFS pools and network
+  shares are "Not verified" throughout.
+- **Block sizes** answer with a sentence: the smallest size reaching 90 % of the highest median.
+- **Results** open in a dialog with a note, Share, Run Again, Mark as Baseline, Compare With
+  Baseline and Delete. Deleting offers Undo instead of asking first; Clear History asks.
+- **Comparisons** of quick tests have a column per run against a reference that can be changed;
+  block sizes and sustained writes are overlaid curves, the latter against the amount written, with
+  their values as text.
+- **Sharing** is one dialog with Image, Text and Files. The card is 800 × 450, light or dark, with a
+  layout per kind of test. Copy Commands holds the real folder path, since it is not a shared
+  result.
+- **Accessibility**: every value and verdict reads as one sentence; graphs have a summary and their
+  values as text. Graphs, spread strips, fio commands and the forum text stay left to right in a
+  right-to-left layout.
+- **Still open**: the application icon, a placeholder in the prototype.
 
 ## Open
 

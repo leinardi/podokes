@@ -9,7 +9,9 @@ Tools: `spikes/05-sustained-write`.
 - The rule below finds the one real drop we have, and gives none on the other three drives.
 - **Only one real drive showed a drop**, the USB stick. For an SSD with a large fast cache the rule
   is tested on made-up curves only.
-- Default limit: 20 GB or 10 minutes, whichever comes first, and the user can raise it.
+- Default limit: 2 minutes, at most 10 % of the drive's capacity and never leaving less than 10 %
+  of the free space; the user can raise both. First set at 20 GB or 10 minutes, changed in the
+  prototype review because a fast drive writes 20 GB in 6 s, too short for the rule below.
 
 ## Measured
 
@@ -60,6 +62,8 @@ written until then, the best level before and the average after. `drop.py` holds
 
 ## The limit
 
-20 GB take 47 s on the SATA SSD. The stick writes about 4.5 GB in 10 minutes, far beyond its drop.
-20 GB will miss the drop of a drive with a larger cache, so the result says "No slowdown within 20
-GB" and offers a larger limit. How many drives that concerns was not measured.
+The rule needs about 30 s after a drop: 10 s for a level, then 20 s held. A limit by amount alone
+fails on fast drives: 20 GB take 47 s on the SATA SSD and about 6 s on the NVMe drive. Two minutes
+reach the stick's drop at 9 s with room to spare, and write about 55 GB on the SATA SSD. A drive
+whose cache is larger than the limit allows still shows no drop, and the result says "No slowdown
+within 2 minutes (55 GB)". How many drives that concerns was not measured.

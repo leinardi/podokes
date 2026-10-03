@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Podokes comparison</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="ds/adw/components/bundle.css">
+<link rel="stylesheet" href="podokes.css">
+<script src="ds/adw/components/bundle.js"></script>
+<script src="ds/adw/components/icons/adwaita-51-symbolic-1.js"></script>
+<script src="ds/adw/components/icons/adwaita-51-symbolic-2.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+  <div class="adw-root pk-placeholder-art" style="width: 880px">
+    <p class="title-3">Comparison</p>
+    <p class="body">Two or more runs of the same kind. Quick tests cell by cell against one reference run, with Faster, Slower, No meaningful difference or Not comparable and its reason. Block sizes and sustained writes as overlaid curves, which never say faster or slower. Drawn with live data inside Main.</p>
+  </div>
+</sc-if>
+<sc-if value="{{c.isEmpty}}" hint-placeholder-val="{{ false }}">
+  <x-import component-from-global-scope="Adw.StatusPage" icon="document-open-recent" title="Nothing to Compare" description="A comparison needs two or more results of the same kind of test. One of these was deleted. Select results in History and choose Compare." compact="{{yes}}"></x-import>
+</sc-if>
+<sc-if value="{{c.notEmpty}}" hint-placeholder-val="{{ true }}">
+<div class="{{c.rootCls}}">
+  <div class="pk-wrap" style="justify-content: space-between">
+    <sc-if value="{{c.hasRef}}" hint-placeholder-val="{{ true }}">
+      <div class="pk-refrow"><span class="body pk-dim">Compared with</span><div class="pk-refdd"><x-import component-from-global-scope="Adw.DropDown" items="{{c.refItems}}" selected="{{c.refSel}}" on-select="{{c.onRef}}" label="Reference run"></x-import></div></div>
+    </sc-if>
+    <sc-if value="{{c.noRef}}" hint-placeholder-val="{{ false }}"><span class="body pk-dim">{{c.curveIntro}}</span></sc-if>
+    <sc-if value="{{c.hasDir}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.ToggleGroup" items="{{c.dirItems}}" selected="{{c.dirSel}}" on-select="{{c.onDir}}" label="Reading or writing"></x-import></sc-if>
+  </div>
+
+  <sc-if value="{{c.isQuick}}" hint-placeholder-val="{{ true }}">
+    <div class="pk-runs">
+      <sc-for list="{{c.sums}}" as="m" hint-placeholder-count="1">
+        <div class="pk-note"><span class="pk-note-icon" aria-hidden="true"><svg viewBox="0 0 12 12" width="16" height="16"><path class="{{m.gcls}}" d="{{m.gd}}"></path></svg></span><span><b>{{m.lead}}</b> {{m.text}}</span></div>
+      </sc-for>
+    </div>
+    <div class="card pk-cmp-scroll">
+      <div class="pk-ctable" style="{{c.gridStyle}}" role="group" aria-label="Comparison, one value per workload and run">
+        <div class="h wlh"><span class="pk-dim">Workload</span></div>
+        <sc-for list="{{c.head}}" as="h" hint-placeholder-count="2"><div class="{{h.cls}}"><b>{{h.title}}</b><span class="pk-dim">{{h.sub}}</span><sc-if value="{{h.isRef}}" hint-placeholder-val="{{ false }}"><span class="pk-tag is-accent" style="margin: 0; align-self: flex-start">Reference</span></sc-if></div></sc-for>
+        <sc-for list="{{c.rows}}" as="r" hint-placeholder-count="4">
+          <div class="wl"><span class="heading">{{r.title}}</span><span class="pk-wl-tech">{{r.tech}}</span></div>
+          <sc-for list="{{r.cells}}" as="x" hint-placeholder-count="2">
+            <div class="{{x.cls}}">
+              <span class="pk-sr">{{x.sr}}</span>
+              <span class="{{x.valCls}}" aria-hidden="true"><b>{{x.value}}</b><sc-if value="{{x.hasUnit}}" hint-placeholder-val="{{ true }}"><small>MB/s</small></sc-if></span>
+              <sc-if value="{{x.hasVerd}}" hint-placeholder-val="{{ true }}"><span class="{{x.vcls}}" title="{{x.tip}}" aria-hidden="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{x.gcls}}" d="{{x.gd}}"></path></svg>{{x.word}}</span></sc-if>
+              <sc-if value="{{x.hasSub}}" hint-placeholder-val="{{ false }}"><span class="caption pk-dim" aria-hidden="true">{{x.sub}}</span></sc-if>
+            </div>
+          </sc-for>
+        </sc-for>
+      </div>
+    </div>
+    <p class="caption pk-dim">“Faster” and “Slower” mean a difference above 5 % where the repeats of the two values do not overlap. Smaller differences are the normal variation of a drive. A value is compared only with one measured the same way: same test file size, same number of repeats, all of them finished, and from the drive.</p>
+  </sc-if>
+
+  <sc-if value="{{c.isCurve}}" hint-placeholder-val="{{ false }}">
+    <section class="card pk-card"><dc-import name="Graph" g="{{c.g}}" hint-size="100%,360px"></dc-import></section>
+    <div class="pk-runs">
+      <sc-for list="{{c.lines}}" as="l" hint-placeholder-count="2">
+        <div class="pk-run-line"><svg viewBox="0 0 30 12" aria-hidden="true"><line class="{{l.lcls}}" x1="1" x2="29" y1="6" y2="6"></line></svg><span><b>{{l.title}}</b> {{l.text}}</span></div>
+      </sc-for>
+    </div>
+    <sc-if value="{{c.hasVt}}" hint-placeholder-val="{{ false }}">
+      <div class="card pk-cmp-scroll">
+        <div class="pk-ctable" style="{{c.vt.gridStyle}}" role="table" aria-label="Values of each run, row by row">
+          <div class="h"><span class="pk-dim">{{c.vt.first}}</span></div>
+          <sc-for list="{{c.vt.head}}" as="h" hint-placeholder-count="2"><div class="h"><b>{{h}}</b></div></sc-for>
+          <sc-for list="{{c.vt.rows}}" as="r" hint-placeholder-count="13">
+            <div><span>{{r.size}}</span></div>
+            <sc-for list="{{r.cells}}" as="x" hint-placeholder-count="2"><div><span class="pk-num">{{x}}</span></div></sc-for>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+    <p class="caption pk-dim">{{c.curveNote}}</p>
+  </sc-if>
+</div>
+</sc-if>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cmp":{"editor":null},"$preview":{"width":880,"height":700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var c = this.props.cmp;
+    return { c: c || { head: [], rows: [], sums: [], lines: [] }, has: !!c, empty: !c, yes: true };
+  }
+}
+</script>
+</body>
+</html>

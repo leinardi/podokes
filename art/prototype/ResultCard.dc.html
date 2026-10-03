@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Podokes result card</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="ds/adw/components/bundle.css">
+<link rel="stylesheet" href="podokes.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+  <div class="adw-root pk-placeholder-art" style="width: 800px">
+    <p class="title-3">Result card</p>
+    <p class="body">The image a result is shared as: always 800 × 450, in the light or dark style the user picks. Drive, connection, filesystem, the results, whether they could be verified, the date and the version of Podokes, and nothing private. One layout for each kind of test. Drawn with live data inside Main.</p>
+  </div>
+</sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
+<div class="adw-root pk-rc" data-theme="{{c.theme}}">
+  <div class="pk-rc-head">
+    <img src="assets/e0928fab1d8981bb3af512ed4541210c.svg" alt="">
+    <span class="pk-rc-app">Podokes</span>
+    <span class="pk-rc-kind"><b>{{c.kind}}</b><span>{{c.date}}</span></span>
+  </div>
+  <div class="pk-rc-drive"><b>{{c.drive}}</b><span>{{c.sub}}</span></div>
+  <div class="pk-rc-body">
+    <sc-if value="{{c.isQuick}}" hint-placeholder-val="{{ true }}">
+      <div class="pk-rc-grid">
+        <span class="h">Median of {{c.repeats}} repeats, MB/s</span><span class="h">Reading</span><span class="h">Writing</span>
+        <sc-for list="{{c.rows}}" as="r" hint-placeholder-count="4">
+          <span class="wl">{{r.title}}<small>{{r.tech}}</small></span>
+          <span class="{{r.rCls}}"><b>{{r.r}}</b><small>{{r.rSub}}</small></span>
+          <span class="{{r.wCls}}"><b>{{r.w}}</b><small>{{r.wSub}}</small></span>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{c.isCurve}}" hint-placeholder-val="{{ false }}">
+      <span class="pk-rc-sent">{{c.sentence}}</span>
+      <svg class="pk-rc-svg" viewBox="0 0 728 170" aria-hidden="true">
+        <sc-for list="{{c.grid}}" as="l" hint-placeholder-count="3"><line class="pk-ggrid" x1="44" x2="728" y1="{{l.y}}" y2="{{l.y}}"></line><text class="pk-gtxt is-end" x="38" y="{{l.ty}}">{{l.label}}</text></sc-for>
+        <sc-for list="{{c.xt}}" as="x" hint-placeholder-count="4"><text class="pk-gtxt is-mid" x="{{x.x}}" y="166">{{x.label}}</text></sc-for>
+        <sc-for list="{{c.areas}}" as="a" hint-placeholder-count="1"><path class="{{a.cls}}" d="{{a.d}}"></path></sc-for>
+        <sc-for list="{{c.vlines}}" as="v" hint-placeholder-count="0"><line class="{{v.cls}}" x1="{{v.x}}" x2="{{v.x}}" y1="4" y2="150"></line></sc-for>
+        <sc-for list="{{c.lines}}" as="l" hint-placeholder-count="1"><path class="{{l.cls}}" d="{{l.d}}"></path></sc-for>
+        <sc-for list="{{c.labels}}" as="t" hint-placeholder-count="0"><text class="{{t.cls}}" x="{{t.x}}" y="{{t.y}}">{{t.t}}</text></sc-for>
+      </svg>
+      <span class="caption pk-dim">{{c.curveNote}}</span>
+    </sc-if>
+  </div>
+  <div class="pk-rc-foot">
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{c.trustGcls}}" d="{{c.trustGd}}"></path></svg>
+    <span class="pk-grow">{{c.trust}}</span>
+    <span>Podokes {{c.version}}</span>
+  </div>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"card":{"editor":null},"$preview":{"width":800,"height":450}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var c = this.props.card;
+    return { c: c || { rows: [], grid: [], xt: [], areas: [], lines: [] }, has: !!c, empty: !c };
+  }
+}
+</script>
+</body>
+</html>

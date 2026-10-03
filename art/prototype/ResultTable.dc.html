@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Podokes quick test results</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="ds/adw/components/bundle.css">
+<link rel="stylesheet" href="podokes.css">
+<script src="ds/adw/components/bundle.js"></script>
+<script src="ds/adw/components/icons/adwaita-51-symbolic-1.js"></script>
+<script src="ds/adw/components/icons/adwaita-51-symbolic-2.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+  <div class="adw-root pk-placeholder-art" style="width: 880px">
+    <p class="title-3">Quick test results</p>
+    <p class="body">The four workloads, reading and writing. Each value is the median of its repeats, with a strip that shows every repeat around it, marks for the trust state and the remarks, and the details of the row when it is opened. Drawn with live data inside Main.</p>
+  </div>
+</sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
+<section class="card pk-table" aria-label="Results">
+  <div class="pk-tr is-head" aria-hidden="true"><span>Workload</span><span>Reading</span><span>{{t.writeHead}}</span></div>
+  <sc-for list="{{t.rows}}" as="r" hint-placeholder-count="4">
+    <div class="pk-tr">
+      <button class="pk-wl" aria-expanded="{{r.expanded}}" aria-label="{{r.aria}}" onClick="{{r.onToggle}}">
+        <span class="{{r.chevCls}}" aria-hidden="true"><x-import component-from-global-scope="Adw.Icon" name="go-next"></x-import></span>
+        <span class="pk-wl-text"><span class="heading">{{r.title}}</span><span class="pk-wl-tech">{{r.tech}}</span></span>
+      </button>
+      <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="2">
+        <div class="{{c.cls}}" title="{{c.tip}}">
+          <span class="pk-sr">{{c.sr}}</span>
+          <span class="pk-cell-dir" aria-hidden="true">{{c.dir}}</span>
+          <span class="{{c.valCls}}" aria-hidden="true"><b>{{c.value}}</b><sc-if value="{{c.hasUnit}}" hint-placeholder-val="{{ true }}"><small>MB/s</small></sc-if>
+            <sc-if value="{{c.hasMarks}}" hint-placeholder-val="{{ false }}"><span class="pk-marks"><sc-for list="{{c.marks}}" as="m" hint-placeholder-count="1"><span class="{{m.cls}}" title="{{m.tip}}" role="img" aria-label="{{m.tip}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{m.gcls}}" d="{{m.gd}}"></path></svg></span></sc-for></span></sc-if>
+          </span>
+          <span class="pk-sub" aria-hidden="true">
+            <sc-if value="{{c.hasStrip}}" hint-placeholder-val="{{ true }}">
+              <svg class="pk-strip" viewBox="0 0 92 12" aria-hidden="true">
+                <line class="pk-strip-track" x1="2" x2="90" y1="6" y2="6"></line>
+                <line class="pk-strip-range" x1="{{c.strip.x1}}" x2="{{c.strip.x2}}" y1="6" y2="6"></line>
+                <line class="pk-strip-mid" x1="{{c.strip.mid}}" x2="{{c.strip.mid}}" y1="1.5" y2="10.5"></line>
+                <sc-for list="{{c.strip.dots}}" as="d" hint-placeholder-count="5"><circle class="{{d.cls}}" cx="{{d.cx}}" cy="6" r="2.1"></circle></sc-for>
+              </svg>
+            </sc-if>
+            <span class="{{c.subCls}}">{{c.sub}}</span>
+          </span>
+          <sc-if value="{{c.hasAlt}}" hint-placeholder-val="{{ false }}"><span class="pk-sub is-alt" aria-hidden="true"><span>Normal files</span><b>{{c.alt}}</b></span></sc-if>
+        </div>
+      </sc-for>
+    </div>
+    <sc-if value="{{r.expanded}}" hint-placeholder-val="{{ false }}">
+      <div class="pk-det" role="group" aria-label="{{r.detailLabel}}">
+        <span class="k" style="grid-column: 1 / -1; border-top: 0; padding-bottom: 6px">{{r.what}}</span>
+        <sc-for list="{{r.det}}" as="x" hint-placeholder-count="4"><span class="k">{{x.k}}</span><span class="{{x.rc}}">{{x.r}}</span><span class="{{x.wc}}">{{x.w}}</span></sc-for>
+        <div class="pk-det-foot">
+          <x-import component-from-global-scope="Adw.Button" label="{{r.copyLabel}}" icon="edit-copy" variant="flat" on-click="{{r.onCopy}}"></x-import>
+          <span class="caption pk-dim">{{r.cmdNote}}</span>
+        </div>
+      </div>
+    </sc-if>
+  </sc-for>
+  <sc-if value="{{t.hasFoot}}" hint-placeholder-val="{{ true }}">
+    <div class="pk-table-foot">
+      <sc-for list="{{t.notes}}" as="n" hint-placeholder-count="2">
+        <div class="{{n.cls}}"><span class="pk-note-icon" aria-hidden="true"><svg viewBox="0 0 12 12" width="16" height="16"><path class="{{n.gcls}}" d="{{n.gd}}"></path></svg></span><span><b>{{n.lead}}</b> {{n.text}}</span></div>
+      </sc-for>
+    </div>
+  </sc-if>
+</section>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"t":{"editor":null},"$preview":{"width":880,"height":520}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var t = this.props.t;
+    return { t: t || { rows: [], notes: [] }, has: !!t, empty: !t };
+  }
+}
+</script>
+</body>
+</html>

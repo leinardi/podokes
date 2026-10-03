@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Podokes design notes</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="podokes.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.nt{box-sizing:border-box;width:900px;padding:48px 56px 56px;background:var(--window-bg-color);color:var(--window-fg-color);font-family:var(--font-sans);display:flex;flex-direction:column;gap:22px}
+.nt h1{margin:0;font-size:26.55px;font-weight:800}
+.nt h2{margin:12px 0 0;font-size:19.95px;font-weight:800}
+.nt p{margin:0;font-size:14.67px;line-height:1.5}
+.nt ol,.nt ul{margin:0;padding-inline-start:22px;display:flex;flex-direction:column;gap:8px;font-size:14.67px;line-height:1.5}
+.nt b{font-weight:700}
+.nt .dim{color:var(--dimmed-fg-color)}
+.nt .new{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--accent-bg-color) 16%,transparent);color:var(--accent-color);vertical-align:1px}
+.nt table{border-collapse:collapse;font-size:13.5px;line-height:1.45;width:100%}
+.nt th{text-align:start;font-weight:700;color:var(--dimmed-fg-color);font-size:12.03px;padding:6px 10px 6px 0;border-bottom:1px solid var(--border-color)}
+.nt td{vertical-align:top;padding:7px 10px 7px 0;border-bottom:1px solid var(--border-color)}
+.nt td:first-child{font-weight:700;width:190px}
+.nt td:last-child{width:160px;color:var(--dimmed-fg-color)}
+</style>
+</helmet>
+<div class="adw-root nt">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h1>Design notes</h1>
+    <p class="dim">The whole design as of round 4, final apart from the app icon, which is a placeholder and designed separately. The prototype is the artboard “Podokes, interactive prototype”: the window on the left, the review controls on the right. The review controls switch between the drives of the brief and about fifty states, grouped as Start, Quick, Failure, Window, Block sizes, Sustained, History, Compare, Share and Dialogs. <span class="new">New</span> marks what round 4 changed.</p>
+  </div>
+
+  <h2>Structure</h2>
+  <ul>
+    <li><b>A sidebar of places</b> in three sections (This Computer, Plugged In, Other Storage), with <b>History</b> at the top, showing how many results it holds. A drive that can’t be tested is listed with its reason and explains itself. Another Folder… is the last row.</li>
+    <li><b>One place and nothing else</b> (laptop H): no sidebar; the main menu moves into the page’s header bar. History is in the main menu and on Ctrl+H.</li>
+    <li><b>The place page</b> asks “How Fast Is This Drive?” with the one button, then More Tests (Block Sizes, Sustained Write), then the drive’s latest four results and a row to all of them in History.</li>
+    <li><b>A test takes the place of the page</b> while it runs and when it ends. Done returns to the place page.</li>
+    <li><b>The live sparkline</b> starts over with each measurement (each workload and direction, and each test file) and is labelled “This measurement · highest 3,512 MB/s”, so the step from one workload to the next never looks like the drive slowing down. It disappears when the test ends: the spread strip shows how steady each value was, and the speed traces stay in the saved run and its JSON export.</li>
+    <li><b>Block Sizes and Sustained Write</b> start from a short dialog: what the test answers, the warnings, the time and the amount it writes, and for the sustained write its limit.</li>
+    <li><b>Results</b> open in a dialog from the place page or History: note, the full result, Share, and a menu with Run Again, Mark as Baseline, Compare With Baseline and Delete.</li>
+    <li><b>A drive plugged in</b> is selected only when a place page is shown, nothing runs and no dialog is open; otherwise a toast offers it with Show.</li>
+  </ul>
+
+  <h2>Quick test</h2>
+  <ul>
+    <li><b>The answer</b>: large files, reading and writing, in two large figures with their range, and that drives are usually sold with this figure. No score, no colour for good or bad.</li>
+    <li><b>Numbers</b>: whole MB/s from 100 up (3,325), one decimal from 1 to 100 (55.3), two significant digits below 1 (0.62).</li>
+    <li><b>Test file</b>: about 15 seconds of writing, from 64 MB to 1 GB. The stick, at about 20 MB/s, gets 256 MB; the header says so when it switches, and the result names the size.</li>
+    <li><b>Opened row</b>: one compact table aligned with the row’s own columns. Under the workload’s meaning, four lines for reading and writing together (operations per second, mean latency, 99 % latency, processor use), and a “Source” line only when a value is not from the drive. One Copy Commands button: fio with the real folder path, for one’s own use.</li>
+    <li><b>Trust</b>: Verified is one quiet line. “Not from the drive” is struck through and named wherever it applies: in the cell, the answer, the opened row, comparisons and shared results. A place Podokes can’t see into (the ZFS pool, the network share) is “Not verified” throughout.</li>
+    <li><b>Stopped</b>: values from finished repeats are kept and labelled “3 of 5 repeats”; they are never compared and the run can’t be a baseline.</li>
+    <li><b>Could not start</b>: fio is missing, so the installation is incomplete; the support report is offered.</li>
+    <li><b>Estimates</b>: a drive measured before gets “About 6 min”; an unknown one “Estimated 4–8 min from its connection”, refined as the test runs.</li>
+  </ul>
+
+  <h2>Block sizes</h2>
+  <ul>
+    <li><b>Three rounds</b>, each writing a test file, then reading and writing at 13 block sizes from 4 KiB to 16 MiB.</li>
+    <li><b>The answer</b> is a sentence, “Reading reaches full speed from 256 KiB blocks, writing from 512 KiB”, and the highest speed of each. Full speed is the smallest size that reaches 90 % of the highest median.</li>
+    <li><b>The graph</b>: a logarithmic axis of block sizes; reading a solid line with filled circles, writing a dashed line with hollow squares; each with a shaded band for the range of its three repeats; a ring where full speed is reached. A readout follows the pointer. Under it, the table of every value with its range, the full-speed rows in bold: the exact values and the graph’s text for a screen reader.</li>
+    <li><b>Compared</b> runs are overlaid, reading or writing at a time, each run its own line style and marker shape, with a table of the values. It never says faster or slower.</li>
+  </ul>
+
+  <h2>Sustained write</h2>
+  <ul>
+    <li><b>The limit</b> <span class="new">New</span> is a time with a cap on the amount: by default it writes for 2 minutes, but never more than 10 % of the drive’s capacity, and never so much that less than 10 % of the free space would remain. The start dialog has two spin rows, Time and Amount, at Most, preset from that rule and raisable up to the free-space limit; Preferences set the time and the share of the capacity. The dialog says what the cap is here, and the button names both: “Write for 2 min, up to 103 GB”.</li>
+    <li><b>A very large write</b> needs nothing more than the amount on the button. When the user raises it above 10 % of the drive’s size, a note gives the share and says that writing wears flash memory slightly. There is no confirmation.</li>
+    <li><b>During the test</b>: the graph fills from left to right towards a dashed box that is the rest of the time to the limit; the header says how much is written and, once seen, where the speed fell.</li>
+    <li><b>The drop rule</b>: the level is the median speed over 10 seconds; a drop is a level below 70 % of the best level so far that holds for at least 20 seconds. The live header says “The speed fell after about 180 MB” about 20 seconds after it happened, naming the amount written when it began. Shorter dips and declines of less than 30 % are only in the graph.</li>
+    <li><b>The three endings</b> are sentences: “After about 180 MB the speed fell from 20.0 to 7.5 MB/s.” · “No slowdown within 2 minutes (77 GB).” (or, when the amount ends it first, “No slowdown within 51 GB (1 min 35 s).”) · “Stopped after 4 min and 1.8 GB. No slowdown until then.” Figures: average, amount written, time.</li>
+    <li><b>As text</b>: under the finished graph, “Speed Every 10 Seconds” lists the time, the amount written and the median speed of each 10 seconds.</li>
+    <li><b>The graph</b> shows the raw speed with its swings and pauses; after a drop it is shaded, with a dashed line at the drop and dotted lines at the two levels. For uneven drives a note says that the sentence gives the level.</li>
+    <li><b>Compared</b> runs are overlaid against the amount written, so a cache that fills up shows at the same place for every run, each with its sentence and average. <span class="new">New</span> Under the graph, the values as text: one row per step of the amount written (2.5 GB, 5 GB, … chosen so that there are at most 30 rows), one column per run, each the median speed over that step; a dash where a run had already ended.</li>
+  </ul>
+
+  <h2>History and baselines</h2>
+  <ul>
+    <li><b>Every run by drive</b>: one group per drive, newest first, five rows until “Show All 72 Results”. A search for notes, drives and dates, and a drive filter. Rows show the kind, the date, the main result, the place when a drive has several, the note, and tags for Baseline, Stopped, Failed, Indirect and Not from the drive.</li>
+    <li><b>Select</b> in the header bar turns on selection: check buttons, the count as the title, Compare and Delete. Compare needs two or more results of the same kind; a banner says so when the kinds are mixed.</li>
+    <li><b>Delete</b> has no confirmation; a toast offers Undo. Clear History in Preferences asks first.</li>
+    <li><b>A baseline</b> per place and kind of test: two places on one drive can differ a lot, so a run in one is no reference for the other. Only a complete run with all repeats can be one; marking another replaces it. A later quick test shows its difference to the baseline in one line, with Compare With Baseline beside Run Again.</li>
+    <li><b>No baseline yet</b>: a finished result says so and offers Mark as Baseline; History says “no baseline yet” for the drive; the place page says it under Earlier Results.</li>
+  </ul>
+
+  <h2>Empty states</h2>
+  <ul>
+    <li><b>First start</b>: History reads “0 results”; the place page adds one sentence on what Podokes does above the button.</li>
+    <li><b>No history</b>: History is a status page saying what will be kept there and why.</li>
+    <li><b>Earlier results only from another place of the drive</b> (Steam, when everything was measured in Home): they are listed with “on Home”, and the group says they were measured in Home and are no reference for Steam, which has no results of its own yet.</li>
+    <li><b>A search with no results</b>: “No Matching Results”, with what to try.</li>
+    <li><b>Nothing to compare</b>: when a run of a comparison was deleted, the comparison says that it needs two or more results of the same kind and how to choose them.</li>
+  </ul>
+
+  <h2>Comparing</h2>
+  <ul>
+    <li><b>Quick tests</b>, two or more: one column per run, oldest first, one of them the reference (the baseline if selected, otherwise the oldest, and changeable). Reading or writing at a time. Each value of another run says <b>Faster, +12 %</b> (up arrow), <b>Slower, −20 %</b> (down arrow), <b>No meaningful difference</b> (equals sign) or <b>Not comparable</b> (cross) with its reason in a tooltip or under the value. One line per run sums it up: “No meaningful difference in any of the 8 values.”</li>
+    <li><b>Not comparable</b> as a whole when the settings differ (test file size, repeats, reading only) or one run went through a folder reached indirectly; per value when one is not from the drive or has fewer repeats.</li>
+    <li><b>Runs of different drives</b> can be compared; each column then names its drive. With automatic test files, a slow drive is not comparable with a fast one, because its file is smaller.</li>
+  </ul>
+
+  <h2>Sharing</h2>
+  <ul>
+    <li><b>One dialog, three tabs</b>: Image, Text, Files.</li>
+    <li><b>The result card</b> is always 800 × 450, light or dark as chosen: Podokes and its icon, the kind of test and the date, the drive, connection, filesystem and test file, the results, the trust line and the version. Quick test: the four workloads, reading and writing. Block sizes and sustained write: the sentence and a small curve.</li>
+    <li><b>Text for forums</b>: monospace columns that survive a code block, with the range of each value.</li>
+    <li><b>Files</b>: JSON with everything, CSV for the table or the curve.</li>
+    <li><b>Left out</b>, and said so in the dialog: the serial number, the computer’s name, the user name and folder paths. The note stays out unless “Include the Note” is on.</li>
+  </ul>
+
+  <h2>Preferences, support report, shortcuts</h2>
+  <ul>
+    <li><b>Preferences</b>: Tests (quick test file size, repeats, reading only, what it writes; the sustained write’s default time and its cap as a share of the drive’s capacity; Reset to Defaults) and History (how long results are kept, baselines always; Clear History…).</li>
+    <li><b>Support report</b>: what it is for, its contents with this machine’s own summary, a preview, and what it leaves out. Offered in the main menu and when a test could not start.</li>
+    <li><b>Keyboard shortcuts</b>: Tests (start, stop, another folder), Results (history, search, share), General.</li>
+  </ul>
+
+  <h2>Keyboard, screen reader, right-to-left</h2>
+  <ul>
+    <li><b>Every action has a control</b> that takes focus: start, the ⋯ menu, stop, the row buttons of the results table, Copy Commands, Done, Run Again, Share, Mark as Baseline, Compare With Baseline, History’s search, drive filter, Select, check buttons, Compare and Delete, the result menu, the share tabs and style, the comparison’s reference and Reading/Writing. The pointer readout of a graph has no keyboard form; the same values are in the block-size table and the sustained write’s 10-second list.</li>
+    <li><b>Focus order</b> in the results table: each workload’s row button, then, when open, its Copy Commands, then the next workload. In a comparison: the reference, Reading or Writing, then out of the table, which holds no controls.</li>
+    <li><b>Shortcuts</b>: the dialog lists exactly what exists: Ctrl+Return, Ctrl+Period, Ctrl+O; Ctrl+H, Ctrl+F, Shift+Ctrl+S; Ctrl+Comma, F10, Ctrl+Question, Ctrl+W, Ctrl+Q.</li>
+    <li><b>Screen reader</b>: each value cell reads as one sentence, “Reading: 3,325 MB/s, median of 5 repeats, from 3,290 to 3,360, limited by the processor”, while the visible parts are hidden from it; the spread strip is described by its range. Each comparison cell reads “14 Apr 2026, Front port, large files, writing: 88.8 MB/s. Slower than the reference by 20 percent.” Graphs carry a summary (the sentence, the duration and amount) and point to their values as text.</li>
+    <li><b>Right-to-left</b> (review switch): the window, sidebar, cards, table columns and notes mirror. Graphs, spread strips, the card’s curve, fio commands and the forum text keep left-to-right, as numbers and time axes do; number ranges are isolated so that “464–476” keeps its order. English text in a mirrored window shows its full stop on the wrong side, which disappears once the text is translated.</li>
+    <li><b>Large Text</b> (review switch) scales the window’s text by 1.25 to check where labels grow.</li>
+  </ul>
+
+  <h2>Elements that are not stock components</h2>
+  <table>
+    <tr><th>Element</th><th>What it draws</th><th>How to build</th></tr>
+    <tr><td>Place card</td><td>Icon tile, name, model, facts, hints, warnings, and the “How fast” section on a faint accent tint.</td><td>A .card box of labels</td></tr>
+    <tr><td>Note rows</td><td>A 16 px glyph and a wrapping sentence with a bold lead.</td><td>Image and label</td></tr>
+    <tr><td>State pill</td><td>Glyph and word on a tint: Measuring, Writing test file, Stopping, Indirect, Cannot be verified.</td><td>Custom drawing, cheap</td></tr>
+    <tr><td>Run header, live speed, sparkline</td><td>As in Cautes; the sparkline covers the current measurement only and has its highest value as a scale. Hidden for the sustained write, whose graph shows the same.</td><td>Stock widgets and a cheap drawing</td></tr>
+    <tr><td>Results table and value cell</td><td>Rows that open; median, unit, marks, spread strip, range or count, the Btrfs second value.</td><td>GtkGrid or GtkColumnView, labels, a drawing</td></tr>
+    <tr><td>Opened row</td><td>A metric table on the row’s own column grid, and Copy Commands.</td><td>GtkGrid of labels</td></tr>
+    <tr><td>Spread strip and marks</td><td>Repeats on a relative scale; 16 px squares with a glyph.</td><td>Custom drawing, cheap</td></tr>
+    <tr><td>Answer figures and sentence</td><td>Two or three large tabular figures; a 22 px sentence for block sizes and the sustained write.</td><td>Labels with CSS</td></tr>
+    <tr><td>Graph</td><td>One widget for every curve: grid, axes, lines in styles, filled bands, markers by shape, rings, drop and level lines, the remaining limit as a dashed box, labels, a readout under the pointer, and a legend.</td><td>Custom drawing; the readout and overlays are “more work” in the brief</td></tr>
+    <tr><td>Block-size value table</td><td>13 rows: size, reading and writing with their ranges, full speed in bold.</td><td>GtkGrid of labels</td></tr>
+    <tr><td>Comparison table</td><td>A column per run, the reference shaded, values with a verdict glyph and word; scrolls sideways when narrow.</td><td>GtkGrid in a scrolled window</td></tr>
+    <tr><td>Verdict words</td><td>Arrow up, arrow down, equals sign or cross, with the word and the percentage.</td><td>Image and label</td></tr>
+    <tr><td>Result card</td><td>The 800 × 450 image, light or dark, drawn by the same code on screen and into the PNG.</td><td>Custom drawing; “more work”</td></tr>
+    <tr><td>Card preview</td><td>The card scaled to the dialog’s width, with a border.</td><td>A picture of the drawing</td></tr>
+    <tr><td>Forum text</td><td>Monospace text in a scrolled frame.</td><td>GtkTextView, monospace</td></tr>
+    <tr><td>Tags in rows</td><td>Baseline, Stopped, Failed, Indirect, Not from the drive.</td><td>Labels with style classes</td></tr>
+    <tr><td>App glyphs</td><td>Sixteen 12 px glyphs, now with arrow up, arrow down, equals sign and a bar chart.</td><td>Symbolic icons in the app</td></tr>
+    <tr><td>App icon</td><td>A placeholder drive with speed lines.</td><td>Needs a designer</td></tr>
+  </table>
+  <p class="dim">The review panel, the top bar and the file chooser stand-in belong to the prototype, not to Podokes.</p>
+
+  <h2>Still open</h2>
+  <ol>
+    <li><b>The app icon</b> is a placeholder, designed separately.</li>
+  </ol>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":6800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

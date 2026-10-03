@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Podokes run view</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="ds/adw/components/bundle.css">
+<link rel="stylesheet" href="podokes.css">
+<script src="ds/adw/components/bundle.js"></script>
+<script src="ds/adw/components/icons/adwaita-51-symbolic-1.js"></script>
+<script src="ds/adw/components/icons/adwaita-51-symbolic-2.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+  <div class="adw-root pk-placeholder-art" style="width: 880px">
+    <p class="title-3">Run view</p>
+    <p class="body">A quick test while it runs (what is measured now, the live speed, progress and Stop) and when it has ended (the plain answer, whether the numbers can be trusted, what holds the drive back), with the results table under it. Drawn with live data inside Main.</p>
+  </div>
+</sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
+<div class="pk-col" style="gap: 18px">
+  <sc-if value="{{rv.live}}" hint-placeholder-val="{{ true }}">
+    <section class="card pk-card-run" aria-label="Test in progress">
+      <div class="pk-runhead">
+        <div class="pk-runhead-main">
+          <div class="pk-runhead-title">
+            <h2 class="title-3" style="margin: 0">{{rv.head.title}}</h2>
+            <span class="{{rv.head.pillCls}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{rv.head.gcls}}" d="{{rv.head.gd}}"></path></svg>{{rv.head.pillText}}</span>
+          </div>
+          <span class="caption pk-dim">{{rv.head.detail}}</span>
+          <p class="body" role="status">{{rv.head.sub}}</p>
+        </div>
+        <div class="pk-progress">
+          <div class="pk-progress-lbl"><span class="pk-num">{{rv.head.pgLeft}}</span><span class="pk-num pk-dim">{{rv.head.pgRight}}</span></div>
+          <x-import component-from-global-scope="Adw.ProgressBar" value="{{rv.head.progress}}" label="Progress of the test"></x-import>
+        </div>
+        <div class="pk-runhead-act">
+          <sc-if value="{{rv.head.showStop}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Button" label="Stop" shape="pill" on-click="{{rv.head.onStop}}"></x-import></sc-if>
+          <sc-if value="{{rv.head.stopping}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.Spinner" size="16" label="Stopping"></x-import><x-import component-from-global-scope="Adw.Button" label="Stopping…" shape="pill" disabled="{{yes}}"></x-import></sc-if>
+        </div>
+      </div>
+      <div class="pk-live">
+        <div class="pk-col" style="gap: 0">
+          <span class="caption pk-dim">{{rv.head.liveWhat}}</span>
+          <span class="pk-live-num" aria-live="off">{{rv.head.liveNum}}<small>{{rv.head.liveUnit}}</small></span>
+        </div>
+        <sc-if value="{{rv.head.hasSpark}}" hint-placeholder-val="{{ true }}">
+        <div class="pk-col pk-grow" style="gap: 2px; min-width: 140px">
+        <span class="caption pk-dim pk-num" aria-hidden="true">{{rv.head.sparkScale}}</span>
+        <svg viewBox="0 0 300 32" preserveAspectRatio="none" aria-hidden="true">
+          <path class="pk-spark-fill" d="{{rv.head.sparkArea}}"></path>
+          <path class="pk-spark" d="{{rv.head.sparkLine}}" vector-effect="non-scaling-stroke"></path>
+        </svg>
+        </div>
+        </sc-if>
+        <sc-if value="{{rv.head.hasLimit}}" hint-placeholder-val="{{ false }}"><span class="caption pk-dim pk-grow" style="text-align: end">{{rv.head.limitText}}</span></sc-if>
+      </div>
+      <sc-if value="{{rv.head.hasNote}}" hint-placeholder-val="{{ false }}">
+        <div class="pk-live" style="padding-top: 10px; padding-bottom: 12px">
+          <div class="pk-note"><span class="pk-note-icon" aria-hidden="true"><x-import component-from-global-scope="Adw.Icon" name="dialog-information"></x-import></span><span>{{rv.head.note}}</span></div>
+        </div>
+      </sc-if>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{rv.done}}" hint-placeholder-val="{{ false }}">
+    <section class="card pk-verdict" aria-label="Result">
+      <div class="pk-verdict-head">
+        <div class="{{rv.v.iconCls}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{rv.v.gcls}}" d="{{rv.v.gd}}"></path></svg></div>
+        <div class="pk-col pk-grow" style="gap: 2px">
+          <span class="caption pk-dim">{{rv.v.caption}}</span>
+          <h2 class="title-2" style="margin: 0">{{rv.v.title}}</h2>
+        </div>
+      </div>
+      <sc-if value="{{rv.v.hasSentence}}" hint-placeholder-val="{{ false }}"><p class="pk-sentence">{{rv.v.sentence}}</p></sc-if>
+      <sc-if value="{{rv.v.hasText}}" hint-placeholder-val="{{ false }}"><p class="body">{{rv.v.text}}</p></sc-if>
+      <sc-if value="{{rv.v.hasFigs}}" hint-placeholder-val="{{ true }}">
+        <div class="pk-col" style="gap: 8px">
+          <div class="{{rv.v.figsCls}}">
+            <sc-for list="{{rv.v.figs}}" as="f" hint-placeholder-count="2">
+              <div class="pk-fig">
+                <span class="caption pk-dim">{{f.label}}</span>
+                <span class="{{f.numCls}}">{{f.num}}<small>{{f.unit}}</small></span>
+                <span class="pk-fig-sub">{{f.sub}}</span>
+                <sc-if value="{{f.hasAlt}}" hint-placeholder-val="{{ false }}"><span class="pk-fig-alt">{{f.alt}}</span></sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <span class="caption pk-dim">{{rv.v.figsNote}}</span>
+        </div>
+      </sc-if>
+      <div class="pk-notes">
+        <sc-for list="{{rv.v.notes}}" as="n" hint-placeholder-count="1">
+          <div class="{{n.cls}}"><span class="pk-note-icon" aria-hidden="true"><svg viewBox="0 0 12 12" width="16" height="16"><path class="{{n.gcls}}" d="{{n.gd}}"></path></svg></span><span><b>{{n.lead}}</b> {{n.text}}</span></div>
+        </sc-for>
+      </div>
+      <div class="pk-verdict-acts">
+        <sc-if value="{{rv.v.showDone}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Button" label="Done" shape="pill" variant="suggested" on-click="{{rv.v.onDone}}"></x-import></sc-if>
+        <sc-if value="{{rv.v.showAgain}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Button" label="Run Again" shape="pill" disabled="{{rv.v.againDisabled}}" on-click="{{rv.v.onAgain}}"></x-import></sc-if>
+        <sc-if value="{{rv.v.showShare}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Button" label="Share…" shape="pill" on-click="{{rv.v.onShare}}"></x-import></sc-if>
+        <sc-if value="{{rv.v.canMark}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.Button" label="Mark as Baseline" shape="pill" on-click="{{rv.v.onMark}}"></x-import></sc-if>
+        <sc-if value="{{rv.v.hasCmp}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.Button" label="Compare With Baseline" shape="pill" on-click="{{rv.v.onCmp}}"></x-import></sc-if>
+        <sc-if value="{{rv.v.canReport}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.Button" label="Save Support Report…" shape="pill" on-click="{{rv.v.onReport}}"></x-import></sc-if>
+      </div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{rv.hasBlk}}" hint-placeholder-val="{{ false }}">
+    <section class="card pk-card" aria-label="Speed by block size">
+      <div class="pk-wrap" style="justify-content: space-between"><span class="heading">Speed by Block Size</span><span class="caption pk-dim">{{rv.blk.sub}}</span></div>
+      <dc-import name="Graph" g="{{rv.blk.g}}" hint-size="100%,340px"></dc-import>
+    </section>
+    <section class="card pk-card" aria-label="Values at each block size">
+      <span class="heading">Values</span>
+      <div class="pk-vtable">
+        <span class="h">Block size</span><span class="h">Reading, MB/s</span><span class="h">Writing, MB/s</span>
+        <sc-for list="{{rv.blk.rows}}" as="r" hint-placeholder-count="13"><span class="{{r.sCls}}">{{r.size}}</span><span class="{{r.rCls}}">{{r.r}}<small>{{r.rr}}</small></span><span class="{{r.wCls}}">{{r.w}}<small>{{r.wr}}</small></span></sc-for>
+      </div>
+      <div class="pk-notes">
+        <sc-for list="{{rv.blk.notes}}" as="n" hint-placeholder-count="1">
+          <div class="{{n.cls}}"><span class="pk-note-icon" aria-hidden="true"><svg viewBox="0 0 12 12" width="16" height="16"><path class="{{n.gcls}}" d="{{n.gd}}"></path></svg></span><span><b>{{n.lead}}</b> {{n.text}}</span></div>
+        </sc-for>
+      </div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{rv.hasSust}}" hint-placeholder-val="{{ false }}">
+    <section class="card pk-card" aria-label="Speed over time">
+      <div class="pk-wrap" style="justify-content: space-between"><span class="heading">Speed Over Time</span><span class="caption pk-dim">{{rv.sust.sub}}</span></div>
+      <dc-import name="Graph" g="{{rv.sust.g}}" hint-size="100%,340px"></dc-import>
+      <sc-if value="{{rv.sust.hasLevels}}" hint-placeholder-val="{{ false }}">
+        <x-import component-from-global-scope="Adw.BoxedList">
+          <x-import component-from-global-scope="Adw.ExpanderRow" title="{{rv.sust.levelsTitle}}" subtitle="{{rv.sust.levelsSub}}">
+            <sc-for list="{{rv.sust.levels}}" as="x" hint-placeholder-count="6"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.title}}" value="{{x.value}}" class-name="numeric"></x-import></sc-for>
+          </x-import>
+        </x-import>
+      </sc-if>
+      <div class="pk-notes">
+        <sc-for list="{{rv.sust.notes}}" as="n" hint-placeholder-count="1">
+          <div class="{{n.cls}}"><span class="pk-note-icon" aria-hidden="true"><svg viewBox="0 0 12 12" width="16" height="16"><path class="{{n.gcls}}" d="{{n.gd}}"></path></svg></span><span><b>{{n.lead}}</b> {{n.text}}</span></div>
+        </sc-for>
+      </div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{rv.hasTable}}" hint-placeholder-val="{{ true }}">
+    <dc-import name="ResultTable" t="{{rv.table}}" hint-size="100%,520px"></dc-import>
+  </sc-if>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"rv":{"editor":null},"$preview":{"width":880,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var rv = this.props.rv;
+    return { rv: rv || { head: {}, v: { figs: [], notes: [] } }, has: !!rv, empty: !rv, yes: true };
+  }
+}
+</script>
+</body>
+</html>

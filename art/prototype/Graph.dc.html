@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Podokes graph</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="ds/adw/components/bundle.css">
+<link rel="stylesheet" href="podokes.css">
+<script src="ds/adw/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+  <div class="adw-root pk-placeholder-art" style="width: 880px">
+    <p class="title-3">Graph</p>
+    <p class="body">One drawing for every curve: speed over time for the sustained write, speed over block size for the block-size test, and several runs overlaid for a comparison. Ranges as shaded bands, markers that differ by shape, the drop, the levels, the limit, and a readout under the pointer. Drawn with live data inside Main.</p>
+  </div>
+</sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
+<div class="pk-graph">
+  <svg viewBox="{{g.vb}}" role="img" aria-label="{{g.aria}}" onMouseMove="{{g.onMove}}" onMouseLeave="{{g.onLeave}}">
+    <sc-for list="{{g.bands}}" as="b" hint-placeholder-count="0"><rect class="{{b.cls}}" x="{{b.x}}" y="{{b.y}}" width="{{b.w}}" height="{{b.h}}"></rect></sc-for>
+    <sc-for list="{{g.grid}}" as="l" hint-placeholder-count="4">
+      <line class="pk-ggrid" x1="{{g.fx}}" x2="{{g.fx2}}" y1="{{l.y}}" y2="{{l.y}}"></line>
+      <text class="pk-gtxt is-end" x="{{l.lx}}" y="{{l.ty}}">{{l.label}}</text>
+    </sc-for>
+    <sc-for list="{{g.xt}}" as="x" hint-placeholder-count="5"><text class="pk-gtxt is-mid" x="{{x.x}}" y="{{g.xty}}">{{x.label}}</text></sc-for>
+    <text class="pk-gtxt" x="{{g.fx}}" y="{{g.ytty}}">{{g.yTitle}}</text>
+    <text class="pk-gtxt is-end" x="{{g.fx2}}" y="{{g.xtty}}">{{g.xTitle}}</text>
+    <sc-for list="{{g.areas}}" as="a" hint-placeholder-count="0"><path class="{{a.cls}}" d="{{a.d}}"></path></sc-for>
+    <sc-for list="{{g.vlines}}" as="v" hint-placeholder-count="0"><line class="{{v.cls}}" x1="{{v.x1}}" x2="{{v.x2}}" y1="{{v.y1}}" y2="{{v.y2}}"></line></sc-for>
+    <sc-for list="{{g.lines}}" as="l" hint-placeholder-count="1"><path class="{{l.cls}}" d="{{l.d}}"></path></sc-for>
+    <sc-for list="{{g.circles}}" as="c" hint-placeholder-count="0"><circle class="{{c.cls}}" cx="{{c.cx}}" cy="{{c.cy}}" r="{{c.r}}"></circle></sc-for>
+    <sc-for list="{{g.rects}}" as="r" hint-placeholder-count="0"><rect class="{{r.cls}}" x="{{r.x}}" y="{{r.y}}" width="{{r.w}}" height="{{r.w}}"></rect></sc-for>
+    <sc-for list="{{g.polys}}" as="p" hint-placeholder-count="0"><polygon class="{{p.cls}}" points="{{p.pts}}"></polygon></sc-for>
+    <sc-for list="{{g.labels}}" as="t" hint-placeholder-count="0"><text class="{{t.cls}}" x="{{t.x}}" y="{{t.y}}">{{t.t}}</text></sc-for>
+    <line class="pk-gframe" x1="{{g.fx}}" x2="{{g.fx2}}" y1="{{g.fy2}}" y2="{{g.fy2}}"></line>
+    <sc-if value="{{g.hasHover}}" hint-placeholder-val="{{ false }}"><line class="pk-ghover" x1="{{g.hx}}" x2="{{g.hx}}" y1="{{g.fy}}" y2="{{g.fy2}}"></line></sc-if>
+    <rect class="pk-ghit" x="{{g.fx}}" y="{{g.fy}}" width="{{g.fw}}" height="{{g.fh}}"></rect>
+  </svg>
+  <sc-if value="{{g.hasReadout}}" hint-placeholder-val="{{ false }}">
+    <div class="pk-readout" style="{{g.readout.style}}" aria-hidden="true">
+      <b>{{g.readout.title}}</b>
+      <sc-for list="{{g.readout.rows}}" as="x" hint-placeholder-count="2"><div class="pk-readout-row"><span>{{x.k}}</span><b>{{x.v}}</b></div></sc-for>
+    </div>
+  </sc-if>
+  <sc-if value="{{g.hasLegend}}" hint-placeholder-val="{{ true }}">
+    <div class="pk-legend">
+      <sc-for list="{{g.legend}}" as="k" hint-placeholder-count="2">
+        <span><svg viewBox="0 0 30 12" aria-hidden="true"><line class="{{k.lcls}}" x1="1" x2="29" y1="6" y2="6"></line>
+          <sc-if value="{{k.isC}}" hint-placeholder-val="{{ true }}"><circle class="{{k.mcls}}" cx="15" cy="6" r="3.5"></circle></sc-if>
+          <sc-if value="{{k.isR}}" hint-placeholder-val="{{ false }}"><rect class="{{k.mcls}}" x="11.5" y="2.5" width="7" height="7"></rect></sc-if>
+          <sc-if value="{{k.isT}}" hint-placeholder-val="{{ false }}"><polygon class="{{k.mcls}}" points="15,1.5 19.5,10 10.5,10"></polygon></sc-if>
+          <sc-if value="{{k.isD}}" hint-placeholder-val="{{ false }}"><polygon class="{{k.mcls}}" points="15,1.5 19.5,6 15,10.5 10.5,6"></polygon></sc-if>
+        </svg>{{k.label}}<sc-if value="{{k.hasSub}}" hint-placeholder-val="{{ false }}"><small>{{k.sub}}</small></sc-if></span>
+      </sc-for>
+    </div>
+  </sc-if>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"g":{"editor":null},"$preview":{"width":880,"height":420}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var g = this.props.g;
+    return { g: g || { grid: [], xt: [], lines: [] }, has: !!g, empty: !g };
+  }
+}
+</script>
+</body>
+</html>
