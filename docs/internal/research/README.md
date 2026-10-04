@@ -169,6 +169,9 @@ beyond the brief and the decisions above:
   right-to-left layout.
 - **Still open**: the application icon, a placeholder in the prototype.
 
+The specification of every view, dialog and state, written from the prototype, is
+[`../ui.md`](../ui.md).
+
 ## Open
 
 - A network share mounted from castor, for the wording of "cannot be verified". (spike 3)
