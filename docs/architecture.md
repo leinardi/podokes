@@ -1,0 +1,396 @@
+# Architecture
+
+How Podokes is put together: the crates, the processes and threads, where state lives, what is
+stored, and how it is tested. It follows Cautes and GX52 where the applications are alike; [the
+reference note](internal/research/02-reference.md) says what is copied and what differs. The facts
+about fio, drives and the sandbox come from the [research](internal/research/README.md); the
+interface comes from the [prototype](../art/prototype) and its specification,
+[ui.md](internal/ui.md).
+
+A task that changes what this document says changes the document in the same commit.
+
+## Overview
+
+Podokes runs fio as a child process on a test file it writes itself, watches the drive's own
+counters while fio runs, and turns what both report into results it can vouch for.
+
+```text
+              +-----------------------------------------------+
+              |  podokes (GTK 4, libadwaita)                  |
+              |  places, runs, history, sharing, preferences  |
+              +------^--------------------------+-------------+
+          events     |                          |  commands
+              +------+--------------------------v-------------+
+              |  bench: schedule, test file, runner, fio      |
+              |  supervisor, verification, analysis, records  |
+              +----^-----------------------^------------------+
+   counters 4/s    |                       |  pipe (JSON), signals
+   +---------------+-------------+    +----+--------+
+   | machine: places, drives,    |    | fio         |
+   | links, counters, power, load|    | one per job |
+   +-----------------------------+    +-------------+
+```
+
+Everything below the top box has no GTK in it and runs a complete test without a window. The
+command line uses it the same way.
+
+## Workspace
+
+One Cargo workspace, edition 2024, licence GPL-3.0-or-later, lints from `[workspace.lints]` as in
+GX52 and Cautes.
+
+| Member | Kind | Purpose | May depend on |
+| --- | --- | --- | --- |
+| `.` (`podokes`) | binary | The application: GTK, libadwaita, portals; the command line | everything below |
+| `bench/` | library | Tests and schedules, the test file, fio jobs, the runner and supervisor, verification, analysis, run records and history | `machine` |
+| `machine/` | library | Reads the machine: places, the drive behind each, links, counters, filesystems, free space, power source, processor load | nothing of ours |
+| `meta/` | tests, a workspace of its own | Tests of the repository itself, with rust-common's `repo-meta` | nothing of ours |
+
+Rules the compiler enforces through these boundaries:
+
+- `machine` and `bench` do not depend on GLib or GTK.
+- `machine` starts no process and writes nothing. It only reads, below a root directory it is given.
+  Its `test-util` feature builds synthetic trees in temporary directories, for tests only.
+- `unsafe_code` is denied for the whole workspace. The expected exceptions, item by item with
+  `#[expect(unsafe_code, reason = "...")]`: `set_locale` in `src/main.rs`, as in Cautes, and none
+  in `bench` if the children can be tied to their parent without a `pre_exec` hook (see [Starting
+  and ending fio](#starting-and-ending-fio)). The `unsafe_items` meta-test keeps the list.
+- `meta/` is excluded from the root workspace, so `repo-meta` and what it needs stay in
+  `meta/Cargo.lock` and never reach the application's `Cargo.lock` or the `cargo-sources.json` of
+  an offline build. The shipped program has no git dependency.
+
+The version is the root package's, set by the release scripts in `Cargo.toml`, `Cargo.lock`,
+`meson.build` and a `<release>` of the metainfo. The other members keep `0.0.0`.
+
+fio and libaio are not Cargo members. They are modules of the Flatpak manifest
+([spike 1](internal/research/spikes/01-fio-flatpak.md)), and a dependency for distributions.
+
+## Names
+
+The application ID is `com.leinardi.Podokes`; development builds append `.Devel` and have their own
+settings schema, data directory and icon.
+
+- Binary `podokes`, gettext domain `podokes`, data directory `podokes` (`podokes-devel` for
+  development builds).
+- GObject types start with `Podokes`: `PodokesApplication`, `PodokesWindow`, `PodokesGraph`.
+- fio is named to the user as it is: in Copy Commands, in the support report and in the About
+  dialog with its licence, which is checked against the bundled source in M0.
+
+## The `machine` crate
+
+Everything Podokes knows about the computer, read without privileges from `/sys`,
+`/proc/self/mountinfo`, `/run/udev` and `statvfs`. Every reader takes a `Root`, the directory that
+stands for `/`, so that a recorded tree is as good as a live one. That is the seam for tests and for
+the demo mode, as in Cautes, whose `Root`, capture tool and redaction this crate starts from.
+
+| Module | Reads | Notes |
+| --- | --- | --- |
+| `places` | `/proc/self/mountinfo`, `statvfs` | The places: the application's own storage and every mount below `/media`, `/run/media` and `/mnt`. Filesystem, mount options, read-only, size and free space. Why a place cannot be tested: full, read-only, not opened, no access |
+| `drives` | `/sys/dev/block`, `/sys/class/block`, `/run/udev/data` | From a place to its physical drives: device numbers, then down through device-mapper (LUKS, LVM) and partitions. Btrfs through the source its mount names, ZFS through the labels udev reads. Model, size, removable, the transport. A loop device is never a drive |
+| `links` | the device's ancestors in `/sys/devices` | PCIe speed and width of the drive and of the port above it, USB speed, SATA speed; the facts behind the hints |
+| `counters` | `/sys/block/<disk>/stat` | Bytes read and written since boot, for one or several drives |
+| `power` | `/sys/class/power_supply` | On mains or battery |
+| `load` | `/proc/stat` | Processor use, for the warning before a start and the "limited by the processor" remark |
+
+What the research settled for this crate:
+
+- **A place's drive is known, not known, or not one drive.** The result is a list of physical drives
+  with the chain that led there, or the reason there is none: a network share, a loop device, a ZFS
+  pool in the first version, Btrfs on several drives. The interface says "Not verified" with that
+  reason ([spike 3](internal/research/spikes/03-drive-behind-folder.md)).
+- **Flags are not facts.** The kernel's rotational flag is wrong for some USB sticks, so nothing
+  decides on it. SATA model names are cut at 16 characters and shown as they are.
+- **Absent is a value**, as in Cautes: every item is an `Option` or a list that can be empty, with
+  the reason where one is known.
+- **Identity.** A drive is known by its model and a hash of its serial number; a place by its
+  filesystem's UUID where udev has one, else by its mount source and mount point. The serial number
+  itself is private and leaves the crate only through an explicit call.
+- **Places change.** A drive plugged in is found by reading the mounts again; the application asks
+  for that when GIO's mount monitor reports a change. A permitted folder that did not exist when the
+  sandbox started stays invisible, and the interface says so
+  ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
+
+## The `bench` crate
+
+### Tests and schedules
+
+A `Test` is a quick test, a block-size test or a sustained write, with its settings: the test file
+size (automatic or fixed), the number of rounds, reading only, the workloads, the limits. A test, a
+place and the facts about its drive give a `Schedule`: the ordered list of steps (write a test file,
+run a job) with what each writes, its limits and an estimate. Building it is a pure function, so
+"five rounds, reads before writes, random writes last, both Btrfs folders" is a unit test.
+
+| Test | Schedule ([research decisions](internal/research/README.md#the-tests)) |
+| --- | --- |
+| Quick test | Five rounds. Each: a new test file (1 GiB, or 64 or 256 MiB on a slow drive, chosen while the first is written), the four reads for 3 s after 1 s of warm-up, then the four writes, each stopped at its amount (512, 512, 128, 32 MiB) or after 5 s. On Btrfs the writes run in a folder without copy-on-write and again in a normal folder |
+| Block sizes | Three rounds. Each: a new test file, the 13 reads from 4 KiB to 16 MiB for 2 s each, then the 13 writes, 128 MiB or 2 s each. Without copy-on-write on Btrfs |
+| Sustained write | One sequential write until a drop is confirmed or the limit ends it: 2 minutes, at most 10 % of the drive's capacity, never leaving less than 10 % of the free space |
+
+A schedule also says when a test cannot run, and why: not enough free space, a read-only place, fio
+missing or too old.
+
+### The test file
+
+The application writes each test file itself, with random data that does not compress, with direct
+writes, syncs it, and uses it for one round only
+([spike 2](internal/research/spikes/02-fio-control.md),
+[spike 4](internal/research/spikes/04-repeatability.md)). fio never creates or lays out a file.
+
+- Files live in a directory of the run, `.podokes-<run id>` at the top of the place, removed at the
+  end of the run, after a stop or a failure too. On Btrfs the directory for the drive's result has
+  the no-copy-on-write attribute, set before any file is created.
+- Before any write, the directory is entered in `$XDG_STATE_HOME/podokes/pending.json`. At the next
+  start, and whenever a place comes back, a directory listed there and not owned by a live run is
+  removed, and a toast says so. This is how a crash or a power cut is cleaned up.
+- The folder is checked before every job: it exists and is still on the same device.
+
+### fio jobs
+
+A `Job` is one fio run: the workload, the block size, the depth, the limits, the engine. Its command
+line is built in one place and used both to start fio and for Copy Commands, so the copied command
+is the one that ran. Every job gets `--output-format=json`, direct I/O, `--thread`, the
+application's test file, no `--refill_buffers`.
+
+- **Engine**: io_uring, with libaio when io_uring is refused, as hardened systems do; the engine
+  used is recorded with the result ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
+- **fio's version** is read at start: at least 3.41, else the tests are unavailable, with that
+  reason. fio's JSON is parsed for what the application uses and nothing else; unknown keys are
+  ignored ([spike 2](internal/research/spikes/02-fio-control.md)).
+
+### The runner
+
+One `run` thread per run owns the schedule. For each step it starts the job, reads the drive's
+counters four times a second for the live speed, waits for fio's JSON, compares the bytes, and sends
+`RunEvent`s to whoever listens. One run at a time, in the application and the command line
+together, guarded by a lock in the data directory.
+
+- **Live values come from the counters, results from fio's JSON.** fio's own status output gives
+  averages since the start only ([spike 2](internal/research/spikes/02-fio-control.md)).
+- **Stopping** is a state of its own: SIGTERM, then SIGKILL after 2 s. fio ends a job within a
+  fraction of a second and leaves its JSON; a stop during the application's own file writing ends
+  that write. A stopped run keeps its finished values.
+- **Failures**: fio's exit status with an `errno` in its JSON (an unplugged drive gives error 5
+  within 0.1 s), a full or read-only filesystem, a missing folder, fio not starting. Each becomes a
+  failure of the run with its reason, never a panic or a dialog.
+- **Time** comes from an injected monotonic clock and wall clock; reading the time directly is
+  banned by clippy, as in GX52.
+
+### Starting and ending fio
+
+- fio is found as a build constant: the Flatpak's `/app/bin/fio`, or the distribution's in `PATH`
+  for a distribution's package. A development build can point elsewhere through an environment
+  variable.
+- **fio must not outlive the application.** In Flatpak the sandbox sees to it. Outside, fio outlived
+  a killed parent in spike 2. Cautes solved the same problem for its engines with a guard process
+  and no `unsafe`; Podokes takes that solution.
+
+### Verification and analysis
+
+Pure functions over what a job reported and what the drive counted:
+
+- **Verified** when at least 90 % of fio's bytes appear on the drive's counters, **not from the
+  drive** below that, **not verified** when no physical drive is known. More bytes than fio's prove
+  nothing ([spike 3](internal/research/spikes/03-drive-behind-folder.md)).
+- **Other activity**: what the counters show beyond the job's own bytes, against the provisional
+  threshold of ui.md.
+- **Limited by the processor**: fio's own processor time at 90 % of a core or more.
+- **Results**: the median and the range of the repeats; "varied a lot" by ui.md's provisional rule.
+- **Comparison**: "faster" or "slower" only when the ranges do not overlap and the medians differ by
+  more than 5 %; values of different settings, of stopped runs or not from the drive are not
+  comparable ([spike 4](internal/research/spikes/04-repeatability.md)).
+- **Block sizes**: full speed is the smallest size reaching 90 % of the highest median.
+- **Sustained write**: a drop is a level, the median over 10 s, below 70 % of the best level so far,
+  held for 20 s ([spike 5](internal/research/spikes/05-sustained-write.md)).
+- **Estimates**: from the schedule and the speeds known for the place, refined after each step.
+
+### Run state
+
+`RunState` is a plain value, changed only by `RunState::apply(&RunEvent)`: the phase, the step,
+every value with its repeats, trust and remarks, the live speed and, at the end, how the run ended:
+finished, stopped, failed with its reason. The same function serves the runner, the window showing a
+live run, and the history opening a past one by replaying its record, as in Cautes.
+
+### The run record
+
+Written by the runner while the test runs, so that a run records itself and a crash leaves
+evidence. One directory per run in `$XDG_DATA_HOME/podokes/runs/`:
+
+| File | Content | Written |
+| --- | --- | --- |
+| `run.json` | The test with its settings, the place and drive snapshot (no serial number), the versions of Podokes, fio and the kernel, the start time | Once, at the start |
+| `journal.jsonl` | `RunEvent`s, one per line: steps, each job's parsed result with its counters, failures, the end | Appended; flushed after every job |
+| `trace.csv` | The drive's speed four times a second, with the step it belongs to | Appended; flushed every few seconds |
+| `result.json` | How the run ended and the summary shown in History | Once, at the end |
+
+A directory without `result.json` that no live run owns is a run that died with the application; it
+opens as failed, with the reason "Podokes was closed during the test". Notes and the baseline of
+each place are kept apart from the records, in `$XDG_DATA_HOME/podokes/history.json`, so that a
+record is never rewritten.
+
+## Processes, threads and data flow
+
+No tokio. The main thread runs the GLib main context; everything else is threads and `async-io`, as
+in GX52 and Cautes.
+
+| Thread | Lives | Does |
+| --- | --- | --- |
+| Main | always | GTK, the application state, all decisions about windows, dialogs and notifications |
+| `run` | during a run | The runner: fio, the counters four times a second, the record |
+| blocking pool | on demand | `gio::spawn_blocking` for reading places, the history, export and the support report |
+
+- Workers send to the main thread over one `async_channel`, read in a `glib::spawn_future_local`
+  loop. The main thread sends commands (`Stop`) over `std::sync::mpsc`, which never blocks it.
+- Everything asynchronous carries the generation of the run it belongs to. Events of an earlier run
+  are dropped.
+- The main thread reads no file in `/sys` and starts no process.
+- **The interface must not disturb the measurement**: live values reach the widgets at most four
+  times a second, nothing animates during a test, and the window does nothing that writes to the
+  drive under test while a job runs.
+
+## State in the application
+
+`PodokesApplication` owns the state: the places and their drives, the `RunState` of the current
+run, the history index with notes and baselines, the preferences.
+
+- **Lists are models**: places, history entries, the rows of a results table and of a comparison are
+  GObjects in `gio::ListStore`s, updated by a minimal splice so that rows keep focus.
+- **Drawn widgets take a value**: the graph, the sparkline, the spread strip and the result card
+  each have one setter that takes a plain struct and queues a redraw.
+- **Widgets change state through actions and methods of the application**, never by reaching into
+  each other.
+
+## Interface
+
+Blueprint files compiled to composite templates, one per window, page, dialog and custom widget. The
+structure is the prototype's, specified in [ui.md](internal/ui.md): a navigation split view with the
+places and History in the sidebar, a place page that a run replaces while it runs and when it ends,
+dialogs for results, comparisons, sharing and preferences.
+
+The elements that are not stock widgets, from the design notes:
+
+| Element | Built as |
+| --- | --- |
+| Graph | One custom widget drawing with `GtkSnapshot`: series reduced to the pixels shown, bands, markers by shape, rings, drop and level lines, the box to the limit, a readout under the pointer, a legend. Used by block sizes, the sustained write and comparisons |
+| Live speed and sparkline, spread strip, marks | Small custom widgets, each drawing one value |
+| Result card | A custom drawing of 800 × 450, the same code on the screen and into the PNG |
+| Results, block-size and comparison tables | `GtkGrid` of labels, in a scrolled window where they may be wider than the window |
+| State pill, verdict words, tags, note rows | Symbolic icons and style classes on stock widgets |
+
+A state is never told by colour alone: it is a word, a shape and a colour.
+
+## Persistence
+
+| What | Where | Format |
+| --- | --- | --- |
+| Window state and preferences (test file size, rounds, reading only, the sustained write's limits, how long results are kept) | GSettings, schema `com.leinardi.Podokes` (its own for `.Devel`) | keys |
+| Runs | `$XDG_DATA_HOME/podokes/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
+| Notes and baselines | `$XDG_DATA_HOME/podokes/history.json` | JSON |
+| Test directories still to remove | `$XDG_STATE_HOME/podokes/pending.json` | JSON |
+
+- Files are written by atomic replace, off the main thread, and read with a size cap.
+- A file that does not parse is kept, reported once, and ignored; it is never overwritten by a
+  default.
+- Formats carry a version number from the first release.
+- Shared results and exports are built from a run record and leave out serial numbers, the
+  computer's name, the user name and folder paths; the note only when the user includes it.
+
+## Desktop integration
+
+- **Single instance** through `GApplication`; a second start presents the window.
+- **During a run** the application holds itself and inhibits suspend and idle through GTK, which
+  uses the Inhibit portal. There is no background mode: closing the window asks first and stops the
+  test.
+- **Notifications**: `gio::Notification` when a run ends while the window is not in front, with the
+  drive and the main result or the failure, and a default action that shows the result.
+- **Power saver**: `GPowerProfileMonitor`, through its portal, for the warning before a start; the
+  power source comes from `machine`.
+- **Files**: saving an image, text or export goes through the file chooser portal; "Another Folder…"
+  goes through the folder portal and is marked as reached indirectly.
+
+## Untrusted input
+
+fio's output, a file in the data directory, a `/sys` file and a mount table entry are all input that
+can be wrong.
+
+- Parsers are strict about what they use and ignore what they do not know. Sizes are capped. No
+  parser panics; the lints deny `unwrap` and `expect` outside tests.
+- fio's JSON is trusted for its numbers only after its job name and options match the job that was
+  started.
+- Mount points, model names and labels are shown as text, never as markup, and escaped in paths and
+  file names.
+
+## Errors and logging
+
+- `thiserror` enums in every crate; no `anyhow`.
+- `tracing` to standard error, filter from `RUST_LOG`, logged once where an error is handled.
+- What reaches the user: a toast for something that happened, a banner for a condition that lasts, a
+  dialog when a decision is needed, a status page when a page has nothing to show and can say why.
+- A problem during a test is a result of the run (failed, with the reason), not an error dialog.
+
+### The support report
+
+"Save Support Report…" and `podokes report` make one archive in English for whoever reads the issue,
+as in Cautes: the summary (versions of Podokes, fio, the runtime and the kernel, the architecture),
+the places and drives without serial numbers or place names, the recording of `machine`'s tree with
+the same redaction, the diagnostic log with the home directory written `~`, and the last five
+results read field by field into an allowlist, without notes. Every file is scanned for every
+private value before the archive is written; a hit refuses the report.
+
+## Sandbox, distributions and architectures
+
+- **Permissions**: the display sockets, `--filesystem=/media`, `--filesystem=/run/media` and
+  `--filesystem=/mnt`, and `--filesystem=/run/udev:ro` only if the ZFS labels are used in a later
+  version. No network, no devices, no session or system bus names beyond the portals
+  ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
+- **Modules**: libaio, fio 3.43 built with only the engines needed (io_uring, libaio, psync), then
+  the application; fio's licence file is installed with it.
+- **Distributions**: the same program with the distribution's fio (at least 3.41) and no other
+  runtime dependency; the folder restrictions of the sandbox do not apply there, so every mount is a
+  place.
+- **Architectures**: x86-64 and aarch64, both built and tested in CI on native runners, which run a
+  short fio job on the runner's disk in the Flatpak.
+
+## Testing
+
+| What | How |
+| --- | --- |
+| `machine` | Recorded trees of the setups the research measured (the encrypted and plain NVMe, the SATA SSD, the USB SSD with NTFS and Btrfs, the stick, the hard disk, both laptops, ZFS on castor) as fixtures; every reader runs against each. A capture tool records a tree and strips serial numbers |
+| Schedules, verification, analysis | Unit tests of pure functions; the recorded runs and curves of spikes 2, 4 and 5 as test data |
+| Runner | A fake fio: a small test program that follows a script (results, an error, a crash, a hang, ignoring SIGTERM), run by the real runner with a fake clock |
+| Real fio | The jobs of the quick test against a temporary directory, in CI and in the Flatpak on both architectures |
+| Run records | Replay of recorded journals; a record cut off at every line loads as a failed run and never fails to load |
+| Application logic | Tests without a display: GSettings with the memory backend, list models |
+| Interface | A development-only demo mode: the drives A to H of the brief, recorded or built by hand, and scripted runs behind the real interface. It is what the review controls of the prototype are, and it makes the screenshots |
+| The repository | The `meta` workspace |
+
+Two development-only entry points run before GTK starts, as in GX52 and Cautes: the demo mode, and a
+harness that runs a test from the command line and prints its events.
+
+### The command line
+
+`podokes <command>` is taken before the harness, the demo and GTK, in every build, as in Cautes:
+
+- `podokes run <test> [--place PATH] [options]` runs a quick test, a block-size test or a sustained
+  write as the window does, records it in History, and prints its progress and results; Ctrl+C stops
+  it and keeps what was measured.
+- `podokes places [--json]` lists the places with their drives and why one cannot be tested.
+- `podokes history [--json]` lists the results; `podokes history <id>` prints one as the forum
+  text; `podokes export <id> [--csv]` writes its JSON or CSV.
+- `podokes report [-o FILE]` saves the support report.
+
+Exit statuses and `--json` output follow Cautes's conventions; the exact options are settled when
+the command line is built.
+
+## Decided during implementation
+
+Left open on purpose, each settled by the first task that needs it:
+
+- How the test file is written fast enough on fast drives with direct I/O and random data, without
+  the random generator becoming the limit.
+- Whether the slow-drive size is chosen from the first two seconds of writing or from the drive's
+  link and a short probe.
+- How the no-copy-on-write attribute is set on Btrfs: an ioctl through a safe wrapper such as
+  `rustix`, or `chattr` where present.
+- Whether the guard process of Cautes, or the sandbox alone, keeps fio from outliving the
+  application in each build.
+- The exact provisional thresholds of ui.md, checked on real drives.
