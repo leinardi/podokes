@@ -72,16 +72,19 @@ From Cautes:
 | A memory worker binary | None: fio is the worker |
 | Sampler once a second | Counters four times a second during a job only |
 | Tray, Background portal, running with the window closed | None: closing the window asks and stops the test |
-| `0.99.x` betas on Flathub, then `1.0.0` | Releases on GitHub from `0.1.0`; a Flathub submission decided at `1.0.0` |
+| `0.99.x` betas on Flathub, then `1.0.0` | Private until M7, then `0.9.0` and `1.0.0` on GitHub; a Flathub submission decided at `1.0.0` |
+| CI on every push and pull request | CI started by hand while private; on every push and pull request from M7 |
 
 ## Done differently, and why
 
-1. **The repository starts private and goes public at M0**, when CI is needed. GX52 and Cautes were
-   public projects already. Before publishing, the serial numbers of test drives are removed from
-   the early history.
+1. **The repository stays private until the features are done** and goes public at the start of
+   M7, with `0.9.0`. GX52 and Cautes were public projects already. Before publishing, the serial
+   numbers of test drives are removed from the early history. Until then CI runs only when started
+   by hand, within the Actions allowance of a private repository.
 2. **The manifests follow Flathub's technical rules.** This keeps an eventual submission small.
-3. **Releases come before the application is complete.** Flathub asks for a history of releases and
-   use; GX52 and Cautes had years of it from their Python versions, Podokes has none.
+3. **No release before the features are done.** GX52 and Cautes had years of history from their
+   Python versions; Podokes starts its public history with `0.9.0`. Flathub asks for about two
+   months of it before a submission, which matters only if one follows `1.0.0`.
 4. **Versions are set by hand until `1.0.0`.** A breaking-change commit would make the automatic
    derivation jump to `1.0.0`.
 5. **The interface must not disturb what it measures.** No continuous animation during a test, live

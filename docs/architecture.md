@@ -347,7 +347,8 @@ private value before the archive is written; a hit refuses the report.
 - **Distributions**: the same program with the distribution's fio (at least 3.41) and no other
   runtime dependency; the folder restrictions of the sandbox do not apply there, so every mount is a
   place.
-- **Architectures**: x86-64 and aarch64, both built and tested in CI on native runners, which run a
+- **Architectures**: x86-64 and aarch64, both built and tested in CI on native runners (started by
+  hand while the repository is private, see the roadmap), which run a
   short fio job on the runner's disk in the Flatpak.
 
 ## Testing

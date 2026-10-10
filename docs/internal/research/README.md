@@ -42,9 +42,11 @@ it, with its evidence there.
   (make-common, rust-common). The shipped program has no git dependencies; only the `meta` tests
   use rust-common's `repo-meta`, in a workspace of their own. (2026-10-03)
 - **Repository**: private at first, committed straight to `main` and reviewed with the ARL plugin.
-  It goes public when CI is needed; from then `main` is protected and every change is a pull
-  request. Before that, the drive serial numbers in three early commits are removed from the
-  history, with the maintainer's approval. (2026-10-03)
+  It goes public at the start of M7, when the features are done, with a first release, `0.9.0`; from
+  then `main` is protected and every change is a pull request. Until then CI runs only when started
+  by hand. (Changed 2026-10-10; first set as "public when CI is needed".) Before that, the drive
+  serial numbers in three early commits are removed from the history, with the maintainer's
+  approval. (2026-10-03)
 - **No other product is named** in the application, its store listing or the design brief. The
   research may name them. (2026-10-03)
 
