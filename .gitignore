@@ -1,1 +1,9 @@
 __pycache__/
+
+# Build outputs: Meson, Flatpak, Cargo (both workspaces), the generated offline Cargo sources.
+/_build/
+/_flatpak/
+/.flatpak-builder/
+/target/
+/meta/target/
+/build-aux/cargo-sources.json
