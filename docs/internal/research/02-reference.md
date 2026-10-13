@@ -78,9 +78,9 @@ From Cautes:
 ## Done differently, and why
 
 1. **The repository stays private until the features are done** and goes public at the start of
-   M7, with `0.9.0`. GX52 and Cautes were public projects already. Before publishing, the serial
-   numbers of test drives are removed from the early history. Until then CI runs only when started
-   by hand, within the Actions allowance of a private repository.
+   M7, with `0.9.0`. GX52 and Cautes were public projects already. The serial numbers of
+   test drives were removed from the early history on 2026-10-13. Until M7 CI runs only when
+   started by hand, within the Actions allowance of a private repository.
 2. **The manifests follow Flathub's technical rules.** This keeps an eventual submission small.
 3. **No release before the features are done.** GX52 and Cautes had years of history from their
    Python versions; Podokes starts its public history with `0.9.0`. Flathub asks for about two

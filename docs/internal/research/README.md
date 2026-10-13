@@ -1,6 +1,6 @@
 # Research
 
-Findings and decisions behind Podokes. Internal, not user documentation. Last updated 2026-10-03.
+Findings and decisions behind Podokes. Internal, not user documentation. Last updated 2026-10-13.
 
 ## Documents
 
@@ -44,9 +44,21 @@ it, with its evidence there.
 - **Repository**: private at first, committed straight to `main` and reviewed with the ARL plugin.
   It goes public at the start of M7, when the features are done, with a first release, `0.9.0`; from
   then `main` is protected and every change is a pull request. Until then CI runs only when started
-  by hand. (Changed 2026-10-10; first set as "public when CI is needed".) Before that, the drive
-  serial numbers in three early commits are removed from the history, with the maintainer's
-  approval. (2026-10-03)
+  by hand. (Changed 2026-10-10; first set as "public when CI is needed".)
+- **History**: rewritten on 2026-10-13, with the maintainer's approval, to remove the drive serial
+  numbers in three early commits. A scan of every blob, path and commit message finds none; the
+  files at `HEAD` did not change.
+- **M0 is local**: no GitHub repository, no push, and CI written but not run. The aarch64 Flatpak is
+  built on the development machine under emulation until the repository exists. GitHub's
+  documentation lists `ubuntu-26.04-arm` for private repositories, paid from the included minutes;
+  the first run confirms it. (2026-10-13)
+- **Shared code at its releases**, as in GX52: rust-common v4.3.0, make-common v1.22.0,
+  gh-reusable-workflows v1.9.0. The `meta` tests are thin calls into `repo-meta`, and only the rules
+  of Podokes are written here. (2026-10-13)
+- **Dependabot** with the whole configuration of GX52; it takes effect once the repository exists.
+  (2026-10-13)
+- **Releases**: M0 brings only the configuration and `make release-bump`, with versions raised by
+  hand until `1.0.0`. The release workflows and the documentation site come in M7. (2026-10-13)
 - **No other product is named** in the application, its store listing or the design brief. The
   research may name them. (2026-10-03)
 

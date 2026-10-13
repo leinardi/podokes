@@ -13,7 +13,7 @@ planned, and dated results are appended as tasks finish, as in GX52 and Cautes.
 
 - **Before starting**: load the skills for Rust and for GTK (`rust-best-practices`,
   `gtk-rs-development`); the scaffold of M0 starts from `gtk-rs-new-app` and GX52's files.
-- **Done when**, in addition to the task's own condition:
+- **Done when**, in addition to the task's own condition (written "DW, plus" below):
   - `make verify` and `make check` pass;
   - a review of the task's diff by a fresh agent, through the adversarial-review skill, has no open
     findings;
@@ -29,6 +29,18 @@ planned, and dated results are appended as tasks finish, as in GX52 and Cautes.
   needs a check that cannot run locally. Private repositories get $12 of Actions a month on GitHub
   Free. Every task runs its checks locally. Pushes and pull requests trigger CI from the start of
   M7.
+- A task marked **(code)** touches code, build files or CI. The shared conditions apply to every one
+  from M0 task 3 on, whether or not its own condition repeats them.
+- **The shared conditions grow with M0.** Before the Meson build exists, `make verify` and
+  `make check` are replaced by what can run: in M0 task 1b, `pre-commit run --all-files` (1a comes
+  before the hooks and has only its own condition); in M0 task 2, that plus `cargo fmt --check`,
+  `cargo clippy --all-targets -- -D warnings`, `cargo test` and `cargo deny check`, in both
+  workspaces. These are the bootstrap checks. From M0 task 3 on, the full conditions apply.
+- **A hook or a `meta` test takes effect with what it checks.** Task 1b of M0 brings every hook of
+  GX52 at once; those for Rust, Blueprint, Meson and the manifests skip until a file of theirs
+  exists. A `meta` test is written in the task that brings what it reads: the versions with the
+  scaffold, the workflows with `ci.yaml`.
+- **Every `meta` test has a control**: a planted violation that it has to report.
 - Something that needs a person (a drive, a machine, a decision, a login) is listed under "By hand"
   in its milestone, so that it can be done in one sitting.
 - **Drives under test**: the limits of the [spike plan](research/spike-plan.md) apply to every
@@ -41,8 +53,9 @@ planned, and dated results are appended as tasks finish, as in GX52 and Cautes.
    completely without a display, and it holds what is left to learn: the test file writer on fast
    drives, the thresholds marked provisional in ui.md, fio's behaviour in the sandbox on every
    setup.
-2. **fio is in the Flatpak from M0.** The CI builds it on both architectures from the first week and
-   runs a short job, so packaging problems surface before any interface exists.
+2. **fio is in the Flatpak from M0.** It is built for both architectures from the first week (for
+   aarch64 under emulation, until the first CI run) and runs a short job, so packaging problems
+   surface before any interface exists.
 3. **The repository stays private until the features are done** (M0 to M6), and goes public with a
    first release, `0.9.0`, at the start of M7 (maintainer, 2026-10-10). The cost is accepted: no
    early users before `0.9.0`, and Flathub's request for about two months of public history starts
@@ -53,34 +66,103 @@ planned, and dated results are appended as tasks finish, as in GX52 and Cautes.
 ## Before M0
 
 - **`docs/internal/ui.md`**: done, written from the final prototype.
-- **The detailed plan** of M0 to M2: tasks with their "done when", in this document.
-- **Publishing**: at the start of M7. Before that, the drive serial numbers in three early commits
-  are removed from the history.
+- **The detailed plan** of M0: done on 2026-10-13, the tasks below. M1 and M2 get their task lists
+  at the end of M0.
+- **Publishing**: at the start of M7. The drive serial numbers in three early commits were removed
+  from the history on 2026-10-13 (M0 task 0).
 
 ## M0: project setup
 
-The skeleton of the application, in a private repository.
+The skeleton of the application. The work is local: there is no GitHub repository yet, nothing is
+pushed, and `ci.yaml` is written but not run. GX52 is copied at its merge of the shared release
+tooling (`6b0934e`), with the shared code at the same releases: rust-common v4.3.0, make-common
+v1.22.0, gh-reusable-workflows v1.9.0.
 
-- The tooling of GX52 as it stands after the shared-code work: the Makefile and the make-common
-  fragments, pre-commit, lints, `rust-toolchain.toml`, `deny.toml`, Dependabot, `AGENTS.md`,
-  `CONTRIBUTING.md`, `SECURITY.md`, the release tooling and `build-aux/release.conf`.
-- The workspace with `machine` and `bench` as stubs, and `meta/` as a workspace of its own with
-  rust-common's `repo-meta`.
-- The Meson, Blueprint, GResource, GSettings and gettext scaffold, the desktop file, metainfo and
-  icons (placeholders until the icon is designed), each with its validation test.
-- The Devel and stable Flatpak manifests with libaio and fio 3.43 as modules, from the spike's
-  manifest, and the offline build from `cargo-sources.json`.
-- `ci.yaml`: every check, and the Flatpak built and tested on x86-64 and aarch64 on native runners;
-  started by hand only. Whether GitHub's Arm runners serve a private repository on the Free plan is
-  checked here; if not, the aarch64 Flatpak is built locally under emulation at the end of each
-  milestone until M7.
+0. **History rewrite**: the drive serial numbers in three early commits removed from the history,
+   before any other work of M0. Done when: a scan of every reachable blob, every path and every
+   commit's metadata for all serial numbers ever recorded gives 0 hits, the tree of `HEAD` differs
+   from the backup's by nothing but redactions, and the number of commits is unchanged. **Done** on
+   2026-10-13: three blobs held serial numbers before, no path and no metadata did; after, 0, 0 and
+   0, with no unreachable object. The tree of `HEAD` is unchanged, and so is the number of commits,
+   20.
+1. **(code) Tooling from GX52**, in two parts.
+   - **1a**: the Makefile (help, pre-commit, meson, flatpak and app-release from make-common), the
+     fetched fragments and scripts, and `build-aux/release.conf`, which `flatpak.mk` checks
+     whenever Make parses the Makefile. Done when: `make help` lists the targets.
+   - **1b**: the local fragments (`rust.mk`, `verify.mk`, `audit-deps.mk`); pre-commit with every
+     hook of GX52 and their configurations; the licence and its headers; `.github/` with
+     `CODEOWNERS`, the templates and Dependabot; `AGENTS.md` with its validation matrix;
+     `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md`; `docs/internal/shared-code.md`,
+     what is pinned where; `.claude/settings.json` with `scripts/hooks/rustfmt-on-edit.sh`; the
+     `adversarial-review` skill with the trust boundaries of Podokes (the JSON of fio, `/sys`,
+     mountinfo, udev data, run records and history files, the names of mount points). `spikes/` and
+     `art/prototype/` are records: they are left out of every hook but the basic file checks, in
+     each tool's own configuration as well as in pre-commit's, because some hooks scan the whole
+     tree themselves. The documents are fixed for markdownlint without renumbering the rules of
+     [ui.md](ui.md). Done when: `pre-commit run --all-files` passes, `make help` lists the targets,
+     and the commit-msg hook accepts `build(tooling): ...` and refuses a message without a scope.
+2. **(code) Workspace**: the root package `podokes` (a stub `main`), and `machine` and `bench` as
+   libraries with nothing but their documentation; edition 2024, the workspace lints and profiles of
+   GX52, `clippy.toml` with the ban on reading the time outside the injected clock, `rustfmt.toml`,
+   `rust-toolchain.toml`, `deny.toml`. `meta/` is a workspace of its own, with its own lock and
+   `deny.toml`, and `repo-meta` from rust-common by its release tag. The `meta` tests whose inputs
+   exist, each a thin call into `repo-meta` where it has a module for it: one Rust release across
+   the local pins, every member opts into the workspace lints, the `tag` and the `version` of
+   `repo-meta` agree, no flag that makes a check vacuous in the Makefile, its fragments and the
+   hooks, no item lifts `unsafe_code`. Two of our own: `machine` and `bench` reach neither GLib nor
+   GTK in the dependency graph, and the exclusions of task 1 name both record directories in every
+   tool. Done when: the bootstrap checks pass; `machine` without `[lints] workspace = true` fails
+   `workspace_lints`; `bench` with a GTK dependency fails its test.
+3. **(code) Meson scaffold** with the `gtk-rs-new-app` skill, in the shape of GX52's: the app ID
+   `com.leinardi.Podokes` with the Devel profile, `config.rs` from `option_env!`, the desktop file,
+   the metainfo at version `0.0.0` without a release yet, GSettings with the keys of the window
+   state, GResource, three placeholder icons, `po/` with the domain `podokes`, `set_locale` with the
+   only exception to `unsafe_code`, and an empty `AdwApplicationWindow` from Blueprint. The metainfo
+   keeps an empty `<releases>` block, which `app-release-bump.sh` fills. The `meta` tests that come
+   with it: the `cargo-test` of the Meson build tests every member; Cargo, its lock and Meson agree
+   on the version, and at `0.0.0` the metainfo has no release, while any other version needs a
+   newest release equal to it, with a control for each case; the keys of `release.conf` agree with
+   Meson; the translations; the `set_locale` exception. Done when: DW, plus `meson setup`, `compile`
+   and `test` pass on the host, the data files validate, `make release-bump VERSION=0.9.0` in a
+   disposable clone rewrites the versions and fills `<releases>`, the version test passes there, and
+   `make meson-run` on a headless weston shows the empty Devel window (screenshot) and exits 0 on
+   `app.quit`.
+4. **(code) Flatpak with fio**, in two parts.
+   - **4a**, on x86-64: the libaio and fio 3.43 modules in `build-aux/modules/`, from the manifest
+     of [spike 1](research/spikes/01-fio-flatpak.md), with both licences installed; the Devel and
+     the stable manifest with the permissions of [architecture.md](../architecture.md). One fio
+     check, used twice: fio is 3.41 or later, and a 16 MiB direct random write and then read
+     complete with io_uring, else libaio; it prints the engine and fails on any I/O error. psync is
+     allowed only when emulation is selected explicitly, and only when io_uring and libaio both fail
+     as unavailable. It runs in `meson test` of the Devel build, and in `make smoke-test` on the
+     installed bundle, after its window has mapped and quit. The `meta` test of `release.conf` now
+     compares its `APP_ID` with the `id` of both manifests. The licence of fio is read from the
+     bundled source and recorded. Done when: DW, plus `make flatpak-build` passes `meson test` with
+     the check, `make smoke-test` passes on io_uring or libaio, and the stable manifest builds
+     offline from `cargo-sources.json`.
+   - **4b**, aarch64: the Devel manifest built locally under qemu. Done when: DW, plus it builds and
+     passes `meson test` with emulation selected, and the engine used is recorded; if it was psync,
+     the check of io_uring or libaio on aarch64 moves to the first CI run.
+5. **(code) `ci.yaml`** from GX52, started by `workflow_dispatch` only: every hook, the `meta`
+   tests, the dependency checks and the audit, the Flatpak on x86-64 and `ubuntu-26.04-arm` with the
+   smoke test on each and emulation never selected, the SDK checks, and `ci-result`, which requires
+   all of them; and `pre-commit-warmup.yaml`, by hand too. The jobs that only serve pull requests
+   and the release workflows wait for M7. The `meta` tests of the workflows: every gate is in
+   `ci-result`, every hook a job skips has a job that runs it, the offline `cargo deny` job fetches
+   both workspaces first, the Rust pins, the vacuous flags, and no workflow has a `push`,
+   `pull_request` or `schedule` trigger until M7. Done when: DW, plus `pre-commit run actionlint
+   --all-files` and the workflow tests pass, and each planted violation fails: a `push:` trigger, an
+   audit skipped in `ci-result`, a Rust pin out of step.
 
-**Done when** the Devel Flatpak builds on both architectures in one manual run of CI (or aarch64
-locally, as above), shows an empty window, and its bundled fio runs a short direct job on the
-runner's disk with io_uring or libaio.
+At the end of M0, M1 and M2 get their task lists.
 
-**By hand**: the creation of the private GitHub repository; the licence of fio checked against the
-bundled source.
+**Done when** the Devel Flatpak builds locally on x86-64 and, under emulation, on aarch64, shows an
+empty window, and its bundled fio runs a short direct job.
+
+**By hand**: the creation of the private GitHub repository, whenever the maintainer wants it, and
+then the first manual run of CI. It confirms that `ubuntu-26.04-arm` serves a private repository
+from the included minutes, as GitHub's documentation says, and runs the fio check on a native
+aarch64 machine.
 
 ## M1: the `machine` crate
 
@@ -155,9 +237,9 @@ the command line opens, compares and shares in the window.
 
 ## M7: public, `0.9.0` and `1.0.0`
 
-- **Going public, first**: the history rewritten without the drive serial numbers, every file and
-  commit scanned for other private data, the public repository created, `main` protected, CI
-  triggered by pushes and pull requests.
+- **Going public, first**: every file and commit scanned for private data (the drive serial numbers
+  are gone since M0), the public repository created, `main` protected, CI triggered by pushes and
+  pull requests, with the jobs that only serve them and their `meta` tests.
 - The release pipeline from GX52 and Cautes: `RELEASING.md`, `docs/internal/release.md`, GitHub
   releases with the Flatpak bundle; `0.9.0` released as soon as the repository is public.
 - The documentation site and the pages for users, the README and the screenshots from the demo mode.
