@@ -89,6 +89,9 @@ v1.22.0, gh-reusable-workflows v1.9.0.
    - **1a**: the Makefile (help, pre-commit, meson, flatpak and app-release from make-common), the
      fetched fragments and scripts, and `build-aux/release.conf`, which `flatpak.mk` checks
      whenever Make parses the Makefile. Done when: `make help` lists the targets.
+     **Done** on 2026-10-13: the fetched files are those of make-common v1.22.0. Of the release
+     scripts only `app-release-bump.sh` and `release-conf.sh` are here; `release` and
+     `release-dry-run` need `release.sh`, so `make help` leaves them out until M7.
    - **1b**: the local fragments (`rust.mk`, `verify.mk`, `audit-deps.mk`); pre-commit with every
      hook of GX52 and their configurations; the licence and its headers; `.github/` with
      `CODEOWNERS`, the templates and Dependabot; `AGENTS.md` with its validation matrix;
