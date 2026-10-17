@@ -137,7 +137,10 @@ v1.22.0, gh-reusable-workflows v1.9.0.
    and `test` pass on the host, the data files validate, `make release-bump VERSION=0.9.0` in a
    disposable clone rewrites the versions and fills `<releases>`, the version test passes there, and
    `make meson-run` on a headless weston shows the empty Devel window (screenshot) and exits 0 on
-   `app.quit`.
+   `app.quit`. **Done** on 2026-10-17: all of it holds. `repo-meta` accepts an older `<release>`
+   beside `0.0.0`, for an application rewritten after its first releases, so the rule that `0.0.0`
+   has none is in the `version` test here. A headless run gets a runtime directory of its own,
+   because its private bus can start portals, which mount below that directory.
 4. **(code) Flatpak with fio**, in two parts.
    - **4a**, on x86-64: the libaio and fio 3.43 modules in `build-aux/modules/`, from the manifest
      of [spike 1](research/spikes/01-fio-flatpak.md), with both licences installed; the Devel and

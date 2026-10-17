@@ -1,0 +1,89 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! `build-aux/release.conf`, which the make fragments and `make release-bump` read, names this
+//! application: the Meson project, the root package, the metainfo and the repository. What a value may
+//! be, `scripts/release-conf.sh` checks whenever make runs.
+
+use meta::{edited, repo};
+use repo_meta::toolchain::make_value;
+use toml::{Table, Value};
+
+const CONF: &str = "build-aux/release.conf";
+
+/// What `conf` says that the repository does not, by key.
+fn conf_problems(conf: &str) -> Vec<&'static str> {
+    let repo = repo();
+    let cargo: Table = repo
+        .read("Cargo.toml")
+        .parse()
+        .unwrap_or_else(|error| panic!("parse Cargo.toml: {error}"));
+    let cargo = Value::Table(cargo);
+    let text = |path: &[&str]| {
+        path.iter()
+            .try_fold(&cargo, |value, key| value.get(key))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let meson = repo.read("meson.build");
+    let key = |name: &str| make_value(conf, name).unwrap_or_default();
+    let (app, module) = (key("APP_ID"), key("MODULE"));
+    [
+        ("APP_ID", meson.contains(&format!("\nbase_id = '{app}'\n"))),
+        (
+            "APP_ID",
+            repo.path(&format!("data/{app}.metainfo.xml.in.in"))
+                .is_file(),
+        ),
+        ("MODULE", module == text(&["package", "name"])),
+        (
+            "MODULE",
+            meson.starts_with(&format!("project(\n    '{module}',\n")),
+        ),
+        (
+            "REPOSITORY",
+            format!("https://github.com/{}", key("REPOSITORY"))
+                == text(&["workspace", "package", "repository"]),
+        ),
+    ]
+    .into_iter()
+    .filter(|(_, agrees)| !agrees)
+    .map(|(name, _)| name)
+    .collect()
+}
+
+#[test]
+fn the_release_configuration_names_this_application() {
+    let conf = repo().read(CONF);
+    assert_eq!(conf_problems(&conf), Vec::<&str>::new());
+}
+
+/// The negative control, on the real file: each key with another value.
+#[test]
+fn another_application_is_refused() {
+    let conf = repo().read(CONF);
+    for (from, to, want) in [
+        (
+            "com.leinardi.Podokes",
+            "com.leinardi.Other",
+            vec!["APP_ID"; 2],
+        ),
+        ("MODULE=podokes", "MODULE=other", vec!["MODULE"; 2]),
+        ("leinardi/podokes", "leinardi/other", vec!["REPOSITORY"]),
+    ] {
+        assert_eq!(conf_problems(&edited(&conf, from, to)), want, "{to}");
+    }
+}

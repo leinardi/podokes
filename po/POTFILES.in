@@ -1,0 +1,5 @@
+# Files with translatable strings, one per line, sorted.
+data/com.leinardi.Podokes.desktop.in.in
+data/com.leinardi.Podokes.gschema.xml.in
+data/com.leinardi.Podokes.metainfo.xml.in.in
+data/resources/ui/window.blp

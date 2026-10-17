@@ -60,7 +60,8 @@ Rules the compiler enforces through these boundaries:
   an offline build. The shipped program has no git dependency.
 
 The version is the root package's, set by the release scripts in `Cargo.toml`, `Cargo.lock`,
-`meson.build` and a `<release>` of the metainfo. The other members keep `0.0.0`.
+`meson.build` and a `<release>` of the metainfo. Before the first release it is `0.0.0`, and the
+metainfo has no `<release>`. The other members keep `0.0.0`.
 
 fio and libaio are not Cargo members. They are modules of the Flatpak manifest
 ([spike 1](internal/research/spikes/01-fio-flatpak.md)), and a dependency for distributions.

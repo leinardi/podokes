@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <!-- The prefix is the base app path (no .Devel). It must match `resource-base-path` so libadwaita
+       loads style.css, icons/ and shortcuts-dialog.ui from it once they exist. -->
+  <gresource prefix="/com/leinardi/Podokes">
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
+    <!-- Icons under <resource-base-path>/icons join the icon theme, so the symbolic icon resolves
+         by its base name in every profile and uninstalled under `meson devenv`. -->
+    <file compressed="true" preprocess="xml-stripblanks" alias="icons/scalable/actions/com.leinardi.Podokes-symbolic.svg">../icons/com.leinardi.Podokes-symbolic.svg</file>
+    <!-- AdwAboutDialog reads the application's name, version and notes from it. -->
+    <file compressed="true" preprocess="xml-stripblanks" alias="metainfo.xml">@metainfo-file@</file>
+  </gresource>
+</gresources>

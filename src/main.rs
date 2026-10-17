@@ -12,7 +12,102 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+// Adapted from gtk-rs-skills/skills/gtk-rs-new-app/assets/template/src/main.rs at 42eb5e9,
+// originally MIT-licensed, Copyright (c) 2026 Roberto Leinardi
 
 //! Podokes: how fast a drive is, and whether the result can be trusted.
 
-fn main() {}
+mod application;
+mod config;
+mod window;
+
+use std::{
+    env, io,
+    path::{Path, PathBuf},
+};
+
+use gtk::{gio, glib, prelude::*};
+use tracing_subscriber::EnvFilter;
+
+use self::application::Application;
+
+/// Sets the locale of the process from the environment (`LANG`, `LC_ALL`, `LC_MESSAGES`...), so that
+/// gettext translates what is said before GTK starts, the words of the commands above all.
+#[expect(
+    unsafe_code,
+    reason = "setlocale(3) changes process-wide state without synchronisation, and no safe API sets the locale before GTK does"
+)]
+fn set_locale() {
+    // SAFETY: `main` calls this first, before the tracing subscriber, GLib or any thread exists and
+    // before any signal handler is installed, so nothing can read the locale or the environment while
+    // it changes. A failure leaves the C locale.
+    let _ = unsafe { gettextrs::setlocale(gettextrs::LocaleCategory::LcAll, "") };
+}
+
+fn main() -> glib::ExitCode {
+    // First of all, while this is the process's only thread.
+    set_locale();
+    // INFO for this crate and WARN for everything else; override with RUST_LOG.
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new(concat!(env!("CARGO_CRATE_NAME"), "=info,warn")));
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(io::stderr)
+        .init();
+
+    tracing::info!("Podokes {} ({})", config::VERSION, config::APP_ID);
+    init_i18n(Path::new(config::LOCALEDIR));
+
+    let path = match resources_path() {
+        Ok(path) => path,
+        Err(err) => {
+            tracing::error!("Unable to locate the executable: {err}");
+            return glib::ExitCode::FAILURE;
+        }
+    };
+    match gio::Resource::load(&path) {
+        Ok(resources) => gio::resources_register(&resources),
+        Err(err) => {
+            tracing::error!(
+                "Unable to load the resources from {}: {err}",
+                path.display()
+            );
+            return glib::ExitCode::FAILURE;
+        }
+    }
+
+    Application::new().run()
+}
+
+/// Selects the translation domain, in UTF-8 whatever the encoding of the locale: `gettextrs` and GTK
+/// accept nothing else.
+///
+/// The locale itself is set by [`set_locale`], and again by GTK when the application starts.
+fn init_i18n(locale_dir: &Path) {
+    if let Err(err) = gettextrs::bindtextdomain(config::GETTEXT_PACKAGE, locale_dir) {
+        tracing::warn!("Unable to bind the text domain: {err}");
+    }
+    if let Err(err) = gettextrs::bind_textdomain_codeset(config::GETTEXT_PACKAGE, "UTF-8") {
+        tracing::warn!("Unable to set the encoding of the text domain: {err}");
+    }
+    if let Err(err) = gettextrs::textdomain(config::GETTEXT_PACKAGE) {
+        tracing::warn!("Unable to switch to the text domain: {err}");
+    }
+}
+
+/// The path of the compiled `GResource` bundle.
+///
+/// Under `meson devenv` the uninstalled bundle lives in the build directory, in the `data/`
+/// directory next to the binary's `src/`; otherwise it is installed in `PKGDATADIR`.
+fn resources_path() -> io::Result<PathBuf> {
+    if env::var_os("MESON_DEVENV").is_some() {
+        let mut path = env::current_exe()?;
+        path.pop();
+        path.pop();
+        path.push("data/resources/resources.gresource");
+        Ok(path)
+    } else {
+        Ok(PathBuf::from(config::PKGDATADIR).join("resources.gresource"))
+    }
+}

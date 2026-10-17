@@ -168,14 +168,15 @@ repos:
         files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$)'
         exclude: ^(meta|spikes|art/prototype)/
       # Every file the meta-tests read triggers it, not only meta's: the Rust sources and manifests, the
-      # Makefile and its fragments, and the configurations of the other tools.
+      # Makefile and its fragments, the Meson files, the data and translation lists, and the
+      # configurations of the other tools.
       - id: cargo-test-meta
         name: cargo test (meta)
         entry: cargo test --manifest-path meta/Cargo.toml --workspace --locked
         language: system
         pass_filenames: false
         require_serial: true
-        files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^Makefile$|^\.mk/|^\.(pre-commit-config|markdownlint-cli2|yamllint)\.yaml$|^\.license-headers\.conf$)'
+        files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^Makefile$|^\.mk/|^\.(pre-commit-config|markdownlint-cli2|yamllint)\.yaml$|^\.license-headers\.conf$|(^|/)meson\.build$|^data/|^po/|^build-aux/)'
         exclude: *records
       # Dependency-change check, and nothing more: it fires when the dependency graph changes,
       # needs the network for the advisory database, and catches a bad upgrade at the moment it is

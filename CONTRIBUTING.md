@@ -13,11 +13,12 @@ Security issues go through private reporting, not a public issue: see [SECURITY.
 
 ## Prerequisites
 
-- Linux with the GTK 4 and libadwaita development files, Meson, `blueprint-compiler` and the two
-  validators the build runs (`desktop-file-validate`, `appstreamcli`). On Ubuntu 26.04:
+- Linux with the GTK 4 and libadwaita development files, Meson, `blueprint-compiler`, gettext and
+  the two validators the build runs (`desktop-file-validate`, `appstreamcli`). On Ubuntu 26.04:
 
   ```bash
-  sudo apt install libgtk-4-dev libadwaita-1-dev blueprint-compiler meson desktop-file-utils appstream
+  sudo apt install libgtk-4-dev libadwaita-1-dev blueprint-compiler meson gettext \
+    desktop-file-utils appstream
   ```
 
 - Rust through `rustup`: `rust-toolchain.toml` pins the release and its components.
@@ -86,6 +87,17 @@ Mark a breaking change with `!` before the colon or a `BREAKING CHANGE:` footer.
 whether the change should ship: a refactor, a performance improvement or a revert that changes the
 application users receive is a `fix` (or a `feat`). The `feat` and `fix` subjects become the release
 notes.
+
+## Translations
+
+Every translatable source is listed in `po/POTFILES.in` (a test in `meta/` checks that the list is
+complete). To add a language, add its code to `po/LINGUAS` and its `.po` file to `po/`. After a
+change to the strings, refresh the template and the translations:
+
+```bash
+meson compile -C _build podokes-pot
+meson compile -C _build podokes-update-po
+```
 
 ## Reused code
 

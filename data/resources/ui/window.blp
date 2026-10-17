@@ -1,0 +1,13 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesWindow: Adw.ApplicationWindow {
+  title: _("Podokes");
+  width-request: 360;
+  height-request: 294;
+
+  content: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+  };
+}

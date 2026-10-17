@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Roberto Leinardi -->
+<component type="desktop-application">
+  <id>@app-id@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Podokes</name>
+  <summary>Benchmark your drives</summary>
+  <description>
+    <p>Podokes measures how fast a drive reads and writes, and checks each result against the drive's
+      own counters, so that you know the number came from the drive and not from a cache.</p>
+  </description>
+  <developer id="com.leinardi">
+    <name translate="no">Roberto Leinardi</name>
+  </developer>
+  <launchable type="desktop-id">@app-id@.desktop</launchable>
+  <translation type="gettext">@gettext-package@</translation>
+  <url type="homepage">https://github.com/leinardi/podokes</url>
+  <url type="bugtracker">https://github.com/leinardi/podokes/issues</url>
+  <url type="vcs-browser">https://github.com/leinardi/podokes</url>
+  <update_contact>roberto@leinardi.com</update_contact>
+  <content_rating type="oars-1.1" />
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
+  <!-- Newest first; make release-bump writes the entry of each new version below the opening line. The
+       screenshots and the brand colours come with M7 (docs/internal/roadmap.md). -->
+  <releases>
+  </releases>
+</component>

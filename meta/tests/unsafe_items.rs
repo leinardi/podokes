@@ -13,15 +13,19 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! No item lifts `unsafe_code`, which both workspaces deny (docs/architecture.md, "Workspace"). This
-//! test finds every attribute that names `unsafe_code` in the Rust sources, whatever its level
-//! (`allow`, `expect`, `warn`, inside `cfg_attr` or not), and fails on the first one. The scanner is
-//! the one of `cautes/meta/tests/unsafe_items.rs` at a9a0c81 (GPL-3.0-or-later), with nested comments
-//! and comments inside an attribute.
+//! One item lifts `unsafe_code`, which both workspaces deny: the application's `set_locale`
+//! (docs/architecture.md, "Workspace"). This test finds every attribute that names `unsafe_code` in
+//! the Rust sources, whatever its level (`allow`, `expect`, `warn`, inside `cfg_attr` or not), and
+//! fails on any other. The scanner is the one of `cautes/meta/tests/unsafe_items.rs` at a9a0c81
+//! (GPL-3.0-or-later), with nested comments and comments inside an attribute.
 //!
 //! The check is a function of the sources, so it also runs on sources built to break it.
 
 use meta::{edited, repo};
+
+/// The one exception: `set_locale`, which sets the locale before any thread starts, with `expect`, on
+/// that function and nothing else.
+const ALLOWED_ITEM: (&str, &str) = ("src/main.rs", "fn set_locale()");
 
 /// Every attribute of `text` (outer or inner) outside comments and literals, with the 1-based
 /// line it starts on, its text with the contents of its string literals left out, and the index
@@ -150,20 +154,32 @@ fn skip_string(bytes: &[u8], start: usize) -> usize {
     index
 }
 
-/// The attributes that change the level of `unsafe_code`, as `path:line`.
+/// The attributes that change the level of `unsafe_code`, except [`ALLOWED_ITEM`]'s, as `path:line`.
 fn exceptions<'files>(files: impl IntoIterator<Item = (&'files str, &'files str)>) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
-        for (line, attribute, _) in attributes(text) {
+        for (line, attribute, end) in attributes(text) {
             let lifts = ["allow(", "expect(", "warn("]
                 .iter()
                 .any(|level| attribute.contains(level));
-            if lifts && attribute.contains("unsafe_code") {
+            if lifts
+                && attribute.contains("unsafe_code")
+                && !allowed_item(path, &attribute, &text[end..])
+            {
                 found.push(format!("{path}:{line}"));
             }
         }
     }
     found
+}
+
+/// Whether the attribute `attribute` of `path`, followed by `rest`, is [`ALLOWED_ITEM`]'s: an outer
+/// `#[expect(unsafe_code, ...)]`, not inside `cfg_attr`, directly on the function.
+fn allowed_item(path: &str, attribute: &str, rest: &str) -> bool {
+    let (allowed_path, item) = ALLOWED_ITEM;
+    path == allowed_path
+        && attribute.starts_with("#[expect(")
+        && rest.trim_start().starts_with(item)
 }
 
 /// The Rust sources of both workspaces, tracked or new.
@@ -189,7 +205,7 @@ fn denies(manifest: &str) -> bool {
 }
 
 #[test]
-fn no_item_lifts_unsafe_code() {
+fn only_set_locale_lifts_unsafe_code() {
     let sources = sources();
     let found = exceptions(
         sources
@@ -254,6 +270,36 @@ fn an_exception_is_recognised() {
             exceptions([("src/x.rs", text)]),
             Vec::<String>::new(),
             "{text}"
+        );
+    }
+}
+
+/// The exception holds for `set_locale` in src/main.rs, with `expect`, and for nothing near it; and
+/// the real file has it, or this test would allow what nobody needs.
+#[test]
+fn the_exception_is_one_function() {
+    let (path, item) = ALLOWED_ITEM;
+    let main = repo().read(path);
+    let lifting: Vec<String> = attributes(&main)
+        .into_iter()
+        .filter(|(_, attribute, end)| allowed_item(path, attribute, &main[*end..]))
+        .map(|(_, attribute, _)| attribute)
+        .collect();
+    assert_eq!(lifting.len(), 1, "{path} has no exception on {item}");
+
+    let own = "#[expect(\n    unsafe_code,\n    reason = \"x\"\n)]\nfn set_locale() {}\n";
+    assert_eq!(exceptions([(path, own)]), Vec::<String>::new());
+    assert_eq!(exceptions([("src/cli.rs", own)]), ["src/cli.rs:1"]);
+    for other in [
+        "#[expect(unsafe_code, reason = \"x\")]\nfn set_locale_too() {}\n",
+        "#[allow(unsafe_code)]\nfn set_locale() {}\n",
+        "#![expect(unsafe_code, reason = \"x\")]\nfn set_locale() {}\n",
+        "#[cfg_attr(test, expect(unsafe_code))]\nfn set_locale() {}\n",
+    ] {
+        assert_eq!(
+            exceptions([(path, other)]),
+            [format!("{path}:1")],
+            "{other}"
         );
     }
 }
