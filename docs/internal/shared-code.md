@@ -6,12 +6,11 @@ one place and is pinned here:
 | From | What | Pinned by |
 | --- | --- | --- |
 | [make-common](https://github.com/leinardi/make-common) v1.22.0 | the make fragments and the scripts named in the `Makefile` (`MK_COMMON_FILES`, `MK_COMMON_SCRIPTS`), and the `check-license-headers` hook | the committed copies and the commit in `.mk/.mk-common-version`; the hook's `rev` |
+| [rust-common](https://github.com/leinardi/rust-common) v4.3.0 | `repo-meta`, the repository checks the `meta` tests run | the tag in `meta/Cargo.toml` and the commit in `meta/Cargo.lock` |
 
-Two more come with the tasks of M0 that use them ([roadmap](roadmap.md#m0-project-setup)):
-[rust-common](https://github.com/leinardi/rust-common) v4.3.0, whose `repo-meta` runs the checks of
-the `meta` tests, pinned by its tag in `meta/Cargo.toml` and by its commit in `meta/Cargo.lock`
-(task 2); and [gh-reusable-workflows](https://github.com/leinardi/gh-reusable-workflows) v1.9.0,
-pinned by the full commit SHA of each `uses:` (task 5).
+One more comes with task 5 of M0 ([roadmap](roadmap.md#m0-project-setup)):
+[gh-reusable-workflows](https://github.com/leinardi/gh-reusable-workflows) v1.9.0, pinned by the
+full commit SHA of each `uses:`.
 
 A change to any of them is made there and released, then the pin is moved here: `make
 mk-common-update` for make-common, Dependabot or an edit for the others. Never edit a fetched file

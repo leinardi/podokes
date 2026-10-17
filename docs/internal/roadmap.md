@@ -120,7 +120,10 @@ v1.22.0, gh-reusable-workflows v1.9.0.
    hooks, no item lifts `unsafe_code`. Two of our own: `machine` and `bench` reach neither GLib nor
    GTK in the dependency graph, and the exclusions of task 1 name both record directories in every
    tool. Done when: the bootstrap checks pass; `machine` without `[lints] workspace = true` fails
-   `workspace_lints`; `bench` with a GTK dependency fails its test.
+   `workspace_lints`; `bench` with a GTK dependency fails its test. **Done** on 2026-10-17: the
+   bootstrap checks pass in both workspaces, and both planted violations fail in a copy of the
+   repository, the second through the real `gtk4`. The test of the exclusions found two hooks
+   without one (`actionlint`).
 3. **(code) Meson scaffold** with the `gtk-rs-new-app` skill, in the shape of GX52's: the app ID
    `com.leinardi.Podokes` with the Devel profile, `config.rs` from `option_env!`, the desktop file,
    the metainfo at version `0.0.0` without a release yet, GSettings with the keys of the window

@@ -13,9 +13,9 @@ work, the tasks of the current milestone and their results; what to build is in
 [`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
 why is in the [research](docs/internal/research/README.md).
 
-**State of M0**: the tooling is in place. The Cargo workspaces come with task 2, the Meson build
-with task 3, the Flatpak manifests with task 4 and CI with task 5. Until then the targets and the
-rows of the validation matrix that need them have nothing to run on.
+**State of M0**: the tooling and the Cargo workspaces are in place. The Meson build comes with task
+3, the Flatpak manifests with task 4 and CI with task 5. Until then the targets and the rows of the
+validation matrix that need them have nothing to run on.
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson
@@ -135,7 +135,8 @@ Run before considering an edit done. `make check` applies to every row.
 | a `Cargo.toml`, `Cargo.lock` or `deny.toml` (`meta/` included), `rust-toolchain.toml` | `make verify`, `make rust-deny` (network) |
 | `**/*.blp`, `meson.build`, `meson.options`, `data/**`, `po/**` | `make meson-test`, `make check` (Blueprint and Meson format hooks); `make meson-run` when the change is visible |
 | `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make flatpak-build` (which runs the tests; `make flatpak-install` does not) |
-| `.license-headers.conf` | `pre-commit run check-license-headers --all-files --verbose` |
+| `.license-headers.conf` | `pre-commit run check-license-headers --all-files --verbose`, `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
+| `.markdownlint-cli2.yaml`, `.yamllint.yaml` | `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
 | `build-aux/release.conf`, the fetched make fragments and scripts (`make mk-common-update`) | `cargo test --manifest-path meta/Cargo.toml --locked`, `make help`; `make release-bump VERSION=X.Y.Z` in a disposable clone |
 | `meta/**` | `make verify` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --manifest-path meta/Cargo.toml --locked`, `make help` |
