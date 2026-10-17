@@ -15,15 +15,15 @@ Median MB/s and range; five runs for reads, three for writes; app-private storag
 LUKS, Samsung 990 PRO.
 
 | Workload | Host | Flatpak | Distribution |
-| --- | ---: | ---: | ---: |
+| --- | --: | --: | --: |
 | Sequential read 1 MiB, depth 8 | 3341 (3232 to 3750) | 3325 (3093 to 3762) | 3333 (3239 to 3764) |
 | Sequential read 1 MiB, depth 1 | 2097 (2062 to 2456) | 2096 (2042 to 2464) | 2098 (1989 to 2457) |
 | Random read 4 KiB, depth 32 | 684.8 (682.7 to 693.9) | 668.9 (664.8 to 679.4) | 686.0 (682.4 to 694.1) |
 | Random read 4 KiB, depth 1 | 70.6 (60.1 to 71.1) | 70.3 (60.0 to 70.9) | 70.7 (60.2 to 71.3) |
-| Sequential write 1 MiB, depth 8 | 3532 (3532 to 3555) | 3532 (3509 to 3532) | |
-| Sequential write 1 MiB, depth 1 | 2294 (2256 to 2408) | 2344 (2334 to 2463) | |
-| Random write 4 KiB, depth 32 | 310.0 (307.8 to 316.6) | 303.0 (296.9 to 346.8) | |
-| Random write 4 KiB, depth 1 | 162.9 (159.8 to 168.6) | 158.3 (157.5 to 164.5) | |
+| Sequential write 1 MiB, depth 8 | 3532 (3532 to 3555) | 3532 (3509 to 3532) |  |
+| Sequential write 1 MiB, depth 1 | 2294 (2256 to 2408) | 2344 (2334 to 2463) |  |
+| Random write 4 KiB, depth 32 | 310.0 (307.8 to 316.6) | 303.0 (296.9 to 346.8) |  |
+| Random write 4 KiB, depth 1 | 162.9 (159.8 to 168.6) | 158.3 (157.5 to 164.5) |  |
 
 On the SATA SSD (`/media/Dati_ext4`, reads only, three runs) the three variants overlap in every
 row.

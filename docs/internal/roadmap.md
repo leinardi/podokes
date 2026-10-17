@@ -104,6 +104,11 @@ v1.22.0, gh-reusable-workflows v1.9.0.
      tree themselves. The documents are fixed for markdownlint without renumbering the rules of
      [ui.md](ui.md). Done when: `pre-commit run --all-files` passes, `make help` lists the targets,
      and the commit-msg hook accepts `build(tooling): ...` and refuses a message without a scope.
+     **Done** on 2026-10-17: all three hold. A broken link, a Markdown error and a script without a
+     header planted in `spikes/` go unreported, and the same files in `docs/` fail. The first portal
+     test moved from `docs/portal-test` to `spikes/00-portal-test`, among the other records.
+     [ui.md](ui.md) turns off the three rules of markdownlint that would change its numbers and its
+     strings.
 2. **(code) Workspace**: the root package `podokes` (a stub `main`), and `machine` and `bench` as
    libraries with nothing but their documentation; edition 2024, the workspace lints and profiles of
    GX52, `clippy.toml` with the ban on reading the time outside the injected clock, `rustfmt.toml`,

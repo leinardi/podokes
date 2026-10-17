@@ -16,7 +16,7 @@ Tools: `spikes/05-sustained-write`.
 ## Measured
 
 | Drive | Start | After that | Length |
-| --- | --- | --- | ---: |
+| --- | --- | --- | --: |
 | USB 2.0 stick, exFAT | 20 MB/s for 9 s, about 180 MB | About 7.5 MB/s to the end | 19 min |
 | USB SSD, NTFS | 159, then 313 MB/s for the first 3 s | 465 MB/s, no drop within 8 GiB | 20 s |
 | USB hard disk, ext4 | 97 to 112 MB/s | 105 MB/s on average to the end | 103 s |

@@ -1,9 +1,42 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IntelliJ: only the shared code style, the copyright profile and its scope, and the VCS mappings
+# are tracked
+.idea/*
+!.idea/codeStyles/
+!.idea/copyright/
+!.idea/scopes/
+!.idea/vcs.xml
+*.iml
+
+# Other editors
+.vscode/
+*.code-workspace
+*.swp
+*~
+
+# Tool caches
+.cache/
 __pycache__/
 
-# Build outputs: Meson, Flatpak, Cargo (both workspaces), the generated offline Cargo sources.
+# Claude Code: the shared settings and the skills symlink are tracked; local settings
+# (settings.local.json) and session state never are.
+.claude/*
+!.claude/settings.json
+!.claude/skills
+
+# Build outputs: Cargo (both workspaces), Meson, Flatpak, and the offline Cargo sources generated
+# from Cargo.lock.
+/target/
+/meta/target/
 /_build/
 /_flatpak/
 /.flatpak-builder/
-/target/
-/meta/target/
 /build-aux/cargo-sources.json
+*.flatpak
+
+# gettext
+*.mo

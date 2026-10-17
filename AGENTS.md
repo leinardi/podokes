@@ -1,0 +1,159 @@
+# AGENTS.md
+
+## What this is
+
+Podokes is a GNOME desktop application that measures how fast a drive is and says whether the result
+can be trusted: a quick test, block sizes and a sustained write, run by fio and checked against the
+drive's own counters, with a history to compare them. The application ID is `com.leinardi.Podokes`;
+Flatpak is the main channel.
+
+It is written in Rust with gtk4-rs, libadwaita and Blueprint. The trunk is `main`. The repository is
+private and local until M7 of the [roadmap](docs/internal/roadmap.md), which holds the order of the
+work, the tasks of the current milestone and their results; what to build is in
+[`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
+why is in the [research](docs/internal/research/README.md).
+
+**State of M0**: the tooling is in place. The Cargo workspaces come with task 2, the Meson build
+with task 3, the Flatpak manifests with task 4 and CI with task 5. Until then the targets and the
+rows of the validation matrix that need them have nothing to run on.
+
+Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
+fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson
+(`meson.build`, `data/`, `po/`, Flatpak manifests in `build-aux/`). `meta/` holds the tests of the
+repository itself, in a workspace of its own with its own `Cargo.lock` and `deny.toml`: the root
+excludes it, so nothing it depends on enters the application's lock file or `cargo-sources.json`. A
+bare `cargo` command at the root therefore leaves `meta/` out; the make targets run in both.
+
+`spikes/` and `art/prototype/` are records of the research and of the interface design. They are not
+edited, and every hook but the checks of pre-commit-hooks leaves them out.
+
+## Common commands
+
+```bash
+make verify        # verify-rust and meson-test: every check a change has to pass
+# Each rust-*, deny and audit target runs its command in both workspaces: as written here, and with
+# --manifest-path meta/Cargo.toml.
+make verify-rust   # rust-build, rust-fmt-check, rust-clippy (-D warnings), rust-test, rust-doc
+make rust-build    # cargo build --workspace --all-targets --all-features --locked
+make rust-test     # cargo test --workspace --locked
+make rust-clippy   # cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+make rust-fmt      # cargo fmt --all
+make rust-fmt-check  # cargo fmt --all --check
+make rust-doc      # cargo doc --workspace --all-features --no-deps --locked, warnings as errors
+make rust-deny     # cargo deny --workspace check (network required)
+make rust-deny-offline  # the same without the advisories, offline (after fetching both locks)
+make audit-deps    # cargo deny --workspace check advisories (network required)
+make check         # pre-commit on all files: the authoritative local gate
+make check-stage   # pre-commit on the staging area only
+make pre-commit-install  # install the pre-commit and commit-msg hooks
+make help          # every target with its one-line description
+
+make meson-setup   # meson setup _build -Dprofile=development (once; Meson reconfigures itself)
+make meson-compile # build the Devel application (com.leinardi.Podokes.Devel) with Meson
+make meson-test    # meson test
+make meson-run     # meson devenv -C _build ./src/podokes: run uninstalled
+
+make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (runs meson test)
+make flatpak-install  # the same without the tests, installed
+make flatpak-bundle   # _flatpak/com.leinardi.Podokes.Devel.flatpak
+make flatpak-build-stable   # the stable manifest, offline and from a clean state
+make flatpak-lint-manifest  # flatpak-builder-lint on both manifests (also a pre-commit hook)
+make cargo-sources # regenerate build-aux/cargo-sources.json from Cargo.lock (network required)
+
+make -s release-version           # the version the tree carries (Cargo.toml [package] version)
+make release-bump VERSION=X.Y.Z   # write it into the four version files, no commit
+```
+
+The Makefile pulls shared fragments and scripts from `leinardi/make-common@v1` into `.mk/` and
+`scripts/`. They are committed, so a checkout needs no download. To refresh: `make
+mk-common-update`, then commit what changed: the fetched files, and the commit they come from in
+`.mk/.mk-common-version`, are the pin. Repo-local targets go in their own `.mk/<fragment>.mk`,
+listed in the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
+
+### Generated or vendored: never hand-edit
+
+- The `.mk` fragments of `MK_COMMON_FILES`, the scripts of `MK_COMMON_SCRIPTS` (both in the
+  `Makefile`) and `scripts/bootstrap-mk-common.sh`: fetched from make-common, under its MIT licence.
+  A change is ported upstream. What is Podokes's in them is in `build-aux/release.conf`
+  ([shared-code.md](docs/internal/shared-code.md)).
+
+## Conventions worth knowing
+
+- Every Rust and shell source, the Makefile and the repo-local `.mk` fragments carry the
+  GPL-3.0-or-later header (the IntelliJ `GPL-3.0-or-later` copyright profile), with the year of the
+  file's first commit, after any shebang. The `check-license-headers` hook, from make-common, checks
+  the whole tree with `.license-headers.conf`; make-common's files are exempt. A Rust file reused
+  from an MIT or Apache-2.0 project of the same author adds a provenance comment below the header
+  (`Adapted from <repo>/<path> at <commit>, originally <MIT|Apache-2.0>-licensed, Copyright (c)
+  <year> Roberto Leinardi`), complete, and never the original licence block.
+- `machine` and `bench` depend on neither GLib nor GTK. `machine` only reads, below the root
+  directory it is given, and starts no process.
+- Nothing blocks the GTK main thread: it reads no file in `/sys` and starts no process. Workers talk
+  to it through channels.
+- The interface must not disturb the measurement: live values reach the widgets at most four times a
+  second, nothing animates during a test, and nothing writes to the drive under test while a job
+  runs.
+- Time comes from the injected clocks; reading it directly is banned by clippy.
+- Every user-visible string is translatable from the first commit, and every interactive widget has
+  an accessible label.
+- The application ID is `com.leinardi.Podokes`; development builds use `com.leinardi.Podokes.Devel`,
+  so both can be installed side by side.
+- Prose in Markdown wraps at 100 columns (markdownlint in `make check`).
+- A serial number of a drive never enters the repository, not even in a fixture or a commit message.
+- No other product is named in the application or its store listing.
+
+## Project skills
+
+Skills live in `.agents/skills/` (symlinked as `.claude/skills`). Load them before the work, not
+after review:
+
+- `adversarial-review`: for any review request ("review my diff", "is this ready to merge").
+
+For Rust and GTK code, also load the user-level `rust-best-practices` and `gtk-rs-development`
+skills (and `rust-review` and `gtk-rs-review` when reviewing).
+
+## Quality rules not enforced by tooling
+
+- **Reuse before writing.** Check the workspace for an existing helper before adding one, and check
+  GX52 and Cautes for a component that can be adapted instead of rewritten
+  ([what is taken from them](docs/internal/research/02-reference.md)).
+- **A number is never better than its evidence.** What was not verified against the drive's counters
+  is never shown as verified, and a threshold that was not measured is marked provisional.
+- **Deletion smell.** Removing a user-visible surface (a setting, a command, a documented behaviour)
+  and flipping its test to assert absence needs a line in `docs/**` that retires it; a commit
+  message is not enough.
+- **Suppressions show their work.** A new `#[expect(...)]` or `# shellcheck disable=` explains why
+  the fix does not apply here, not which rule fired; `#[expect]` carries it in `reason = "..."`.
+
+## Validation matrix
+
+Run before considering an edit done. `make check` applies to every row.
+
+| You edited | Run |
+| --- | --- |
+| `**/*.rs`, `clippy.toml`, `rustfmt.toml` | `make verify`, then `make check-stage` |
+| a `Cargo.toml`, `Cargo.lock` or `deny.toml` (`meta/` included), `rust-toolchain.toml` | `make verify`, `make rust-deny` (network) |
+| `**/*.blp`, `meson.build`, `meson.options`, `data/**`, `po/**` | `make meson-test`, `make check` (Blueprint and Meson format hooks); `make meson-run` when the change is visible |
+| `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make flatpak-build` (which runs the tests; `make flatpak-install` does not) |
+| `.license-headers.conf` | `pre-commit run check-license-headers --all-files --verbose` |
+| `build-aux/release.conf`, the fetched make fragments and scripts (`make mk-common-update`) | `cargo test --manifest-path meta/Cargo.toml --locked`, `make help`; `make release-bump VERSION=X.Y.Z` in a disposable clone |
+| `meta/**` | `make verify` |
+| `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --manifest-path meta/Cargo.toml --locked`, `make help` |
+| `.github/workflows/**` | `pre-commit run actionlint --all-files`, `cargo test --manifest-path meta/Cargo.toml --locked` |
+| `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |
+| `docs/**/*.md`, other Markdown, `.agents/skills/**` | `pre-commit run lychee --all-files` (relative links and fragments) |
+
+## Commit messages
+
+All commits MUST be Conventional Commits 1.0.0 **with a scope**:
+`<type>(<scope>)[!]: <description>`, optional blank-line body and footers. Enforced by the
+`conventional-pre-commit` `commit-msg` hook (`--force-scope`). Types: `feat`, `fix`, `docs`, `test`,
+`refactor`, `perf`, `build`, `ci`, `chore`, `style`, `revert`. Breaking changes use `!` before `:`
+or a `BREAKING CHANGE:` footer. Examples: `fix(runner): stop fio before the folder is removed`,
+`ci(dependabot): group cargo updates`.
+
+**Pick the type by whether the change should ship, not by what kind of change it is.** Anything that
+changes the application and that users should receive is `fix` (or `feat`), even when it is a
+performance improvement, a refactor or a revert: the `feat` and `fix` subjects become the release
+notes. Until `1.0.0` the version is set by hand with `make release-bump`; from then on it is derived
+from the types (`!` a major, `feat` a minor, `fix` a patch, everything else nothing).

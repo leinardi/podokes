@@ -1,31 +1,41 @@
 # Podokes: brainstorm
 
-Status: idea stage, nothing built. Research and measurements are from 2026-09-19. Download counts, stars and issue states will go stale.
+Status: idea stage, nothing built. Research and measurements are from 2026-09-19. Download counts,
+stars and issue states will go stale.
 
 ## The idea
 
-Podokes is a disk benchmark for Linux that you can trust: the simplicity of CrystalDiskMark, the block-size curve of ATTO, and a check that each number really came from the disk.
+Podokes is a disk benchmark for Linux that you can trust: the simplicity of CrystalDiskMark, the
+block-size curve of ATTO, and a check that each number really came from the disk.
 
 - **Stack:** Rust, GTK 4 and libadwaita, with fio doing the measuring.
 - **Distribution:** Flathub is the main channel.
-- **Audience:** people checking a new SSD, USB stick or enclosure, or comparing before and after a change. It is a tool people open a few times a year, so expect a modest audience.
-- **Positioning:** a polished companion to GtkStressTest. A plain KDiskMark clone in GTK would gain only native looks.
+- **Audience:** people checking a new SSD, USB stick or enclosure, or comparing before and after a
+  change. It is a tool people open a few times a year, so expect a modest audience.
+- **Positioning:** a polished companion to GtkStressTest. A plain KDiskMark clone in GTK would gain
+  only native looks.
 
 ## Name
 
-**Podokes** is the front runner, not yet confirmed. It comes from *podōkēs* (ποδώκης), "swift-footed", an epithet Homer uses for Achilles.
+**Podokes** is the front runner, not yet confirmed. It comes from *podōkēs* (ποδώκης),
+"swift-footed", an epithet Homer uses for Achilles.
 
-- **For:** accurate story, distinctive, and it fits next to Cautes. No GitHub repository, Flathub app, crate or Ubuntu package with the name turned up, and no software in a web search. This was not a trademark check.
-- **Against:** the pronunciation is unclear (roughly "po-DOH-kess"), "pod" suggests containers or podcasts, Italian speakers may think of *podologo*, and nothing hints at disks.
-- **Mitigation:** use a subtitle such as "Benchmark your drives", and put "disk benchmark" in the summary and keywords.
+- **For:** accurate story, distinctive, and it fits next to Cautes. No GitHub repository, Flathub
+  app, crate or Ubuntu package with the name turned up, and no software in a web search. This was
+  not a trademark check.
+- **Against:** the pronunciation is unclear (roughly "po-DOH-kess"), "pod" suggests containers or
+  podcasts, Italian speakers may think of *podologo*, and nothing hints at disks.
+- **Mitigation:** use a subtitle such as "Benchmark your drives", and put "disk benchmark" in the
+  summary and keywords.
 - **Test before committing:** say it aloud to two or three people and ask them to spell it.
 - **App ID:** `com.leinardi.Podokes`.
-- **Icon ideas:** a winged foot or running sandal on a drive. *Podokesaurus*, a small dinosaur named from the same word, could be a mascot.
+- **Icon ideas:** a winged foot or running sandal on a drive. *Podokesaurus*, a small dinosaur named
+  from the same word, could be a mascot.
 
 Alternatives considered:
 
 | Name | Meaning | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | Laelaps | The hound that always caught its prey | Fallback. Easier to say, a few small projects use it, no crate with that name |
 | Talaria | Hermes' winged sandals | Best icon, but many projects use it, including Linux desktop apps, and the crate name is taken |
 | gfio | Working name | Rejected: fio ships its own GTK GUI called `gfio` |
@@ -33,7 +43,7 @@ Alternatives considered:
 ## Existing tools
 
 | Tool | Strengths | What it leaves open |
-|---|---|---|
+| --- | --- | --- |
 | [KDiskMark](https://github.com/JonMagon/KDiskMark) (C++/Qt, fio) | Familiar CrystalDiskMark grid, presets, reports, TUI since 3.3.0. Active, 1,753 stars, 4,033 Flathub installs in the last month and 239,322 in total | No graphs, history or comparison |
 | [pkgshed/diskbench](https://github.com/pkgshed/diskbench) (Go, fio) | Closest on analysis: cache-cliff detection, block-size and queue-depth scaling, percentiles, temperature, up to eight runs compared with a baseline, plain-language readings | CLI with a browser report, not a desktop app |
 | [JDiskMark](https://github.com/JDiskMark/jdm-java) (Java) | Graphs, saved benchmarks, drive model detection, CLI | Not a native GNOME app |
@@ -48,7 +58,7 @@ No native GTK app combining these features turned up. That is a search result, n
 This table comes mainly from the earlier ChatGPT research and was not re-checked.
 
 | Tool | Worth borrowing |
-|---|---|
+| --- | --- |
 | CrystalDiskMark | One-click read/write grid: 1 MiB sequential at QD8 and QD1, 4 KiB random at QD32 and QD1. Choice of target, size and run count. MB/s, IOPS and latency |
 | ATTO Disk Benchmark | Throughput by block size |
 | AS SSD | Copy profiles (few large files, many small files, mixed), effect of compressibility |
@@ -60,17 +70,26 @@ This table comes mainly from the earlier ChatGPT research and was not re-checked
 
 Pick a drive in the sidebar, then use one of four views.
 
-1. **Quick test.** The CrystalDiskMark grid with one Start button, or run a single row. Read and write MB/s up front, IOPS and latency in the details. Each row has a plain name, such as "Small files, one at a time".
-2. **Block sizes.** ATTO-style read and write curves from 4 KiB to 16 MiB, marking where speed levels off.
-3. **Sustained write.** A live graph with an explicit write limit. It shows when speed drops and what remains, for example 900 MB/s falling to 150 MB/s. If the limit is reached before the cache fills, say so instead of implying the drive never slows down.
-4. **History.** Every run is saved. Pin a baseline, overlay runs, and see "faster", "slower" or "no meaningful difference".
+1. **Quick test.** The CrystalDiskMark grid with one Start button, or run a single row. Read and
+   write MB/s up front, IOPS and latency in the details. Each row has a plain name, such as "Small
+   files, one at a time".
+2. **Block sizes.** ATTO-style read and write curves from 4 KiB to 16 MiB, marking where speed
+   levels off.
+3. **Sustained write.** A live graph with an explicit write limit. It shows when speed drops and
+   what remains, for example 900 MB/s falling to 150 MB/s. If the limit is reached before the cache
+   fills, say so instead of implying the drive never slows down.
+4. **History.** Every run is saved. Pin a baseline, overlay runs, and see "faster", "slower" or "no
+   meaningful difference".
 
 ### What sets it apart
 
-- **Verified results.** Compare the bytes fio reports with the kernel's disk counters and flag results that came from a cache.
-- **Noise-aware comparison.** Repeat runs, show the spread, and don't report a change that is within it.
+- **Verified results.** Compare the bytes fio reports with the kernel's disk counters and flag
+  results that came from a cache.
+- **Noise-aware comparison.** Repeat runs, show the spread, and don't report a change that is within
+  it.
 - **Bottleneck hints.** "This PCIe 4.0 SSD is in a 3.0 slot", or "USB drive linked at 480 Mb/s".
-- **Shareable result card.** An image with the drive, link and filesystem, plus text and JSON or CSV export.
+- **Shareable result card.** An image with the drive, link and filesystem, plus text and JSON or CSV
+  export.
 
 ### Record with every run
 
@@ -83,14 +102,16 @@ Pick a drive in the sidebar, then use one of four views.
 
 - Never ask for root.
 - Show the target, estimated time and data to be written before starting, and check free space.
-- Say "creates a temporary file; your files aren't touched". Use a unique file name and clean up after completion, cancellation or a crash.
+- Say "creates a temporary file; your files aren't touched". Use a unique file name and clean up
+  after completion, cancellation or a crash.
 
 ## Lessons from issue trackers
 
-KDiskMark has the richest tracker. The most useful recurring complaint is impossible results, not missing features.
+KDiskMark has the richest tracker. The most useful recurring complaint is impossible results, not
+missing features.
 
 | Complaint | Issues | Response |
-|---|---|---|
+| --- | --- | --- |
 | Reads faster than the drive can go: USB, NTFS, ZFS | [#188](https://github.com/JonMagon/KDiskMark/issues/188), [#154](https://github.com/JonMagon/KDiskMark/issues/154), [#122](https://github.com/JonMagon/KDiskMark/issues/122), [#148](https://github.com/JonMagon/KDiskMark/issues/148), [#103](https://github.com/JonMagon/KDiskMark/issues/103) | Verify against disk counters, flag cached results |
 | Root or polkit prompts, and failures in the privileged helper | [#181](https://github.com/JonMagon/KDiskMark/issues/181), [#157](https://github.com/JonMagon/KDiskMark/issues/157), [#169](https://github.com/JonMagon/KDiskMark/issues/169), [#151](https://github.com/JonMagon/KDiskMark/issues/151) | Run as the user, no helper |
 | Settings are cryptic and inaccessible | [#178](https://github.com/JonMagon/KDiskMark/issues/178) | Plain labels, explanations, screen reader support |
@@ -111,34 +132,45 @@ KDiskMark has the richest tracker. The most useful recurring complaint is imposs
 | Results differ from GNOME Disks on LUKS | [#143](https://github.com/JonMagon/KDiskMark/issues/143) | Show that the target is encrypted |
 | Running without a desktop | [#159](https://github.com/JonMagon/KDiskMark/issues/159), [#152](https://github.com/JonMagon/KDiskMark/issues/152) | Keep the measurement core separate from the UI, so a CLI stays possible |
 
-The cause of #188 is not established. It is specific to the Flatpak build, so reproduce it before assuming that Podokes avoids it.
+The cause of #188 is not established. It is specific to the Flatpak build, so reproduce it before
+assuming that Podokes avoids it.
 
 GNOME Disks:
 
-- [#458](https://gitlab.gnome.org/GNOME/gnome-disk-utility/-/issues/458): writes look far too low on fast NVMe drives. The reporter blames a flush after every sample.
-- [#466](https://gitlab.gnome.org/GNOME/gnome-disk-utility/-/issues/466): limits too low for modern drives, whose caches swallow small transfers.
-- [#220](https://gitlab.gnome.org/GNOME/gnome-disk-utility/-/issues/220): the graph has no labels or legend.
-- [#99](https://gitlab.gnome.org/GNOME/gnome-disk-utility/-/issues/99) and [#96](https://gitlab.gnome.org/GNOME/gnome-disk-utility/-/issues/96): requests for random I/O tests, latency distribution and saved results.
+- [#458](https://gitlab.gnome.org/GNOME/gnome-disk-utility/-/issues/458): writes look far too low on
+  fast NVMe drives. The reporter blames a flush after every sample.
+- [#466](https://gitlab.gnome.org/GNOME/gnome-disk-utility/-/issues/466): limits too low for modern
+  drives, whose caches swallow small transfers.
+- [#220](https://gitlab.gnome.org/GNOME/gnome-disk-utility/-/issues/220): the graph has no labels or
+  legend.
+- [#99](https://gitlab.gnome.org/GNOME/gnome-disk-utility/-/issues/99) and
+  [#96](https://gitlab.gnome.org/GNOME/gnome-disk-utility/-/issues/96): requests for random I/O
+  tests, latency distribution and saved results.
 
 ## Flatpak test
 
 **Question:** does a Flatpak benchmark measure the disk, or the sandbox?
 
-**Answer:** the sandbox costs almost nothing. The folder portal makes most NVMe results wrong. Podokes is viable on Flathub only with direct filesystem access.
+**Answer:** the sandbox costs almost nothing. The folder portal makes most NVMe results wrong.
+Podokes is viable on Flathub only with direct filesystem access.
 
 ### Setup
 
 - Samsung SSD 990 PRO 4TB, ext4 on LVM on LUKS. These are not the raw speeds of the drive.
-- 32 CPU threads, 60 GiB RAM, Ubuntu, kernel 7.0, Flatpak 1.16.6, xdg-desktop-portal 1.21.1, host fio 3.41, runtime `org.freedesktop.Platform//25.08`.
-- The SSD ran at PCIe 3.0 x4 although it supports 4.0: the port on the ROG Crosshair VII Hero tops out at 8 GT/s. This probably explains the read ceiling of about 3.8 GB/s.
-- The same 2 GiB file, `direct=1` and the same host fio binary in all three cases. Reads ran for 5 s after a 1 s ramp, three times. Writes were limited by size (1 GiB, 128 MiB and 32 MiB), twice. The order rotated between repeats. The engine was io_uring unless noted.
+- 32 CPU threads, 60 GiB RAM, Ubuntu, kernel 7.0, Flatpak 1.16.6, xdg-desktop-portal 1.21.1, host
+  fio 3.41, runtime `org.freedesktop.Platform//25.08`.
+- The SSD ran at PCIe 3.0 x4 although it supports 4.0: the port on the ROG Crosshair VII Hero tops
+  out at 8 GT/s. This probably explains the read ceiling of about 3.8 GB/s.
+- The same 2 GiB file, `direct=1` and the same host fio binary in all three cases. Reads ran for 5 s
+  after a 1 s ramp, three times. Writes were limited by size (1 GiB, 128 MiB and 32 MiB), twice. The
+  order rotated between repeats. The engine was io_uring unless noted.
 
 ### Results
 
 Median MB/s:
 
 | Test | Native | Flatpak, direct | Flatpak, portal | Direct vs native | Portal vs native |
-|---|---:|---:|---:|---:|---:|
+| --- | --: | --: | --: | --: | --: |
 | Seq read 1M Q8 | 3761 | 3762 | 3420 | 0% | -9% |
 | Seq read 1M Q1 | 2229 | 2246 | 1003 | +1% | -55% |
 | Random read 4K Q32 | 649 | 640 | 225 | -1% | -65% |
@@ -151,7 +183,7 @@ Median MB/s:
 Details:
 
 | Test | Path | Runs (MB/s) | IOPS | Mean latency (µs) | p99 latency (µs) |
-|---|---|---|---:|---:|---:|
+| --- | --- | --- | --: | --: | --: |
 | Seq read 1M Q8 | native | 3764, 3761, 3247 | 3585 | 2145.3 | 2375.7 |
 | Seq read 1M Q8 | flatpak, direct | 3762, 3762, 3388 | 3586 | 2152.4 | 2441.2 |
 | Seq read 1M Q8 | flatpak, portal | 3420, 3546, 3304 | 3260 | 2321.8 | 3260.4 |
@@ -179,17 +211,25 @@ Details:
 
 ### Reading the results
 
-- Sandboxed direct access is close to native. The small differences are within the noise of this test.
-- The portal hurts most where latency matters: random I/O and low queue depth. It stayed around 55,000 random read IOPS.
-- Large sequential transfers at QD8 hide the problem, so a sequential-only check would have passed the portal.
-- One native 4K Q1 read run gave 23 MB/s against 57 and 59 for the others, and one portal 4K Q32 run gave 79 against 225 and 241. This is why comparison has to handle noise.
-- Disk counters showed the I/O reaching the SSD on every path, so even portal reads were not served from the page cache.
-- The portal's [FUSE source](https://github.com/flatpak/xdg-desktop-portal/blob/main/document-portal/document-portal-fuse.c) shows why: there is no kernel passthrough, so each request goes through a userspace daemon. It does pass `O_DIRECT` on to the real file.
+- Sandboxed direct access is close to native. The small differences are within the noise of this
+  test.
+- The portal hurts most where latency matters: random I/O and low queue depth. It stayed around
+  55,000 random read IOPS.
+- Large sequential transfers at QD8 hide the problem, so a sequential-only check would have passed
+  the portal.
+- One native 4K Q1 read run gave 23 MB/s against 57 and 59 for the others, and one portal 4K Q32 run
+  gave 79 against 225 and 241. This is why comparison has to handle noise.
+- Disk counters showed the I/O reaching the SSD on every path, so even portal reads were not served
+  from the page cache.
+- The portal's [FUSE source][portal-fuse] shows why: there is no kernel passthrough, so each request
+  goes through a userspace daemon. It does pass `O_DIRECT` on to the real file.
+
+[portal-fuse]: https://github.com/flatpak/xdg-desktop-portal/blob/main/document-portal/document-portal-fuse.c
 
 ### What the sandbox allows
 
 | Capability | Result |
-|---|---|
+| --- | --- |
 | `O_DIRECT` with psync, libaio and io_uring | Works, with direct access and through the portal |
 | `fallocate` | Works on both |
 | Drive model, PCIe link speed, USB bus speed from `/sys` | Readable with no extra permission |
@@ -200,47 +240,64 @@ Details:
 
 ### Not tested
 
-- USB drives, SATA SSDs, hard disks and an unencrypted NVMe partition. The portal may be good enough for slow drives.
+- USB drives, SATA SSDs, hard disks and an unencrypted NVMe partition. The portal may be good enough
+  for slow drives.
 - App-private storage, which should behave like direct access.
 - A real Flatpak build with bundled fio. The test ran the host binary inside a runtime.
 - Reading disk counters from inside the sandbox. The test read them on the host.
 
-The scripts and raw data are in [portal-test/](portal-test/). To repeat the run, with `DIR` an empty directory that has over 2 GiB free:
+The scripts and raw data are in [`spikes/00-portal-test`](../spikes/00-portal-test/). To repeat the
+run, with `DIR` an empty directory that has over 2 GiB free:
 
 ```sh
 DOC=$(flatpak document-export -t -r -w -d --app=org.freedesktop.Platform "$DIR")
-python3 docs/portal-test/bench.py "$DIR" /path/for/results "$DOC"
+python3 spikes/00-portal-test/bench.py "$DIR" /path/for/results "$DOC"
 flatpak document-unexport "$DIR"
 ```
 
-It writes about 9 GB in total, saves `res.json` in the results directory, and leaves `b.dat` in `DIR` for you to delete. The disk name `nvme0n1` is hard-coded in the script.
+It writes about 9 GB in total, saves `res.json` in the results directory, and leaves `b.dat` in
+`DIR` for you to delete. The disk name `nvme0n1` is hard-coded in the script.
 
 ## Technical direction
 
-- **Run fio as a subprocess with JSON output.** Don't write an I/O engine. Bundle fio and libaio in the Flatpak, as KDiskMark does.
-- **Verify with kernel counters.** Compare sectors before and after each job with the bytes fio reports. Other activity on the drive adds to the counters, so far too few bytes proves caching, while extra bytes prove nothing.
-- **Map the folder to a drive.** Follow the mount to its block device, then through LVM and LUKS to the physical drive. ZFS, Btrfs RAID and network shares don't map cleanly and should say "unverified".
-- **Filesystem access.** Request `/media`, `/run/media` and `/mnt`, and use app-private storage for the home drive. Keep the portal as a fallback, label its results, and never compare them with direct ones.
-- **Link hints.** Compare current and maximum speed for the drive and for its upstream port. Drives may lower the link speed when idle, so read it under load.
+- **Run fio as a subprocess with JSON output.** Don't write an I/O engine. Bundle fio and libaio in
+  the Flatpak, as KDiskMark does.
+- **Verify with kernel counters.** Compare sectors before and after each job with the bytes fio
+  reports. Other activity on the drive adds to the counters, so far too few bytes proves caching,
+  while extra bytes prove nothing.
+- **Map the folder to a drive.** Follow the mount to its block device, then through LVM and LUKS to
+  the physical drive. ZFS, Btrfs RAID and network shares don't map cleanly and should say
+  "unverified".
+- **Filesystem access.** Request `/media`, `/run/media` and `/mnt`, and use app-private storage for
+  the home drive. Keep the portal as a fallback, label its results, and never compare them with
+  direct ones.
+- **Link hints.** Compare current and maximum speed for the drive and for its upstream port. Drives
+  may lower the link speed when idle, so read it under load.
 
 ## Flathub
 
-- Static permissions must be kept to a minimum, and portals are mandatory where they fit. The results above are the case for an exception.
-- [The linter page](https://docs.flathub.org/docs/for-app-authors/linter) lists no rule against `/media`, `/run/media` or `/mnt`. Subpaths of `/run/media` are never allowed. Reviewers still decide.
+- Static permissions must be kept to a minimum, and portals are mandatory where they fit. The
+  results above are the case for an exception.
+- [The linter page](https://docs.flathub.org/docs/for-app-authors/linter) lists no rule against
+  `/media`, `/run/media` or `/mnt`. Subpaths of `/run/media` are never allowed. Reviewers still
+  decide.
 - KDiskMark and Baobab ship with `--filesystem=host`, but older apps are weak precedent.
 - The author of f3-gui says Flathub rejected it for needing raw `/dev` access.
 
 ## Scope
 
-**v1:** quick test, block sizes, sustained write, history with comparison, verified results, bottleneck hints, result card and export.
+**v1:** quick test, block sizes, sustained write, history with comparison, verified results,
+bottleneck hints, result card and export.
 
 **Maybe later:**
 
-- Mixed read/write, and copy profiles with large or many small files. Label copies separately, because caching differs.
+- Mixed read/write, and copy profiles with large or many small files. Label copies separately,
+  because caching differs.
 - File-based fake-capacity test for USB sticks and SD cards.
 - Temperature during a run, a CLI.
 
-**Out:** SMART and drive health, raw devices, surface scans, system-wide cache flushing, an online leaderboard.
+**Out:** SMART and drive health, raw devices, surface scans, system-wide cache flushing, an online
+leaderboard.
 
 ## Build order
 

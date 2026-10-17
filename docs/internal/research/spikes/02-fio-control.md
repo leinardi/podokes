@@ -10,7 +10,7 @@ the kernel, and checks every result against the drive's counters.
 ## Wrong results from a healthy fio
 
 | Test file | fio reports | The drive read | Share |
-| --- | ---: | ---: | ---: |
+| --- | --: | --: | --: |
 | Allocated, never written | 26,312 MB/s | 59 of 78,963 MB | 0 % |
 | Sparse | 26,507 MB/s | 42 of 79,548 MB | 0 % |
 | Written | 3,763 MB/s | all | 100 % |
@@ -65,7 +65,7 @@ Only one pull was made, and early in the run.
 ## Cost
 
 | Workload | MB/s | Processor, of one core |
-| --- | ---: | ---: |
+| --- | --: | --: |
 | Sequential write, default buffers | 3,411 | 16 % |
 | Sequential write, `--refill_buffers` | 3,283 | 58 % |
 | Random read 4 KiB, depth 32, 1 job | 665 | 100 % |

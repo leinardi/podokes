@@ -55,8 +55,8 @@ it, with its evidence there.
 - **Shared code at its releases**, as in GX52: rust-common v4.3.0, make-common v1.22.0,
   gh-reusable-workflows v1.9.0. The `meta` tests are thin calls into `repo-meta`, and only the rules
   of Podokes are written here. (2026-10-13)
-- **Dependabot** with the whole configuration of GX52; it takes effect once the repository exists.
-  (2026-10-13)
+- **Dependabot** with the configuration of GX52, except the entry of its documentation site, which
+  comes with ours in M7; it takes effect once the repository exists. (2026-10-13)
 - **Releases**: M0 brings only the configuration and `make release-bump`, with versions raised by
   hand until `1.0.0`. The release workflows and the documentation site come in M7. (2026-10-13)
 - **No other product is named** in the application, its store listing or the design brief. The

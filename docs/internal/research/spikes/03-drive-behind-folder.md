@@ -6,7 +6,7 @@ machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
 ## So far
 
 | Folder on | Drive found | Direct read, share from the drive | Cached read, share |
-| --- | --- | ---: | ---: |
+| --- | --- | --: | --: |
 | ext4, LVM, LUKS, NVMe | 990 PRO | 100 % | 4 % |
 | ext4, NVMe | 990 PRO | 100 % | 4 % |
 | ext4, SATA SSD | SanDisk | 100 % | 3 % |
@@ -41,7 +41,7 @@ machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
   MB/s:
 
   | Folder | Sequential 1 MiB | Random 4 KiB, depth 32 |
-  | --- | ---: | ---: |
+  | --- | --: | --: |
   | Normal | 260 | 40 |
   | Without copy-on-write (`chattr +C`) | 463 | 178 |
 
@@ -49,7 +49,7 @@ machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
   direct I/O:
 
   | Data | File allocated first (fio's default) | Not allocated |
-  | --- | ---: | ---: |
+  | --- | --: | --: |
   | Zeros | 100 % | 3 % |
   | fio's default | 100 % | 91 to 95 % |
   | Random (`--refill_buffers`) | 100 % | 100 % |
@@ -67,7 +67,7 @@ Run on castor (TrueNAS, ZFS 2.3.9, fio 3.33) with one file of 1 GiB on the mirro
 the host and not in a sandbox.
 
 | Test | fio reports | Share from the drives |
-| --- | ---: | ---: |
+| --- | --: | --: |
 | Direct write 1 MiB | 153 MB/s | 201 %, once for each side of the mirror |
 | Direct read 1 MiB | 2,969 MB/s with libaio, 6,401 with io_uring | 100 % |
 | Buffered read 1 MiB | 3,446 MB/s | 10 % |

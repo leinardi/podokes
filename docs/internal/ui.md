@@ -1,5 +1,10 @@
 # Podokes user interface
 
+<!-- The decision rules below are numbered across sections and cited by number ("rule 23"), so
+markdownlint's ol-prefix fix would renumber them; the groups of the states of the demo mode are bold
+lead-ins, not headings; and URLs in quotes are string values, not links. -->
+<!-- markdownlint-disable-file ol-prefix no-emphasis-as-heading no-bare-urls -->
+
 The interface of Podokes: every view, page, dialog and state, with the libadwaita and GTK widgets
 behind them and every string a user sees. Written on 2026-10-04 from the final prototype in
 [`art/prototype`](../../art/prototype) (serve the folder and open `Main.dc.html`; its README says
@@ -624,19 +629,19 @@ E, the pool and the share do not slow down. (Main 444-471, 478-494, 699-701)
 | Machine | Place | Drive | Section | Filesystem | Total | Free | Special | Folder |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | desktop | "Home" | A | This Computer | ext4, encrypted | 771 GB | 115 GB | the home drive | ~/.var/app/io.github.leinardi.Podokes/data |
-| desktop | "Steam" | A | This Computer | ext4 | 2.6 TB | 456 GB | | /mnt/Steam |
-| desktop | "Dati_ext4" | B | This Computer | ext4 | 762 GB | 360 GB | | /mnt/Dati_ext4 |
-| desktop | "Archive" | G (full) | This Computer | ext4 | 1.8 TB | 0.4 GB | Full | |
-| desktop | "ST2000DM008-2FR102" | G (not mounted) | This Computer | | | | Not opened | |
+| desktop | "Steam" | A | This Computer | ext4 | 2.6 TB | 456 GB |  | /mnt/Steam |
+| desktop | "Dati_ext4" | B | This Computer | ext4 | 762 GB | 360 GB |  | /mnt/Dati_ext4 |
+| desktop | "Archive" | G (full) | This Computer | ext4 | 1.8 TB | 0.4 GB | Full |  |
+| desktop | "ST2000DM008-2FR102" | G (not mounted) | This Computer |  |  |  | Not opened |  |
 | desktop | "Backup" | C | Plugged In | Btrfs | 1 TB | 612 GB | Btrfs | /run/media/alex/Backup |
-| desktop | "KINGSTON" | D | Plugged In | exFAT | 15.5 GB | 9.8 GB | | /run/media/alex/KINGSTON |
-| desktop | "Passport" | E | Plugged In | ext4 | 1 TB | 480 GB | | /run/media/alex/Passport |
-| desktop | "Photos" | G (read-only) | Plugged In | exFAT | 64 GB | 22 GB | Read-only | |
+| desktop | "KINGSTON" | D | Plugged In | exFAT | 15.5 GB | 9.8 GB |  | /run/media/alex/KINGSTON |
+| desktop | "Passport" | E | Plugged In | ext4 | 1 TB | 480 GB |  | /run/media/alex/Passport |
+| desktop | "Photos" | G (read-only) | Plugged In | exFAT | 64 GB | 22 GB | Read-only |  |
 | desktop | "tank" | F | Other Storage | ZFS | 8 TB | 3.1 TB | cannot be verified | /tank |
 | desktop | "media on nas" | F (share) | Other Storage | SMB | 12 TB | 4.2 TB | cannot be verified | /run/user/1000/gvfs/smb-share:server=nas,share=media |
 | laptop | "Home" | H | This Computer | ext4 | 476 GB | 211 GB | the home drive, the only place | ~/.var/app/io.github.leinardi.Podokes/data |
-| none testable | "Home" | H | This Computer | ext4 | 476 GB | 0.6 GB | Full | |
-| none testable | "ST2000DM008-2FR102", "Photos" | G | as on the desktop | | | | as on the desktop | |
+| none testable | "Home" | H | This Computer | ext4 | 476 GB | 0.6 GB | Full |  |
+| none testable | "ST2000DM008-2FR102", "Photos" | G | as on the desktop |  |  |  | as on the desktop |  |
 | any | "Projects", "Videos" or "Games" | A on the desktop, H on the laptop | Other Storage | ext4 | as the home drive | as the home drive | reached indirectly | /run/user/1000/doc/3f1a2b7c/{folder} |
 
 **Seeded history** (Main 692-732), which the review descriptions refer to: on the desktop, A's
@@ -1904,6 +1909,7 @@ and the free space (Main 1105-1112). The list "Speed Every 10 Seconds" is not sh
   {level before} is the best 10-second level before the drop; {level after} the median of every
   sample from 10 s after the drop to the end (Main 677-679). The sentence never says that a drive
   does not slow down (research, "Sustained write").
+
 - **Figures**, three side by side (one column when narrow), 24 px (Main 1068-1070, 1075;
   podokes.css 244-246):
   - "Average", "{speed}" "MB/s", line "{before} before the drop, {after} after" when a drop was

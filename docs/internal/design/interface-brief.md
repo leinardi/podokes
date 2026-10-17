@@ -324,7 +324,7 @@ drop to a limit of 100 GB, 464 on average.
 
 ### C. External USB SSD with Btrfs
 
-"Extreme SSD", 1 TB, connected at 5 Gb/s in a port for 10. Writing normal files: 260* and 40*
+"Extreme SSD", 1 TB, connected at 5 Gb/s in a port for 10. Writing normal files: 260\* and 40\*
 instead of 463 and 178. **Sustained write:** 159 MB/s in the first second, 313 in the next two, then
 465 without a drop to the limit of 8 GB.
 
@@ -343,7 +343,7 @@ and looks to the application just like D.
 
 ### F. Storage that cannot be verified
 
-A ZFS pool "tank" of 8 TB on several drives. Large reads 2,970* MB/s; small pieces 567* MB/s. Its
+A ZFS pool "tank" of 8 TB on several drives. Large reads 2,970\* MB/s; small pieces 567\* MB/s. Its
 drives are unknown to the application, so every value is "cannot be verified". (In the research the
 small reads turned out to come from memory, but the application has no way to see that, which is
 exactly why it cannot verify them.) And a network share,
