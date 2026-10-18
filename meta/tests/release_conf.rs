@@ -14,7 +14,6 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! `build-aux/release.conf`, which the make fragments and `make release-bump` read, names this
-//! `build-aux/release.conf`, which the make fragments and `make release-bump` read, names this
 //! application: the two Flatpak manifests, the Meson project, the root package, the metainfo and the
 //! repository. What a value may be, `scripts/release-conf.sh` checks whenever make runs.
 

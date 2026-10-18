@@ -161,7 +161,11 @@ v1.22.0, gh-reusable-workflows v1.9.0.
      until the portal was restarted.
    - **4b**, aarch64: the Devel manifest built locally under qemu. Done when: DW, plus it builds and
      passes `meson test` with emulation selected, and the engine used is recorded; if it was psync,
-     the check of io_uring or libaio on aarch64 moves to the first CI run.
+     the check of io_uring or libaio on aarch64 moves to the first CI run. **Done** on 2026-10-18: it
+     builds and passes, in about 12 minutes. qemu offers neither io_uring nor libaio, so the engine
+     was psync, and the check of the other two on aarch64 is part of the first CI run. Without
+     `PODOKES_FIO_CHECK_EMULATED` the check fails there. The build used a copy of the Devel manifest
+     with that variable in its `test-args`, so no manifest in the repository selects emulation.
 5. **(code) `ci.yaml`** from GX52, started by `workflow_dispatch` only: every hook, the `meta`
    tests, the dependency checks and the audit, the Flatpak on x86-64 and `ubuntu-26.04-arm` with the
    smoke test on each and emulation never selected, the SDK checks, and `ci-result`, which requires

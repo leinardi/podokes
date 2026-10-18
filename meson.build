@@ -81,6 +81,8 @@ if get_option('fio_check')
         'fio',
         find_program('scripts/fio-check.sh'),
         args: [bindir / 'fio', meson.project_build_root()],
+        # The log of the build names the engine.
+        verbose: true,
         timeout: 300,
         is_parallel: false,
     )
