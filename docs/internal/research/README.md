@@ -92,6 +92,9 @@ it, with its evidence there.
 - **The application writes the test file itself**, with random data and direct writes, syncs it and
   uses it for one round only. fio never creates it. (spikes 2 and 4)
 - The folder is checked before every job: it exists and is on the same device. (spike 2)
+- **fio's licence** is the GPL, version 2 only: `COPYING` of the bundled 3.43 is version 2, and its
+  `MORAL-LICENSE` says so in words. The latter also asks whoever publishes results to name fio and
+  its version: to settle with the shared results of M6. (M0, 2026-10-18)
 - **Live values come from the drive's counters, results from fio's JSON.** (spike 2)
 - **Stop** is SIGTERM, then SIGKILL after 2 s. fio must not outlive the application. (spike 2)
 - No `--refill_buffers`. A row that used 90 % of a processor core or more is marked as limited by

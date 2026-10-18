@@ -74,6 +74,18 @@ subdir('data')
 subdir('po')
 subdir('src')
 
+# A host build does not register a test that could only skip: the Devel manifest sets fio_check. The
+# file goes to the build directory, which is on a disk.
+if get_option('fio_check')
+    test(
+        'fio',
+        find_program('scripts/fio-check.sh'),
+        args: [bindir / 'fio', meson.project_build_root()],
+        timeout: 300,
+        is_parallel: false,
+    )
+endif
+
 gnome.post_install(
     glib_compile_schemas: true,
     gtk_update_icon_cache: true,

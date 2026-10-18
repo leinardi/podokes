@@ -153,7 +153,12 @@ v1.22.0, gh-reusable-workflows v1.9.0.
      compares its `APP_ID` with the `id` of both manifests. The licence of fio is read from the
      bundled source and recorded. Done when: DW, plus `make flatpak-build` passes `meson test` with
      the check, `make smoke-test` passes on io_uring or libaio, and the stable manifest builds
-     offline from `cargo-sources.json`.
+     offline from `cargo-sources.json`. **Done** on 2026-10-18: all three hold, with io_uring in the
+     build and in the installed application. fio is GPL version 2 only. A `meta` test plays the
+     refused engines and the I/O errors to the check with a fake fio. The smoke test has a session
+     bus without services and a runtime directory of its own, as in Cautes: an earlier trial in the
+     user's runtime directory took down the mount of their document portal, and no Flatpak started
+     until the portal was restarted.
    - **4b**, aarch64: the Devel manifest built locally under qemu. Done when: DW, plus it builds and
      passes `meson test` with emulation selected, and the engine used is recorded; if it was psync,
      the check of io_uring or libaio on aarch64 moves to the first CI run.

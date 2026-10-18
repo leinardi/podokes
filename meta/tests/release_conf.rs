@@ -14,14 +14,21 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! `build-aux/release.conf`, which the make fragments and `make release-bump` read, names this
-//! application: the Meson project, the root package, the metainfo and the repository. What a value may
-//! be, `scripts/release-conf.sh` checks whenever make runs.
+//! `build-aux/release.conf`, which the make fragments and `make release-bump` read, names this
+//! application: the two Flatpak manifests, the Meson project, the root package, the metainfo and the
+//! repository. What a value may be, `scripts/release-conf.sh` checks whenever make runs.
 
-use meta::{edited, repo};
+use meta::{document, edited, repo};
 use repo_meta::toolchain::make_value;
+use repo_meta::yaml::Value as Json;
 use toml::{Table, Value};
 
 const CONF: &str = "build-aux/release.conf";
+/// The stable manifest and the Devel one.
+const MANIFESTS: [&str; 2] = [
+    "build-aux/com.leinardi.Podokes.json",
+    "build-aux/com.leinardi.Podokes.Devel.json",
+];
 
 /// What `conf` says that the repository does not, by key.
 fn conf_problems(conf: &str) -> Vec<&'static str> {
@@ -41,7 +48,17 @@ fn conf_problems(conf: &str) -> Vec<&'static str> {
     let meson = repo.read("meson.build");
     let key = |name: &str| make_value(conf, name).unwrap_or_default();
     let (app, module) = (key("APP_ID"), key("MODULE"));
+    let [stable, devel] = MANIFESTS.map(document);
+    let id = |manifest: &Json| manifest.get("id").and_then(Json::as_str).map(str::to_owned);
+    let modules = stable.get("modules").and_then(Json::as_array);
+    let named = modules.is_some_and(|modules| {
+        modules
+            .iter()
+            .any(|entry| entry.get("name").and_then(Json::as_str) == Some(module.as_str()))
+    });
     [
+        ("APP_ID", id(&stable) == Some(app.clone())),
+        ("APP_ID", id(&devel) == Some(format!("{app}.Devel"))),
         ("APP_ID", meson.contains(&format!("\nbase_id = '{app}'\n"))),
         (
             "APP_ID",
@@ -49,6 +66,7 @@ fn conf_problems(conf: &str) -> Vec<&'static str> {
                 .is_file(),
         ),
         ("MODULE", module == text(&["package", "name"])),
+        ("MODULE", named),
         (
             "MODULE",
             meson.starts_with(&format!("project(\n    '{module}',\n")),
@@ -79,9 +97,9 @@ fn another_application_is_refused() {
         (
             "com.leinardi.Podokes",
             "com.leinardi.Other",
-            vec!["APP_ID"; 2],
+            vec!["APP_ID"; 4],
         ),
-        ("MODULE=podokes", "MODULE=other", vec!["MODULE"; 2]),
+        ("MODULE=podokes", "MODULE=other", vec!["MODULE"; 3]),
         ("leinardi/podokes", "leinardi/other", vec!["REPOSITORY"]),
     ] {
         assert_eq!(conf_problems(&edited(&conf, from, to)), want, "{to}");

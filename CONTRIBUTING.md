@@ -24,8 +24,8 @@ Security issues go through private reporting, not a public issue: see [SECURITY.
 - Rust through `rustup`: `rust-toolchain.toml` pins the release and its components.
 - [`pre-commit`](https://pre-commit.com/): install the hooks once with `make pre-commit-install` (it
   installs both the `pre-commit` and the `commit-msg` hook).
-- For the Flatpak builds: `flatpak` with the `org.flatpak.Builder` Flatpak from Flathub, and `uv`
-  for the offline sources of the stable build.
+- For the Flatpak builds: `flatpak` with the `org.flatpak.Builder` Flatpak from Flathub, `uv` for
+  the offline sources of the stable build, and `weston` for `make smoke-test`.
 
 ## Building and running
 
@@ -49,6 +49,7 @@ flatpak run com.leinardi.Podokes.Devel
 make verify       # build, rustfmt check, clippy -D warnings, tests, rustdoc, meson test
 make check        # the full pre-commit suite, the authoritative local gate
 make check-stage  # the same on the staged files only
+make smoke-test   # build the Devel Flatpak, start and quit it on a headless weston, run its fio
 ```
 
 The table in [AGENTS.md](AGENTS.md#validation-matrix) says which extra checks a change to a given

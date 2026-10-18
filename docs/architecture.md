@@ -74,8 +74,8 @@ settings schema, data directory and icon.
 - Binary `podokes`, gettext domain `podokes`, data directory `podokes` (`podokes-devel` for
   development builds).
 - GObject types start with `Podokes`: `PodokesApplication`, `PodokesWindow`, `PodokesGraph`.
-- fio is named to the user as it is: in Copy Commands, in the support report and in the About
-  dialog with its licence, which is checked against the bundled source in M0.
+- fio is named to the user as it is: in Copy Commands, in the support report and in the About dialog
+  with its licence, GPL version 2 only.
 
 ## The `machine` crate
 
@@ -344,7 +344,11 @@ private value before the archive is written; a hit refuses the report.
   version. No network, no devices, no session or system bus names beyond the portals
   ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
 - **Modules**: libaio, fio 3.43 built with only the engines needed (io_uring, libaio, psync), then
-  the application; fio's licence file is installed with it.
+  the application. The licences of both are installed with them. fio's is the GPL, version 2 only,
+  and libaio's the LGPL, version 2.1; fio runs as a program of its own, so the application's licence
+  is not affected. `scripts/fio-check.sh` proves that the bundled fio runs a direct job with
+  io_uring or libaio, in `meson test` of the Devel build and, through `make smoke-test`, in the
+  installed application.
 - **Distributions**: the same program with the distribution's fio (at least 3.41) and no other
   runtime dependency; the folder restrictions of the sandbox do not apply there, so every mount is a
   place.

@@ -35,7 +35,7 @@ MK_COMMON_SCRIPTS     := app-release-bump.sh release-conf.sh
 HELP_HIDDEN           := release release-dry-run
 
 # Repo-local snippets that are NOT in make-common
-MK_LOCAL_FILES        := audit-deps.mk rust.mk verify.mk
+MK_LOCAL_FILES        := audit-deps.mk rust.mk smoke-test.mk verify.mk
 
 MK_COMMON_BOOTSTRAP_SCRIPT := $(REPO_ROOT)/scripts/bootstrap-mk-common.sh
 

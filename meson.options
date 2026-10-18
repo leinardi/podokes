@@ -5,3 +5,9 @@ option(
     value: 'default',
     description: 'The build profile. "development" adds a .Devel app id suffix and builds in debug mode.',
 )
+option(
+    'fio_check',
+    type: 'boolean',
+    value: false,
+    description: 'Register the check of the fio installed in the prefix with meson test. Only a build that installed fio there (the Devel Flatpak) sets it.',
+)

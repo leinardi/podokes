@@ -13,9 +13,9 @@ work, the tasks of the current milestone and their results; what to build is in
 [`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
 why is in the [research](docs/internal/research/README.md).
 
-**State of M0**: the tooling, the Cargo workspaces and the Meson build of an empty window are in
-place. The Flatpak manifests come with task 4 and CI with task 5. Until then the targets and the
-rows of the validation matrix that need them have nothing to run on.
+**State of M0**: the tooling, the Cargo workspaces, the Meson build of an empty window and the
+Flatpak manifests with fio are in place. CI comes with task 5. Until then the row of the validation
+matrix on workflows has nothing to run on.
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson
@@ -56,6 +56,7 @@ make meson-run     # meson devenv -C _build ./src/podokes: run uninstalled
 make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (runs meson test)
 make flatpak-install  # the same without the tests, installed
 make flatpak-bundle   # _flatpak/com.leinardi.Podokes.Devel.flatpak
+make smoke-test    # flatpak-bundle, then on a headless weston: window mapped, app.quit, fio's direct jobs
 make flatpak-build-stable   # the stable manifest, offline and from a clean state
 make flatpak-lint-manifest  # flatpak-builder-lint on both manifests (also a pre-commit hook)
 make cargo-sources # regenerate build-aux/cargo-sources.json from Cargo.lock (network required)
@@ -135,7 +136,8 @@ Run before considering an edit done. `make check` applies to every row.
 | a `Cargo.toml`, `Cargo.lock` or `deny.toml` (`meta/` included), `rust-toolchain.toml` | `make verify`, `make rust-deny` (network) |
 | `**/*.blp`, `meson.build`, `meson.options`, `data/**`, `po/**` | `make meson-test`, `make check` (Blueprint and Meson format hooks); `make meson-run` when the change is visible |
 | `meson.build`, `data/com.leinardi.Podokes.metainfo.xml.in.in` (the version) | `cargo test --manifest-path meta/Cargo.toml --locked --test version` |
-| `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make flatpak-build` (which runs the tests; `make flatpak-install` does not) |
+| `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make smoke-test` (which runs `make flatpak-build` and its tests; `make flatpak-install` skips the tests), `make flatpak-build-stable` |
+| `scripts/fio-check.sh`, `scripts/smoke-test.sh`, `.mk/smoke-test.mk` | `make smoke-test`, `cargo test --manifest-path meta/Cargo.toml --locked --test fio_check` |
 | `.license-headers.conf` | `pre-commit run check-license-headers --all-files --verbose`, `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
 | `.markdownlint-cli2.yaml`, `.yamllint.yaml` | `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
 | `build-aux/release.conf`, the fetched make fragments and scripts (`make mk-common-update`) | `cargo test --manifest-path meta/Cargo.toml --locked`, `make help`; `make release-bump VERSION=X.Y.Z` in a disposable clone |
