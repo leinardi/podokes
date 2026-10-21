@@ -16,8 +16,8 @@
 // Adapted from swarm-device-access/meta/tests/vacuous_flags.rs at 4cd31c4, originally Apache-2.0-licensed,
 // Copyright (c) 2026 Roberto Leinardi
 
-//! No gate carries a flag that makes it pass on nothing: the Makefile and its fragments and
-//! the pre-commit configuration (the workflows join with ci.yaml). A reviewed exception would be an exact
+//! No gate carries a flag that makes it pass on nothing: the Makefile and its fragments, the
+//! pre-commit configuration and every YAML file under .github. A reviewed exception would be an exact
 //! fragment; there is none.
 
 use meta::repo;
@@ -28,12 +28,14 @@ use repo_meta::vacuous::VacuousFlags;
 fn gate_files() -> Vec<(String, String)> {
     let repo = repo();
     let fragments = repo.files_under(".mk", &[".mk"]);
+    let workflows = repo.files_under(".github", &[".yaml", ".yml"]);
     assert!(
-        !fragments.is_empty(),
-        "no make fragment found; the scan would miss gates"
+        !fragments.is_empty() && !workflows.is_empty(),
+        "no make fragment or no workflow found; the scan would miss gates"
     );
     let mut files = vec!["Makefile".to_owned(), ".pre-commit-config.yaml".to_owned()];
     files.extend(fragments);
+    files.extend(workflows);
     repo.read_all(&files)
 }
 
@@ -59,6 +61,11 @@ fn vacuous_flags_are_recognized() {
             ".pre-commit-config.yaml",
             "        entry: cargo test --workspace --locked -- --skip slow",
         ),
+        (
+            ".github/workflows/ci.yaml",
+            "        continue-on-error: true",
+        ),
+        (".github/workflows/ci.yaml", "    if: false"),
     ] {
         let mut files = gate_files();
         let (_, content) = files

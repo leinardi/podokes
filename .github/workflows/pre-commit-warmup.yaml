@@ -1,0 +1,26 @@
+name: Pre-commit Cache Warm-up
+
+# Saves the pre-commit hook environments the pre-commit-all job of ci.yaml restores, under the same key
+# (pre-commit|<OS>|<resolved Python version>|<hash of .pre-commit-config.yaml>). Started by hand, like
+# ci.yaml, until the repository is public (docs/internal/roadmap.md, M7): run it on main after a change
+# to the hooks. GitHub evicts a cache nobody restored for 7 days.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: pre-commit-warmup-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  warm-pre-commit-cache:
+    # actions: write lets the reusable workflow's prune job delete the older caches.
+    permissions:
+      contents: read
+      actions: write
+    uses: leinardi/gh-reusable-workflows/.github/workflows/pre-commit-warmup.yaml@4e91d9eec88afd8a3cfea574186010656b820b93 # v1.9.0
+    with:
+      # The release ci.yaml sets up: it is part of the cache key.
+      python_version: "3.15.3"

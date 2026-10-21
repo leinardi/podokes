@@ -161,11 +161,12 @@ v1.22.0, gh-reusable-workflows v1.9.0.
      until the portal was restarted.
    - **4b**, aarch64: the Devel manifest built locally under qemu. Done when: DW, plus it builds and
      passes `meson test` with emulation selected, and the engine used is recorded; if it was psync,
-     the check of io_uring or libaio on aarch64 moves to the first CI run. **Done** on 2026-10-18: it
-     builds and passes, in about 12 minutes. qemu offers neither io_uring nor libaio, so the engine
-     was psync, and the check of the other two on aarch64 is part of the first CI run. Without
-     `PODOKES_FIO_CHECK_EMULATED` the check fails there. The build used a copy of the Devel manifest
-     with that variable in its `test-args`, so no manifest in the repository selects emulation.
+     the check of io_uring or libaio on aarch64 moves to the first CI run. **Done** on 2026-10-18:
+     it builds and passes, in about 12 minutes. qemu offers neither io_uring nor libaio, so the
+     engine was psync, and the check of the other two on aarch64 is part of the first CI run.
+     Without `PODOKES_FIO_CHECK_EMULATED` the check fails there. The build used a copy of the Devel
+     manifest with that variable in its `test-args`, so no manifest in the repository selects
+     emulation.
 5. **(code) `ci.yaml`** from GX52, started by `workflow_dispatch` only: every hook, the `meta`
    tests, the dependency checks and the audit, the Flatpak on x86-64 and `ubuntu-26.04-arm` with the
    smoke test on each and emulation never selected, the SDK checks, and `ci-result`, which requires
@@ -175,7 +176,10 @@ v1.22.0, gh-reusable-workflows v1.9.0.
    both workspaces first, the Rust pins, the vacuous flags, and no workflow has a `push`,
    `pull_request` or `schedule` trigger until M7. Done when: DW, plus `pre-commit run actionlint
    --all-files` and the workflow tests pass, and each planted violation fails: a `push:` trigger, an
-   audit skipped in `ci-result`, a Rust pin out of step.
+   audit skipped in `ci-result`, a Rust pin out of step. **Done** on 2026-10-21: all of it holds,
+   and a test refuses a file of CI, of the builds or of the smoke test that selects the emulated fio
+   check. The commands of the SDK checks pass locally in the same SDK. The workflows themselves have
+   not run.
 
 At the end of M0, M1 and M2 get their task lists.
 

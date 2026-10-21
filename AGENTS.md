@@ -13,9 +13,9 @@ work, the tasks of the current milestone and their results; what to build is in
 [`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
 why is in the [research](docs/internal/research/README.md).
 
-**State of M0**: the tooling, the Cargo workspaces, the Meson build of an empty window and the
-Flatpak manifests with fio are in place. CI comes with task 5. Until then the row of the validation
-matrix on workflows has nothing to run on.
+**State of M0**: complete. The tooling, the Cargo workspaces, the Meson build of an empty window,
+the Flatpak manifests with fio and the CI workflows are in place. The workflows start by hand only
+and have not run yet: there is no GitHub repository until the maintainer creates it.
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson

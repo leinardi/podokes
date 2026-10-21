@@ -176,7 +176,7 @@ repos:
         language: system
         pass_filenames: false
         require_serial: true
-        files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^Makefile$|^\.mk/|^\.(pre-commit-config|markdownlint-cli2|yamllint)\.yaml$|^\.license-headers\.conf$|(^|/)meson\.build$|^data/|^po/|^build-aux/|^scripts/)'
+        files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^Makefile$|^\.mk/|^\.(pre-commit-config|markdownlint-cli2|yamllint)\.yaml$|^\.license-headers\.conf$|(^|/)meson\.build$|^data/|^po/|^build-aux/|^scripts/|^\.github/)'
         exclude: *records
       # Dependency-change check, and nothing more: it fires when the dependency graph changes,
       # needs the network for the advisory database, and catches a bad upgrade at the moment it is

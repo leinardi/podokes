@@ -16,8 +16,8 @@
 // Adapted from swarm-device-access/meta/tests/toolchain.rs at 4cd31c4, originally Apache-2.0-licensed,
 // Copyright (c) 2026 Roberto Leinardi
 
-//! The repository's tooling pins: one exact Rust release across rust-toolchain.toml and the
-//! `rust-version` of both workspaces (the steps of the workflows join with ci.yaml); the
+//! The repository's tooling pins: one exact Rust release across rust-toolchain.toml, the
+//! `rust-version` of both workspaces and every CI toolchain step; the
 //! whole-tree hooks running once; the license header hook as make-common means it; and no meta-test
 //! that skips on a missing tool. `vacuous_flags.rs` checks the rest of the gates.
 //!
@@ -26,36 +26,59 @@
 //! Every rule has its negative control.
 
 use meta::{document, edited, parse, repo};
-use repo_meta::toolchain::{PinSource, always_run_problems, one_value, rust_release};
-use repo_meta::yaml::{Value, pre_commit_hooks};
+use repo_meta::toolchain::{PinSource, PinValue, always_run_problems, one_value, rust_release};
+use repo_meta::yaml::{Value, action_steps, pre_commit_hooks};
 use repo_meta::{Problem, pattern, report};
 
 const RUST_TOOLCHAIN: &str = "rust-toolchain.toml";
+const CI: &str = ".github/workflows/ci.yaml";
 const PRE_COMMIT: &str = ".pre-commit-config.yaml";
 
-/// The files that name the Rust release, with their texts: the toolchain file and both root manifests.
+/// The step that takes a Rust release, as its `toolchain` input.
+const TOOLCHAIN_ACTION: &str = "dtolnay/rust-toolchain";
+
+/// The files that name the Rust release, with their texts: the toolchain file, both root manifests and
+/// every YAML file under .github.
 fn rust_files() -> Vec<(String, String)> {
-    repo().read_all(&[RUST_TOOLCHAIN, "Cargo.toml", "meta/Cargo.toml"].map(str::to_owned))
+    let repo = repo();
+    let mut files = [RUST_TOOLCHAIN, "Cargo.toml", "meta/Cargo.toml"]
+        .map(str::to_owned)
+        .to_vec();
+    files.extend(repo.files_under(".github", &[".yaml", ".yml"]));
+    repo.read_all(&files)
 }
 
 /// Everything wrong with the Rust release of `files`: the one of rust-toolchain.toml, exact, must be
-/// the only one.
+/// the only one, and a step must name it.
 fn rust_problems(files: &[(String, String)]) -> Vec<Problem> {
     let mut problems = Vec::new();
     let mut sources = Vec::new();
+    let mut values = Vec::new();
     for (file, content) in files {
         if file == RUST_TOOLCHAIN {
             problems.extend(rust_release(file, content).err());
             sources.push(PinSource::rust_channel(file, content));
-        } else {
+        } else if !file.starts_with(".github/") {
             sources.push(PinSource::rust_version(file, content));
+        } else {
+            for step in action_steps(file, &parse(file, content)) {
+                if step.action == TOOLCHAIN_ACTION {
+                    let value = step.with.get("toolchain").map_or("nothing", String::as_str);
+                    values.push(PinValue::new(value, file));
+                }
+            }
         }
     }
-    problems.extend(one_value("the Rust release", &sources, &[]));
+    if values.is_empty() {
+        problems.push(Problem::new(format!(
+            "nothing under .github uses {TOOLCHAIN_ACTION}; the check would see nothing"
+        )));
+    }
+    problems.extend(one_value("the Rust release", &sources, &values));
     problems
 }
 
-/// One exact Rust release, patch included, so the toolchain a developer and a hook build with is
+/// One exact Rust release, patch included, so the toolchain a developer, a hook and CI build with is
 /// one compiler. The Flatpak jobs use the SDK extension's Rust, which the pin follows.
 #[test]
 fn rust_line_is_one_release() {
@@ -63,8 +86,8 @@ fn rust_line_is_one_release() {
     assert!(problems.is_empty(), "{}", report(&problems));
 }
 
-/// The negative control, on the real files: another release in each of them, a channel, and a
-/// release without its patch.
+/// The negative control, on the real files: another release in each of them, a channel, a release
+/// without its patch, and a step with no toolchain.
 #[test]
 fn another_rust_release_is_refused() {
     let files = rust_files();
@@ -90,6 +113,12 @@ fn another_rust_release_is_refused() {
             format!("rust-version = \"{release}\""),
             "rust-version = \"1.98.0\"".to_owned(),
         ),
+        (
+            CI,
+            format!("toolchain: {release}"),
+            format!("toolchain: \"{line}\""),
+        ),
+        (CI, format!("toolchain: {release}"), "targets: x".to_owned()),
     ] {
         let mut altered = files.clone();
         let (_, content) = altered
