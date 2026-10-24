@@ -269,7 +269,10 @@ for every code task above apply, those for hooks and `meta` tests included.
    with its sources. Done when: DW, plus hand-built trees give the slot hint of the 990 PRO of
    [spike 3](research/spikes/03-drive-behind-folder.md) with about 3,900 MB/s, the port hint of the
    USB SSD, the USB 2.0 hint of the stick, no hint for a SATA SSD at 6 Gb/s, and no hint, with a
-   reason, for a missing attribute.
+   reason, for a missing attribute. **Done** on 2026-10-24: all of it holds, and this machine gives
+   the slot hint for its 990 PRO and none for its three SATA SSDs. Only the slot decides, not the
+   bridges above it. Most SATA ports have no limit set, which the kernel gives as unknown, so there
+   the limit has no value.
 5. **(code) Counters, power, load and the snapshot**: `counters`, `power`, `load`, the `Snapshot` of
    everything, and `compare` with `scripts/compare-machine.sh`, which compares the host's snapshot
    with the sandbox's. The thresholds for "busy" come with M2.

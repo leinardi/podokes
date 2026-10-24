@@ -32,6 +32,7 @@ use sha2::Sha256;
 use crate::{
     block::{self, DeviceNumber},
     drive_id,
+    links::{self, Hint, Link},
     mountinfo::{self, Mount},
     private::Private,
     reading::{Reading, Reason, read_attribute, read_string},
@@ -150,6 +151,10 @@ pub struct Drive {
     pub from_windows: bool,
     /// What of it is in use.
     pub in_use: Use,
+    /// The link it is connected by.
+    pub link: Reading<Link>,
+    /// What of the link holds it back, if anything does.
+    pub hint: Option<Hint>,
     /// The serial number, which leaves this crate only when it is asked for.
     #[serde(skip)]
     pub serial: Option<Private<String>>,
@@ -303,6 +308,7 @@ fn describe(root: &Root, name: String, directory: &str) -> Option<Drive> {
     let transport = transport(&name, directory);
     let udev = udev::properties(root, device).unwrap_or_default();
     let partitions = partitions(root, &name, directory);
+    let link = links::read(root, directory, transport);
     let serials = serials(root, directory, transport, &udev);
     let is_held = std::iter::once(directory.to_owned())
         .chain(partitions.iter().map(|partition| attribute(partition)))
@@ -325,6 +331,8 @@ fn describe(root: &Root, name: String, directory: &str) -> Option<Drive> {
                 .any(|partition| is_from_windows(root, &attribute(partition))),
         partitions: partitions.len(),
         in_use: if is_held { Use::Held } else { Use::NotSeen },
+        hint: link.value().and_then(Link::hint),
+        link,
         distinct_by: distinct_by(&serials, directory, transport),
         serial: serials.into_iter().next().map(Private::new),
         name,

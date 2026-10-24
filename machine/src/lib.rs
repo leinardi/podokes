@@ -28,6 +28,7 @@ mod drive_id;
 pub mod drives;
 pub mod identity;
 pub mod inventory;
+pub mod links;
 mod mountinfo;
 pub mod places;
 mod private;

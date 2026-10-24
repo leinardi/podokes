@@ -88,7 +88,7 @@ the demo mode, as in Cautes, whose `Root`, capture tool and redaction this crate
 | --- | --- | --- |
 | `places` | `/proc/self/mountinfo`, `statvfs`, `access`, `statx`, `/run/udev/data` | The places, by the [rule below](#which-mounts-are-places). Filesystem, mount options, read-only, size, free space and writable, all of one mount: an entry that changes while it is read gives no facts. Why a place cannot be tested: read-only, no access; "full" is decided by the caller, from the free bytes |
 | `drives` | `/sys/dev/block`, `/sys/class/block`, `/sys/fs/btrfs`, the drive's VPD pages, `/run/udev/data` | From a place to its physical drives: device numbers, then down through device-mapper (LUKS, LVM) and partitions. Btrfs through the source its mount names, and only when its list of members proves there is one. Model, size, removable, the transport; the drives with no mounted partition. `/sys` is the base, and udev adds what it lacks: filesystem UUIDs and partition types. A loop device is never a drive |
-| `links` | the device's ancestors in `/sys/devices` | PCIe speed and width of the drive and of the port above it, USB speed, SATA speed; the facts behind the hints |
+| `links` | the device's ancestors in `/sys/devices` | PCIe speed and width of the drive and of every bridge above it, USB speed and the hub's, SATA speed and its limit; the hints made of them, as values without text |
 | `counters` | `/sys/block/<disk>/stat` | Bytes read and written since boot, for one or several drives |
 | `power` | `/sys/class/power_supply` | On mains or battery |
 | `load` | `/proc/stat` | Processor use, for the warning before a start and the "limited by the processor" remark |
@@ -106,6 +106,12 @@ What the research settled for this crate:
   decides on it.
 - **The full model of a SATA drive** comes from the ATA IDENTIFY data in `device/vpd_pg89`, because
   the kernel's `model` is cut at 16 characters.
+- **A hint needs both ends.** The slot limits a drive when the best the two can do together is less
+  than the best the drive can: the speed now may be that of an idle drive, and a bridge further up
+  may be a tunnel with a speed that is not its own, so neither decides. A USB link says that its port
+  allows more, or that it is USB 2.0; a SATA link says nothing. Without one of the values there is no
+  hint. The amounts are the link's rate less its encoding, to two digits, and for USB 2.0 what drives
+  get in practice.
 - **Absent is a value**, as in Cautes: every item is an `Option` or a list that can be empty, with
   the reason where one is known.
 - **Identity.** A drive is known by its model and a keyed hash of its serial number: HMAC-SHA-256
