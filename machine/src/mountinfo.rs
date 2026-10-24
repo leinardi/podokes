@@ -1,0 +1,227 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The lines of `/proc/self/mountinfo` (`proc_pid_mountinfo(5)`).
+
+use std::fmt;
+
+/// The mount table of this process.
+pub(crate) const PATH: &str = "/proc/self/mountinfo";
+
+/// The filesystems whose data is on another computer.
+const NETWORK: [&str; 7] = ["cifs", "smb3", "nfs", "nfs4", "fuse.sshfs", "9p", "ceph"];
+
+/// The options of a filesystem that say how it stores data, and so the only ones that are used. The
+/// others can hold an address, a user name or the folders of a container.
+const SUPER_OPTIONS: [&str; 20] = [
+    "ro",
+    "rw",
+    "autodefrag",
+    "barrier",
+    "commit",
+    "compress",
+    "compress-force",
+    "data",
+    "datacow",
+    "datasum",
+    "discard",
+    "dirsync",
+    "flushoncommit",
+    "nobarrier",
+    "nodatacow",
+    "nodatasum",
+    "nossd",
+    "ssd",
+    "subvol",
+    "sync",
+];
+
+/// One mount, its fields as they are in the line, still escaped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Line<'text> {
+    pub(crate) mount_id: &'text str,
+    pub(crate) parent: &'text str,
+    pub(crate) device: &'text str,
+    pub(crate) root: &'text str,
+    pub(crate) mount_point: &'text str,
+    pub(crate) options: &'text str,
+    /// The optional fields (`shared:1`), separated by spaces.
+    pub(crate) propagation: &'text str,
+    pub(crate) fs_type: &'text str,
+    pub(crate) source: &'text str,
+    pub(crate) super_options: &'text str,
+}
+
+impl<'text> Line<'text> {
+    /// The fields of `line`; `None` if it does not have the form of a mount.
+    pub(crate) fn parse(line: &'text str) -> Option<Self> {
+        // The separator is a field of its own: a hyphen in a name has no spaces around it, since
+        // the kernel escapes them.
+        let (mount, filesystem) = line.split_once(" - ")?;
+        let mut fields = mount.splitn(7, ' ');
+        let mut filesystem = filesystem.splitn(3, ' ');
+        Some(Self {
+            mount_id: fields.next()?,
+            parent: fields.next()?,
+            device: fields.next()?,
+            root: fields.next()?,
+            mount_point: fields.next()?,
+            options: fields.next()?,
+            propagation: fields.next().unwrap_or_default(),
+            fs_type: filesystem.next()?,
+            source: filesystem.next()?,
+            super_options: filesystem.next()?,
+        })
+    }
+
+    /// Whether the data is on another computer.
+    pub(crate) fn is_network(&self) -> bool {
+        NETWORK.contains(&self.fs_type)
+    }
+}
+
+impl fmt::Display for Line<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{} {} {} {} {} {} ",
+            self.mount_id, self.parent, self.device, self.root, self.mount_point, self.options
+        )?;
+        if !self.propagation.is_empty() {
+            write!(formatter, "{} ", self.propagation)?;
+        }
+        write!(
+            formatter,
+            "- {} {} {}",
+            self.fs_type, self.source, self.super_options
+        )
+    }
+}
+
+/// The options of `super_options` that are used, in their order.
+pub(crate) fn used_super_options(super_options: &str) -> impl Iterator<Item = &str> {
+    super_options.split(',').filter(|option| {
+        let name = option.split_once('=').map_or(*option, |(name, _)| name);
+        SUPER_OPTIONS.contains(&name)
+    })
+}
+
+/// The computer a network filesystem's `source` names: of `//server/share`, `server:/export`,
+/// `user@server:folder` or `[address]:/export`.
+pub(crate) fn server(source: &str) -> Option<&str> {
+    let host = if let Some(rest) = source.strip_prefix("//") {
+        rest.split('/').next()?
+    } else {
+        // The folder can have an @ too, the user cannot have a colon.
+        let (user, rest) = source.split_once('@').unwrap_or(("", source));
+        let rest = if user.contains([':', '/']) {
+            source
+        } else {
+            rest
+        };
+        match rest.strip_prefix('[') {
+            Some(address) => address.split_once("]:")?.0,
+            None => rest.split_once(':')?.0,
+        }
+    };
+    (!host.is_empty()).then_some(host)
+}
+
+/// `field` with the kernel's octal escapes (`\040` for a space) resolved.
+pub(crate) fn unescape(field: &str) -> String {
+    let bytes = field.as_bytes();
+    let mut unescaped = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while let Some(byte) = bytes.get(index) {
+        let escape = (*byte == b'\\')
+            .then(|| field.get(index + 1..index + 4))
+            .flatten()
+            .and_then(|digits| u8::from_str_radix(digits, 8).ok());
+        if let Some(escaped) = escape {
+            unescaped.push(escaped);
+            index += 4;
+        } else {
+            unescaped.push(*byte);
+            index += 1;
+        }
+    }
+    String::from_utf8(unescaped).unwrap_or_else(|_| field.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DISK: &str = "36 25 8:1 / /mnt/My\\040Disk rw,noatime shared:1 master:2 - ext4 /dev/sda1 rw,errors=remount-ro";
+
+    #[test]
+    fn a_line_has_its_fields_and_is_written_back() {
+        let line = Line::parse(DISK).expect("a mount");
+        assert_eq!(line.device, "8:1");
+        assert_eq!(unescape(line.mount_point), "/mnt/My Disk");
+        assert_eq!(line.propagation, "shared:1 master:2");
+        assert_eq!(line.fs_type, "ext4");
+        assert_eq!(line.to_string(), DISK);
+        let private = DISK.replace(" shared:1 master:2", "");
+        let line = Line::parse(&private).expect("a mount without optional fields");
+        assert_eq!(line.propagation, "");
+        assert_eq!(line.to_string(), private);
+    }
+
+    #[test]
+    fn what_is_not_a_mount_is_refused() {
+        for line in [
+            "",
+            "36 25 8:1 / /mnt rw",
+            "36 25 - ext4 /dev/sda1 rw",
+            "a - b",
+        ] {
+            assert_eq!(Line::parse(line), None, "{line:?}");
+        }
+    }
+
+    #[test]
+    fn an_unfinished_escape_stays() {
+        for field in ["\\", "a\\04", "\\999", "\\é"] {
+            assert_eq!(unescape(field), field);
+        }
+        assert_eq!(unescape("\\303\\251"), "é");
+    }
+
+    #[test]
+    fn a_server_is_found_in_each_form() {
+        for (source, host) in [
+            ("//nas/share", Some("nas")),
+            ("nas.local:/export/media", Some("nas.local")),
+            ("[fe80::1]:/export", Some("fe80::1")),
+            ("someone@nas:/home", Some("nas")),
+            ("someone@nas:", Some("nas")),
+            ("nas:films", Some("nas")),
+            ("nas:films@home:x", Some("nas")),
+            ("someone@[fe80::1]:films", Some("fe80::1")),
+            ("/dev/sda1", None),
+            ("//", None),
+        ] {
+            assert_eq!(server(source), host, "{source}");
+        }
+    }
+
+    #[test]
+    fn only_the_used_options_are_given() {
+        let options = "rw,username=someone,compress=zstd:3,addr=192.0.2.1,subvol=/@home";
+        let used: Vec<&str> = used_super_options(options).collect();
+        assert_eq!(used, ["rw", "compress=zstd:3", "subvol=/@home"]);
+    }
+}

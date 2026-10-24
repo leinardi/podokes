@@ -1,0 +1,47 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! Everything the readers say about a machine at one moment.
+
+use serde::Serialize;
+
+use crate::{Reading, Root, reading::read_string};
+
+/// Where the kernel gives its release.
+const KERNEL: &str = "/proc/sys/kernel/osrelease";
+
+/// What the readers say about a machine.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Snapshot {
+    /// Whether the machine is seen from inside a Flatpak sandbox.
+    pub flatpak: bool,
+    /// The release of the kernel.
+    pub kernel: Reading<String>,
+    /// The application's own storage, as the caller names it.
+    pub own_storage: String,
+}
+
+impl Snapshot {
+    /// Reads the machine through `root`. `own_storage` is the directory where the application keeps
+    /// its data.
+    #[must_use]
+    pub fn read(root: &Root, own_storage: &str) -> Self {
+        Self {
+            flatpak: root.is_flatpak(),
+            kernel: read_string(root, KERNEL),
+            own_storage: own_storage.to_owned(),
+        }
+    }
+}

@@ -110,6 +110,13 @@ What the research settled for this crate:
   stores nothing. A place is known by its filesystem's UUID where udev has one, else by its mount
   source and mount point. The serial number itself is private and leaves the crate only through an
   explicit call.
+- **Recordings.** A `Root` is live, recording or a replay. A recording keeps the first observation of
+  every file, listing and link, and every observation, in order, of what is looked at afresh: a
+  second read of the mount table and the probes of a mount (`statvfs`, `access`, the mount ID of
+  `statx`). The capture tool (`make machine-capture`) writes one with its snapshot. It is redacted,
+  each private value by the same placeholder everywhere, then checked against an inventory of the
+  private values that is gathered on its own, and published only if it is clean and replays to that
+  snapshot.
 - **Places change.** A drive plugged in is found by reading the mounts again; the application asks
   for that when GIO's mount monitor reports a change. A permitted folder that did not exist when the
   sandbox started stays invisible, and the interface says so

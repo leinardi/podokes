@@ -26,5 +26,26 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[features]
+# For tests: outcomes a directory of plain files cannot produce (Fakes), and synthetic roots
+# (test_util::Tree, in a temporary directory).
+test-util = ["dep:tempfile"]
+
+# The snapshot is serialised (serde) and the manifest of a recording is JSON (serde_json); rustix for
+# statvfs, access and the mount ID of statx; thiserror for the error types, tracing for what is
+# skipped.
+[dependencies]
+rustix = { version = "1.1.6", default-features = false, features = ["std", "fs"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1"
+tempfile = { version = "3.27.0", optional = true }
+thiserror = "2"
+tracing = "0.1"
+
+# The crate itself with test-util, for its integration tests; tempfile for the capture's output.
+[dev-dependencies]
+machine = { path = ".", features = ["test-util"] }
+tempfile = "3.27.0"
+
 [lints]
 workspace = true

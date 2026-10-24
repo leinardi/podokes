@@ -74,6 +74,10 @@ rust-doc-app:
 rust-doc-meta:
 	RUSTDOCFLAGS="$(RUSTDOCFLAGS) -D warnings" $(CARGO) doc --manifest-path $(META_MANIFEST) --workspace --all-features --no-deps --locked
 
+.PHONY: machine-capture
+machine-capture: ## Build the static capture tool: target/x86_64-unknown-linux-musl/release/examples/capture
+	$(CARGO) build --package machine --example capture --target x86_64-unknown-linux-musl --release --locked
+
 .PHONY: rust-deny
 rust-deny: ## Check Rust dependencies with cargo-deny (advisories, licences, bans, sources; network required)
 	$(CARGO) deny --workspace check

@@ -34,5 +34,7 @@ way that exposes them.
 - What it reads from `/sys`, the mount table, fio and its own records is checked before use, with a
   limit on its size. Names of drives and mount points are shown as text, never as markup.
 - Shared results leave out serial numbers, the names of the computer and the user, and folder paths.
+  A recording of a computer for the tests, made with the `capture` example, leaves out the same and
+  the identifiers of drives and filesystems, and is refused if a check finds one.
   A support report is scanned for every private value before it is written, and refused if one is
   found.

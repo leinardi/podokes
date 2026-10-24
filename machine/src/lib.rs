@@ -16,6 +16,33 @@
 //! What Podokes knows about the computer, read without privileges: the places a test can run in, the
 //! drives behind them, their links and counters, the power source and the processor load.
 //!
-//! Every reader takes the directory that stands for `/`, so that a recorded tree is as good as a live
-//! one. The crate starts no process, writes nothing, and depends on neither GLib nor GTK
+//! Every read goes through a [`Root`], the directory that stands for `/`, so that a recorded tree
+//! ([`recording`]) is as good as a live one. Every item is a [`Reading`]: a value, or no value with
+//! the [`Reason`]. Serial numbers are [`Private`]. The crate starts no process, writes nothing (but the
+//! temporary trees of the `test-util` feature, for tests), and depends on neither GLib nor GTK
 //! (docs/architecture.md, "The `machine` crate").
+
+pub mod capture;
+mod drive_id;
+pub mod identity;
+pub mod inventory;
+mod mountinfo;
+mod private;
+mod reading;
+pub mod recording;
+pub mod redact;
+mod root;
+mod snapshot;
+#[cfg(feature = "test-util")]
+pub mod test_util;
+mod udev;
+pub mod validate;
+
+#[cfg(feature = "test-util")]
+pub use crate::root::Fakes;
+pub use crate::{
+    private::Private,
+    reading::{Reading, Reason},
+    root::{Bound, Failure, Outcome, Root, Space},
+    snapshot::Snapshot,
+};

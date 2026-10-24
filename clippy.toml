@@ -30,6 +30,8 @@ doc-valid-idents = [
     "..",
     # The library under GTK, named in the docs of the crates that must not depend on it.
     "GLib",
+    # The drive interface, named in the docs of machine::validate.
+    "NVMe",
 ]
 
 # Time comes from an injected clock, so that the tests can drive it (docs/architecture.md, "The

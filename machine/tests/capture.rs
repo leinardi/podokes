@@ -1,0 +1,299 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! A capture is published only when it is clean and replays.
+
+#[path = "common/mod.rs"]
+mod common;
+#[path = "../examples/capture/publish.rs"]
+mod publish;
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use common::{DRIVE, machine_fakes, machine_tree, read_all};
+use machine::{
+    Bound, Root,
+    capture::{CheckError, Source, to_json},
+    recording::Recording,
+    test_util::Tree,
+    validate::FindingKind,
+};
+use publish::CaptureError;
+
+const OWN_STORAGE: &str = "/home/alexandra/.local/share/podokes";
+
+/// Every private value of the synthetic machine.
+const PRIVATE: [&str; 9] = [
+    "S7KGNX0W123456",
+    "eui.0025385b21404321",
+    "0a1b2c3d-1111-4222-8333-444455556666",
+    "0a1b2c3d111142228333444455556666",
+    "1A2B-3C4D",
+    "ffffaaaa-1111-4222-8333-444455557777",
+    "alexandra",
+    "tuxedo-tower",
+    "fileserver",
+];
+
+fn source(tree: &Tree) -> Source {
+    Source::new(tree.path(), OWN_STORAGE).with_fakes(machine_fakes())
+}
+
+/// Every file below `directory`, with its path from there.
+fn files_below(directory: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut files = Vec::new();
+    let mut pending = vec![directory.to_owned()];
+    while let Some(next) = pending.pop() {
+        for entry in fs::read_dir(&next).unwrap_or_else(|error| panic!("a directory: {error}")) {
+            let path = entry
+                .unwrap_or_else(|error| panic!("an entry: {error}"))
+                .path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let name = path
+                    .strip_prefix(directory)
+                    .unwrap_or_else(|error| panic!("below it: {error}"))
+                    .to_owned();
+                files.push((
+                    name,
+                    fs::read(path).unwrap_or_else(|error| panic!("a file: {error}")),
+                ));
+            }
+        }
+    }
+    files
+}
+
+#[test]
+fn a_published_capture_replays_and_holds_nothing_private() {
+    let tree = machine_tree();
+    let output = tempfile::tempdir().expect("a temporary directory");
+    let directory = output.path().join("capture");
+    publish::capture(&source(&tree), &directory, read_all).expect("a clean capture");
+
+    let recording = Recording::load(&directory).expect("a recording");
+    let own_storage = recording.own_storage().to_owned();
+    assert_eq!(own_storage, "/home/USER/.local/share/podokes");
+    let replayed = to_json(&read_all(&recording.into_root(), &own_storage)).expect("JSON");
+    let snapshot = fs::read_to_string(directory.join(publish::SNAPSHOT)).expect("the snapshot");
+    assert_eq!(replayed, snapshot);
+
+    let files = files_below(&directory);
+    assert!(files.len() > 8, "{files:?}");
+    for (name, contents) in &files {
+        let text = format!("{} {}", name.display(), String::from_utf8_lossy(contents));
+        for value in PRIVATE {
+            assert!(
+                !text.to_lowercase().contains(&value.to_lowercase()),
+                "{} holds {value}",
+                name.display()
+            );
+        }
+    }
+    // What a test needs is still there: the relations, the labels and the types.
+    assert!(
+        snapshot.contains("/run/media/USER/REDACTED-UUID-"),
+        "{snapshot}"
+    );
+    assert!(snapshot.contains("E:ID_FS_LABEL=Holiday"), "{snapshot}");
+    let udev = files
+        .iter()
+        .find(|(name, _)| name.ends_with("run/udev/data/b8:1"))
+        .map(|(_, contents)| String::from_utf8_lossy(contents).into_owned());
+    assert!(
+        udev.is_some_and(|udev| udev.contains("ebd0a0a2-b9e5-4433-87c0-68b6b72699c7")),
+        "the type of the partition"
+    );
+}
+
+/// That neither way of publishing `tree` with `read` gives anything, and why.
+fn refused(tree: &Tree, read: impl Fn(&Root, &str) -> String + Copy) -> Vec<FindingKind> {
+    let source = Source::new(tree.path(), OWN_STORAGE);
+    let output =
+        tempfile::tempdir().unwrap_or_else(|error| panic!("a temporary directory: {error}"));
+    let captured = publish::capture(&source, &output.path().join("capture"), read);
+    assert!(
+        files_below(output.path()).is_empty(),
+        "something was published"
+    );
+    let Err(CaptureError::Check(CheckError::Findings(findings))) = captured else {
+        panic!("the capture gave {captured:?}");
+    };
+    let printed = publish::snapshot(&source, read);
+    assert!(
+        matches!(printed, Err(CheckError::Findings(_))),
+        "{printed:?}"
+    );
+    for finding in &findings {
+        let text = format!("{finding} {finding:?}");
+        assert!(!text.contains("A1B2") && !text.contains("S7KG"), "{text}");
+    }
+    findings.into_iter().map(|finding| finding.kind).collect()
+}
+
+/// A drive whose serial number, too short to have an identifier's shape, no reader opens: so the
+/// redactor does not know it.
+fn unread_serial() -> Tree {
+    let tree = machine_tree();
+    tree.file(&format!("{DRIVE}/../serial"), "A1B2\n");
+    tree
+}
+
+#[test]
+fn a_value_the_redactor_misses_in_a_file_is_refused() {
+    let tree = unread_serial();
+    tree.file("/sys/block/note", "drive A1B2\n");
+    let kinds = refused(&tree, |root, _| {
+        root.read_text("/sys/block/note", Bound::ATTRIBUTE)
+            .unwrap_or_default()
+    });
+    assert!(kinds.contains(&FindingKind::PrivateValue), "{kinds:?}");
+}
+
+#[test]
+fn a_value_the_redactor_misses_in_a_probed_path_is_refused() {
+    let tree = unread_serial();
+    tree.dir("/media/A1B2");
+    let kinds = refused(&tree, |root, _| {
+        format!("{:?}", root.statvfs("/media/A1B2").is_ok())
+    });
+    assert_eq!(kinds, [FindingKind::PrivateValue]);
+}
+
+#[test]
+fn a_listed_value_and_an_identifiers_shape_are_refused() {
+    let tree = machine_tree();
+    tree.file("/sys/block/note", "Kitchen S9X1Y2Z3W4\n");
+    let read = |root: &Root, _: &str| root.read_text("/sys/block/note", Bound::ATTRIBUTE).is_ok();
+    let shapes = |source: Source| match publish::snapshot(&source, read) {
+        Err(CheckError::Findings(findings)) => findings.len(),
+        other => panic!("{other:?}"),
+    };
+    let source = || Source::new(tree.path(), OWN_STORAGE);
+    assert_eq!(shapes(source()), 1);
+    assert_eq!(shapes(source().with_private_list("# mine\nkitchen\n")), 2);
+    assert_eq!(shapes(source().with_private_list("hen")), 1, "not a word");
+}
+
+#[test]
+fn a_redaction_that_changes_a_value_is_refused() {
+    let tree = machine_tree();
+    let length = |root: &Root, _: &str| {
+        root.read_text("/sys/class/nvme/nvme0/serial", Bound::ATTRIBUTE)
+            .map(|serial| serial.len())
+    };
+    let captured = publish::snapshot(&Source::new(tree.path(), OWN_STORAGE), length);
+    assert!(matches!(captured, Err(CheckError::Changed)), "{captured:?}");
+}
+
+#[test]
+fn an_output_that_exists_is_left_alone() {
+    let tree = machine_tree();
+    let output = tempfile::tempdir().expect("a temporary directory");
+    let captured = publish::capture(&source(&tree), output.path(), read_all);
+    assert!(
+        matches!(captured, Err(CaptureError::Exists(_))),
+        "{captured:?}"
+    );
+}
+
+#[test]
+fn a_listed_value_of_any_length_is_refused() {
+    let tree = machine_tree();
+    tree.file("/sys/block/note", "for kim\n");
+    let source = Source::new(tree.path(), OWN_STORAGE).with_private_list("kim");
+    let read = |root: &Root, _: &str| root.read_text("/sys/block/note", Bound::ATTRIBUTE).is_ok();
+    let printed = publish::snapshot(&source, read);
+    assert!(
+        matches!(printed, Err(CheckError::Findings(_))),
+        "{printed:?}"
+    );
+}
+
+#[test]
+fn a_missed_serial_number_is_never_shown() {
+    // The serial number no reader opens has the shape of one, so it is found twice.
+    let tree = machine_tree();
+    tree.dir("/media/S7KGNX0W123456")
+        .file("/sys/block/note", "S7KGNX0W123456\n");
+    let kinds = refused(&tree, |root, _| {
+        let seen = root.statvfs("/media/S7KGNX0W123456").is_ok();
+        format!(
+            "{seen} {:?}",
+            root.read_text("/sys/block/note", Bound::ATTRIBUTE).is_ok()
+        )
+    });
+    assert!(kinds.contains(&FindingKind::PrivateValue), "{kinds:?}");
+    let hidden = |kind: &FindingKind| matches!(kind, FindingKind::Shape { text: None, .. });
+    assert!(kinds.iter().any(hidden), "{kinds:?}");
+}
+
+#[test]
+fn a_serial_number_that_is_not_text_is_refused_or_gone() {
+    let tree = machine_tree();
+    tree.file(&format!("{DRIVE}/../serial"), b"A1B2C3\xff\n")
+        .file("/sys/block/note", "A1B2C3\n");
+    let serial = "/sys/class/nvme/nvme0/serial";
+    let read = |root: &Root, _: &str| root.read_text(serial, Bound::ATTRIBUTE);
+    let source = Source::new(tree.path(), OWN_STORAGE);
+    let snapshot = publish::snapshot(&source, read).expect("nothing of it is left");
+    assert!(snapshot.contains("not_text"), "{snapshot}");
+    refused(&tree, |root, _| {
+        root.read_text("/sys/block/note", Bound::ATTRIBUTE)
+            .unwrap_or_default()
+    });
+}
+
+#[test]
+fn a_login_that_is_a_word_of_the_kernel_or_of_the_redaction_can_be_captured() {
+    for login in ["user", "block"] {
+        let tree = machine_tree();
+        tree.file(
+            "/etc/passwd",
+            format!("{login}:x:1000:1000:A:/home/{login}:/bin/sh\n"),
+        )
+        .dir(&format!("/media/{login}"));
+        let source = Source::new(tree.path(), format!("/home/{login}/.local/share/podokes"));
+        let read = |root: &Root, own_storage: &str| {
+            let home = own_storage.split('/').nth(2).unwrap_or_default().to_owned();
+            let stat = root.read_text("/sys/block/nvme0n1/stat", Bound::ATTRIBUTE);
+            let writable = root.writable(&format!("/media/{home}"));
+            (own_storage.to_owned(), stat, writable)
+        };
+        let snapshot =
+            publish::snapshot(&source, read).unwrap_or_else(|error| panic!("{login}: {error}"));
+        assert!(snapshot.contains("/home/USER/.local"), "{snapshot}");
+        assert!(!snapshot.contains(&format!("/{login}/")), "{snapshot}");
+    }
+}
+
+#[test]
+fn a_share_is_checked_by_its_servers_name() {
+    let tree = machine_tree();
+    tree.file(
+        "/proc/self/mountinfo",
+        "41 22 0:50 / /mnt/attic rw - fuse.sshfs alexandra@attic: rw\n",
+    )
+    .dir("/mnt/attic");
+    // The mount table is not read, so the redactor does not know the server.
+    let kinds = refused(&tree, |root, _| {
+        format!("{:?}", root.writable("/mnt/attic"))
+    });
+    assert_eq!(kinds, [FindingKind::PrivateValue]);
+}

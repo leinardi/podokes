@@ -219,7 +219,11 @@ for every code task above apply, those for hooks and `meta` tests included.
      `--snapshot`, for a short serial number that matches no shape and for one in a mount path;
      `read_fresh` replays two different observations of one path in order; redaction tests cover
      each private kind; `make rust-deny`, `make cargo-sources` and `make flatpak-build-stable` pass
-     with `rustix`.
+     with `rustix`. **Done** on 2026-10-24: all of it holds. A capture also compares what the
+     machine gave, redacted, with what the replay gives, so a redaction that damages a value fails
+     it too. The snapshot holds the kernel and the application's storage so far; the readers of the
+     next tasks fill it. `/proc/self` is kept as a name in a recording, not followed to a process
+     number.
 2. **(code) Places**, `machine::places`: the two listing modes of
    [architecture.md](../architecture.md#which-mounts-are-places), the facts of each place, its
    identity, its kind (local, network, ZFS, loop) and why it cannot be tested (read-only, no

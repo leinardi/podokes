@@ -20,8 +20,10 @@
 # One exact Rust release for host builds, pre-commit and the bare CI runner: the Cargo
 # rust-version names the same one. The Flatpak builds use the Rust of the
 # org.freedesktop.Sdk.Extension.rust-stable extension instead, so this pin follows that
-# extension's release. No extra targets: every architecture is built on its own SDK.
+# extension's release. The musl target is for the static capture tool (make machine-capture) alone: every
+# architecture of the application is built on its own SDK.
 [toolchain]
 channel = "1.100.1"
 components = ["clippy", "rustfmt"]
 profile = "minimal"
+targets = ["x86_64-unknown-linux-musl"]
