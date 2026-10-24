@@ -31,7 +31,8 @@
 //! | The serial number of a drive, its `wwid`, `eui` and `nguid` | sysfs, the VPD page `0x80`, udev | `REDACTED-SERIAL-<n>` |
 //! | The UUID of a filesystem, a partition, a namespace or a device-mapper device | sysfs, udev, any text of that form | `REDACTED-UUID-<n>` |
 //! | The server and the source of a network share | the mount table | `REDACTED-SERVER-<n>`, `REDACTED-SHARE-<n>` |
-//! | A long hexadecimal number, a MAC address | any text of that form | `REDACTED-HEX-<n>`, `REDACTED-MAC-<n>` |
+//! | A long hexadecimal number, such as a checksum; what names a container | any text of that form; of the mount table, the mounts that store nothing | `REDACTED-ID-<n>` |
+//! | A MAC address | any text of that form | `REDACTED-MAC-<n>` |
 //!
 //! Names are not replaced in the paths and the attributes of `/sys` and `/proc`, where a word equal
 //! to one is the kernel's; the names of device-mapper devices are the exception. Volume labels are
@@ -45,7 +46,7 @@ use serde_json::Value;
 use crate::{
     drive_id,
     identity::Identity,
-    mountinfo::{self, Line},
+    mountinfo::{self, Line, Mount},
     udev,
     validate::{self, Shape},
 };
@@ -69,7 +70,7 @@ enum Kind {
     Uuid,
     Server,
     Share,
-    Hex,
+    Id,
     Mac,
 }
 
@@ -80,7 +81,7 @@ impl Kind {
             Self::Uuid => "UUID",
             Self::Server => "SERVER",
             Self::Share => "SHARE",
-            Self::Hex => "HEX",
+            Self::Id => "ID",
             Self::Mac => "MAC",
         }
     }
@@ -191,8 +192,13 @@ impl Redactor {
         } else if path == mountinfo::PATH {
             for line in text.lines() {
                 self.learn_shapes(line);
-                if let Some(line) = Line::parse(line).filter(Line::is_network) {
+                let Some(line) = Line::parse(line) else {
+                    continue;
+                };
+                if line.is_network() {
                     self.learn_share(line.source);
+                } else if Mount::new(&line).is_some_and(|mount| !mount.stores_data()) {
+                    self.learn_container(&line);
                 }
             }
         } else if path.ends_with("/dm/uuid") {
@@ -251,8 +257,7 @@ impl Redactor {
         } else if path == mountinfo::PATH {
             lines(contents, |line| {
                 let mount = Line::parse(line)?;
-                let options: Vec<&str> =
-                    mountinfo::used_super_options(mount.super_options).collect();
+                let options = mountinfo::used_super_options(mount.super_options);
                 let kept = Line {
                     super_options: &options.join(","),
                     ..mount
@@ -348,6 +353,16 @@ impl Redactor {
         self.add_name(server, &host);
     }
 
+    /// Learns every word that looks like an identifier in a mount that stores nothing: container
+    /// engines name namespaces and layers so, and no place is there.
+    fn learn_container(&mut self, line: &Line) {
+        for text in [line.root, line.mount_point] {
+            for (_, range) in validate::shapes(text.as_bytes()) {
+                self.learn(Kind::Id, text.get(range).unwrap_or_default());
+            }
+        }
+    }
+
     fn learn_shapes(&mut self, text: &str) {
         for (shape, range) in validate::shapes(text.as_bytes()) {
             let Some(value) = text.get(range) else {
@@ -356,7 +371,7 @@ impl Redactor {
             match shape {
                 Shape::Uuid => self.learn(Kind::Uuid, value),
                 Shape::MacAddress => self.learn(Kind::Mac, value),
-                Shape::HexRun if value.len() >= HEX_RUN => self.learn(Kind::Hex, value),
+                Shape::HexRun if value.len() >= HEX_RUN => self.learn(Kind::Id, value),
                 Shape::HexRun | Shape::AlphanumericRun => {}
             }
         }
@@ -449,7 +464,7 @@ fn placeholder_at(text: &[u8]) -> usize {
         Kind::Uuid,
         Kind::Server,
         Kind::Share,
-        Kind::Hex,
+        Kind::Id,
         Kind::Mac,
     ];
     // As they are, and as device-mapper writes them, with their hyphens doubled.

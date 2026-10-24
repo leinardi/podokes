@@ -15,6 +15,13 @@
 
 //! The data files of udev, `/run/udev/data`.
 
+use std::collections::BTreeMap;
+
+use crate::{
+    block::DeviceNumber,
+    root::{Bound, Outcome, Root},
+};
+
 /// Where udev keeps what it knows about each device.
 pub(crate) const DATA: &str = "/run/udev/data/";
 
@@ -23,12 +30,17 @@ pub(crate) const PARTITION_TYPE: &str = "ID_PART_ENTRY_TYPE";
 /// The model of a drive.
 pub(crate) const MODEL: &str = "ID_MODEL";
 
+/// The UUID of a filesystem.
+pub(crate) const FS_UUID: &str = "ID_FS_UUID";
+/// The label of a volume.
+pub(crate) const FS_LABEL: &str = "ID_FS_LABEL";
+
 /// The properties the readers use, and so the only ones a recording keeps.
 pub(crate) const PROPERTIES: [&str; 8] = [
     "ID_BUS",
-    "ID_FS_LABEL",
+    FS_LABEL,
     "ID_FS_TYPE",
-    "ID_FS_UUID",
+    FS_UUID,
     MODEL,
     PARTITION_TYPE,
     "ID_PART_TABLE_TYPE",
@@ -38,4 +50,15 @@ pub(crate) const PROPERTIES: [&str; 8] = [
 /// The name and the value of a property line, `E:NAME=value`.
 pub(crate) fn property(line: &str) -> Option<(&str, &str)> {
     line.strip_prefix("E:")?.split_once('=')
+}
+
+/// The properties udev has of the block device `number`, of those in [`PROPERTIES`].
+pub(crate) fn properties(root: &Root, number: DeviceNumber) -> Outcome<BTreeMap<String, String>> {
+    let data = root.read_bytes(&format!("{DATA}b{number}"), Bound::UDEV_DATA)?;
+    Ok(data
+        .split(|byte| *byte == b'\n')
+        .filter_map(|line| property(std::str::from_utf8(line).ok()?))
+        .filter(|(name, _)| PROPERTIES.contains(name))
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect())
 }

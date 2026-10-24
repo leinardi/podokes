@@ -237,7 +237,10 @@ for every code task above apply, those for hooks and `meta` tests included.
      modes with their exclusions, a mountinfo over its cap; and, live and through recording and
      replay, a mount that changes during both attempts, one replaced once (the facts are all of the
      second), one remounted read-only between the reads, and an unchanged Btrfs subvolume, which is
-     kept.
+     kept. **Done** on 2026-10-24: all of it holds, and `capture` of this machine, with 139 mounts,
+     validates and lists the five places expected. Three things the plan did not say: a mount hidden
+     by another is no place; a folder of a listed filesystem bound elsewhere, as snaps do, is none;
+     and the names of containers in the mount table are replaced too.
 3. **(code) Drives**, `machine::drives`, and the udev permission.
    - From a place to its drives through partitions, device-mapper and Btrfs. One known drive on
      Btrfs needs evidence of the whole membership (`devinfo/` with one device that is not missing,

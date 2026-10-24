@@ -98,6 +98,10 @@ pub enum Reason {
     },
     /// The contents do not have the expected form.
     Malformed,
+    /// The machine has no entry for it.
+    NotListed,
+    /// It changed each time it was read.
+    ChangedWhileRead,
 }
 
 impl From<Failure> for Reason {
@@ -128,6 +132,8 @@ impl fmt::Display for Reason {
             }
             Self::Unreadable { errno: None } => formatter.write_str("unreadable"),
             Self::Malformed => formatter.write_str("malformed"),
+            Self::NotListed => formatter.write_str("not listed"),
+            Self::ChangedWhileRead => formatter.write_str("changed while read"),
         }
     }
 }

@@ -17,6 +17,11 @@
 
 use std::fmt;
 
+use crate::{
+    block::DeviceNumber,
+    root::{Bound, Outcome, Root},
+};
+
 /// The mount table of this process.
 pub(crate) const PATH: &str = "/proc/self/mountinfo";
 
@@ -110,12 +115,93 @@ impl fmt::Display for Line<'_> {
     }
 }
 
+/// One mount, its fields resolved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Mount {
+    pub(crate) id: u64,
+    pub(crate) parent: u64,
+    pub(crate) device: DeviceNumber,
+    /// The folder of the filesystem that is mounted.
+    pub(crate) root: String,
+    /// The mount point.
+    pub(crate) point: String,
+    pub(crate) options: Vec<String>,
+    pub(crate) fs_type: String,
+    pub(crate) source: String,
+    /// The options of the filesystem that are used.
+    pub(crate) super_options: Vec<String>,
+    pub(crate) is_network: bool,
+}
+
+impl Mount {
+    pub(crate) fn new(line: &Line) -> Option<Self> {
+        Some(Self {
+            id: line.mount_id.parse().ok()?,
+            parent: line.parent.parse().ok()?,
+            device: line.device.parse().ok()?,
+            root: unescape(line.root),
+            point: unescape(line.mount_point),
+            options: line.options.split(',').map(str::to_owned).collect(),
+            fs_type: line.fs_type.to_owned(),
+            source: unescape(line.source),
+            super_options: used_super_options(line.super_options)
+                .into_iter()
+                .map(unescape)
+                .collect(),
+            is_network: line.is_network(),
+        })
+    }
+
+    /// Whether it is of a filesystem that stores data: on a block device, in a ZFS pool or on another
+    /// computer. The kernel's own filesystems and those in memory name no device.
+    pub(crate) fn stores_data(&self) -> bool {
+        self.is_network
+            || self.fs_type == "zfs"
+            || !self.device.is_anonymous()
+            || self.source.starts_with("/dev/")
+    }
+
+    /// Whether the mount or its filesystem is read-only.
+    pub(crate) fn is_read_only(&self) -> bool {
+        self.options
+            .iter()
+            .chain(&self.super_options)
+            .any(|option| option == "ro")
+    }
+}
+
+/// The mounts of this process now, in the order of the kernel. A line that is not a mount in UTF-8
+/// is left out: a folder it could not name could not be tested either.
+pub(crate) fn read(root: &Root) -> Outcome<Vec<Mount>> {
+    let table = root.read_fresh(PATH, Bound::MOUNTINFO)?;
+    Ok(table
+        .split(|byte| *byte == b'\n')
+        .filter_map(|line| {
+            let line = std::str::from_utf8(line).ok()?;
+            let mount = Line::parse(line).and_then(|line| Mount::new(&line));
+            if mount.is_none() && !line.is_empty() {
+                tracing::warn!("Skipping a line of {PATH} that is not a mount");
+            }
+            mount
+        })
+        .collect())
+}
+
 /// The options of `super_options` that are used, in their order.
-pub(crate) fn used_super_options(super_options: &str) -> impl Iterator<Item = &str> {
-    super_options.split(',').filter(|option| {
-        let name = option.split_once('=').map_or(*option, |(name, _)| name);
-        SUPER_OPTIONS.contains(&name)
-    })
+pub(crate) fn used_super_options(super_options: &str) -> Vec<&str> {
+    // Btrfs ends its options with the subvolume, whose name can have a comma.
+    let (options, subvolume) = match super_options.find(",subvol=") {
+        Some(at) => super_options.split_at(at),
+        None => (super_options, ""),
+    };
+    options
+        .split(',')
+        .filter(|option| {
+            let name = option.split_once('=').map_or(*option, |(name, _)| name);
+            SUPER_OPTIONS.contains(&name)
+        })
+        .chain(subvolume.strip_prefix(','))
+        .collect()
 }
 
 /// The computer a network filesystem's `source` names: of `//server/share`, `server:/export`,
@@ -221,7 +307,13 @@ mod tests {
     #[test]
     fn only_the_used_options_are_given() {
         let options = "rw,username=someone,compress=zstd:3,addr=192.0.2.1,subvol=/@home";
-        let used: Vec<&str> = used_super_options(options).collect();
-        assert_eq!(used, ["rw", "compress=zstd:3", "subvol=/@home"]);
+        assert_eq!(
+            used_super_options(options),
+            ["rw", "compress=zstd:3", "subvol=/@home"]
+        );
+        assert_eq!(
+            used_super_options("rw,space_cache=v2,subvolid=256,subvol=/a,b"),
+            ["rw", "subvol=/a,b"]
+        );
     }
 }

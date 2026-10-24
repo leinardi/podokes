@@ -126,7 +126,7 @@ fn the_mount_table_keeps_no_name_and_no_option_of_a_user() {
 42 22 0:51 / /mnt/REDACTED-SERVER-1 rw - nfs4 REDACTED-SERVER-1:/REDACTED-SHARE-2 rw
 43 22 0:52 /@USER /mnt/redacted-host rw - btrfs /dev/mapper/redacted--host-home rw,subvol=/@USER
 44 22 0:53 / /var/x rw - overlay overlay ro
-45 22 0:54 /REDACTED-HEX-1 /x rw - ext4 /dev/sdb1 rw
+45 22 0:54 /REDACTED-ID-1 /x rw - ext4 /dev/sdb1 rw
 "
     );
 }
@@ -246,4 +246,21 @@ fn the_server_of_every_form_of_share_is_replaced() {
         assert!(redacted.contains(" /mnt/REDACTED-SERVER-1 "), "{redacted}");
         assert!(!redacted.contains("nas"), "{redacted}");
     }
+}
+
+#[test]
+fn what_names_a_container_is_replaced_in_mounts_that_store_nothing() {
+    let table = "\
+50 22 0:4 net:[1] /run/docker/netns/690fbb59c961 rw - nsfs nsfs rw
+51 22 0:5 / /var/lib/docker/overlay2/8e0ypou0r6bynq0r1/merged rw - overlay overlay rw
+52 22 8:1 / /media/690fbb59c962 rw - ext4 /dev/sda1 rw
+";
+    assert_eq!(
+        redacted_text("/proc/self/mountinfo", table),
+        "\
+50 22 0:4 net:[1] /run/docker/netns/REDACTED-ID-1 rw - nsfs nsfs rw
+51 22 0:5 / /var/lib/docker/overlay2/REDACTED-ID-2/merged rw - overlay overlay rw
+52 22 8:1 / /media/690fbb59c962 rw - ext4 /dev/sda1 rw
+"
+    );
 }

@@ -125,14 +125,21 @@ What the research settled for this crate:
 ### Which mounts are places
 
 - **In the Flatpak** (`/.flatpak-info` exists): the application's own storage, and every mount below
-  `/media`, `/run/media` and `/mnt`.
-- **In a native build**: every mount of a filesystem on a block device, of a ZFS dataset or of a
-  network share, except
+  `/media`, `/run/media` and `/mnt` that stores data. The three folders themselves are the sandbox's
+  own mounts, so a drive mounted at `/mnt` itself is not listed.
+- **In a native build**: the application's own storage, and every mount of a filesystem on a block
+  device, of a ZFS dataset or of a network share, except
   - pseudo and memory filesystems (`proc`, `sysfs`, `tmpfs`, `devtmpfs`, `overlay`, `cgroup2` and
     the like);
-  - read-only images (`squashfs` and other loop mounts of packages);
+  - read-only images (`squashfs`, `erofs` and other read-only loop mounts outside those three
+    folders, which are packages');
   - `/boot` and `/efi`, and anything below them;
-  - a bind mount of a place already listed (the same source and root).
+  - a bind mount of a place already listed (the same source and root), or of a folder in it, unless
+    that place is read-only and the folder is not.
+
+A mount hidden by another one is not a place in either. The facts of a place are of one mount: the
+mount table is read before and after the place is probed, the mount ID ties the probe to its line,
+and a place that changes twice says "changed while read" and nothing else.
 
 ## The `bench` crate
 

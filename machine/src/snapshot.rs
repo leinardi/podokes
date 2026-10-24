@@ -17,7 +17,11 @@
 
 use serde::Serialize;
 
-use crate::{Reading, Root, reading::read_string};
+use crate::{
+    Reading, Root,
+    places::{self, Place},
+    reading::read_string,
+};
 
 /// Where the kernel gives its release.
 const KERNEL: &str = "/proc/sys/kernel/osrelease";
@@ -31,6 +35,8 @@ pub struct Snapshot {
     pub kernel: Reading<String>,
     /// The application's own storage, as the caller names it.
     pub own_storage: String,
+    /// The places a test can run in, or could.
+    pub places: Reading<Vec<Place>>,
 }
 
 impl Snapshot {
@@ -42,6 +48,7 @@ impl Snapshot {
             flatpak: root.is_flatpak(),
             kernel: read_string(root, KERNEL),
             own_storage: own_storage.to_owned(),
+            places: places::read(root, own_storage),
         }
     }
 }

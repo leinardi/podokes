@@ -22,11 +22,13 @@
 //! temporary trees of the `test-util` feature, for tests), and depends on neither GLib nor GTK
 //! (docs/architecture.md, "The `machine` crate").
 
+mod block;
 pub mod capture;
 mod drive_id;
 pub mod identity;
 pub mod inventory;
 mod mountinfo;
+pub mod places;
 mod private;
 mod reading;
 pub mod recording;
@@ -41,6 +43,7 @@ pub mod validate;
 #[cfg(feature = "test-util")]
 pub use crate::root::Fakes;
 pub use crate::{
+    block::{DeviceNumber, ParseDeviceNumberError},
     private::Private,
     reading::{Reading, Reason},
     root::{Bound, Failure, Outcome, Root, Space},
