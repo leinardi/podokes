@@ -99,6 +99,9 @@ What the research settled for this crate:
   with the chain that led there, or the reason there is none: a network share, a loop device, a ZFS
   pool in the first version, Btrfs on several drives. The interface says "Not verified" with that
   reason ([spike 3](internal/research/spikes/03-drive-behind-folder.md)).
+- **"Not opened" is what is seen.** A drive says whether a filesystem on it is mounted, whether
+  another device is made of it, or whether neither is seen. The sandbox does not see a filesystem
+  mounted outside its folders, so there "not seen" does not prove that a drive is not opened.
 - **Flags are not facts.** The kernel's rotational flag is wrong for some USB sticks, so nothing
   decides on it.
 - **The full model of a SATA drive** comes from the ATA IDENTIFY data in `device/vpd_pg89`, because
@@ -106,8 +109,11 @@ What the research settled for this crate:
 - **Absent is a value**, as in Cautes: every item is an `Option` or a list that can be empty, with
   the reason where one is known.
 - **Identity.** A drive is known by its model and a keyed hash of its serial number: HMAC-SHA-256
-  truncated to 128 bits. The key is random for each installation and passed by the caller; the crate
-  stores nothing. A place is known by its filesystem's UUID where udev has one, else by its mount
+  truncated to 128 bits. For a drive in a USB enclosure the hash covers the serial number of the
+  enclosure, that of the drive where the enclosure tells it, and which of its drives it is, so that
+  two drives in one dock are two; the same drive in another enclosure, or in another bay, is then
+  another one. The key is random for each installation and passed by the caller; the crate stores
+  nothing. A place is known by its filesystem's UUID where udev has one, else by its mount
   source and mount point. The serial number itself is private and leaves the crate only through an
   explicit call.
 - **Recordings.** A `Root` is live, recording or a replay. A recording keeps the first observation of
@@ -316,6 +322,7 @@ A state is never told by colour alone: it is a word, a shape and a colour.
 | Window state and preferences (test file size, rounds, reading only, the sustained write's limits, how long results are kept) | GSettings, schema `com.leinardi.Podokes` (its own for `.Devel`) | keys |
 | Runs | `$XDG_DATA_HOME/podokes/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
 | Notes and baselines | `$XDG_DATA_HOME/podokes/history.json` | JSON |
+| The key of the drives' hashes, random for each installation | `$XDG_DATA_HOME/podokes/identity.key` | 32 bytes |
 | Test directories still to remove | `$XDG_STATE_HOME/podokes/pending.json` | JSON |
 
 - Files are written by atomic replace, off the main thread, and read with a size cap.
@@ -369,11 +376,17 @@ private value before the archive is written; a hit refuses the report.
 
 ## Sandbox, distributions and architectures
 
-- **Permissions**: the display sockets, `--filesystem=/media`, `--filesystem=/run/media` and
-  `--filesystem=/mnt`, and `--filesystem=/run/udev:ro` for the UUIDs and partition types that `/sys`
-  does not have, and later for the labels of ZFS. No network, no devices, no session or system bus
-  names beyond the portals
-  ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
+- **Permissions**, these and no others: `--share=ipc`, `--socket=fallback-x11` and
+  `--socket=wayland` for the display; `--filesystem=/media`, `--filesystem=/run/media` and
+  `--filesystem=/mnt` for the drives; `--filesystem=/run/udev:ro` for the UUIDs and partition types
+  that `/sys` does not have, and later for the labels of ZFS; `--filesystem=/sys/fs/btrfs:ro` for
+  the devices of a Btrfs filesystem, because the sandbox has no `/sys/fs`. No network, no devices,
+  no session or system bus names beyond the portals
+  ([spike 1](internal/research/spikes/01-fio-flatpak.md)). The `permissions` meta-test holds both
+  manifests to this list; the Devel one adds variables of the environment.
+- **Btrfs loaded late**: Flatpak leaves out a folder that does not exist when the application
+  starts. If the kernel's Btrfs module is loaded after that, the drive behind a Btrfs place stays
+  unknown, "Cannot be verified", until Podokes is started again.
 - **Modules**: libaio, fio 3.43 built with only the engines needed (io_uring, libaio, psync), then
   the application. The licences of both are installed with them. fio's is the GPL, version 2 only,
   and libaio's the LGPL, version 2.1; fio runs as a program of its own, so the application's licence

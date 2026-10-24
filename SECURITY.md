@@ -28,11 +28,13 @@ way that exposes them.
 
 - Podokes never asks for root and installs no helper. It writes to a drive only through files, in a
   directory of its own that it removes, and never to a raw device.
-- As a Flatpak it has these permissions, and no others: the display sockets, and the folders where
-  drives are mounted (`/media`, `/run/media` and `/mnt`). It has no network access. Another folder
-  is reached through the folder portal, and files are saved through the file chooser portal.
-- What it reads from `/sys`, the mount table, fio and its own records is checked before use, with a
-  limit on its size. Names of drives and mount points are shown as text, never as markup.
+- As a Flatpak it has these permissions, and no others: the display sockets, the folders where drives
+  are mounted (`/media`, `/run/media` and `/mnt`), and, read-only, what udev knows of the computer's
+  devices (`/run/udev`) and what the kernel tells of Btrfs filesystems (`/sys/fs/btrfs`). It has no
+  network access. Another folder is reached through the folder portal, and files are saved through
+  the file chooser portal.
+- What it reads from `/sys`, udev, the mount table, fio and its own records is checked before use,
+  with a limit on its size. Names of drives and mount points are shown as text, never as markup.
 - Shared results leave out serial numbers, the names of the computer and the user, and folder paths.
   A recording of a computer for the tests, made with the `capture` example, leaves out the same and
   the identifiers of drives and filesystems, and is refused if a check finds one.

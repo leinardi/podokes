@@ -13,7 +13,9 @@
         "--socket=wayland",
         "--filesystem=/media",
         "--filesystem=/run/media",
-        "--filesystem=/mnt"
+        "--filesystem=/mnt",
+        "--filesystem=/run/udev:ro",
+        "--filesystem=/sys/fs/btrfs:ro"
     ],
     "build-options": {
         "append-path": "/usr/lib/sdk/rust-stable/bin"

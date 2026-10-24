@@ -30,6 +30,7 @@ use serde::Serialize;
 
 use crate::{
     block::{self, DeviceNumber},
+    drives::{self, Behind},
     mountinfo::{self, Mount},
     reading::{Reading, Reason},
     root::{Failure, Root, Space},
@@ -77,6 +78,8 @@ pub struct MountedAt {
     pub options: Vec<String>,
     /// The options of the filesystem that say how it stores data.
     pub file_system_options: Vec<String>,
+    /// The drive it is on, if it is one.
+    pub behind: Behind,
     /// The label of the volume, if udev knows one.
     pub label: Option<String>,
     /// The size and what is free.
@@ -174,9 +177,9 @@ pub fn read(root: &Root, own_storage: &str) -> Reading<Vec<Place>> {
             .into_iter()
             .map(|(path, mount)| {
                 let probe = if path == own_storage {
-                    Probe::take(root, closest_existing(root, &path))
+                    Probe::take(root, closest_existing(root, &path), &mount)
                 } else {
-                    Probe::take(root, &path)
+                    Probe::take(root, &path, &mount)
                 };
                 (path, mount, probe)
             })
@@ -188,7 +191,7 @@ pub fn read(root: &Root, own_storage: &str) -> Reading<Vec<Place>> {
             } else if after.as_ref().is_ok_and(|after| after.contains(&mount))
                 && probe.is_of(&mount)
             {
-                Reading::Value(probe.describe(root, mount))
+                Reading::Value(probe.describe(mount))
             } else if let Err(failure @ Failure::Unreadable { .. }) = probe.mount_id {
                 // The kernel does not tell the mount: another look would not either.
                 Reading::NoValue(failure.into())
@@ -228,14 +231,26 @@ struct Probe {
     mount_id: Result<u64, Failure>,
     space: Result<Space, Failure>,
     writable: Result<bool, Failure>,
+    /// The drive and what udev knows, looked up while the mount is known to be there.
+    behind: Behind,
+    udev: BTreeMap<String, String>,
 }
 
 impl Probe {
-    fn take(root: &Root, path: &str) -> Self {
+    fn take(root: &Root, path: &str, mount: &Mount) -> Self {
+        let device = if mount.device.is_anonymous() {
+            block::number_of(root, &mount.source).value().copied()
+        } else {
+            Some(mount.device)
+        };
         Self {
             mount_id: root.mount_id_of(path),
             space: root.statvfs(path),
             writable: root.writable(path),
+            behind: drives::behind(root, mount),
+            udev: device
+                .and_then(|device| udev::properties(root, device).ok())
+                .unwrap_or_default(),
         }
     }
 
@@ -252,7 +267,7 @@ impl Probe {
                 .map_or(true, |space| space.read_only == mount.is_read_only())
     }
 
-    fn describe(self, root: &Root, mount: Mount) -> MountedAt {
+    fn describe(self, mount: Mount) -> MountedAt {
         let obstacle = if mount.is_read_only() {
             Some(Obstacle::ReadOnly)
         } else if self.writable == Ok(true) {
@@ -260,14 +275,7 @@ impl Probe {
         } else {
             Some(Obstacle::NoAccess)
         };
-        let device = if mount.device.is_anonymous() {
-            block::number_of(root, &mount.source).value().copied()
-        } else {
-            Some(mount.device)
-        };
-        let mut udev = device
-            .and_then(|device| udev::properties(root, device).ok())
-            .unwrap_or_default();
+        let mut udev = self.udev;
         MountedAt {
             identity: udev.remove(udev::FS_UUID).map_or_else(
                 || PlaceIdentity::Mount {
@@ -284,6 +292,7 @@ impl Probe {
             device: mount.device,
             options: mount.options,
             file_system_options: mount.super_options,
+            behind: self.behind,
             label: udev.remove(udev::FS_LABEL),
             space: self.space.into(),
             obstacle,

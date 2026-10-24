@@ -137,7 +137,7 @@ Run before considering an edit done. `make check` applies to every row.
 | a `Cargo.toml`, `Cargo.lock` or `deny.toml` (`meta/` included), `rust-toolchain.toml` | `make verify`, `make rust-deny` (network) |
 | `**/*.blp`, `meson.build`, `meson.options`, `data/**`, `po/**` | `make meson-test`, `make check` (Blueprint and Meson format hooks); `make meson-run` when the change is visible |
 | `meson.build`, `data/com.leinardi.Podokes.metainfo.xml.in.in` (the version) | `cargo test --manifest-path meta/Cargo.toml --locked --test version` |
-| `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make smoke-test` (which runs `make flatpak-build` and its tests; `make flatpak-install` skips the tests), `make flatpak-build-stable` |
+| `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make smoke-test` (which runs `make flatpak-build` and its tests; `make flatpak-install` skips the tests), `make flatpak-build-stable`; a permission also in the list of `docs/architecture.md`, which `cargo test --manifest-path meta/Cargo.toml --locked --test permissions` compares |
 | `scripts/fio-check.sh`, `scripts/smoke-test.sh`, `.mk/smoke-test.mk` | `make smoke-test`, `cargo test --manifest-path meta/Cargo.toml --locked --test fio_check` |
 | `.license-headers.conf` | `pre-commit run check-license-headers --all-files --verbose`, `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
 | `.markdownlint-cli2.yaml`, `.yamllint.yaml` | `cargo test --manifest-path meta/Cargo.toml --locked --test records` |

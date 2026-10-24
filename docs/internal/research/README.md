@@ -85,6 +85,10 @@ it, with its evidence there.
 - **`--filesystem=/run/udev:ro`** joins the permissions, as in Cautes. `/sys` stays the base; udev adds
   the filesystem's UUID, for the identity of a place, the partition types, for "from Windows", and the
   labels of ZFS for later. Checked: the sandbox has no `/run/udev` without it. (2026-10-24)
+- **`--filesystem=/sys/fs/btrfs:ro`** joins them too: the members of a Btrfs filesystem are listed
+  only there, and the sandbox has no `/sys/fs`, so every Btrfs place would be "Cannot be verified"
+  in the Flatpak. `/sys/fs:ro` would also show it when the module loads after the start, but opens
+  much more. Checked: the folder is there with it, and the linter accepts it. (2026-10-24)
 - **Places of a native build**: every real mount, with the exclusions listed in
   [architecture.md](../../architecture.md#which-mounts-are-places). (2026-10-24)
 - **The full model of a SATA drive** comes from `device/vpd_pg89`, readable inside the sandbox too.

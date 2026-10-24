@@ -19,6 +19,7 @@ use serde::Serialize;
 
 use crate::{
     Reading, Root,
+    drives::{self, Drive},
     places::{self, Place},
     reading::read_string,
 };
@@ -37,6 +38,8 @@ pub struct Snapshot {
     pub own_storage: String,
     /// The places a test can run in, or could.
     pub places: Reading<Vec<Place>>,
+    /// The drives of the computer.
+    pub drives: Reading<Vec<Drive>>,
 }
 
 impl Snapshot {
@@ -49,6 +52,7 @@ impl Snapshot {
             kernel: read_string(root, KERNEL),
             own_storage: own_storage.to_owned(),
             places: places::read(root, own_storage),
+            drives: drives::read(root),
         }
     }
 }

@@ -258,7 +258,11 @@ for every code task above apply, those for hooks and `meta` tests included.
      a network share and a loop device; the full model from `vpd_pg89`; "Not opened" with its
      partitions; and a `DriveId` that depends on the serial number and the key. `permissions` fails
      on a planted extra permission, `make smoke-test` passes with the new one, and the dependency
-     checks of task 1 pass again with `hmac` and `sha2`.
+     checks of task 1 pass again with `hmac` and `sha2`. **Done** on 2026-10-24: all of it holds,
+     and on this machine the drive behind each place is the one spike 3 found, through LVM and LUKS
+     too. The plan did not know that the sandbox has no `/sys/fs`: both manifests also have
+     `--filesystem=/sys/fs/btrfs:ro`, without which no Btrfs place could be verified in the Flatpak.
+     A Btrfs place in the sandbox is tried with a device in task 6.
 4. **(code) Links and hints**, `machine::links`: PCIe speed and width of the drive and every bridge
    above it, USB speed and the port's maximum, SATA speed and its limit; typed hints without text
    (the slot limits the drive, the port allows more than the link, USB 2.0); the table of limits

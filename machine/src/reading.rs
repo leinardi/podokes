@@ -17,7 +17,7 @@
 
 //! What a reader gives for one item: a value, or no value with its reason.
 
-use std::fmt;
+use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Serialize};
 
@@ -100,6 +100,8 @@ pub enum Reason {
     Malformed,
     /// The machine has no entry for it.
     NotListed,
+    /// What the machine says of it in different places does not agree.
+    Inconsistent,
     /// It changed each time it was read.
     ChangedWhileRead,
 }
@@ -133,8 +135,20 @@ impl fmt::Display for Reason {
             Self::Unreadable { errno: None } => formatter.write_str("unreadable"),
             Self::Malformed => formatter.write_str("malformed"),
             Self::NotListed => formatter.write_str("not listed"),
+            Self::Inconsistent => formatter.write_str("inconsistent"),
             Self::ChangedWhileRead => formatter.write_str("changed while read"),
         }
+    }
+}
+
+/// The small attribute at `path` (a sysfs file of one value), trimmed and parsed; a value that does
+/// not parse is [`Reason::Malformed`].
+pub(crate) fn read_attribute<T: FromStr>(root: &Root, path: &str) -> Reading<T> {
+    match read_string(root, path) {
+        Reading::Value(text) => text
+            .parse()
+            .map_or(Reading::NoValue(Reason::Malformed), Reading::Value),
+        Reading::NoValue(reason) => Reading::NoValue(reason),
     }
 }
 

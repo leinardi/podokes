@@ -21,6 +21,7 @@
 use std::{collections::BTreeSet, fmt};
 
 use crate::{
+    drive_id::hexadecimal,
     identity::Identity,
     mountinfo::{self, Line},
     root::{Bound, Root},
@@ -373,15 +374,6 @@ fn stands_alone(haystack: &[u8], start: usize, len: usize) -> bool {
             .is_some_and(u8::is_ascii_alphanumeric)
     };
     !is_part(start.checked_sub(1)) && !is_part(start.checked_add(len))
-}
-
-fn hexadecimal(bytes: &[u8]) -> String {
-    use fmt::Write as _;
-    bytes.iter().fold(String::new(), |mut text, byte| {
-        // Writing to a String does not fail.
-        let _infallible = write!(text, "{byte:02x}");
-        text
-    })
 }
 
 /// The bytes the hexadecimal `digits` stand for.

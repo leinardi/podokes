@@ -25,6 +25,7 @@
 mod block;
 pub mod capture;
 mod drive_id;
+pub mod drives;
 pub mod identity;
 pub mod inventory;
 mod mountinfo;

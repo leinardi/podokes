@@ -20,7 +20,7 @@ use std::{fmt, str::FromStr};
 use serde::{Serialize, Serializer};
 
 use crate::{
-    reading::{Reading, Reason, read_string},
+    reading::{Reading, Reason, read_attribute, read_string},
     root::Root,
 };
 
@@ -94,12 +94,7 @@ pub(crate) fn number_of(root: &Root, source: &str) -> Reading<DeviceNumber> {
             Some(_) | None => return Reading::NoValue(Reason::NotListed),
         },
     };
-    match read_string(root, &format!("/sys/class/block/{name}/dev")) {
-        Reading::Value(number) => number
-            .parse()
-            .map_or(Reading::NoValue(Reason::Malformed), Reading::Value),
-        Reading::NoValue(reason) => Reading::NoValue(reason),
-    }
+    read_attribute(root, &format!("/sys/class/block/{name}/dev"))
 }
 
 /// The `dm-<n>` whose name is `mapped`.

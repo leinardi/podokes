@@ -609,7 +609,7 @@ the application reads them from the real machine. (Main 439-515; brief 297-360)
 | Drive | Model | Size | Connection | Icon | Automatic test file |
 | --- | --- | --- | --- | --- | --- |
 | A | "Samsung SSD 990 PRO 4TB" | 4 TB | "NVMe, PCIe 3.0" | drive-harddisk | 1 GB |
-| B | "SanDisk SDSSDH32" | 2 TB | "SATA, 6 Gb/s" | drive-harddisk | 1 GB |
+| B | "SanDisk SDSSDH32000G" | 2 TB | "SATA, 6 Gb/s" | drive-harddisk | 1 GB |
 | C | "Extreme SSD" | 1 TB | "USB, 5 Gb/s" | drive-removable-media | 1 GB |
 | D | "DataTraveler 2.0" | 16 GB | "USB 2.0, 480 Mb/s" | drive-removable-media | 256 MB |
 | E | "My Passport 0748" | 1 TB | "USB, 5 Gb/s" | drive-removable-media | 1 GB |
@@ -976,7 +976,7 @@ Notes 134).
      - a place whose drives are unknown (ZFS pool, network share): "Cannot be verified", neutral
        tint, the question-mark glyph (see gap Q10);
      - otherwise no tag.
-   - Model: the drive's name as it reports it, for example "SanDisk SDSSDH32"; for a chosen folder
+   - Model: the drive's name as it reports it, for example "SanDisk SDSSDH32000G"; for a chosen folder
      "Folder on {model}" (Main 1481).
    - Facts, dimmed and separated by "·" (Main 1458-1459; css 58-60), in order:
      1. for a chosen folder only, its path, for example "~/Projects";

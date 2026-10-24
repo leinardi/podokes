@@ -498,7 +498,7 @@ fn is_binary_page(name: &str) -> bool {
 
 /// Whether `value` identifies nothing: a filler of the firmware, a value too short to tell one drive
 /// from another, or a USB host controller's PCI address.
-fn identifies_nothing(value: &str) -> bool {
+pub(crate) fn identifies_nothing(value: &str) -> bool {
     const FILLERS: [&str; 5] = [
         "none",
         "unknown",

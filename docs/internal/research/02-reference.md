@@ -66,7 +66,7 @@ From Cautes:
 | Cautes | Podokes |
 | --- | --- |
 | Engines as Flatpak modules with a patch set (Mlucas, OpenDCDiag) | fio and libaio as modules, unpatched; a distribution's fio of at least 3.41 for packages |
-| `--device=dri`, `/run/udev:ro`, the tray's bus name | `/media`, `/run/media`, `/mnt`, and `/run/udev:ro` since M1; nothing else in the first version |
+| `--device=dri`, `/run/udev:ro`, the tray's bus name | `/media`, `/run/media`, `/mnt`, and, since M1, `/run/udev:ro` and `/sys/fs/btrfs:ro`; nothing else in the first version |
 | `machine`: processor, sensors, memory modules | `machine`: places, drives, links, counters, power, load |
 | `engine`: plans, drivers, supervisor of many processes, verdicts | `bench`: schedules, the test file, fio jobs, a runner of one process at a time, verification and analysis |
 | A memory worker binary | None: fio is the worker |

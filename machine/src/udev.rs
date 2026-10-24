@@ -32,6 +32,10 @@ pub(crate) const MODEL: &str = "ID_MODEL";
 
 /// The UUID of a filesystem.
 pub(crate) const FS_UUID: &str = "ID_FS_UUID";
+/// The type of a filesystem.
+pub(crate) const FS_TYPE: &str = "ID_FS_TYPE";
+/// The serial number of a drive.
+pub(crate) const SERIAL: &str = "ID_SERIAL_SHORT";
 /// The label of a volume.
 pub(crate) const FS_LABEL: &str = "ID_FS_LABEL";
 
@@ -39,12 +43,12 @@ pub(crate) const FS_LABEL: &str = "ID_FS_LABEL";
 pub(crate) const PROPERTIES: [&str; 8] = [
     "ID_BUS",
     FS_LABEL,
-    "ID_FS_TYPE",
+    FS_TYPE,
     FS_UUID,
     MODEL,
     PARTITION_TYPE,
     "ID_PART_TABLE_TYPE",
-    "ID_SERIAL_SHORT",
+    SERIAL,
 ];
 
 /// The name and the value of a property line, `E:NAME=value`.
