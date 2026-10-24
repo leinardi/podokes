@@ -1,0 +1,1072 @@
+{
+  "format": 1,
+  "own_storage": "/home/USER/.local/share/podokes",
+  "files": [
+    "/proc/stat",
+    "/proc/sys/kernel/osrelease",
+    "/run/udev/data/b252:1",
+    "/run/udev/data/b252:2",
+    "/run/udev/data/b259:0",
+    "/run/udev/data/b259:1",
+    "/run/udev/data/b259:2",
+    "/run/udev/data/b259:3",
+    "/run/udev/data/b259:4",
+    "/run/udev/data/b7:52",
+    "/run/udev/data/b8:0",
+    "/run/udev/data/b8:1",
+    "/run/udev/data/b8:16",
+    "/run/udev/data/b8:17",
+    "/run/udev/data/b8:18",
+    "/run/udev/data/b8:21",
+    "/run/udev/data/b8:32",
+    "/run/udev/data/b8:33",
+    "/run/udev/data/b8:48",
+    "/run/udev/data/b8:49",
+    "/run/udev/data/b8:50",
+    "/run/udev/data/b8:51",
+    "/run/udev/data/b8:52",
+    "/run/udev/data/b8:53",
+    "/run/udev/data/b8:64",
+    "/run/udev/data/b8:65",
+    "/run/udev/data/b8:66",
+    "/run/udev/data/b8:67",
+    "/run/udev/data/b8:80",
+    "/run/udev/data/b8:81",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/current_link_speed",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/current_link_width",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/max_link_speed",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/max_link_width",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/model",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/dev",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/hidden",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p1/dev",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p2/dev",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p3/dev",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p4/dev",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/queue/rotational",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/removable",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/size",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/stat",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/serial",
+    "/sys/devices/pci0000:00/0000:00:01.1/current_link_speed",
+    "/sys/devices/pci0000:00/0000:00:01.1/current_link_width",
+    "/sys/devices/pci0000:00/0000:00:01.1/max_link_speed",
+    "/sys/devices/pci0000:00/0000:00:01.1/max_link_width",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/hidden",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/queue/rotational",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/removable",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde1/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde2/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde3/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/size",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/stat",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/model",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/serial",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/speed",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/speed",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/hidden",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/queue/rotational",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/removable",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd1/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd2/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd3/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd4/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd5/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/size",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/stat",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/model",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/vpd_pg80",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/serial",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/speed",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/speed",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/hidden",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/queue/rotational",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/removable",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/sda1/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/size",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/stat",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/vpd_pg80",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/vpd_pg89",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/link2/ata_link/link2/sata_spd",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/link2/ata_link/link2/sata_spd_limit",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/hidden",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/queue/rotational",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/removable",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb1/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/size",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/stat",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/vpd_pg80",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/vpd_pg89",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/link4/ata_link/link4/sata_spd",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/link4/ata_link/link4/sata_spd_limit",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/hidden",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/queue/rotational",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/removable",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/sdc1/dev",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/size",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/stat",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/vpd_pg80",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/vpd_pg89",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/link6/ata_link/link6/sata_spd",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/link6/ata_link/link6/sata_spd_limit",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/dev",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/hidden",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/queue/rotational",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/removable",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/sdf1/dev",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/size",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/stat",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/model",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/serial",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/speed",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/speed",
+    "/sys/devices/virtual/block/dm-0/dm/name",
+    "/sys/devices/virtual/block/dm-0/dm/uuid",
+    "/sys/devices/virtual/block/dm-0/hidden",
+    "/sys/devices/virtual/block/dm-1/dm/name",
+    "/sys/devices/virtual/block/dm-1/dm/uuid",
+    "/sys/devices/virtual/block/dm-1/hidden",
+    "/sys/devices/virtual/block/dm-2/dm/name",
+    "/sys/devices/virtual/block/dm-2/dm/uuid",
+    "/sys/devices/virtual/block/dm-2/hidden",
+    "/sys/devices/virtual/block/loop0/hidden",
+    "/sys/devices/virtual/block/loop1/hidden",
+    "/sys/devices/virtual/block/loop10/hidden",
+    "/sys/devices/virtual/block/loop11/hidden",
+    "/sys/devices/virtual/block/loop12/hidden",
+    "/sys/devices/virtual/block/loop13/hidden",
+    "/sys/devices/virtual/block/loop14/hidden",
+    "/sys/devices/virtual/block/loop15/hidden",
+    "/sys/devices/virtual/block/loop16/hidden",
+    "/sys/devices/virtual/block/loop17/hidden",
+    "/sys/devices/virtual/block/loop18/hidden",
+    "/sys/devices/virtual/block/loop19/hidden",
+    "/sys/devices/virtual/block/loop2/hidden",
+    "/sys/devices/virtual/block/loop20/hidden",
+    "/sys/devices/virtual/block/loop21/hidden",
+    "/sys/devices/virtual/block/loop22/hidden",
+    "/sys/devices/virtual/block/loop23/hidden",
+    "/sys/devices/virtual/block/loop24/hidden",
+    "/sys/devices/virtual/block/loop25/hidden",
+    "/sys/devices/virtual/block/loop26/hidden",
+    "/sys/devices/virtual/block/loop27/hidden",
+    "/sys/devices/virtual/block/loop28/hidden",
+    "/sys/devices/virtual/block/loop29/hidden",
+    "/sys/devices/virtual/block/loop3/hidden",
+    "/sys/devices/virtual/block/loop30/hidden",
+    "/sys/devices/virtual/block/loop31/hidden",
+    "/sys/devices/virtual/block/loop32/hidden",
+    "/sys/devices/virtual/block/loop33/hidden",
+    "/sys/devices/virtual/block/loop34/hidden",
+    "/sys/devices/virtual/block/loop35/hidden",
+    "/sys/devices/virtual/block/loop36/hidden",
+    "/sys/devices/virtual/block/loop37/hidden",
+    "/sys/devices/virtual/block/loop38/hidden",
+    "/sys/devices/virtual/block/loop39/hidden",
+    "/sys/devices/virtual/block/loop4/hidden",
+    "/sys/devices/virtual/block/loop40/hidden",
+    "/sys/devices/virtual/block/loop41/hidden",
+    "/sys/devices/virtual/block/loop42/hidden",
+    "/sys/devices/virtual/block/loop43/hidden",
+    "/sys/devices/virtual/block/loop44/hidden",
+    "/sys/devices/virtual/block/loop45/hidden",
+    "/sys/devices/virtual/block/loop46/hidden",
+    "/sys/devices/virtual/block/loop47/hidden",
+    "/sys/devices/virtual/block/loop48/hidden",
+    "/sys/devices/virtual/block/loop49/hidden",
+    "/sys/devices/virtual/block/loop5/hidden",
+    "/sys/devices/virtual/block/loop50/hidden",
+    "/sys/devices/virtual/block/loop51/hidden",
+    "/sys/devices/virtual/block/loop52/hidden",
+    "/sys/devices/virtual/block/loop6/hidden",
+    "/sys/devices/virtual/block/loop7/hidden",
+    "/sys/devices/virtual/block/loop8/hidden",
+    "/sys/devices/virtual/block/loop9/hidden",
+    "/sys/fs/btrfs/REDACTED-UUID-37/devinfo/1/missing"
+  ],
+  "failed_reads": {
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/vpd_pg80": {
+      "outcome": "absent"
+    },
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/vpd_pg80": {
+      "outcome": "absent"
+    }
+  },
+  "listings": {
+    "/sys/block": [
+      "dm-0",
+      "dm-1",
+      "dm-2",
+      "loop0",
+      "loop1",
+      "loop10",
+      "loop11",
+      "loop12",
+      "loop13",
+      "loop14",
+      "loop15",
+      "loop16",
+      "loop17",
+      "loop18",
+      "loop19",
+      "loop2",
+      "loop20",
+      "loop21",
+      "loop22",
+      "loop23",
+      "loop24",
+      "loop25",
+      "loop26",
+      "loop27",
+      "loop28",
+      "loop29",
+      "loop3",
+      "loop30",
+      "loop31",
+      "loop32",
+      "loop33",
+      "loop34",
+      "loop35",
+      "loop36",
+      "loop37",
+      "loop38",
+      "loop39",
+      "loop4",
+      "loop40",
+      "loop41",
+      "loop42",
+      "loop43",
+      "loop44",
+      "loop45",
+      "loop46",
+      "loop47",
+      "loop48",
+      "loop49",
+      "loop5",
+      "loop50",
+      "loop51",
+      "loop52",
+      "loop6",
+      "loop7",
+      "loop8",
+      "loop9",
+      "nvme0n1",
+      "sda",
+      "sdb",
+      "sdc",
+      "sdd",
+      "sde",
+      "sdf"
+    ],
+    "/sys/class/power_supply": [],
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1": [
+      "alignment_offset",
+      "bdi",
+      "capability",
+      "csi",
+      "dev",
+      "device",
+      "discard_alignment",
+      "diskseq",
+      "eui",
+      "events",
+      "events_async",
+      "events_poll_msecs",
+      "ext_range",
+      "hidden",
+      "holders",
+      "inflight",
+      "integrity",
+      "metadata_bytes",
+      "mq",
+      "nsid",
+      "numa_nodes",
+      "nuse",
+      "nvme0n1p1",
+      "nvme0n1p2",
+      "nvme0n1p3",
+      "nvme0n1p4",
+      "partscan",
+      "passthru_err_log_enabled",
+      "power",
+      "queue",
+      "queue_depth",
+      "range",
+      "removable",
+      "ro",
+      "size",
+      "slaves",
+      "stat",
+      "subsystem",
+      "trace",
+      "uevent",
+      "wwid"
+    ],
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p1/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p2/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p3/holders": [
+      "dm-0"
+    ],
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/slaves": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde": [
+      "alignment_offset",
+      "bdi",
+      "capability",
+      "dev",
+      "device",
+      "discard_alignment",
+      "diskseq",
+      "events",
+      "events_async",
+      "events_poll_msecs",
+      "ext_range",
+      "hidden",
+      "holders",
+      "inflight",
+      "integrity",
+      "mq",
+      "partscan",
+      "power",
+      "queue",
+      "range",
+      "removable",
+      "ro",
+      "sde1",
+      "sde2",
+      "sde3",
+      "size",
+      "slaves",
+      "stat",
+      "subsystem",
+      "trace",
+      "uevent"
+    ],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde1/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde2/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde3/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/slaves": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd": [
+      "alignment_offset",
+      "bdi",
+      "capability",
+      "dev",
+      "device",
+      "discard_alignment",
+      "diskseq",
+      "events",
+      "events_async",
+      "events_poll_msecs",
+      "ext_range",
+      "hidden",
+      "holders",
+      "inflight",
+      "integrity",
+      "mq",
+      "partscan",
+      "power",
+      "queue",
+      "range",
+      "removable",
+      "ro",
+      "sdd1",
+      "sdd2",
+      "sdd3",
+      "sdd4",
+      "sdd5",
+      "size",
+      "slaves",
+      "stat",
+      "subsystem",
+      "trace",
+      "uevent"
+    ],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd1/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd2/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd3/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd4/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd5/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/slaves": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda": [
+      "alignment_offset",
+      "bdi",
+      "capability",
+      "dev",
+      "device",
+      "discard_alignment",
+      "diskseq",
+      "events",
+      "events_async",
+      "events_poll_msecs",
+      "ext_range",
+      "hidden",
+      "holders",
+      "inflight",
+      "integrity",
+      "mq",
+      "partscan",
+      "power",
+      "queue",
+      "range",
+      "removable",
+      "ro",
+      "sda1",
+      "size",
+      "slaves",
+      "stat",
+      "subsystem",
+      "trace",
+      "uevent"
+    ],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/sda1/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/slaves": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb": [
+      "alignment_offset",
+      "bdi",
+      "capability",
+      "dev",
+      "device",
+      "discard_alignment",
+      "diskseq",
+      "events",
+      "events_async",
+      "events_poll_msecs",
+      "ext_range",
+      "hidden",
+      "holders",
+      "inflight",
+      "integrity",
+      "mq",
+      "partscan",
+      "power",
+      "queue",
+      "range",
+      "removable",
+      "ro",
+      "sdb1",
+      "sdb2",
+      "sdb3",
+      "sdb4",
+      "sdb5",
+      "size",
+      "slaves",
+      "stat",
+      "subsystem",
+      "trace",
+      "uevent"
+    ],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb1/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb2/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb3/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb4/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb5/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/slaves": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc": [
+      "alignment_offset",
+      "bdi",
+      "capability",
+      "dev",
+      "device",
+      "discard_alignment",
+      "diskseq",
+      "events",
+      "events_async",
+      "events_poll_msecs",
+      "ext_range",
+      "hidden",
+      "holders",
+      "inflight",
+      "integrity",
+      "mq",
+      "partscan",
+      "power",
+      "queue",
+      "range",
+      "removable",
+      "ro",
+      "sdc1",
+      "size",
+      "slaves",
+      "stat",
+      "subsystem",
+      "trace",
+      "uevent"
+    ],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/sdc1/holders": [],
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/slaves": [],
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf": [
+      "alignment_offset",
+      "bdi",
+      "capability",
+      "dev",
+      "device",
+      "discard_alignment",
+      "diskseq",
+      "events",
+      "events_async",
+      "events_poll_msecs",
+      "ext_range",
+      "hidden",
+      "holders",
+      "inflight",
+      "integrity",
+      "mq",
+      "partscan",
+      "power",
+      "queue",
+      "range",
+      "removable",
+      "ro",
+      "sdf1",
+      "size",
+      "slaves",
+      "stat",
+      "subsystem",
+      "trace",
+      "uevent"
+    ],
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/holders": [],
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/sdf1/holders": [],
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/slaves": [],
+    "/sys/devices/virtual/block/dm-0/slaves": [
+      "nvme0n1p3"
+    ],
+    "/sys/devices/virtual/block/dm-1/slaves": [
+      "dm-0"
+    ],
+    "/sys/devices/virtual/block/dm-2/slaves": [
+      "dm-0"
+    ],
+    "/sys/fs/btrfs": [
+      "REDACTED-UUID-37",
+      "features"
+    ],
+    "/sys/fs/btrfs/REDACTED-UUID-37/devices": [
+      "sdd5"
+    ],
+    "/sys/fs/btrfs/REDACTED-UUID-37/devinfo": [
+      "1"
+    ]
+  },
+  "failed_listings": {
+    "/sys/fs/btrfs/features/devices": {
+      "outcome": "absent"
+    }
+  },
+  "links": {
+    "/sys/block/dm-0": "../devices/virtual/block/dm-0",
+    "/sys/block/dm-1": "../devices/virtual/block/dm-1",
+    "/sys/block/dm-2": "../devices/virtual/block/dm-2",
+    "/sys/block/loop0": "../devices/virtual/block/loop0",
+    "/sys/block/loop1": "../devices/virtual/block/loop1",
+    "/sys/block/loop10": "../devices/virtual/block/loop10",
+    "/sys/block/loop11": "../devices/virtual/block/loop11",
+    "/sys/block/loop12": "../devices/virtual/block/loop12",
+    "/sys/block/loop13": "../devices/virtual/block/loop13",
+    "/sys/block/loop14": "../devices/virtual/block/loop14",
+    "/sys/block/loop15": "../devices/virtual/block/loop15",
+    "/sys/block/loop16": "../devices/virtual/block/loop16",
+    "/sys/block/loop17": "../devices/virtual/block/loop17",
+    "/sys/block/loop18": "../devices/virtual/block/loop18",
+    "/sys/block/loop19": "../devices/virtual/block/loop19",
+    "/sys/block/loop2": "../devices/virtual/block/loop2",
+    "/sys/block/loop20": "../devices/virtual/block/loop20",
+    "/sys/block/loop21": "../devices/virtual/block/loop21",
+    "/sys/block/loop22": "../devices/virtual/block/loop22",
+    "/sys/block/loop23": "../devices/virtual/block/loop23",
+    "/sys/block/loop24": "../devices/virtual/block/loop24",
+    "/sys/block/loop25": "../devices/virtual/block/loop25",
+    "/sys/block/loop26": "../devices/virtual/block/loop26",
+    "/sys/block/loop27": "../devices/virtual/block/loop27",
+    "/sys/block/loop28": "../devices/virtual/block/loop28",
+    "/sys/block/loop29": "../devices/virtual/block/loop29",
+    "/sys/block/loop3": "../devices/virtual/block/loop3",
+    "/sys/block/loop30": "../devices/virtual/block/loop30",
+    "/sys/block/loop31": "../devices/virtual/block/loop31",
+    "/sys/block/loop32": "../devices/virtual/block/loop32",
+    "/sys/block/loop33": "../devices/virtual/block/loop33",
+    "/sys/block/loop34": "../devices/virtual/block/loop34",
+    "/sys/block/loop35": "../devices/virtual/block/loop35",
+    "/sys/block/loop36": "../devices/virtual/block/loop36",
+    "/sys/block/loop37": "../devices/virtual/block/loop37",
+    "/sys/block/loop38": "../devices/virtual/block/loop38",
+    "/sys/block/loop39": "../devices/virtual/block/loop39",
+    "/sys/block/loop4": "../devices/virtual/block/loop4",
+    "/sys/block/loop40": "../devices/virtual/block/loop40",
+    "/sys/block/loop41": "../devices/virtual/block/loop41",
+    "/sys/block/loop42": "../devices/virtual/block/loop42",
+    "/sys/block/loop43": "../devices/virtual/block/loop43",
+    "/sys/block/loop44": "../devices/virtual/block/loop44",
+    "/sys/block/loop45": "../devices/virtual/block/loop45",
+    "/sys/block/loop46": "../devices/virtual/block/loop46",
+    "/sys/block/loop47": "../devices/virtual/block/loop47",
+    "/sys/block/loop48": "../devices/virtual/block/loop48",
+    "/sys/block/loop49": "../devices/virtual/block/loop49",
+    "/sys/block/loop5": "../devices/virtual/block/loop5",
+    "/sys/block/loop50": "../devices/virtual/block/loop50",
+    "/sys/block/loop51": "../devices/virtual/block/loop51",
+    "/sys/block/loop52": "../devices/virtual/block/loop52",
+    "/sys/block/loop6": "../devices/virtual/block/loop6",
+    "/sys/block/loop7": "../devices/virtual/block/loop7",
+    "/sys/block/loop8": "../devices/virtual/block/loop8",
+    "/sys/block/loop9": "../devices/virtual/block/loop9",
+    "/sys/block/nvme0n1": "../devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1",
+    "/sys/block/sda": "../devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda",
+    "/sys/block/sdb": "../devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb",
+    "/sys/block/sdc": "../devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc",
+    "/sys/block/sdd": "../devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd",
+    "/sys/block/sde": "../devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde",
+    "/sys/block/sdf": "../devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf",
+    "/sys/class/block/sdd5": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd5",
+    "/sys/dev/block/252:1": "../../devices/virtual/block/dm-1",
+    "/sys/dev/block/252:2": "../../devices/virtual/block/dm-2",
+    "/sys/dev/block/259:1": "../../devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p1",
+    "/sys/dev/block/259:2": "../../devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p2",
+    "/sys/dev/block/259:4": "../../devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p4",
+    "/sys/dev/block/7:52": "../../devices/virtual/block/loop52",
+    "/sys/dev/block/8:1": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/sda1",
+    "/sys/dev/block/8:17": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb1",
+    "/sys/dev/block/8:18": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb2",
+    "/sys/dev/block/8:21": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb5",
+    "/sys/dev/block/8:33": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/sdc1",
+    "/sys/dev/block/8:50": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd2",
+    "/sys/dev/block/8:52": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd4",
+    "/sys/dev/block/8:53": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd5",
+    "/sys/dev/block/8:65": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde1",
+    "/sys/dev/block/8:67": "../../devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde3",
+    "/sys/dev/block/8:81": "../../devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/sdf1",
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/device": "../../nvme0",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/device": "../../../9:0:0:0",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/device": "../../../8:0:0:0",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/device": "../../../1:0:0:0",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/device": "../../../3:0:0:0",
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/device": "../../../5:0:0:0",
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/device": "../../../10:0:0:0",
+    "/sys/devices/virtual/block/dm-0/slaves/nvme0n1p3": "../../../../pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p3",
+    "/sys/devices/virtual/block/dm-1/slaves/dm-0": "../../dm-0",
+    "/sys/devices/virtual/block/dm-2/slaves/dm-0": "../../dm-0",
+    "/sys/fs/btrfs/REDACTED-UUID-37/devices/sdd5": "../../../../devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd5"
+  },
+  "failed_links": {},
+  "exists": {
+    "/.flatpak-info": false,
+    "/home/USER/.local/share": true,
+    "/home/USER/.local/share/podokes": false,
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/md": false,
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p1/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p2/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p3/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p4/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1/partition": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/speed": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/md": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/partition": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde1/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde2/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/sde/sde3/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/block/speed": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/9:0:0:0/speed": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/host9/target9:0:0/speed": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/1-3:1.0/speed": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/devnum": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb1/1-3/speed": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/speed": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/md": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/partition": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd1/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd2/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd3/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd4/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/sdd/sdd5/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/block/speed": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/8:0:0:0/speed": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/host8/target8:0:0/speed": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/2-4:1.0/speed": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/devnum": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.0/usb2/2-4/speed": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/md": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/partition": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/host1/target1:0:0/1:0:0:0/block/sda/sda1/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata2/link2.0": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/md": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/partition": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb1/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb2/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb3/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb4/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/host3/target3:0:0/3:0:0:0/block/sdb/sdb5/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata4/link4.0": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/md": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/partition": false,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/host5/target5:0:0/5:0:0:0/block/sdc/sdc1/partition": true,
+    "/sys/devices/pci0000:00/0000:00:01.3/0000:02:00.1/ata6/link6.0": false,
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/speed": false,
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/md": false,
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/partition": false,
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/sdf/sdf1/partition": true,
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/block/speed": false,
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/10:0:0:0/speed": false,
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/host10/target10:0:0/speed": false,
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/6-4:1.0/speed": false,
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/devnum": true,
+    "/sys/devices/pci0000:00/0000:00:08.1/0000:0e:00.3/usb6/6-4/speed": true,
+    "/sys/devices/virtual/block/dm-0/md": false,
+    "/sys/devices/virtual/block/dm-0/partition": false,
+    "/sys/devices/virtual/block/dm-1/md": false,
+    "/sys/devices/virtual/block/dm-1/partition": false,
+    "/sys/devices/virtual/block/dm-2/md": false,
+    "/sys/devices/virtual/block/dm-2/partition": false
+  },
+  "fresh": {
+    "/proc/self/mountinfo": [
+      {
+        "Ok": 0
+      },
+      {
+        "Ok": 0
+      },
+      {
+        "Ok": 0
+      },
+      {
+        "Ok": 0
+      }
+    ]
+  },
+  "space": {
+    "/": [
+      {
+        "Ok": {
+          "total": 252517216256,
+          "free": 19762802688,
+          "available": 6861123584,
+          "read_only": false
+        }
+      }
+    ],
+    "/home": [
+      {
+        "Ok": {
+          "total": 827402002432,
+          "free": 137591468032,
+          "available": 95486529536,
+          "read_only": false
+        }
+      }
+    ],
+    "/home/USER/.local/share": [
+      {
+        "Ok": {
+          "total": 827402002432,
+          "free": 137591468032,
+          "available": 95486529536,
+          "read_only": false
+        }
+      }
+    ],
+    "/media/Dati_ext4": [
+      {
+        "Ok": {
+          "total": 817429495808,
+          "free": 427893600256,
+          "available": 386295541760,
+          "read_only": false
+        }
+      }
+    ],
+    "/media/Steam": [
+      {
+        "Ok": {
+          "total": 2851117195264,
+          "free": 634224594944,
+          "available": 489320935424,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/Dati_NTFS": [
+      {
+        "Ok": {
+          "total": 789796876288,
+          "free": 28411576320,
+          "available": 28411576320,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/EASY2BOOT": [
+      {
+        "Ok": {
+          "total": 3904593920,
+          "free": 753811456,
+          "available": 753811456,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/PODBTRFS": [
+      {
+        "Ok": {
+          "total": 42949672960,
+          "free": 42943610880,
+          "available": 42394976256,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/PODEXFAT": [
+      {
+        "Ok": {
+          "total": 10734272512,
+          "free": 10734141440,
+          "available": 10734141440,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/PODHDD": [
+      {
+        "Ok": {
+          "total": 41956900864,
+          "free": 41954779136,
+          "available": 39790518272,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/PODNTFS": [
+      {
+        "Ok": {
+          "total": 42949668864,
+          "free": 42879639552,
+          "available": 42879639552,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-14": [
+      {
+        "Ok": {
+          "total": 234594304,
+          "free": 234438656,
+          "available": 215654400,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-19": [
+      {
+        "Ok": {
+          "total": 104853504,
+          "free": 92819456,
+          "available": 92819456,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-21": [
+      {
+        "Ok": {
+          "total": 209625296896,
+          "free": 99031175168,
+          "available": 99031175168,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-31": [
+      {
+        "Ok": {
+          "total": 2962358272,
+          "free": 2550386688,
+          "available": 2379264000,
+          "read_only": false
+        }
+      }
+    ],
+    "/run/media/USER/Steam": [
+      {
+        "Ok": {
+          "total": 1967864131584,
+          "free": 227150921728,
+          "available": 127114256384,
+          "read_only": false
+        }
+      }
+    ]
+  },
+  "writable": {
+    "/": [
+      {
+        "Ok": false
+      }
+    ],
+    "/home": [
+      {
+        "Ok": false
+      }
+    ],
+    "/home/USER/.local/share": [
+      {
+        "Ok": true
+      }
+    ],
+    "/media/Dati_ext4": [
+      {
+        "Ok": true
+      }
+    ],
+    "/media/Steam": [
+      {
+        "Ok": true
+      }
+    ],
+    "/run/media/USER/Dati_NTFS": [
+      {
+        "Ok": true
+      }
+    ],
+    "/run/media/USER/EASY2BOOT": [
+      {
+        "Ok": true
+      }
+    ],
+    "/run/media/USER/PODBTRFS": [
+      {
+        "Ok": true
+      }
+    ],
+    "/run/media/USER/PODEXFAT": [
+      {
+        "Ok": true
+      }
+    ],
+    "/run/media/USER/PODHDD": [
+      {
+        "Ok": true
+      }
+    ],
+    "/run/media/USER/PODNTFS": [
+      {
+        "Ok": true
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-14": [
+      {
+        "Ok": false
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-19": [
+      {
+        "Ok": true
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-21": [
+      {
+        "Ok": true
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-31": [
+      {
+        "Ok": false
+      }
+    ],
+    "/run/media/USER/Steam": [
+      {
+        "Ok": true
+      }
+    ]
+  },
+  "mount_ids": {
+    "/": [
+      {
+        "Ok": 33
+      }
+    ],
+    "/home": [
+      {
+        "Ok": 61
+      }
+    ],
+    "/home/USER/.local/share": [
+      {
+        "Ok": 61
+      }
+    ],
+    "/media/Dati_ext4": [
+      {
+        "Ok": 57
+      }
+    ],
+    "/media/Steam": [
+      {
+        "Ok": 132
+      }
+    ],
+    "/run/media/USER/Dati_NTFS": [
+      {
+        "Ok": 11248
+      }
+    ],
+    "/run/media/USER/EASY2BOOT": [
+      {
+        "Ok": 10988
+      }
+    ],
+    "/run/media/USER/PODBTRFS": [
+      {
+        "Ok": 10883
+      }
+    ],
+    "/run/media/USER/PODEXFAT": [
+      {
+        "Ok": 11028
+      }
+    ],
+    "/run/media/USER/PODHDD": [
+      {
+        "Ok": 11041
+      }
+    ],
+    "/run/media/USER/PODNTFS": [
+      {
+        "Ok": 10882
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-14": [
+      {
+        "Ok": 10866
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-19": [
+      {
+        "Ok": 11160
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-21": [
+      {
+        "Ok": 11204
+      }
+    ],
+    "/run/media/USER/REDACTED-UUID-31": [
+      {
+        "Ok": 12038
+      }
+    ],
+    "/run/media/USER/Steam": [
+      {
+        "Ok": 11116
+      }
+    ]
+  }
+}

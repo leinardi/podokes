@@ -119,6 +119,7 @@ impl Inventory {
             }
         }
         inventory.gather_servers(root);
+        inventory.gather_packages(root);
         inventory
     }
 
@@ -271,6 +272,18 @@ impl Inventory {
                 self.add(line.source);
                 if let Some(server) = mountinfo::server(line.source) {
                     self.add_name(server);
+                }
+            }
+        }
+    }
+
+    /// Adds the names of the installed snaps, each of which has a mount.
+    fn gather_packages(&mut self, root: &Root) {
+        for folder in ["/snap", "/var/lib/snapd/snap"] {
+            for name in root.read_dir(folder).unwrap_or_default() {
+                // What every installation has.
+                if !["README", "bin", "snapd"].contains(&name.as_str()) {
+                    self.add_name(&name);
                 }
             }
         }

@@ -313,6 +313,14 @@ fn kind(mount: &Mount) -> Kind {
     }
 }
 
+/// The IDs of the mounts in `table` that are places, that of the application's own storage included.
+pub(crate) fn listed(table: &[Mount], own_storage: &str, is_flatpak: bool) -> BTreeSet<u64> {
+    candidates(table, own_storage, is_flatpak)
+        .into_iter()
+        .map(|(_, mount)| mount.id)
+        .collect()
+}
+
 /// The folders that are places in the mount table `table`, each with its mount.
 fn candidates(table: &[Mount], own_storage: &str, is_flatpak: bool) -> Vec<(String, Mount)> {
     let parents: BTreeMap<u64, u64> = table.iter().map(|mount| (mount.id, mount.parent)).collect();
@@ -405,7 +413,7 @@ fn is_whole(mount: &Mount) -> bool {
 }
 
 /// Whether `path` is `folder` or inside it.
-fn is_at_or_below(path: &str, folder: &str) -> bool {
+pub(crate) fn is_at_or_below(path: &str, folder: &str) -> bool {
     path.strip_prefix(folder.trim_end_matches('/'))
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }

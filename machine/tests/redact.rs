@@ -125,7 +125,7 @@ fn the_mount_table_keeps_no_name_and_no_option_of_a_user() {
 41 22 0:50 / /home/USER rw - cifs //REDACTED-SERVER-1/REDACTED-SHARE-1 rw
 42 22 0:51 / /mnt/REDACTED-SERVER-1 rw - nfs4 REDACTED-SERVER-1:/REDACTED-SHARE-2 rw
 43 22 0:52 /@USER /mnt/redacted-host rw - btrfs /dev/mapper/redacted--host-home rw,subvol=/@USER
-44 22 0:53 / /var/x rw - overlay overlay ro
+44 22 0:53 / /var/REDACTED-PATH-1 rw - overlay overlay ro
 45 22 0:54 /REDACTED-ID-1 /x rw - ext4 /dev/sdb1 rw
 "
     );
@@ -249,18 +249,35 @@ fn the_server_of_every_form_of_share_is_replaced() {
 }
 
 #[test]
-fn what_names_a_container_is_replaced_in_mounts_that_store_nothing() {
+fn what_is_installed_is_replaced_in_mounts_that_are_no_place() {
     let table = "\
-50 22 0:4 net:[1] /run/docker/netns/690fbb59c961 rw - nsfs nsfs rw
+22 1 8:2 / / rw - ext4 /dev/sda2 rw
+23 22 0:20 / /sys/kernel/debug rw - debugfs debugfs rw
+24 22 8:3 / /boot/efi rw - vfat /dev/sda3 rw
+25 22 0:21 / /run rw - tmpfs tmpfs rw
+26 25 0:22 / /run/media rw - tmpfs tmpfs rw
+50 25 0:4 net:[1] /run/docker/netns/690fbb59c961 rw - nsfs nsfs rw
 51 22 0:5 / /var/lib/docker/overlay2/8e0ypou0r6bynq0r1/merged rw - overlay overlay rw
 52 22 8:1 / /media/690fbb59c962 rw - ext4 /dev/sda1 rw
+53 22 7:1 / /snap/firefox/70 ro - squashfs /dev/loop1 ro
+54 25 0:21 /snapd/ns /run/snapd/ns rw - tmpfs tmpfs rw
+55 26 8:17 /snapd/ns /run/media/disk rw - ext4 /dev/sdb1 rw
 ";
+    let redacted = redacted_text("/proc/self/mountinfo", table);
     assert_eq!(
-        redacted_text("/proc/self/mountinfo", table),
+        redacted,
         "\
-50 22 0:4 net:[1] /run/docker/netns/REDACTED-ID-1 rw - nsfs nsfs rw
-51 22 0:5 / /var/lib/docker/overlay2/REDACTED-ID-2/merged rw - overlay overlay rw
+22 1 8:2 / / rw - ext4 /dev/sda2 rw
+23 22 0:20 / /sys/kernel/debug rw - debugfs debugfs rw
+24 22 8:3 / /boot/efi rw - vfat /dev/sda3 rw
+25 22 0:21 / /run rw - tmpfs tmpfs rw
+26 25 0:22 / /run/media rw - tmpfs tmpfs rw
+50 25 0:4 net:[1] /run/REDACTED-PATH-1/REDACTED-PATH-2/REDACTED-PATH-3 rw - nsfs nsfs rw
+51 22 0:5 / /var/REDACTED-PATH-4/REDACTED-PATH-5/REDACTED-PATH-6/REDACTED-PATH-7/REDACTED-PATH-8 rw - overlay overlay rw
 52 22 8:1 / /media/690fbb59c962 rw - ext4 /dev/sda1 rw
+53 22 7:1 / /snap/REDACTED-PATH-9/REDACTED-PATH-10 ro - squashfs /dev/loop1 ro
+54 25 0:21 /REDACTED-PATH-13/REDACTED-PATH-14 /run/REDACTED-PATH-11/REDACTED-PATH-12 rw - tmpfs tmpfs rw
+55 26 8:17 /snapd/ns /run/media/disk rw - ext4 /dev/sdb1 rw
 "
     );
 }

@@ -107,7 +107,7 @@ pub fn capture<S: Serialize>(
     source: &Source,
     out_dir: &Path,
     read: impl Fn(&Root, &str) -> S,
-) -> Result<(), CaptureError> {
+) -> Result<Capture, CaptureError> {
     if fs::symlink_metadata(out_dir).is_ok() {
         return Err(CaptureError::Exists(out_dir.to_owned()));
     }
@@ -133,7 +133,7 @@ pub fn capture<S: Serialize>(
     capture.check(loaded, read).map_err(CaptureError::Check)?;
     fs::rename(&staging.path, out_dir).map_err(io_error(out_dir))?;
     staging.published = true;
-    Ok(())
+    Ok(capture)
 }
 
 /// The capture of `source` for its snapshot, redacted and checked as a published one is.

@@ -1,0 +1,259 @@
+{
+  "source": "docs/internal/research/spikes/03-drive-behind-folder.md",
+  "places": [
+    {
+      "path": "/home/USER/.cache/USER/.var/app/com.USER.Podokes.Devel/data/podokes",
+      "file_system": "ext4",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "nvme0n1",
+          "layers": [
+            {
+              "logical_volume": "vgubuntu-home"
+            },
+            {
+              "encrypted": "cryptlvm"
+            },
+            {
+              "partition": "nvme0n1p3"
+            }
+          ]
+        }
+      },
+      "model": "Samsung SSD 990 PRO 4TB",
+      "transport": "nvme",
+      "hint": {
+        "slot_limits_drive": {
+          "drive": {
+            "generation": "gen4",
+            "lanes": 4
+          },
+          "slot": {
+            "generation": "gen3",
+            "lanes": 4
+          },
+          "megabytes": 3900
+        }
+      }
+    },
+    {
+      "path": "/media/Steam",
+      "file_system": "ext4",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "nvme0n1",
+          "layers": [
+            {
+              "partition": "nvme0n1p4"
+            }
+          ]
+        }
+      },
+      "model": "Samsung SSD 990 PRO 4TB",
+      "transport": "nvme",
+      "hint": {
+        "slot_limits_drive": {
+          "drive": {
+            "generation": "gen4",
+            "lanes": 4
+          },
+          "slot": {
+            "generation": "gen3",
+            "lanes": 4
+          },
+          "megabytes": 3900
+        }
+      }
+    },
+    {
+      "path": "/media/Dati_ext4",
+      "file_system": "ext4",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "sdc",
+          "layers": [
+            {
+              "partition": "sdc1"
+            }
+          ]
+        }
+      },
+      "model": "SanDisk SDSSDH32000G",
+      "transport": "sata",
+      "link": {
+        "sata": {
+          "speed": {
+            "value": 6000
+          },
+          "limit": {
+            "no_value": {
+              "reason": "no_value_now"
+            }
+          }
+        }
+      },
+      "hint": null
+    },
+    {
+      "path": "/run/media/USER/PODNTFS",
+      "file_system": "ntfs3",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "sdd",
+          "layers": [
+            {
+              "partition": "sdd4"
+            }
+          ]
+        }
+      },
+      "model": "Extreme SSD",
+      "transport": "usb",
+      "link": {
+        "usb": {
+          "speed": {
+            "value": 5000
+          },
+          "port": {
+            "value": 10000
+          }
+        }
+      },
+      "hint": {
+        "port_allows_more": {
+          "speed": 5000,
+          "port": 10000
+        }
+      }
+    },
+    {
+      "path": "/run/media/USER/PODBTRFS",
+      "file_system": "btrfs",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "sdd",
+          "layers": [
+            {
+              "partition": "sdd5"
+            }
+          ]
+        }
+      },
+      "model": "Extreme SSD",
+      "transport": "usb",
+      "link": {
+        "usb": {
+          "speed": {
+            "value": 5000
+          },
+          "port": {
+            "value": 10000
+          }
+        }
+      },
+      "hint": {
+        "port_allows_more": {
+          "speed": 5000,
+          "port": 10000
+        }
+      }
+    },
+    {
+      "path": "/run/media/USER/PODEXFAT",
+      "file_system": "exfat",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "sde",
+          "layers": [
+            {
+              "partition": "sde1"
+            }
+          ]
+        }
+      },
+      "model": "DataTraveler 2.0",
+      "transport": "usb",
+      "link": {
+        "usb": {
+          "speed": {
+            "value": 480
+          },
+          "port": {
+            "value": 480
+          }
+        }
+      },
+      "hint": {
+        "usb2": {
+          "megabytes": 40
+        }
+      }
+    },
+    {
+      "path": "/run/media/USER/PODHDD",
+      "file_system": "ext4",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "sdf",
+          "layers": [
+            {
+              "partition": "sdf1"
+            }
+          ]
+        }
+      },
+      "model": "My Passport 0748",
+      "transport": "usb",
+      "link": {
+        "usb": {
+          "speed": {
+            "value": 5000
+          },
+          "port": {
+            "value": 10000
+          }
+        }
+      },
+      "hint": {
+        "port_allows_more": {
+          "speed": 5000,
+          "port": 10000
+        }
+      }
+    },
+    {
+      "path": "/run/media/USER/Dati_NTFS",
+      "file_system": "ntfs3",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "sdb",
+          "layers": [
+            {
+              "partition": "sdb5"
+            }
+          ]
+        }
+      },
+      "model": "Samsung SSD 840 EVO 1TB",
+      "transport": "sata",
+      "hint": null,
+      "from_windows": true
+    },
+    {
+      "path": "/run/media/USER/REDACTED-UUID-14",
+      "file_system": "ext4",
+      "kind": "loop",
+      "behind": {
+        "not_one_drive": "loop"
+      }
+    }
+  ]
+}

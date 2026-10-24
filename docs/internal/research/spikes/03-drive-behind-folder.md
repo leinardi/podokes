@@ -36,7 +36,8 @@ machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
 
 - Its device numbers are anonymous, so the drive is found through the source named by the mount.
   That names one device only: a Btrfs of several drives has to be recognised and shown as "cannot be
-  verified". Not tested.
+  verified". Not tested. Inside the sandbox the drive of the USB SSD is found since M1, which reads
+  the members of the filesystem below `/sys/fs/btrfs` (2026-10-24).
 - **Copy-on-write costs a lot.** Writes on the USB SSD, six runs each in alternating order, median
   MB/s:
 

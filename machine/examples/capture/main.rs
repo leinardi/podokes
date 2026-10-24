@@ -26,8 +26,8 @@
 //!
 //! Options:
 //!
-//! - `--mapping FILE`: the placeholders of an earlier snapshot, as JSON, `{}` for none. `--snapshot`
-//!   continues them and writes them back. The file holds the private values themselves.
+//! - `--mapping FILE`: the placeholders of an earlier snapshot, as JSON, `{}` for none. A
+//!   capture continues them and writes them back. The file holds the private values themselves.
 //! - `--required FILE`, for `--compare`: the places both snapshots must have, as a JSON list of
 //!   objects with `mount_point` and either `uuid` or `file_system` and `source`, unredacted.
 //! - `--own-storage PATH`: where the application keeps its data; the default is where Podokes would.
@@ -122,19 +122,15 @@ fn run(arguments: impl Iterator<Item = String>) -> Result<ExitCode, String> {
     match arguments.output {
         Output::Directory(directory) => {
             let source = source.with_mapping(mapping);
-            publish::capture(&source, Path::new(&directory), Snapshot::read)
+            let capture = publish::capture(&source, Path::new(&directory), Snapshot::read)
                 .map_err(|error| error.to_string())?;
+            write_mapping(arguments.mapping.as_deref(), &capture.mapping)?;
         }
         Output::Snapshot => {
             let source = source.with_mapping(mapping);
             let capture =
                 publish::snapshot(&source, Snapshot::read).map_err(|error| error.to_string())?;
-            if let Some(path) = &arguments.mapping {
-                // Into the file that is there, which keeps its permissions.
-                let mapping =
-                    capture::to_json(&capture.mapping).map_err(|error| error.to_string())?;
-                fs::write(path, mapping).map_err(|error| format!("{path}: {error}"))?;
-            }
+            write_mapping(arguments.mapping.as_deref(), &capture.mapping)?;
             print(&capture.snapshot)?;
         }
         Output::Compare { host, sandbox } => {
@@ -162,6 +158,15 @@ fn run(arguments: impl Iterator<Item = String>) -> Result<ExitCode, String> {
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Writes the mapping back into the file `path`, which is there and keeps its permissions.
+fn write_mapping(path: Option<&str>, mapping: &Mapping) -> Result<(), String> {
+    let Some(path) = path else {
+        return Ok(());
+    };
+    let mapping = capture::to_json(mapping).map_err(|error| error.to_string())?;
+    fs::write(path, mapping).map_err(|error| format!("{path}: {error}"))
 }
 
 fn print(text: &str) -> Result<(), String> {

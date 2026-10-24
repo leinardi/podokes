@@ -30,6 +30,8 @@ const SHARE: &str = "/mnt/share";
 const HOME: &str = "22 1 8:16 / /home rw - ext4 /dev/sdb rw";
 const STICK_LINE: &str = "40 22 8:1 / /run/media/alexandra/1A2B-3C4D rw - vfat /dev/sda1 rw";
 const SHARE_LINE: &str = "41 22 0:50 / /mnt/share rw - cifs //fileserver/my\\040films rw";
+const FOLDER_LINE: &str = "39 22 0:30 /mnt /mnt rw - tmpfs tmpfs rw";
+const SHARE_BELOW: &str = "41 39 0:50 / /mnt/share rw - cifs //fileserver/my\\040films rw";
 const REQUIRED: &str = r#"[
     {"mount_point": "/run/media/alexandra/1A2B-3C4D", "uuid": "1A2B-3C4D"},
     {"mount_point": "/mnt/share", "file_system": "cifs", "source": "//fileserver/my films"}
@@ -51,6 +53,8 @@ const HOST: View<'static> = View {
 };
 const SANDBOX: View<'static> = View {
     is_flatpak: true,
+    // The folders of the sandbox are mounts of their own, and no places.
+    mounts: &[HOME, FOLDER_LINE, STICK_LINE, SHARE_BELOW],
     ..HOST
 };
 

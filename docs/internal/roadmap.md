@@ -288,14 +288,19 @@ for every code task above apply, those for hooks and `meta` tests included.
      passing and a failing run. **Done** on 2026-10-24: all of it holds. On this machine the
      comparison is equal for the two places below `/media`, also when both are required, and fails
      for a required place that is missing or has another UUID. The run installs the bundle for
-     itself, with a home of its own next to it, instead of using the data directory in the home of
-     the user: nothing of the user is touched, and the mapping goes with that home. It is
+     itself, with a home of its own in the cache, instead of using the data directory of the user's
+     installation: nothing of the user is touched, and the mapping goes with that home. It is
      `make compare-machine`. Of `/proc/stat` a recording keeps only the row of the whole processor.
 6. **(code, devices) Captures of this machine**, host and sandbox, with the USB SSD (NTFS and
    Btrfs), the stick, the hard disk and a loop image, in `machine/tests/testdata/captures/`; the
    rows of spike 3 as expectations in `machine/tests/expectations/`. Done when: DW, plus each
    capture replays to its snapshot and holds no private value of this machine, the expectations pass
-   and refuse an item that asserts nothing, and `compare-machine.sh` gives "equal" here.
+   and refuse an item that asserts nothing, and `compare-machine.sh` gives "equal" here. **Done** on
+   2026-10-24: `desktop-host` and `desktop-sandbox`, taken in one run with every drive mounted, and
+   equal for 13 places, seven of them required. Btrfs on the USB SSD leads to its drive in the
+   sandbox too, with the permission of task 3. The first captures showed that the mount table says
+   more than expected: the names of packages, containers and services. The paths of every mount that
+   the readers do not list as a place are hidden now, folder by folder.
 7. **(code, devices) Other machines and the network share**: castor, host only and read-only, for
    ZFS; both laptops, host and sandbox, each with the stick as its required place; a share from
    castor below `/mnt`, which closes the last open point of spike 3. Done when: DW, plus the

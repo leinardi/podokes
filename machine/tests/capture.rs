@@ -29,6 +29,8 @@ use common::{DRIVE, machine_fakes, machine_tree, read_all};
 use machine::{
     Bound, Root,
     capture::{CheckError, Source, to_json},
+    identity::Identity,
+    inventory::{Inventory, Words},
     recording::Recording,
     test_util::Tree,
     validate::FindingKind,
@@ -299,4 +301,21 @@ fn a_share_is_checked_by_its_servers_name() {
         format!("{:?}", root.writable("/mnt/attic"))
     });
     assert_eq!(kinds, [FindingKind::PrivateValue]);
+}
+
+#[test]
+fn an_installed_package_is_looked_for_by_its_name() {
+    for folder in ["/snap", "/var/lib/snapd/snap"] {
+        let tree = Tree::new();
+        for name in ["firefox", "bin", "snapd"] {
+            tree.dir(&format!("{folder}/{name}"));
+        }
+        tree.file(&format!("{folder}/README"), "");
+        let inventory = Inventory::gather(&Root::live(tree.path()), &Identity::default());
+        let is_found = |text: &str| inventory.found_in(text.as_bytes(), Words::Users);
+        assert!(is_found("/var/snap/firefox/common"), "{folder}");
+        for every in ["/run/snapd/ns", "/usr/bin", "README"] {
+            assert!(!is_found(every), "{folder}: {every}");
+        }
+    }
 }

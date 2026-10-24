@@ -32,7 +32,8 @@
 //! | The serial number of a drive, its `wwid`, `eui` and `nguid` | sysfs, the VPD page `0x80`, udev | `REDACTED-SERIAL-<n>` |
 //! | The UUID of a filesystem, a partition, a namespace or a device-mapper device | sysfs, udev, any text of that form | `REDACTED-UUID-<n>` |
 //! | The server and the source of a network share | the mount table | `REDACTED-SERVER-<n>`, `REDACTED-SHARE-<n>` |
-//! | A long hexadecimal number, such as a checksum; what names a container | any text of that form; of the mount table, the mounts that store nothing | `REDACTED-ID-<n>` |
+//! | A long hexadecimal number, such as a checksum | any text of that form | `REDACTED-ID-<n>` |
+//! | The path of a mount that is no place, below its first folder: it names a package, a container or a service | the mount table | `REDACTED-PATH-<n>` for each folder |
 //! | A MAC address | any text of that form | `REDACTED-MAC-<n>` |
 //!
 //! Names are not replaced in the paths and the attributes of `/sys` and `/proc`, where a word equal
@@ -49,7 +50,7 @@ use crate::{
     identity::Identity,
     load,
     mountinfo::{self, Line, Mount},
-    udev,
+    places, udev,
     validate::{self, Shape},
 };
 
@@ -74,6 +75,7 @@ enum Kind {
     Share,
     Id,
     Mac,
+    Path,
 }
 
 impl Kind {
@@ -85,6 +87,7 @@ impl Kind {
             Self::Share => "SHARE",
             Self::Id => "ID",
             Self::Mac => "MAC",
+            Self::Path => "PATH",
         }
     }
 }
@@ -104,6 +107,12 @@ impl Mapping {
         let next = numbers.len() + 1;
         let number = *numbers.entry(value).or_insert(next);
         format!("REDACTED-{}-{number}", kind.label())
+    }
+
+    /// The placeholder `value` has already.
+    fn known(&self, kind: Kind, value: &str) -> Option<String> {
+        let number = self.numbers.get(&kind)?.get(value)?;
+        Some(format!("REDACTED-{}-{number}", kind.label()))
     }
 }
 
@@ -132,6 +141,10 @@ pub struct Redactor {
     mapping: Mapping,
     /// What is replaced, the longest text first.
     replacements: BTreeMap<(Reverse<usize>, String), Replacement>,
+    /// Where the application keeps its data, and whether the machine is seen from inside a Flatpak: they
+    /// decide which mounts are places.
+    own_storage: String,
+    is_flatpak: bool,
 }
 
 impl fmt::Debug for Redactor {
@@ -150,6 +163,8 @@ impl Redactor {
         let mut redactor = Self {
             mapping,
             replacements: BTreeMap::new(),
+            own_storage: String::new(),
+            is_flatpak: false,
         };
         if let Some(host) = identity.host() {
             redactor.add_name(host, HOST_NAME);
@@ -176,6 +191,8 @@ impl Redactor {
                         self.add_name(&value, &placeholder);
                     }
                     Kind::Serial | Kind::Uuid | Kind::Id | Kind::Mac => self.learn(kind, &value),
+                    // Private as the path of such a mount only: the sandbox has `/media` as one.
+                    Kind::Path => {}
                 }
             }
         }
@@ -197,6 +214,13 @@ impl Redactor {
     #[must_use]
     pub fn into_mapping(self) -> Mapping {
         self.mapping
+    }
+
+    /// Says how the machine is seen: with the application's data in `own_storage`, and from inside a
+    /// Flatpak or not. Without it, it is seen from outside.
+    pub(crate) fn set_view(&mut self, own_storage: &str, is_flatpak: bool) {
+        own_storage.clone_into(&mut self.own_storage);
+        self.is_flatpak = is_flatpak;
     }
 
     /// Learns the values that have an identifier's form in the path or name `path`.
@@ -221,16 +245,14 @@ impl Redactor {
                 }
             }
         } else if path == mountinfo::PATH {
-            for line in text.lines() {
-                self.learn_shapes(line);
-                let Some(line) = Line::parse(line) else {
-                    continue;
-                };
+            for line in text.lines().filter_map(Line::parse) {
                 if line.is_network() {
                     self.learn_share(line.source);
-                } else if Mount::new(&line).is_some_and(|mount| !mount.stores_data()) {
-                    self.learn_container(&line);
                 }
+            }
+            self.learn_hidden_mounts(&text);
+            for line in text.lines() {
+                self.learn_shapes(line);
             }
         } else if path.ends_with("/dm/uuid") {
             self.learn_dm_uuid(text.trim());
@@ -291,14 +313,24 @@ impl Redactor {
                 Some(format!("E:{key}={}", self.replace(value, false)))
             })
         } else if path == mountinfo::PATH {
+            let table = String::from_utf8_lossy(contents);
+            let shown = self.shown(&table);
             lines(contents, |line| {
                 let mount = Line::parse(line)?;
-                let options = mountinfo::used_super_options(mount.super_options);
-                let kept = Line {
-                    super_options: &options.join(","),
-                    ..mount
+                let line = if shown.contains(&mount) {
+                    let options = mountinfo::used_super_options(mount.super_options);
+                    let super_options = &options.join(",");
+                    Line {
+                        super_options,
+                        ..mount
+                    }
+                    .to_string()
+                } else {
+                    hide(&mount, &shown, |path| {
+                        self.mapping.known(Kind::Path, path).unwrap_or_default()
+                    })
                 };
-                Some(self.replace(&kept.to_string(), false))
+                Some(self.replace(&line, false))
             })
         } else if let Ok(text) = std::str::from_utf8(contents) {
             self.replace(text, has_fixed_words(path)).into_bytes()
@@ -389,14 +421,28 @@ impl Redactor {
         self.add_name(server, &host);
     }
 
-    /// Learns every word that looks like an identifier in a mount that stores nothing: container
-    /// engines name namespaces and layers so, and no place is there.
-    fn learn_container(&mut self, line: &Line) {
-        for text in [line.root, line.mount_point] {
-            for (_, range) in validate::shapes(text.as_bytes()) {
-                self.learn(Kind::Id, text.get(range).unwrap_or_default());
+    /// Learns the paths of the mounts in the mount table `table` that are no place: packages, containers
+    /// and services have mounts of their own, which say what is installed and running.
+    fn learn_hidden_mounts(&mut self, table: &str) {
+        let shown = self.shown(table);
+        for line in table.lines().filter_map(Line::parse) {
+            if !shown.contains(&line) {
+                hide(&line, &shown, |path| {
+                    self.mapping.placeholder(Kind::Path, path.to_owned())
+                });
             }
         }
+    }
+
+    /// The mounts in the mount table `table` that the readers list as places.
+    fn shown<'text>(&self, table: &'text str) -> Vec<Line<'text>> {
+        let lines: Vec<Line> = table.lines().filter_map(Line::parse).collect();
+        let mounts: Vec<Mount> = lines.iter().filter_map(Mount::new).collect();
+        let shown = places::listed(&mounts, &self.own_storage, self.is_flatpak);
+        lines
+            .into_iter()
+            .filter(|line| line.mount_id.parse().is_ok_and(|id| shown.contains(&id)))
+            .collect()
     }
 
     fn learn_shapes(&mut self, text: &str) {
@@ -457,6 +503,63 @@ impl Redactor {
     }
 }
 
+/// The line `line` of a mount that is no place, with what `placeholder` gives for its folders, each named by
+/// its whole path. Folder by folder, so that a mount that was above another one still is.
+///
+/// What decides that it is none stays: the first folder of its mount point, a mount point that is the same
+/// on every computer, and what its paths share with those of the places `shown`.
+fn hide(line: &Line, shown: &[Line], mut placeholder: impl FnMut(&str) -> String) -> String {
+    let mut hidden = |path: &str, is_kept: &dyn Fn(&str) -> bool| {
+        let mut result = String::new();
+        let ends = path.match_indices('/').map(|(end, _)| end).skip(1);
+        let mut start = 0;
+        for end in ends.chain([path.len()]) {
+            let folder = path.get(..end).unwrap_or_default();
+            if is_kept(folder) {
+                result.push_str(path.get(start..end).unwrap_or_default());
+            } else {
+                result.push('/');
+                result.push_str(&placeholder(folder));
+            }
+            start = end;
+        }
+        result
+    };
+    let mount_point = hidden(line.mount_point, &|folder| {
+        folder.rfind('/') == Some(0)
+            || ["/sys", "/proc", "/dev", "/boot", "/efi"]
+                .iter()
+                .any(|known| places::is_at_or_below(folder, known))
+            || shown
+                .iter()
+                .any(|place| places::is_at_or_below(place.mount_point, folder))
+    });
+    let is_kept_root = |folder: &str| {
+        // What is no path is the kernel's name of a namespace.
+        folder == "/"
+            || !folder.starts_with('/')
+            || shown
+                .iter()
+                .filter(|place| place.device == line.device)
+                .any(|place| places::is_at_or_below(place.root, folder))
+    };
+    let root = hidden(line.root, &is_kept_root);
+    let options: Vec<String> = mountinfo::used_super_options(line.super_options)
+        .into_iter()
+        .map(|option| match option.strip_prefix("subvol=") {
+            Some(subvolume) => format!("subvol={}", hidden(subvolume, &is_kept_root)),
+            None => option.to_owned(),
+        })
+        .collect();
+    Line {
+        root: &root,
+        mount_point: &mount_point,
+        super_options: &options.join(","),
+        ..*line
+    }
+    .to_string()
+}
+
 /// Whether the kernel, and not a user, chooses the words of the path `path`.
 pub(crate) fn is_kernel_place(path: &str) -> bool {
     ["/sys/", "/proc/", "/run/udev/"]
@@ -495,13 +598,14 @@ pub(crate) fn without_placeholders(text: &[u8]) -> Vec<u8> {
 
 /// The length of the placeholder `text` starts with, 0 for none.
 fn placeholder_at(text: &[u8]) -> usize {
-    const KINDS: [Kind; 6] = [
+    const KINDS: [Kind; 7] = [
         Kind::Serial,
         Kind::Uuid,
         Kind::Server,
         Kind::Share,
         Kind::Id,
         Kind::Mac,
+        Kind::Path,
     ];
     // As they are, and as device-mapper writes them, with their hyphens doubled.
     for hyphen in ["-", "--"] {
@@ -567,4 +671,74 @@ fn lines(contents: &[u8], line: impl Fn(&str) -> Option<String>) -> Vec<u8> {
         redacted.push('\n');
     }
     redacted.into_bytes()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The mount table `table`, redacted as seen with the application's data in `own_storage`.
+    fn redacted(table: &str, own_storage: &str, is_flatpak: bool) -> String {
+        let mut redactor = Redactor::new(&Identity::default(), Mapping::default());
+        redactor.set_view(own_storage, is_flatpak);
+        redactor.learn_contents(mountinfo::PATH, table.as_bytes());
+        String::from_utf8_lossy(&redactor.contents(mountinfo::PATH, table.as_bytes())).into_owned()
+    }
+
+    #[test]
+    fn a_sandbox_shows_its_places_and_no_runtime() {
+        let table = "\
+10 1 0:90 /newroot / rw - tmpfs tmpfs rw
+11 10 8:2 /var/lib/flatpak/runtime/org.gnome.Platform.Locale/x86_64/51/de-it/files /usr/share/runtime/locale ro - ext4 /dev/sda2 rw
+12 10 8:2 /etc/machine-id /etc/machine-id ro - ext4 /dev/sda2 rw
+13 10 0:91 / /run/user/1027 rw - tmpfs tmpfs rw
+14 10 0:92 /media /media rw - tmpfs tmpfs rw
+15 14 8:17 / /media/disk rw - ext4 /dev/sdb1 rw
+16 10 8:3 /ann/.var/app/x /home/ann/.var/app/x rw - ext4 /dev/sda3 rw
+";
+        assert_eq!(
+            redacted(table, "/home/ann/.var/app/x/data", true),
+            "\
+10 1 0:90 /REDACTED-PATH-1 / rw - tmpfs tmpfs rw
+11 10 8:2 /REDACTED-PATH-5/REDACTED-PATH-6/REDACTED-PATH-7/REDACTED-PATH-8/REDACTED-PATH-9/REDACTED-PATH-10/REDACTED-PATH-11/REDACTED-PATH-12/REDACTED-PATH-13 /usr/REDACTED-PATH-2/REDACTED-PATH-3/REDACTED-PATH-4 ro - ext4 /dev/sda2 rw
+12 10 8:2 /REDACTED-PATH-15/REDACTED-PATH-14 /etc/REDACTED-PATH-14 ro - ext4 /dev/sda2 rw
+13 10 0:91 / /run/REDACTED-PATH-16/REDACTED-PATH-17 rw - tmpfs tmpfs rw
+14 10 0:92 /REDACTED-PATH-18 /media rw - tmpfs tmpfs rw
+15 14 8:17 / /media/disk rw - ext4 /dev/sdb1 rw
+16 10 8:3 /ann/.var/app/x /home/ann/.var/app/x rw - ext4 /dev/sda3 rw
+"
+        );
+    }
+
+    #[test]
+    fn a_folder_bound_by_a_package_is_hidden_and_still_no_place() {
+        let table = "\
+20 1 8:2 / / rw - ext4 /dev/sda2 rw
+21 20 8:2 /usr/share/hunspell /var/snap/firefox/common/host-hunspell ro - ext4 /dev/sda2 rw
+22 20 0:45 /@ /mnt/pool rw - btrfs /dev/sdb1 rw,subvol=/@
+23 20 0:45 /@/lib/engine /var/lib/engine rw - btrfs /dev/sdb1 rw,subvol=/@
+24 20 0:45 /@ /srv/engine rw - btrfs /dev/sdb1 rw,subvol=/@
+";
+        let redacted = redacted(table, "/home/ann", false);
+        assert_eq!(
+            redacted,
+            "\
+20 1 8:2 / / rw - ext4 /dev/sda2 rw
+21 20 8:2 /REDACTED-PATH-5/REDACTED-PATH-6/REDACTED-PATH-7 /var/REDACTED-PATH-1/REDACTED-PATH-2/REDACTED-PATH-3/REDACTED-PATH-4 ro - ext4 /dev/sda2 rw
+22 20 0:45 /@ /mnt/pool rw - btrfs /dev/sdb1 rw,subvol=/@
+23 20 0:45 /@/REDACTED-PATH-10/REDACTED-PATH-11 /var/REDACTED-PATH-8/REDACTED-PATH-9 rw - btrfs /dev/sdb1 rw,subvol=/@
+24 20 0:45 /@ /srv/REDACTED-PATH-12 rw - btrfs /dev/sdb1 rw,subvol=/@
+"
+        );
+        let shown = |table: &str| {
+            let mounts: Vec<Mount> = table
+                .lines()
+                .filter_map(Line::parse)
+                .filter_map(|line| Mount::new(&line))
+                .collect();
+            places::listed(&mounts, "/home/ann", false)
+        };
+        assert_eq!(shown(&redacted), shown(table));
+        assert_eq!(shown(table), [20, 22].into());
+    }
 }

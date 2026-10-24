@@ -1,0 +1,1013 @@
+{
+  "flatpak": true,
+  "kernel": {
+    "value": "7.0.0-48-generic"
+  },
+  "own_storage": "/home/USER/.cache/USER/.var/app/com.USER.Podokes.Devel/data/podokes",
+  "places": {
+    "value": [
+      {
+        "path": "/home/USER/.cache/USER/.var/app/com.USER.Podokes.Devel/data/podokes",
+        "is_own_storage": true,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-4"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/mapper/vgubuntu-home",
+            "root": "/USER/.cache/USER/.var/app/com.USER.Podokes.Devel",
+            "mount_point": "/home/USER/.cache/USER/.var/app/com.USER.Podokes.Devel",
+            "device": "252:2",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "nvme0n1",
+                "layers": [
+                  {
+                    "logical_volume": "vgubuntu-home"
+                  },
+                  {
+                    "encrypted": "cryptlvm"
+                  },
+                  {
+                    "partition": "nvme0n1p3"
+                  }
+                ]
+              }
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 827402002432,
+                "free": 137589764096,
+                "available": 95484825600,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/media/Dati_ext4",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-26"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/sdc1",
+            "root": "/",
+            "mount_point": "/media/Dati_ext4",
+            "device": "8:33",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sdc",
+                "layers": [
+                  {
+                    "partition": "sdc1"
+                  }
+                ]
+              }
+            },
+            "label": "Dati_ext4",
+            "space": {
+              "value": {
+                "total": 817429495808,
+                "free": 427893600256,
+                "available": 386295541760,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/media/Steam",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-12"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/nvme0n1p4",
+            "root": "/",
+            "mount_point": "/media/Steam",
+            "device": "259:4",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "nvme0n1",
+                "layers": [
+                  {
+                    "partition": "nvme0n1p4"
+                  }
+                ]
+              }
+            },
+            "label": "Steam",
+            "space": {
+              "value": {
+                "total": 2851117195264,
+                "free": 634224594944,
+                "available": 489320935424,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/REDACTED-UUID-14",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-14"
+            },
+            "kind": "loop",
+            "file_system": "ext4",
+            "source": "/dev/loop52",
+            "root": "/",
+            "mount_point": "/run/media/USER/REDACTED-UUID-14",
+            "device": "7:52",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "loop"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 234594304,
+                "free": 234438656,
+                "available": 215654400,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/PODBTRFS",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-37"
+            },
+            "kind": "local",
+            "file_system": "btrfs",
+            "source": "/dev/sdd5",
+            "root": "/",
+            "mount_point": "/run/media/USER/PODBTRFS",
+            "device": "0:232",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw",
+              "ssd",
+              "subvol=/"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sdd",
+                "layers": [
+                  {
+                    "partition": "sdd5"
+                  }
+                ]
+              }
+            },
+            "label": "PODBTRFS",
+            "space": {
+              "value": {
+                "total": 42949672960,
+                "free": 42943610880,
+                "available": 42394976256,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/PODNTFS",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-35"
+            },
+            "kind": "local",
+            "file_system": "ntfs3",
+            "source": "/dev/sdd4",
+            "root": "/",
+            "mount_point": "/run/media/USER/PODNTFS",
+            "device": "8:52",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sdd",
+                "layers": [
+                  {
+                    "partition": "sdd4"
+                  }
+                ]
+              }
+            },
+            "label": "PODNTFS",
+            "space": {
+              "value": {
+                "total": 42949668864,
+                "free": 42879639552,
+                "available": 42879639552,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/EASY2BOOT",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-45"
+            },
+            "kind": "local",
+            "file_system": "vfat",
+            "source": "/dev/sde3",
+            "root": "/",
+            "mount_point": "/run/media/USER/EASY2BOOT",
+            "device": "8:67",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sde",
+                "layers": [
+                  {
+                    "partition": "sde3"
+                  }
+                ]
+              }
+            },
+            "label": "EASY2BOOT",
+            "space": {
+              "value": {
+                "total": 3904593920,
+                "free": 753811456,
+                "available": 753811456,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/PODEXFAT",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-41"
+            },
+            "kind": "local",
+            "file_system": "exfat",
+            "source": "/dev/sde1",
+            "root": "/",
+            "mount_point": "/run/media/USER/PODEXFAT",
+            "device": "8:65",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sde",
+                "layers": [
+                  {
+                    "partition": "sde1"
+                  }
+                ]
+              }
+            },
+            "label": "PODEXFAT",
+            "space": {
+              "value": {
+                "total": 10734272512,
+                "free": 10734141440,
+                "available": 10734141440,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/PODHDD",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-48"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/sdf1",
+            "root": "/",
+            "mount_point": "/run/media/USER/PODHDD",
+            "device": "8:81",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sdf",
+                "layers": [
+                  {
+                    "partition": "sdf1"
+                  }
+                ]
+              }
+            },
+            "label": "PODHDD",
+            "space": {
+              "value": {
+                "total": 41956900864,
+                "free": 41954779136,
+                "available": 39790518272,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/Steam",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-16"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/sda1",
+            "root": "/",
+            "mount_point": "/run/media/USER/Steam",
+            "device": "8:1",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sda",
+                "layers": [
+                  {
+                    "partition": "sda1"
+                  }
+                ]
+              }
+            },
+            "label": "Steam",
+            "space": {
+              "value": {
+                "total": 1967864131584,
+                "free": 227150921728,
+                "available": 127114256384,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/REDACTED-UUID-19",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-19"
+            },
+            "kind": "local",
+            "file_system": "ntfs3",
+            "source": "/dev/sdb1",
+            "root": "/",
+            "mount_point": "/run/media/USER/REDACTED-UUID-19",
+            "device": "8:17",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sdb",
+                "layers": [
+                  {
+                    "partition": "sdb1"
+                  }
+                ]
+              }
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 104853504,
+                "free": 92819456,
+                "available": 92819456,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/REDACTED-UUID-21",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-21"
+            },
+            "kind": "local",
+            "file_system": "ntfs3",
+            "source": "/dev/sdb2",
+            "root": "/",
+            "mount_point": "/run/media/USER/REDACTED-UUID-21",
+            "device": "8:18",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sdb",
+                "layers": [
+                  {
+                    "partition": "sdb2"
+                  }
+                ]
+              }
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 209625296896,
+                "free": 99031175168,
+                "available": 99031175168,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/Dati_NTFS",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-23"
+            },
+            "kind": "local",
+            "file_system": "ntfs3",
+            "source": "/dev/sdb5",
+            "root": "/",
+            "mount_point": "/run/media/USER/Dati_NTFS",
+            "device": "8:21",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sdb",
+                "layers": [
+                  {
+                    "partition": "sdb5"
+                  }
+                ]
+              }
+            },
+            "label": "Dati_NTFS",
+            "space": {
+              "value": {
+                "total": 789796876288,
+                "free": 28411576320,
+                "available": 28411576320,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/REDACTED-UUID-31",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-31"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/sdd2",
+            "root": "/",
+            "mount_point": "/run/media/USER/REDACTED-UUID-31",
+            "device": "8:50",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sdd",
+                "layers": [
+                  {
+                    "partition": "sdd2"
+                  }
+                ]
+              }
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 2962358272,
+                "free": 2550386688,
+                "available": 2379264000,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      }
+    ]
+  },
+  "drives": {
+    "value": [
+      {
+        "name": "nvme0n1",
+        "device": "259:0",
+        "model": {
+          "value": "Samsung SSD 990 PRO 4TB"
+        },
+        "size": {
+          "value": 4000787030016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "nvme",
+        "partitions": 4,
+        "from_windows": false,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "pcie": {
+              "drive": {
+                "current": {
+                  "value": {
+                    "generation": "gen3",
+                    "lanes": 4
+                  }
+                },
+                "maximum": {
+                  "value": {
+                    "generation": "gen4",
+                    "lanes": 4
+                  }
+                }
+              },
+              "bridges": [
+                {
+                  "current": {
+                    "value": {
+                      "generation": "gen3",
+                      "lanes": 4
+                    }
+                  },
+                  "maximum": {
+                    "value": {
+                      "generation": "gen3",
+                      "lanes": 4
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "hint": {
+          "slot_limits_drive": {
+            "drive": {
+              "generation": "gen4",
+              "lanes": 4
+            },
+            "slot": {
+              "generation": "gen3",
+              "lanes": 4
+            },
+            "megabytes": 3900
+          }
+        }
+      },
+      {
+        "name": "sda",
+        "device": "8:0",
+        "model": {
+          "value": "CT2000MX500SSD1"
+        },
+        "size": {
+          "value": 2000398934016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "sata",
+        "partitions": 1,
+        "from_windows": false,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "sata": {
+              "speed": {
+                "value": 6000
+              },
+              "limit": {
+                "no_value": {
+                  "reason": "no_value_now"
+                }
+              }
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "sdb",
+        "device": "8:16",
+        "model": {
+          "value": "Samsung SSD 840 EVO 1TB"
+        },
+        "size": {
+          "value": 1000204886016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "sata",
+        "partitions": 5,
+        "from_windows": true,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "sata": {
+              "speed": {
+                "value": 6000
+              },
+              "limit": {
+                "no_value": {
+                  "reason": "no_value_now"
+                }
+              }
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "sdc",
+        "device": "8:32",
+        "model": {
+          "value": "SanDisk SDSSDH32000G"
+        },
+        "size": {
+          "value": 2000398934016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "sata",
+        "partitions": 1,
+        "from_windows": false,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "sata": {
+              "speed": {
+                "value": 6000
+              },
+              "limit": {
+                "no_value": {
+                  "reason": "no_value_now"
+                }
+              }
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "sdd",
+        "device": "8:48",
+        "model": {
+          "value": "Extreme SSD"
+        },
+        "size": {
+          "value": 1000204140544
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "usb",
+        "partitions": 5,
+        "from_windows": true,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "usb": {
+              "speed": {
+                "value": 5000
+              },
+              "port": {
+                "value": 10000
+              }
+            }
+          }
+        },
+        "hint": {
+          "port_allows_more": {
+            "speed": 5000,
+            "port": 10000
+          }
+        }
+      },
+      {
+        "name": "sde",
+        "device": "8:64",
+        "model": {
+          "value": "DataTraveler 2.0"
+        },
+        "size": {
+          "value": 15724707840
+        },
+        "removable": {
+          "value": true
+        },
+        "rotational": {
+          "value": true
+        },
+        "transport": "usb",
+        "partitions": 3,
+        "from_windows": false,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "usb": {
+              "speed": {
+                "value": 480
+              },
+              "port": {
+                "value": 480
+              }
+            }
+          }
+        },
+        "hint": {
+          "usb2": {
+            "megabytes": 40
+          }
+        }
+      },
+      {
+        "name": "sdf",
+        "device": "8:80",
+        "model": {
+          "value": "My Passport 0748"
+        },
+        "size": {
+          "value": 1000170586112
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": true
+        },
+        "transport": "usb",
+        "partitions": 1,
+        "from_windows": false,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "usb": {
+              "speed": {
+                "value": 5000
+              },
+              "port": {
+                "value": 10000
+              }
+            }
+          }
+        },
+        "hint": {
+          "port_allows_more": {
+            "speed": 5000,
+            "port": 10000
+          }
+        }
+      }
+    ]
+  },
+  "counters": {
+    "nvme0n1": {
+      "value": {
+        "read_bytes": 22689995264,
+        "written_bytes": 72776389632,
+        "busy_milliseconds": 250677
+      }
+    },
+    "sda": {
+      "value": {
+        "read_bytes": 65418240,
+        "written_bytes": 335872,
+        "busy_milliseconds": 371
+      }
+    },
+    "sdb": {
+      "value": {
+        "read_bytes": 66977792,
+        "written_bytes": 69363712,
+        "busy_milliseconds": 1111
+      }
+    },
+    "sdc": {
+      "value": {
+        "read_bytes": 31765504,
+        "written_bytes": 40960,
+        "busy_milliseconds": 94630
+      }
+    },
+    "sdd": {
+      "value": {
+        "read_bytes": 13471744,
+        "written_bytes": 65536,
+        "busy_milliseconds": 1091
+      }
+    },
+    "sde": {
+      "value": {
+        "read_bytes": 11827712,
+        "written_bytes": 1536,
+        "busy_milliseconds": 2635
+      }
+    },
+    "sdf": {
+      "value": {
+        "read_bytes": 5846016,
+        "written_bytes": 4096,
+        "busy_milliseconds": 1352
+      }
+    }
+  },
+  "power": {
+    "value": "mains"
+  },
+  "load": {
+    "value": {
+      "user": 2914235,
+      "nice": 46639,
+      "system": 648576,
+      "idle": 74494180,
+      "iowait": 43704,
+      "irq": 0,
+      "softirq": 1449,
+      "steal": 0
+    }
+  }
+}

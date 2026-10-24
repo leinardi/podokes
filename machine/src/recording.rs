@@ -404,6 +404,8 @@ impl Recorder {
     #[must_use]
     pub fn finish(self, own_storage: &str, redactor: &mut Redactor) -> Recording {
         let observed = self.root.take_observations().unwrap_or_default();
+        let is_flatpak = observed.exists.get("/.flatpak-info") == Some(&true);
+        redactor.set_view(own_storage, is_flatpak);
         learn(&observed, redactor);
 
         let mut manifest = Manifest {
