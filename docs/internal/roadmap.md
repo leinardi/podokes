@@ -66,8 +66,8 @@ planned, and dated results are appended as tasks finish, as in GX52 and Cautes.
 ## Before M0
 
 - **`docs/internal/ui.md`**: done, written from the final prototype.
-- **The detailed plan** of M0: done on 2026-10-13, the tasks below. M1 and M2 get their task lists
-  at the end of M0.
+- **The detailed plan** of M0: done on 2026-10-13, the tasks below. M1 got its task list at the end
+  of M0, and M2 gets its own at the end of M1.
 - **Publishing**: at the start of M7. The drive serial numbers in three early commits were removed
   from the history on 2026-10-13 (M0 task 0).
 
@@ -181,7 +181,7 @@ v1.22.0, gh-reusable-workflows v1.9.0.
    check. The commands of the SDK checks pass locally in the same SDK. The workflows themselves have
    not run.
 
-At the end of M0, M1 and M2 get their task lists.
+M1 got its task list at the end of M0; M2 gets its own at the end of M1.
 
 **Done when** the Devel Flatpak builds locally on x86-64 and, under emulation, on aarch64, shows an
 empty window, and its bundled fio runs a short direct job.
@@ -193,17 +193,105 @@ aarch64 machine.
 
 ## M1: the `machine` crate
 
-- `Root`, the capture tool and redaction, taken from Cautes.
-- Places, drives, links, counters, power and load, as the architecture lists.
-- Recorded trees of the setups the research measured, as fixtures.
+Planned on 2026-10-24. Every reader takes a `Root`, so recorded trees of the machines the research
+measured become fixtures. The crate starts from the `machine` of Cautes at `f5f54ab`: its root,
+readings, recording, redaction, validation, capture tool and comparison are copied with provenance
+comments where they are adapted; its processor, sensor and memory readers are not taken. The rules
+for every code task above apply, those for hooks and `meta` tests included.
+
+1. **(code) Root, readings and recording.**
+   - `Root` (live, recording, replay), `Reading` and `Reason`, `Private`, the recording format and
+     `test_util::Tree`, from Cautes. New on `Root`: `statvfs`, `writable`, `mount_id_of` and
+     `read_fresh`, none of them memoized: each call is recorded in order, per path, and replayed in
+     the same order, so that a retry gets the observations of its own attempt.
+   - Redaction of the host name, the login name and home directory, the serial numbers of drives and
+     the UUIDs of filesystems, partitions and device-mapper, each replaced consistently. Volume
+     labels are kept. Of a udev data file only the properties the readers use are kept.
+   - Validation independent of the redactor: an inventory of private values gathered straight from
+     their sources, and every emitted byte checked against it, as text, as hex and trimmed.
+   - The `capture` example and `make machine-capture`, a static binary: a redacted tree with its
+     manifest and snapshot, published only when it holds no private value and replays to that
+     snapshot; `--snapshot` prints the snapshot after the same check.
+   - Done when: DW, plus a test reader gives the same values and failures live, recorded and
+     replayed, also from a git clone of the recording; `capture` over a synthetic tree writes a tree
+     that replays to its snapshot and holds none of its serial numbers, UUIDs or login name; a
+     private value the redactor misses fails the capture and publishes nothing, also with
+     `--snapshot`, for a short serial number that matches no shape and for one in a mount path;
+     `read_fresh` replays two different observations of one path in order; redaction tests cover
+     each private kind; `make rust-deny`, `make cargo-sources` and `make flatpak-build-stable` pass
+     with `rustix`.
+2. **(code) Places**, `machine::places`: the two listing modes of
+   [architecture.md](../architecture.md#which-mounts-are-places), the facts of each place, its
+   identity, its kind (local, network, ZFS, loop) and why it cannot be tested (read-only, no
+   access). "Full" is the caller's decision, from the free bytes.
+   - The facts belong to one mount: mountinfo is read before and after the probes, and a place is
+     kept only when its entry is the same in both, the mount ID of the mount point is the entry's,
+     and the read-only flag of `statvfs` agrees. One retry, then the reason "changed while read" and
+     no facts.
+   - Done when: DW, plus hand-built trees give the right places and reasons for: mount points with
+     spaces, a read-only mount, an unwritable one, a network share, ZFS, a loop image, both listing
+     modes with their exclusions, a mountinfo over its cap; and, live and through recording and
+     replay, a mount that changes during both attempts, one replaced once (the facts are all of the
+     second), one remounted read-only between the reads, and an unchanged Btrfs subvolume, which is
+     kept.
+3. **(code) Drives**, `machine::drives`, and the udev permission.
+   - From a place to its drives through partitions, device-mapper and Btrfs. One known drive on
+     Btrfs needs evidence of the whole membership (`devinfo/` with one device that is not missing,
+     and one link in `devices/` that is the mount's source); anything absent or inconsistent is
+     "drive unknown", never the source's drive.
+   - A drive's facts: model, size, removable, transport, internal or USB, the private serial number
+     and the `DriveId` from the caller's key. The drives with no mounted partition, with "from
+     Windows".
+   - `--filesystem=/run/udev:ro` in both manifests, and a `meta` test, `permissions`, that pins
+     their `finish-args` to the list in architecture.md.
+   - Done when: DW, plus hand-built trees give the drive and chain for ext4 on LVM on LUKS on NVMe,
+     a plain partition, SATA and USB; Btrfs on one device, by partition and by `/dev/mapper` name,
+     in trees without `/dev`; "drive unknown" for Btrfs with its membership missing or unreadable;
+     never a known drive for a degraded Btrfs of two; "not one drive" for Btrfs on two devices, ZFS,
+     a network share and a loop device; the full model from `vpd_pg89`; "Not opened" with its
+     partitions; and a `DriveId` that depends on the serial number and the key. `permissions` fails
+     on a planted extra permission, `make smoke-test` passes with the new one, and the dependency
+     checks of task 1 pass again with `hmac` and `sha2`.
+4. **(code) Links and hints**, `machine::links`: PCIe speed and width of the drive and every bridge
+   above it, USB speed and the port's maximum, SATA speed and its limit; typed hints without text
+   (the slot limits the drive, the port allows more than the link, USB 2.0); the table of limits
+   with its sources. Done when: DW, plus hand-built trees give the slot hint of the 990 PRO of
+   [spike 3](research/spikes/03-drive-behind-folder.md) with about 3,900 MB/s, the port hint of the
+   USB SSD, the USB 2.0 hint of the stick, no hint for a SATA SSD at 6 Gb/s, and no hint, with a
+   reason, for a missing attribute.
+5. **(code) Counters, power, load and the snapshot**: `counters`, `power`, `load`, the `Snapshot` of
+   everything, and `compare` with `scripts/compare-machine.sh`, which compares the host's snapshot
+   with the sandbox's. The thresholds for "busy" come with M2.
+   - Both sides are read by the same static tool and share one redaction mapping, kept in a private
+     temporary directory and removed after the run, whether it passes or fails. Required places,
+     named in a local untracked file, have to be there on both sides with the same UUID or source.
+     The application's own storage is reported apart and does not decide.
+   - Done when: DW, plus two snapshots of a hand-built tree give the expected deltas, busy share and
+     load; a missing or `ENODATA` file of each kind gives no value with its reason; `capture` over
+     the live machine validates; `compare` is inconclusive, and fails, without a comparable place; a
+     required place on the host only, or with another UUID, fails; with the installed Devel bundle
+     the mapping goes from the host to the sandbox and back, and its directory is gone after a
+     passing and a failing run.
+6. **(code, devices) Captures of this machine**, host and sandbox, with the USB SSD (NTFS and
+   Btrfs), the stick, the hard disk and a loop image, in `machine/tests/testdata/captures/`; the
+   rows of spike 3 as expectations in `machine/tests/expectations/`. Done when: DW, plus each
+   capture replays to its snapshot and holds no private value of this machine, the expectations pass
+   and refuse an item that asserts nothing, and `compare-machine.sh` gives "equal" here.
+7. **(code, devices) Other machines and the network share**: castor, host only and read-only, for
+   ZFS; both laptops, host and sandbox, each with the stick as its required place; a share from
+   castor below `/mnt`, which closes the last open point of spike 3. Done when: DW, plus the
+   condition of the milestone below holds.
 
 **Done when** every reader passes against every recorded tree, and the drive found for each place
 agrees with [spike 3](research/spikes/03-drive-behind-folder.md): the encrypted and plain NVMe
 partitions, the SATA SSD, NTFS and Btrfs on the USB SSD, the stick, the hard disk, both laptops, and
-ZFS and loop devices as "not one drive".
+ZFS, loop devices and the network share as "not one drive"; `compare-machine.sh` is equal on this
+machine and both laptops; and the task list of M2 is written.
 
-**By hand**: capture the trees: this machine with the USB drives plugged in, both laptops, castor
-read-only. The network share mounted from castor, the last open point of spike 3.
+**By hand**: plug in and mount the USB drives and the loop image; bring both laptops online; mount
+the share from castor below `/mnt`. On castor the static capture tool is copied into the runtime
+directory of the user's account, run read-only, and deleted with its output once that is copied
+back.
 
 ## M2: the `bench` crate
 
@@ -286,7 +374,7 @@ the command line opens, compares and shares in the window.
 
 ## After `1.0.0`
 
-- ZFS pools verified through the drives udev names, which needs `--filesystem=/run/udev:ro`.
+- ZFS pools verified through the drives udev names, with the permission for `/run/udev` of M1.
 - Mixed read and write, and copy workloads with large or many small files.
 - A file-based check of a stick's real capacity.
 - Temperature during a run.

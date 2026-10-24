@@ -45,6 +45,7 @@ it, with its evidence there.
   It goes public at the start of M7, when the features are done, with a first release, `0.9.0`; from
   then `main` is protected and every change is a pull request. Until then CI runs only when started
   by hand. (Changed 2026-10-10; first set as "public when CI is needed".)
+- **Task lists**: the one of M2 is written at the end of M1, not with that of M1. (2026-10-24)
 - **History**: rewritten on 2026-10-13, with the maintainer's approval, to remove the drive serial
   numbers in three early commits. A scan of every blob, path and commit message finds none; the
   files at `HEAD` did not change.
@@ -81,6 +82,17 @@ it, with its evidence there.
   (brainstorm and spike 1)
 - **No root and no helper.** `/sys` and `/proc/self/mountinfo` are enough to name the drive;
   UDisks2 is not used. (spike 3)
+- **`--filesystem=/run/udev:ro`** joins the permissions, as in Cautes. `/sys` stays the base; udev adds
+  the filesystem's UUID, for the identity of a place, the partition types, for "from Windows", and the
+  labels of ZFS for later. Checked: the sandbox has no `/run/udev` without it. (2026-10-24)
+- **Places of a native build**: every real mount, with the exclusions listed in
+  [architecture.md](../../architecture.md#which-mounts-are-places). (2026-10-24)
+- **The full model of a SATA drive** comes from `device/vpd_pg89`, readable inside the sandbox too.
+  Checked: "SanDisk SDSSDH32000G" where `model` says "SanDisk SDSSDH32". (2026-10-24)
+- **Identity of a drive**: its model and a keyed hash of its serial number, HMAC-SHA-256 truncated to
+  128 bits, with a random key for each installation. The `machine` crate stores nothing. (2026-10-24)
+- **castor is only read**: the static capture tool is copied into the runtime directory of the user's
+  account there, run read-only, its redacted tree copied back, and both deleted. (2026-10-24)
 - A drive mounted after the start is visible if its parent folder existed at the start; otherwise
   the application has to be restarted, and says so. (spike 1)
 

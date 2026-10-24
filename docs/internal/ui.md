@@ -102,7 +102,9 @@ and records the result in the research decisions.
 12. **Places outside the permissions are not listed.** Only mounts below `/media`, `/run/media` and
     `/mnt`, and the application's own storage, are places; a ZFS dataset or a network share is
     listed when it is mounted there and is then "Not verified". Anything else is reached through
-    "Another Folder…", indirectly (W21).
+    "Another Folder…", indirectly (W21). A build outside the Flatpak has no such permissions and
+    lists every real mount, by the rule in
+    [architecture.md](../architecture.md#which-mounts-are-places).
 13. **A picked folder** shows its drive's model only when the drive is known; otherwise a "Folder"
     row without model (W22). One folder is kept, forgotten at quit (W23); its tooltip is "Folder on
     {model}" (W24).

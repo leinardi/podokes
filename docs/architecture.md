@@ -86,8 +86,8 @@ the demo mode, as in Cautes, whose `Root`, capture tool and redaction this crate
 
 | Module | Reads | Notes |
 | --- | --- | --- |
-| `places` | `/proc/self/mountinfo`, `statvfs` | The places: the application's own storage and every mount below `/media`, `/run/media` and `/mnt`. Filesystem, mount options, read-only, size and free space. Why a place cannot be tested: full, read-only, not opened, no access |
-| `drives` | `/sys/dev/block`, `/sys/class/block`, `/run/udev/data` | From a place to its physical drives: device numbers, then down through device-mapper (LUKS, LVM) and partitions. Btrfs through the source its mount names, ZFS through the labels udev reads. Model, size, removable, the transport. A loop device is never a drive |
+| `places` | `/proc/self/mountinfo`, `statvfs`, `access`, `statx`, `/run/udev/data` | The places, by the [rule below](#which-mounts-are-places). Filesystem, mount options, read-only, size, free space and writable, all of one mount: an entry that changes while it is read gives no facts. Why a place cannot be tested: read-only, no access; "full" is decided by the caller, from the free bytes |
+| `drives` | `/sys/dev/block`, `/sys/class/block`, `/sys/fs/btrfs`, the drive's VPD pages, `/run/udev/data` | From a place to its physical drives: device numbers, then down through device-mapper (LUKS, LVM) and partitions. Btrfs through the source its mount names, and only when its list of members proves there is one. Model, size, removable, the transport; the drives with no mounted partition. `/sys` is the base, and udev adds what it lacks: filesystem UUIDs and partition types. A loop device is never a drive |
 | `links` | the device's ancestors in `/sys/devices` | PCIe speed and width of the drive and of the port above it, USB speed, SATA speed; the facts behind the hints |
 | `counters` | `/sys/block/<disk>/stat` | Bytes read and written since boot, for one or several drives |
 | `power` | `/sys/class/power_supply` | On mains or battery |
@@ -100,16 +100,32 @@ What the research settled for this crate:
   pool in the first version, Btrfs on several drives. The interface says "Not verified" with that
   reason ([spike 3](internal/research/spikes/03-drive-behind-folder.md)).
 - **Flags are not facts.** The kernel's rotational flag is wrong for some USB sticks, so nothing
-  decides on it. SATA model names are cut at 16 characters and shown as they are.
+  decides on it.
+- **The full model of a SATA drive** comes from the ATA IDENTIFY data in `device/vpd_pg89`, because
+  the kernel's `model` is cut at 16 characters.
 - **Absent is a value**, as in Cautes: every item is an `Option` or a list that can be empty, with
   the reason where one is known.
-- **Identity.** A drive is known by its model and a hash of its serial number; a place by its
-  filesystem's UUID where udev has one, else by its mount source and mount point. The serial number
-  itself is private and leaves the crate only through an explicit call.
+- **Identity.** A drive is known by its model and a keyed hash of its serial number: HMAC-SHA-256
+  truncated to 128 bits. The key is random for each installation and passed by the caller; the crate
+  stores nothing. A place is known by its filesystem's UUID where udev has one, else by its mount
+  source and mount point. The serial number itself is private and leaves the crate only through an
+  explicit call.
 - **Places change.** A drive plugged in is found by reading the mounts again; the application asks
   for that when GIO's mount monitor reports a change. A permitted folder that did not exist when the
   sandbox started stays invisible, and the interface says so
   ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
+
+### Which mounts are places
+
+- **In the Flatpak** (`/.flatpak-info` exists): the application's own storage, and every mount below
+  `/media`, `/run/media` and `/mnt`.
+- **In a native build**: every mount of a filesystem on a block device, of a ZFS dataset or of a
+  network share, except
+  - pseudo and memory filesystems (`proc`, `sysfs`, `tmpfs`, `devtmpfs`, `overlay`, `cgroup2` and
+    the like);
+  - read-only images (`squashfs` and other loop mounts of packages);
+  - `/boot` and `/efi`, and anything below them;
+  - a bind mount of a place already listed (the same source and root).
 
 ## The `bench` crate
 
@@ -340,8 +356,9 @@ private value before the archive is written; a hit refuses the report.
 ## Sandbox, distributions and architectures
 
 - **Permissions**: the display sockets, `--filesystem=/media`, `--filesystem=/run/media` and
-  `--filesystem=/mnt`, and `--filesystem=/run/udev:ro` only if the ZFS labels are used in a later
-  version. No network, no devices, no session or system bus names beyond the portals
+  `--filesystem=/mnt`, and `--filesystem=/run/udev:ro` for the UUIDs and partition types that `/sys`
+  does not have, and later for the labels of ZFS. No network, no devices, no session or system bus
+  names beyond the portals
   ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
 - **Modules**: libaio, fio 3.43 built with only the engines needed (io_uring, libaio, psync), then
   the application. The licences of both are installed with them. fio's is the GPL, version 2 only,
@@ -350,8 +367,8 @@ private value before the archive is written; a hit refuses the report.
   io_uring or libaio, in `meson test` of the Devel build and, through `make smoke-test`, in the
   installed application.
 - **Distributions**: the same program with the distribution's fio (at least 3.41) and no other
-  runtime dependency; the folder restrictions of the sandbox do not apply there, so every mount is a
-  place.
+  runtime dependency; the folder restrictions of the sandbox do not apply there, so the places are
+  those of the [native rule](#which-mounts-are-places).
 - **Architectures**: x86-64 and aarch64, both built and tested in CI on native runners, which run a
   short fio job on the runner's disk in the Flatpak. Until the first CI run, aarch64 is built on the
   development machine under emulation (see the roadmap, M0).
