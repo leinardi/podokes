@@ -363,7 +363,8 @@ fn is_covered(mount: &Mount, table: &[Mount], parents: &BTreeMap<u64, u64>) -> b
         .any(|other| !ancestors.contains(&other.id) && is_at_or_below(&mount.point, &other.point))
 }
 
-fn is_below_permitted(path: &str) -> bool {
+/// Whether `path` is below one of the folders the Flatpak sees the mounts of.
+pub(crate) fn is_below_permitted(path: &str) -> bool {
     PERMITTED
         .iter()
         .any(|folder| path != *folder && is_at_or_below(path, folder))

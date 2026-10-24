@@ -130,6 +130,8 @@ impl Source {
         let recorder = Recorder::with(self.base.clone(), self.fakes.clone());
         let seen = to_value(&read(recorder.root(), &self.own_storage))?;
         let mut redactor = Redactor::new(&self.identity, self.mapping.clone());
+        // What an earlier capture knew to be private is so here too, where nothing may say it.
+        redactor.learn_mapped();
         let recording = recorder.finish(&self.own_storage, &mut redactor);
 
         let replayed = read(&recording.clone().into_root(), recording.own_storage());

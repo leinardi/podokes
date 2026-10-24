@@ -252,7 +252,9 @@ fn a_serial_number_that_is_not_text_is_refused_or_gone() {
     let serial = "/sys/class/nvme/nvme0/serial";
     let read = |root: &Root, _: &str| root.read_text(serial, Bound::ATTRIBUTE);
     let source = Source::new(tree.path(), OWN_STORAGE);
-    let snapshot = publish::snapshot(&source, read).expect("nothing of it is left");
+    let snapshot = publish::snapshot(&source, read)
+        .expect("nothing of it is left")
+        .snapshot;
     assert!(snapshot.contains("not_text"), "{snapshot}");
     refused(&tree, |root, _| {
         root.read_text("/sys/block/note", Bound::ATTRIBUTE)
@@ -276,8 +278,9 @@ fn a_login_that_is_a_word_of_the_kernel_or_of_the_redaction_can_be_captured() {
             let writable = root.writable(&format!("/media/{home}"));
             (own_storage.to_owned(), stat, writable)
         };
-        let snapshot =
-            publish::snapshot(&source, read).unwrap_or_else(|error| panic!("{login}: {error}"));
+        let snapshot = publish::snapshot(&source, read)
+            .unwrap_or_else(|error| panic!("{login}: {error}"))
+            .snapshot;
         assert!(snapshot.contains("/home/USER/.local"), "{snapshot}");
         assert!(!snapshot.contains(&format!("/{login}/")), "{snapshot}");
     }

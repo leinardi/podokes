@@ -350,8 +350,14 @@ fn is_pci_function(name: &str) -> bool {
 
 fn pcie_end(root: &Root, directory: &str) -> PcieEnd {
     let link = |which: &str| {
-        let generation = match read_attribute(root, &format!("{directory}/{which}_link_speed")) {
-            Reading::Value(generation) => generation,
+        let generation = match read_string(root, &format!("{directory}/{which}_link_speed")) {
+            Reading::Value(text) if text.starts_with("Unknown") => {
+                return Reading::NoValue(Reason::NoValueNow);
+            }
+            Reading::Value(text) => match text.parse() {
+                Ok(generation) => generation,
+                Err(ParsePcieGenerationError) => return Reading::NoValue(Reason::Malformed),
+            },
             Reading::NoValue(reason) => return Reading::NoValue(reason),
         };
         match read_attribute(root, &format!("{directory}/{which}_link_width")) {

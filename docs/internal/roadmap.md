@@ -285,7 +285,12 @@ for every code task above apply, those for hooks and `meta` tests included.
      the live machine validates; `compare` is inconclusive, and fails, without a comparable place; a
      required place on the host only, or with another UUID, fails; with the installed Devel bundle
      the mapping goes from the host to the sandbox and back, and its directory is gone after a
-     passing and a failing run.
+     passing and a failing run. **Done** on 2026-10-24: all of it holds. On this machine the
+     comparison is equal for the two places below `/media`, also when both are required, and fails
+     for a required place that is missing or has another UUID. The run installs the bundle for
+     itself, with a home of its own next to it, instead of using the data directory in the home of
+     the user: nothing of the user is touched, and the mapping goes with that home. It is
+     `make compare-machine`. Of `/proc/stat` a recording keeps only the row of the whole processor.
 6. **(code, devices) Captures of this machine**, host and sandbox, with the USB SSD (NTFS and
    Btrfs), the stick, the hard disk and a loop image, in `machine/tests/testdata/captures/`; the
    rows of spike 3 as expectations in `machine/tests/expectations/`. Done when: DW, plus each

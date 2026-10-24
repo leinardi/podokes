@@ -15,12 +15,17 @@
 
 //! Everything the readers say about a machine at one moment.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 
 use crate::{
     Reading, Root,
+    counters::{self, Counters},
     drives::{self, Drive},
+    load::{self, CpuTimes},
     places::{self, Place},
+    power::{self, PowerSource},
     reading::read_string,
 };
 
@@ -40,6 +45,12 @@ pub struct Snapshot {
     pub places: Reading<Vec<Place>>,
     /// The drives of the computer.
     pub drives: Reading<Vec<Drive>>,
+    /// The counters of each of the drives, by its name.
+    pub counters: BTreeMap<String, Reading<Counters>>,
+    /// What the computer runs on.
+    pub power: Reading<PowerSource>,
+    /// The counters of the processor.
+    pub load: Reading<CpuTimes>,
 }
 
 impl Snapshot {
@@ -47,12 +58,17 @@ impl Snapshot {
     /// its data.
     #[must_use]
     pub fn read(root: &Root, own_storage: &str) -> Self {
+        let drives = drives::read(root);
+        let names = drives.value().into_iter().flatten();
         Self {
+            counters: counters::read_each(root, names.map(|drive| drive.name.as_str())),
+            power: power::read(root),
+            load: load::read(root),
             flatpak: root.is_flatpak(),
             kernel: read_string(root, KERNEL),
             own_storage: own_storage.to_owned(),
             places: places::read(root, own_storage),
-            drives: drives::read(root),
+            drives,
         }
     }
 }

@@ -225,6 +225,21 @@ pub(crate) fn server(source: &str) -> Option<&str> {
     (!host.is_empty()).then_some(host)
 }
 
+/// `text` as a field of the mount table: the inverse of [`unescape`].
+pub(crate) fn escape(text: &str) -> String {
+    // In octal digits, and the backslash first: the others add some.
+    [
+        ("\\", "\\134"),
+        (" ", "\\040"),
+        ("\t", "\\011"),
+        ("\n", "\\012"),
+    ]
+    .iter()
+    .fold(text.to_owned(), |text, (character, escape)| {
+        text.replace(character, escape)
+    })
+}
+
 /// `field` with the kernel's octal escapes (`\040` for a space) resolved.
 pub(crate) fn unescape(field: &str) -> String {
     let bytes = field.as_bytes();

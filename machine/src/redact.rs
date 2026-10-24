@@ -20,7 +20,8 @@
 //!
 //! Allow-list first: only the files a reader opened are in a recording at all; of a udev data file
 //! only the properties the readers use are kept, of the options of a filesystem only those that say
-//! how it stores data, and of a drive's ATA information only the model. Then every private value is
+//! how it stores data, of a drive's ATA information only the model, and of `/proc/stat` only the row of
+//! the whole processor. Then every private value is
 //! replaced, by the same placeholder wherever it appears, so that the readers draw the same relations
 //! from a redacted recording:
 //!
@@ -46,6 +47,7 @@ use serde_json::Value;
 use crate::{
     drive_id,
     identity::Identity,
+    load,
     mountinfo::{self, Line, Mount},
     udev,
     validate::{self, Shape},
@@ -162,6 +164,35 @@ impl Redactor {
         redactor
     }
 
+    /// Learns every private value of the mapping, also those that are not in what is redacted now.
+    pub fn learn_mapped(&mut self) {
+        for (kind, values) in self.mapping.numbers.clone() {
+            for value in values.into_keys() {
+                match kind {
+                    Kind::Share => self.learn_share(&value),
+                    // A name, which the kernel can also use for something else.
+                    Kind::Server => {
+                        let placeholder = self.mapping.placeholder(kind, value.clone());
+                        self.add_name(&value, &placeholder);
+                    }
+                    Kind::Serial | Kind::Uuid | Kind::Id | Kind::Mac => self.learn(kind, &value),
+                }
+            }
+        }
+    }
+
+    /// The placeholder of the UUID `uuid` of a filesystem, in any of its forms.
+    pub fn uuid(&mut self, uuid: &str) -> String {
+        self.learn(Kind::Uuid, uuid);
+        self.text(uuid.trim())
+    }
+
+    /// The placeholder of the network share `source`, written without the escapes of the mount table.
+    pub fn share(&mut self, source: &str) -> String {
+        self.learn_share(&mountinfo::escape(source));
+        self.text(source)
+    }
+
     /// The numbers handed out so far, for the next capture.
     #[must_use]
     pub fn into_mapping(self) -> Mapping {
@@ -241,6 +272,11 @@ impl Redactor {
             "vpd_pg83" => return drive_id::with_serial(contents, ""),
             "vpd_pg89" => return drive_id::model_only(contents),
             _ => {}
+        }
+        if path == load::PATH {
+            return lines(contents, |line| {
+                line.starts_with(load::TOTAL).then(|| line.to_owned())
+            });
         }
         if path.starts_with(udev::DATA) {
             lines(contents, |line| {

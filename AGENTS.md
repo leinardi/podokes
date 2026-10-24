@@ -43,6 +43,7 @@ make rust-doc      # cargo doc --workspace --all-features --no-deps --locked, wa
 make rust-deny     # cargo deny --workspace check (network required)
 make rust-deny-offline  # the same without the advisories, offline (after fetching both locks)
 make machine-capture  # the static capture tool, target/x86_64-unknown-linux-musl/release/examples/capture
+make compare-machine  # the readers on this computer and in the Devel Flatpak say the same (REQUIRED_PLACES=file)
 make audit-deps    # cargo deny --workspace check advisories (network required)
 make check         # pre-commit on all files: the authoritative local gate
 make check-stage   # pre-commit on the staging area only
@@ -142,6 +143,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `.license-headers.conf` | `pre-commit run check-license-headers --all-files --verbose`, `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
 | `.markdownlint-cli2.yaml`, `.yamllint.yaml` | `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
 | `build-aux/release.conf`, the fetched make fragments and scripts (`make mk-common-update`) | `cargo test --manifest-path meta/Cargo.toml --locked`, `make help`; `make release-bump VERSION=X.Y.Z` in a disposable clone |
+| `scripts/compare-machine.sh`, `.mk/compare-machine.mk`, `machine/src/compare.rs` | `make compare-machine`, with a drive mounted below `/media`, `/run/media` or `/mnt` |
 | `machine/src/{capture,inventory,recording,redact,validate}.rs`, `machine/examples/capture/**` | `make verify`, `make machine-capture`, then `capture --snapshot` of this machine with the built tool |
 | `meta/**` | `make verify` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --manifest-path meta/Cargo.toml --locked`, `make help` |

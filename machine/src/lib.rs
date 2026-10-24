@@ -24,13 +24,17 @@
 
 mod block;
 pub mod capture;
+pub mod compare;
+pub mod counters;
 mod drive_id;
 pub mod drives;
 pub mod identity;
 pub mod inventory;
 pub mod links;
+pub mod load;
 mod mountinfo;
 pub mod places;
+pub mod power;
 mod private;
 mod reading;
 pub mod recording;

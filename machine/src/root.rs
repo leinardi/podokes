@@ -76,6 +76,8 @@ impl Bound {
     /// `/proc/self/mountinfo`: some hundred bytes per mount, but the overlays of containers name all
     /// their layers, a few kilobytes each.
     pub const MOUNTINFO: Self = Self(4 * 1024 * 1024);
+    /// `/proc/stat`: a row for each CPU, and a number for each interrupt of the computer.
+    pub const STAT: Self = Self(1024 * 1024);
     /// The most any read accepts, and what a recording root reads.
     pub const CEILING: Self = Self(16 * 1024 * 1024);
 

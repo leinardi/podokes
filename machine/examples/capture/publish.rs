@@ -28,7 +28,7 @@ use std::{
 
 use machine::{
     Root,
-    capture::{CheckError, Source},
+    capture::{Capture, CheckError, Source},
     recording::{self, LoadRecordingError, Recording},
 };
 use serde::Serialize;
@@ -136,7 +136,7 @@ pub fn capture<S: Serialize>(
     Ok(())
 }
 
-/// The snapshot of `source`, redacted and checked as a published capture is.
+/// The capture of `source` for its snapshot, redacted and checked as a published one is.
 ///
 /// # Errors
 ///
@@ -144,10 +144,10 @@ pub fn capture<S: Serialize>(
 pub fn snapshot<S: Serialize>(
     source: &Source,
     read: impl Fn(&Root, &str) -> S,
-) -> Result<String, CheckError> {
+) -> Result<Capture, CheckError> {
     let capture = source.record(&read)?;
     capture.check(capture.recording.clone(), read)?;
-    Ok(capture.snapshot)
+    Ok(capture)
 }
 
 /// Writes `recording` into the existing directory `dir`: the manifest and every file read.

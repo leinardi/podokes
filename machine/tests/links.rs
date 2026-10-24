@@ -201,7 +201,8 @@ fn a_usb_port_can_allow_more() {
 
 #[test]
 fn usb_2_is_a_limit_of_its_own() {
-    for hub in ["480", "10000"] {
+    // It is one also when the hub does not say its rate.
+    for hub in ["480", "10000", ""] {
         let hint = only_drive(&usb("480", hub)).hint;
         assert_eq!(hint, Some(Hint::Usb2 { megabytes: 40 }), "{hub}");
     }
@@ -258,7 +259,12 @@ fn a_missing_value_gives_its_reason_and_no_hint() {
     // A slot whose rate the kernel does not know.
     let tree = nvme(("16.0", 4), ("8.0", 4));
     tree.file(&format!("{SLOT}/max_link_speed"), "Unknown\n");
-    assert_eq!(only_drive(&tree).hint, None);
+    let drive = only_drive(&tree);
+    assert_eq!(drive.hint, None);
+    let Reading::Value(Link::Pcie { bridges, .. }) = drive.link else {
+        panic!("no PCI Express link");
+    };
+    assert_eq!(bridges[0].maximum, Reading::NoValue(Reason::NoValueNow));
 
     // A hub without its rate, and a link without its own.
     let tree = usb("5000", "");
