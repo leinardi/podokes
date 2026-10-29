@@ -316,7 +316,12 @@ for every code task above apply, those for hooks and `meta` tests included.
 agrees with [spike 3](research/spikes/03-drive-behind-folder.md): the encrypted and plain NVMe
 partitions, the SATA SSD, NTFS and Btrfs on the USB SSD, the stick, the hard disk, both laptops, and
 ZFS, loop devices and the network share as "not one drive"; `compare-machine.sh` is equal on this
-machine and both laptops; and the task list of M2 is written.
+machine and both laptops; and the task list of M2 is written. **Done** on 2026-10-29, and checked
+again as a whole the same day: `make verify`, `make check` with its 28 hooks, `make smoke-test` with
+io_uring in the installed bundle, and `make flatpak-build-stable`, offline, pass. The 7 serial
+numbers recorded before and 38 identifiers read live from this machine give 0 hits, at `HEAD` and in
+every blob of the history. One permission more than planned is in both manifests,
+`--filesystem=/sys/fs/btrfs:ro`, without which no Btrfs place can be verified in the sandbox.
 
 **By hand**: plug in and mount the USB drives and the loop image; bring both laptops online; mount
 the share from castor below `/mnt`. On castor the static capture tool is copied into the runtime
@@ -337,6 +342,8 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      two folders on Btrfs, and the reasons a test cannot run (not enough free space, a read-only
      place, fio missing or too old). The choice of the size of the test file on a slow drive, and
      the estimate, are functions that take the speeds seen so far.
+   - The limit of a whole run, `--limit` of task 7, is a setting of `Test`: it can only shorten a
+     test. The schedule plans within it; the runner enforces it.
    - Done when: DW, plus unit tests give the three schedules of
      [architecture.md](../architecture.md#tests-and-schedules) step by step: five rounds with the
      reads first and the random writes last; both Btrfs folders for the quick test, one for the
@@ -350,25 +357,45 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      clean-up at the end, after a stop, at the next start and when a place comes back; the check
      that the folder is still on the same device. Nothing but a folder that the application itself
      entered in the list is ever removed, no link is followed, and a folder of a live run is left
-     alone.
+     alone. The states of an entry and what is checked before a removal are in
+     [architecture.md](../architecture.md#the-test-file).
+   - Accepted: a crash after `mkdir` and before the marker is complete leaves one folder,
+     `.podokes-<run id>`, empty or with an incomplete marker, which is never removed, because nothing
+     proves that this run made it. It holds no test data.
+   - An entry point of development builds, `podokes harness test-file --place PATH --size N --keep`
+     and `podokes harness clean`, so that the installed Flatpak can use the writer and the removal
+     before `podokes run` exists.
    - Settled here, by measurement: how the file is written so that the random data is not the limit
      on the fastest drive here, and how the attribute is set without `unsafe`.
    - Done when: DW, plus tests in a temporary folder cover a clean end, a stop in the middle of a
      write, a full filesystem, a list that does not parse, an entry whose folder is a link or
      belongs to a live run, and a place that is absent; on the development machine the writer
      reaches the speed of fio's own sequential write within the ranges of spike 4 on the NVMe drive,
-     and on the Btrfs partition the attribute is there; and the numbers and both choices are
-     recorded in the research decisions.
+     and on the Btrfs partition of the USB SSD the attribute is there, seen with `lsattr` on the
+     host after a native write and after one from the installed Devel Flatpak; the removal is
+     interrupted at each of its steps and finished by the next attempt; and the numbers and both
+     choices are recorded in the research decisions.
 3. **(code) fio's jobs**, `bench::fio`.
    - One function builds the command line of a `Job`, for the runner and for Copy Commands. fio's
      path, its version (at least 3.41) and the engine: io_uring, else libaio, when it is refused as
      unavailable, never after an I/O error. The parser of the JSON takes what is used, ignores the
      rest, caps its size, and refuses an answer whose job or options are not the ones asked for.
-   - Done when: DW, plus the arguments of every workload match the jobs of the spikes, a path with
-     spaces and one that starts with a dash included; recorded answers of fio 3.41 and 3.43 parse,
+   - The minimal guard, from Cautes: it starts fio with the descriptor of the test file that Podokes
+     validated, holds the lease of the run, ends fio when the application dies, and reaps it. No
+     real fio runs without it. Stop requests and the test with a real crash are in task 6.
+   - Settled first: whether the bundled fio accepts `/proc/self/fd/<n>` with direct I/O, with
+     io_uring and with libaio, in the Flatpak and outside. If it does not, the task stops and goes
+     back to the maintainer; fio is never given a name instead.
+   - Done when: DW, plus the arguments of every workload match the table of tests and the rules for
+     jobs of [architecture.md](../architecture.md#fio-jobs), a copied path with spaces, one with a
+     colon and one that starts with a dash included; recorded answers of fio 3.41 and 3.43 parse,
      also one of a stopped job and one with an error; a truncated, an oversized and a foreign answer
      are refused without a panic; and the bundled fio accepts each job of the three tests against a
-     temporary folder, in `meson test` of the Devel build.
+     temporary folder, in `meson test` of the Devel build; a missing file fails the job and creates
+     nothing; a file smaller than the job's range is refused before fio starts and is unchanged; a
+     file put in place of the validated one gets no I/O; the copied commands run in a fresh shell
+     against a prepared file, and refuse a missing or a small one; and a child of the guard is gone
+     within 3 s of a SIGKILL of its parent, with the lease released only after it is reaped.
 4. **(code) Verification and analysis**, `bench::verify` and `bench::analysis`, pure functions.
    - Verified, not from the drive, not verified; other activity; limited by the processor; median,
      range and "varied a lot"; the comparison of two results; full speed; the drop and the uneven
@@ -392,28 +419,38 @@ lock, the guard, the record and the harness start from the `engine` and the appl
 6. **(code) The runner**, `bench::runner`, with a fake fio.
    - The thread that owns a run: the steps, the live speed from the counters four times a second,
      the comparison of the bytes for every job, the record, the lock that allows one run at a time
-     in the application and the command line together. Stopping is SIGTERM, then SIGKILL after 2 s,
-     and ends the writing of a test file too. The guard that keeps fio from outliving the
-     application, from Cautes, or the sandbox alone where that is enough: settled here for each
-     build. Nothing is written to the drive under test while a job runs: the record waits when it is
-     on that drive.
+     in the application and the command line together. Stopping is a request to the guard of task 3,
+     which sends SIGTERM, then SIGKILL after 2 s; it ends the writing of a test file too. The guard
+     signals and reaps fio in every build, and in the Flatpak the end of the sandbox is a second
+     line, not the mechanism. The limit of a run is enforced here, as the
+     [research decisions](research/README.md#the-tests) define it. Nothing is written to the drive
+     under test while a job runs: the record waits when it is on that drive.
    - The fake fio is a small test program that follows a script: results, an error with its number,
      a crash, a hang, a refused engine, an answer cut short, SIGTERM ignored.
    - Done when: DW, plus the runner handles every script with a fake clock, each with the right end,
-     reason and clean-up; a stop is tested in every kind of step; a second run is refused while one
-     runs; with the real fio, killing the application with SIGKILL leaves no fio process, in the
-     Flatpak and outside, and the folder is removed at the next start; and a journal is on the disk
-     after every job.
+     reason and clean-up; a stop is tested in every kind of step; the limit of a run is tested on the
+     fake clock: a preparation that uses up the time starts no job, a job gets only the time and the
+     bytes left, a read keeps its workload, a job without its JSON makes the count of bytes
+     inconclusive, and a write that hangs over the deadline is asked to stop at it, submits nothing
+     more and is reported as late; a second run is refused while one
+     runs; with the real fio, seen writing before the kill, killing the application with SIGKILL
+     leaves no fio process within 3 s, in the Flatpak and outside, and the folder is removed at the
+     next start; and a journal is on the disk after every job.
 7. **(code) `podokes run`** and the harness.
    - `podokes run <test> [--place PATH] [options]`, taken before GTK: progress and results printed,
      Ctrl+C as Stop, the exit statuses and `--json` with a format number as in Cautes; the words are
      translatable. `--place` takes a place that `machine` lists; the rest of the command line comes
      with M6. The harness, in development builds only, prints the events.
+   - `--limit <size>,<time>` bounds a whole run, as the
+     [research decisions](research/README.md#the-tests) define it.
    - Done when: DW, plus in the Devel Flatpak each of the three tests runs on the internal drive
-     from the command line and leaves a record that replays to the results it printed; a stopped one
-     keeps its finished values; `make smoke-test` runs a short test on the installed bundle; a share
-     and a loop image print "not verified" with the reason; and the command is described in
-     architecture.md.
+     from the command line and leaves a record that replays to the results it printed, the sustained
+     write with `--limit 4GiB,30s`: the run's own count of written bytes stays within the limit, the
+     stop is asked for by 30 s, a later end is reported, and the difference of the drive's counters
+     is printed and recorded apart. This shows that the command line and the replay work; the
+     evidence for a slowdown is the full sustained writes of task 8. A stopped run keeps its finished
+     values; `make smoke-test` runs a short test on the installed bundle; a share and a loop image
+     print "not verified" with the reason; and the command is described in architecture.md.
 8. **(code, devices) Real drives and the thresholds.**
    - The quick test against the spike's tool on the SATA SSD, alternating; the quick test, block
      sizes and a sustained write on the stick and the hard disk, for the slow-drive rule and the

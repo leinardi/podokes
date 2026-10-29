@@ -199,19 +199,82 @@ writes, syncs it, and uses it for one round only
 [spike 4](internal/research/spikes/04-repeatability.md)). fio never creates or lays out a file.
 
 - Files live in a directory of the run, `.podokes-<run id>` at the top of the place, removed at the
-  end of the run, after a stop or a failure too. On Btrfs the directory for the drive's result has
-  the no-copy-on-write attribute, set before any file is created.
+  end of the run, after a stop or a failure too. On Btrfs it has a subfolder, `nocow`, with the
+  no-copy-on-write attribute, set before any file is created: its files give the drive's result, and
+  those directly in the directory of the run are the normal files. Elsewhere there is no subfolder.
 - Before any write, the directory is entered in `$XDG_STATE_HOME/podokes/pending.json`. At the next
   start, and whenever a place comes back, a directory listed there and not owned by a live run is
   removed, and a toast says so. This is how a crash or a power cut is cleaned up.
 - The folder is checked before every job: it exists and is still on the same device.
 
+**Registration is durable.** Every change of `pending.json` writes a temporary file, syncs it,
+renames it over the old one and syncs the directory, so an interruption leaves the old list or the
+new one. An entry goes through these states:
+
+1. **Reserved**: the run ID, the path of the folder and the identity of the place, the one of the
+   [`machine` crate](#the-machine-crate): the UUID of its filesystem, else its mount source and
+   mount point. Then the folder is made with `mkdir`; if it exists already it
+   is not ours, the run fails, the entry is dropped and the folder is not touched. Then the marker,
+   `.podokes-run`, with the run ID, is created in it with `O_EXCL` and synced with the folder.
+2. **Owned**: the entry has the inode of the folder. Only now are the subfolder of Btrfs and the
+   test files made. The one entry, inode and marker cover both.
+3. **Removing**: set before anything is deleted. Then go the test files in `nocow`, the subfolder
+   itself, the test files beside it, the marker, the folder with `rmdir`, a sync of the folder above
+   it, and last the entry. Files are removed by the application's own names only, and the subfolder
+   is opened like the folder, without following a link and on the same mount.
+
+**What is checked before a removal.** The folder is opened without following a link, and everything
+in it is removed relative to that open folder. It has to be on the mount with the identity of the
+entry, and no live run may own it. Then, by state:
+
+| State | Further checks | What happens |
+| --- | --- | --- |
+| Reserved, no folder | none | The entry is dropped: no data was written |
+| Reserved, folder without a marker, or with an empty or incomplete one | none: whose it is cannot be known | The folder stays, the log says so, the entry is dropped |
+| Reserved, marker with this run ID | the run ID | The inode is recorded, then as owned |
+| Owned | the inode, and the run ID in the marker | Marked as removing, then removed |
+| Removing | the inode; the marker may be gone | The removal goes on where it stopped |
+| Owned or removing, no folder | the place is known for certain, see below | The folder above is synced, then the entry is dropped |
+
+When something does not fit:
+
+- **The place is not mounted**, or a live run owns the folder: the entry is kept as it is, until a
+  mount with the same identity comes back or that run has ended.
+- **A check of the folder fails** (a link, another inode, another run ID): it is not ours. It is left
+  as it is, the log says why, and the entry is dropped.
+- **Something else is in the folder**, so that `rmdir` refuses: the application's files are gone,
+  the rest stays, the log says so, and the entry is kept as removing for the next attempt.
+- **No folder, and the place is known by a device name only** (no UUID, and a source such as
+  `/dev/sdb1`): another drive may have that name now, so an owned or removing entry is kept. A UUID,
+  the source of a network share and the name of a dataset are certain.
+
+One exception is accepted: a crash after `mkdir` and before the marker is complete leaves a folder
+`.podokes-<run id>` behind, empty or with an incomplete marker. It holds no test data.
+
 ### fio jobs
 
 A `Job` is one fio run: the workload, the block size, the depth, the limits, the engine. Its command
 line is built in one place and used both to start fio and for Copy Commands, so the copied command
-is the one that ran. Every job gets `--output-format=json`, direct I/O, `--thread`, the
-application's test file, no `--refill_buffers`.
+is the one that ran, but for the name of the file. Every job gets `--output-format=json`, direct
+I/O, `--thread`, the application's test file, `--allow_file_create=0`, no `--refill_buffers`.
+
+- **The limits** of the jobs are those of the [table of tests](#tests-and-schedules), which is
+  authoritative. The tools of the spikes are a reference only where they agree with it: they read for
+  5 s, do not limit the time of writes, and let fio create files.
+- **The file is the one that was checked.** Podokes opens the test file once, without following a
+  link, checks on that descriptor that it is a regular file which covers the whole range of the job,
+  and passes the descriptor to fio, whose `--filename` is `/proc/self/fd/<n>`. What happens to the
+  name or the mount afterwards does not lead fio to another file. The check of the size is needed
+  besides `--allow_file_create=0`: fio can still unlink a file that is too small and lay it out
+  again.
+- **Copy Commands** names the file by its path; every other argument is the same. The copied text is
+  a short shell script. It starts with `TESTFILE=`, by default the path of the run, which no longer
+  exists after it, and a comment: the file has to exist, be at least as large as the job, and is
+  overwritten. Before fio it refuses a path that is a link, not a regular file, or too small. A `:`
+  in the path is escaped for fio, which takes it as a separator, and the whole is quoted for the
+  shell. When a run on Btrfs wrote in both folders, there is a second file, `TESTFILE_NORMAL`, for
+  the jobs on normal files, with the same comment and the same checks. The comment of `TESTFILE`
+  then adds that it needs the no-copy-on-write attribute, set with `chattr +C` while it is empty.
 
 - **Engine**: io_uring, with libaio when io_uring is refused, as hardened systems do; the engine
   used is recorded with the result ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
@@ -228,9 +291,10 @@ together, guarded by a lock in the data directory.
 
 - **Live values come from the counters, results from fio's JSON.** fio's own status output gives
   averages since the start only ([spike 2](internal/research/spikes/02-fio-control.md)).
-- **Stopping** is a state of its own: SIGTERM, then SIGKILL after 2 s. fio ends a job within a
-  fraction of a second and leaves its JSON; a stop during the application's own file writing ends
-  that write. A stopped run keeps its finished values.
+- **Stopping** is a state of its own: a request to the guard, which sends SIGTERM, then SIGKILL after
+  2 s. The runner never signals fio itself. fio ends a job within a fraction of a second and leaves
+  its JSON; a stop during the application's own file writing ends that write. A stopped run keeps its
+  finished values.
 - **Failures**: fio's exit status with an `errno` in its JSON (an unplugged drive gives error 5
   within 0.1 s), a full or read-only filesystem, a missing folder, fio not starting. Each becomes a
   failure of the run with its reason, never a panic or a dialog.
@@ -242,9 +306,14 @@ together, guarded by a lock in the data directory.
 - fio is found as a build constant: the Flatpak's `/app/bin/fio`, or the distribution's in `PATH`
   for a distribution's package. A development build can point elsewhere through an environment
   variable.
-- **fio must not outlive the application.** In Flatpak the sandbox sees to it. Outside, fio outlived
-  a killed parent in spike 2. Cautes solved the same problem for its engines with a guard process
-  and no `unsafe`; Podokes takes that solution.
+- **fio must not outlive the application.** Outside a sandbox, fio outlived a killed parent in
+  spike 2. Cautes solved the same problem for its engines with a guard process and no `unsafe`;
+  Podokes takes that solution, in every build. In the Flatpak the end of the sandbox is a second
+  line, not the mechanism.
+- **The guard** starts fio with the descriptor of the test file, holds the lease of the run, and
+  reaps fio. It asks the kernel for a SIGHUP when the application dies. Then, as for a stop, it sends
+  fio SIGTERM, SIGKILL after 2 s, reaps it, and only after that releases the lease and exits. The
+  lease never decides when to end: it says that nothing of the run is left.
 
 ### Verification and analysis
 
@@ -466,6 +535,4 @@ Left open on purpose, each settled by the first task that needs it:
   link and a short probe.
 - How the no-copy-on-write attribute is set on Btrfs: an ioctl through a safe wrapper such as
   `rustix`, or `chattr` where present.
-- Whether the guard process of Cautes, or the sandbox alone, keeps fio from outliving the
-  application in each build.
 - The exact provisional thresholds of ui.md, checked on real drives.

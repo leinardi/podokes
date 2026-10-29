@@ -124,7 +124,13 @@ and records the result in the research decisions.
     Btrfs both writes are scheduled, counted in the time and the amount, named in the live sentence
     ("…, writing, normal files"), and the second value has its count, range and remarks (Q3).
 18. **Copy Commands copies the exact jobs** the runner starts, built from the same definition,
-    including warm-up, write limits, the engine actually used and both Btrfs folders (Q2).
+    including warm-up, write limits, the engine actually used and both Btrfs folders (Q2). One
+    argument differs: the runner gives fio the open test file, and the copied commands name a file by
+    its path. fio does not create that file, and the one of the run is gone after it, so the text
+    starts with a line to set the path, and a comment says that the file has to exist, how large it
+    has to be, and that its contents are overwritten. With both Btrfs folders there are two such
+    lines, one for each folder, and the comment says which file needs the attribute against
+    copy-on-write.
 19. **The amount written** is computed from the schedule, with "up to" since writes may stop at 5 s
     (Q8). **Estimates** are recomputed after the first test file and after each round (Q11); the
     slow-drive note gives the new estimate (Q12); the caption names the file size only once it is

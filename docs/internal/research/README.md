@@ -153,6 +153,25 @@ it, with its evidence there.
   free space; the user can raise both. The result names the limit that came first, "No slowdown
   within 2 minutes (55 GB)", never that the drive does not slow down. (spike 5; the limit from the
   prototype review, 2026-10-03, because 20 GB takes 6 s on a fast drive, too short for the rule)
+- **The limit of a run**, `--limit <size>,<time>` of `podokes run`, is a budget for the whole run.
+  (maintainer, 2026-10-29)
+  - The size counts every byte the run writes, the application's test files and fio's writes
+    together. The time goes from the first write of the run, preparation included, to the end of its
+    last job. The run ends at whichever comes first, or at the test's own limits: a limit never
+    lengthens a test.
+  - No request is submitted that would pass the size, and none after the deadline. A step that would
+    get less than 1 s, or less than one block to write, is not started, and the run ends as "limit
+    reached".
+  - Reads keep their amounts; only the time bounds them.
+  - At the deadline a stop is asked for. A request already in the drive ends when the drive lets it,
+    so the end may come later, and is then reported as "ended N s after the limit".
+  - Whether the size was kept is judged by the run's own count: what the application wrote and the
+    write bytes of fio's JSON. If the JSON of a job is missing or incomplete, that is inconclusive,
+    never a pass. The drive's counters are reported apart, because they hold other programs' writes
+    too.
+- **The check of the sustained write on the internal drive** (M2, task 7) runs with
+  `--limit 4GiB,30s` instead of the full 2 minutes. The evidence for a slowdown comes from the full
+  runs on the stick and the hard disk. (maintainer, 2026-10-29)
 - **Stopped tests** keep the values of finished repeats, labelled with their number ("3 of 5
   repeats"). Such values are never compared and cannot be a baseline. (2026-10-03)
 - **Numbers**: whole MB/s from 100 up, one decimal from 1 to 100, two significant digits below 1.
