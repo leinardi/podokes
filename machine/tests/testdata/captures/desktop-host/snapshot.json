@@ -47,8 +47,8 @@
             "space": {
               "value": {
                 "total": 827402002432,
-                "free": 137591468032,
-                "available": 95486529536,
+                "free": 137574752256,
+                "available": 95469813760,
                 "read_only": false
               }
             },
@@ -97,8 +97,8 @@
             "space": {
               "value": {
                 "total": 252517216256,
-                "free": 19762802688,
-                "available": 6861123584,
+                "free": 19057037312,
+                "available": 6155358208,
                 "read_only": false
               }
             },
@@ -191,8 +191,8 @@
             "space": {
               "value": {
                 "total": 827402002432,
-                "free": 137591468032,
-                "available": 95486529536,
+                "free": 137574752256,
+                "available": 95469813760,
                 "read_only": false
               }
             },
@@ -744,6 +744,46 @@
             "obstacle": "no_access"
           }
         }
+      },
+      {
+        "path": "/mnt/castor",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-SERVER-1:/REDACTED-SHARE-1",
+                "mount_point": "/mnt/castor"
+              }
+            },
+            "kind": "network",
+            "file_system": "nfs4",
+            "source": "REDACTED-SERVER-1:/REDACTED-SHARE-1",
+            "root": "/",
+            "mount_point": "/mnt/castor",
+            "device": "0:106",
+            "options": [
+              "rw",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "network"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336325509120,
+                "free": 336325509120,
+                "available": 336325509120,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
       }
     ]
   },
@@ -1041,23 +1081,23 @@
   "counters": {
     "nvme0n1": {
       "value": {
-        "read_bytes": 22689995264,
-        "written_bytes": 72775218176,
-        "busy_milliseconds": 250670
+        "read_bytes": 23424735744,
+        "written_bytes": 77585449984,
+        "busy_milliseconds": 262451
       }
     },
     "sda": {
       "value": {
-        "read_bytes": 65418240,
-        "written_bytes": 335872,
-        "busy_milliseconds": 371
+        "read_bytes": 855303168,
+        "written_bytes": 160387072,
+        "busy_milliseconds": 18692
       }
     },
     "sdb": {
       "value": {
-        "read_bytes": 66977792,
-        "written_bytes": 69363712,
-        "busy_milliseconds": 1111
+        "read_bytes": 1502986240,
+        "written_bytes": 70379520,
+        "busy_milliseconds": 27495
       }
     },
     "sdc": {
@@ -1069,9 +1109,9 @@
     },
     "sdd": {
       "value": {
-        "read_bytes": 13471744,
-        "written_bytes": 65536,
-        "busy_milliseconds": 1091
+        "read_bytes": 13512704,
+        "written_bytes": 90112,
+        "busy_milliseconds": 1119
       }
     },
     "sde": {
@@ -1094,13 +1134,13 @@
   },
   "load": {
     "value": {
-      "user": 2914188,
-      "nice": 46639,
-      "system": 648555,
-      "idle": 74492451,
-      "iowait": 43704,
+      "user": 2962899,
+      "nice": 47342,
+      "system": 690558,
+      "idle": 81935207,
+      "iowait": 50208,
       "irq": 0,
-      "softirq": 1449,
+      "softirq": 1555,
       "steal": 0
     }
   }

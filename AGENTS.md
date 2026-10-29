@@ -13,9 +13,10 @@ work, the tasks of the current milestone and their results; what to build is in
 [`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
 why is in the [research](docs/internal/research/README.md).
 
-**State of M0**: complete. The tooling, the Cargo workspaces, the Meson build of an empty window,
-the Flatpak manifests with fio and the CI workflows are in place. The workflows start by hand only
-and have not run yet: there is no GitHub repository until the maintainer creates it.
+**State**: M0 and M1 are complete, M2 (the `bench` crate) is next. In place are the tooling, the
+Cargo workspaces, the Meson build of an empty window, the Flatpak manifests with fio, the CI
+workflows and the `machine` crate with the recorded trees of four computers. The workflows start by
+hand only and have not run yet: there is no GitHub repository until the maintainer creates it.
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson
@@ -144,7 +145,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `.markdownlint-cli2.yaml`, `.yamllint.yaml` | `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
 | `build-aux/release.conf`, the fetched make fragments and scripts (`make mk-common-update`) | `cargo test --manifest-path meta/Cargo.toml --locked`, `make help`; `make release-bump VERSION=X.Y.Z` in a disposable clone |
 | `scripts/compare-machine.sh`, `.mk/compare-machine.mk`, `machine/src/compare.rs` | `make compare-machine`, with a drive mounted below `/media`, `/run/media` or `/mnt` |
-| `machine/tests/testdata/captures/**`, `machine/tests/expectations/**` | never by hand: `scripts/compare-machine.sh --captures <prefix>`; a list of the serial numbers, UUIDs and names of the machine, kept out of the repository, finds nothing in them; `cargo test -p machine --test captures` |
+| `machine/tests/testdata/captures/**`, `machine/tests/expectations/**` | never by hand: `scripts/compare-machine.sh --captures <prefix>`, or `capture <folder>` on a computer that has no Flatpak; a list of the serial numbers, UUIDs and names of the machine, kept out of the repository, finds nothing in them; `cargo test -p machine --test captures` |
 | `machine/src/{capture,inventory,recording,redact,validate}.rs`, `machine/examples/capture/**` | `make verify`, `make machine-capture`, then `capture --snapshot` of this machine with the built tool |
 | `meta/**` | `make verify` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --manifest-path meta/Cargo.toml --locked`, `make help` |

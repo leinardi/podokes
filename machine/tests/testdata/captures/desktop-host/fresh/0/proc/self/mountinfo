@@ -148,3 +148,4 @@
 11204 32 8:18 / /run/media/USER/REDACTED-UUID-21 rw,nosuid,nodev,relatime shared:3366 - ntfs3 /dev/sdb2 rw
 11248 32 8:21 / /run/media/USER/Dati_NTFS rw,nosuid,nodev,relatime shared:3388 - ntfs3 /dev/sdb5 rw
 12038 32 8:50 / /run/media/USER/REDACTED-UUID-31 rw,nosuid,nodev,relatime shared:3410 - ext4 /dev/sdd2 rw
+10986 33 0:106 / /mnt/castor rw,relatime shared:1439 - nfs4 REDACTED-SERVER-1:/REDACTED-SHARE-1 rw

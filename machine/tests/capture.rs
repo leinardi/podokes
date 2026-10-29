@@ -319,3 +319,61 @@ fn an_installed_package_is_looked_for_by_its_name() {
         }
     }
 }
+
+#[test]
+fn a_dataset_is_looked_for_by_its_name() {
+    let inventory = |table: &str| {
+        let tree = Tree::new();
+        tree.file("/proc/self/mountinfo", table);
+        Inventory::gather(&Root::live(tree.path()), &Identity::default())
+    };
+    let nested = inventory(
+        "31 1 0:31 / /mnt/tank rw - zfs tank rw\n32 31 0:32 / /mnt/tank/wiki rw - zfs tank/wiki rw\n",
+    );
+    // The pool is not mounted, and the dataset at the top.
+    let alone = inventory("31 1 0:31 / /wiki rw - zfs tank/my\\040apps/wiki rw\n");
+    for (inventory, text) in [
+        (&nested, "/mnt/tank/wiki"),
+        (&nested, "ID_FS_LABEL=tank"),
+        (&nested, "tank/wiki"),
+        (&alone, "ID_FS_LABEL=tank"),
+        (&alone, "tank/my apps"),
+        (&alone, "\"/wiki\""),
+    ] {
+        assert!(inventory.found_in(text.as_bytes(), Words::Users), "{text}");
+    }
+    for text in ["/mnt/REDACTED-DATASET-1", "/mnt", "/home/USER"] {
+        assert!(!nested.found_in(text.as_bytes(), Words::Users), "{text}");
+    }
+}
+
+#[test]
+fn a_computer_with_the_usual_layout_of_zfs_can_be_captured() {
+    let tree = Tree::new();
+    tree.file(
+        "/proc/self/mountinfo",
+        "31 1 0:31 / /tank rw - zfs tank rw\n32 31 0:32 / /tank/wiki rw - zfs tank/wiki rw\n",
+    )
+    .file("/run/udev/data/b8:1", "E:ID_FS_LABEL=tank\n")
+    .dir("/tank/wiki");
+    let output = tempfile::tempdir().expect("a temporary directory");
+    let directory = output.path().join("capture");
+    let source = Source::new(tree.path(), OWN_STORAGE);
+    publish::capture(&source, &directory, |root, _| {
+        let mounts = root
+            .read_text("/proc/self/mountinfo", Bound::MOUNTINFO)
+            .unwrap_or_default();
+        let is_writable: Vec<String> = mounts
+            .lines()
+            .filter_map(|line| line.split(' ').nth(4))
+            .map(|path| format!("{path} {:?}", root.writable(path)))
+            .collect();
+        let label = root.read_text("/run/udev/data/b8:1", Bound::MOUNTINFO);
+        (mounts, is_writable, label.unwrap_or_default())
+    })
+    .expect("a clean capture");
+    for (name, contents) in files_below(&directory) {
+        let text = format!("{} {}", name.display(), String::from_utf8_lossy(&contents));
+        assert!(!text.contains("tank") && !text.contains("wiki"), "{text}");
+    }
+}

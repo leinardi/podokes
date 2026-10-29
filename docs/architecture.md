@@ -123,14 +123,14 @@ What the research settled for this crate:
   nothing. A place is known by its filesystem's UUID where udev has one, else by its mount
   source and mount point. The serial number itself is private and leaves the crate only through an
   explicit call.
-- **Recordings.** A `Root` is live, recording or a replay. A recording keeps the first observation of
-  every file, listing and link, and every observation, in order, of what is looked at afresh: a
+- **Recordings.** A `Root` is live, recording or a replay. A recording keeps the first observation
+  of every file, listing and link, and every observation, in order, of what is looked at afresh: a
   second read of the mount table and the probes of a mount (`statvfs`, `access`, the mount ID of
   `statx`). The capture tool (`make machine-capture`) writes one with its snapshot. It is redacted,
-  each private value by the same placeholder everywhere, and the paths of mounts that are no place,
-  which say what is installed and running, then checked against an inventory of the
-  private values that is gathered on its own, and published only if it is clean and replays to that
-  snapshot.
+  each private value by the same placeholder everywhere, the servers and folders of network shares
+  and the names of ZFS datasets included, and the paths of mounts that are no place, which say what
+  is installed and running, then checked against an inventory of the private values that is gathered
+  on its own, and published only if it is clean and replays to that snapshot.
 - **Places change.** A drive plugged in is found by reading the mounts again; the application asks
   for that when GIO's mount monitor reports a change. A permitted folder that did not exist when the
   sandbox started stays invisible, and the interface says so
@@ -429,7 +429,7 @@ private value before the archive is written; a hit refuses the report.
 
 | What | How |
 | --- | --- |
-| `machine` | Recorded trees of the setups the research measured (the encrypted and plain NVMe, the SATA SSD, the USB SSD with NTFS and Btrfs, the stick, the hard disk, both laptops, ZFS on castor) as fixtures; every reader runs against each. A capture tool records a tree and strips serial numbers |
+| `machine` | Recorded trees of the setups the research measured (the encrypted and plain NVMe, the SATA SSD, the USB SSD with NTFS and Btrfs, the stick, the hard disk, both laptops, a network share, ZFS on castor) as fixtures; every reader runs against each. A capture tool records a tree and strips serial numbers |
 | Schedules, verification, analysis | Unit tests of pure functions; the recorded runs and curves of spikes 2, 4 and 5 as test data |
 | Runner | A fake fio: a small test program that follows a script (results, an error, a crash, a hang, ignoring SIGTERM), run by the real runner with a fake clock |
 | Real fio | The jobs of the quick test against a temporary directory, in CI and in the Flatpak on both architectures |

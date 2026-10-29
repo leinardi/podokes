@@ -745,8 +745,8 @@
       {
         "Ok": {
           "total": 827402002432,
-          "free": 137589764096,
-          "available": 95484825600,
+          "free": 137573048320,
+          "available": 95468109824,
           "read_only": false
         }
       }
@@ -767,6 +767,16 @@
           "total": 2851117195264,
           "free": 634224594944,
           "available": 489320935424,
+          "read_only": false
+        }
+      }
+    ],
+    "/mnt/castor": [
+      {
+        "Ok": {
+          "total": 336325509120,
+          "free": 336325509120,
+          "available": 336325509120,
           "read_only": false
         }
       }
@@ -898,6 +908,11 @@
         "Ok": true
       }
     ],
+    "/mnt/castor": [
+      {
+        "Ok": false
+      }
+    ],
     "/run/media/USER/Dati_NTFS": [
       {
         "Ok": true
@@ -957,72 +972,77 @@
   "mount_ids": {
     "/home/USER/.cache/USER/.var/app/com.USER.Podokes.Devel/data": [
       {
-        "Ok": 11460
+        "Ok": 11502
       }
     ],
     "/media/Dati_ext4": [
       {
-        "Ok": 11462
+        "Ok": 11504
       }
     ],
     "/media/Steam": [
       {
-        "Ok": 11463
+        "Ok": 11505
+      }
+    ],
+    "/mnt/castor": [
+      {
+        "Ok": 11507
       }
     ],
     "/run/media/USER/Dati_NTFS": [
       {
-        "Ok": 11475
+        "Ok": 11518
       }
     ],
     "/run/media/USER/EASY2BOOT": [
       {
-        "Ok": 11469
+        "Ok": 11512
       }
     ],
     "/run/media/USER/PODBTRFS": [
       {
-        "Ok": 11467
+        "Ok": 11510
       }
     ],
     "/run/media/USER/PODEXFAT": [
       {
-        "Ok": 11470
+        "Ok": 11513
       }
     ],
     "/run/media/USER/PODHDD": [
       {
-        "Ok": 11471
+        "Ok": 11514
       }
     ],
     "/run/media/USER/PODNTFS": [
       {
-        "Ok": 11468
+        "Ok": 11511
       }
     ],
     "/run/media/USER/REDACTED-UUID-14": [
       {
-        "Ok": 11466
+        "Ok": 11509
       }
     ],
     "/run/media/USER/REDACTED-UUID-19": [
       {
-        "Ok": 11473
+        "Ok": 11516
       }
     ],
     "/run/media/USER/REDACTED-UUID-21": [
       {
-        "Ok": 11474
+        "Ok": 11517
       }
     ],
     "/run/media/USER/REDACTED-UUID-31": [
       {
-        "Ok": 11476
+        "Ok": 11519
       }
     ],
     "/run/media/USER/Steam": [
       {
-        "Ok": 11472
+        "Ok": 11515
       }
     ]
   }

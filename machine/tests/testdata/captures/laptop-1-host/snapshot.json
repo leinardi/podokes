@@ -1,0 +1,382 @@
+{
+  "flatpak": false,
+  "kernel": {
+    "value": "7.0.0-48-generic"
+  },
+  "own_storage": "/home/USER/.local/share/podokes",
+  "places": {
+    "value": [
+      {
+        "path": "/home/USER/.local/share/podokes",
+        "is_own_storage": true,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-4"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/mapper/vgubuntu-home",
+            "root": "/",
+            "mount_point": "/home",
+            "device": "252:2",
+            "options": [
+              "rw",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "nvme0n1",
+                "layers": [
+                  {
+                    "logical_volume": "vgubuntu-home"
+                  },
+                  {
+                    "encrypted": "luks1"
+                  },
+                  {
+                    "partition": "nvme0n1p3"
+                  }
+                ]
+              }
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 1710692630528,
+                "free": 1372967157760,
+                "available": 1285993234432,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-2"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/mapper/vgubuntu-root",
+            "root": "/",
+            "mount_point": "/",
+            "device": "252:1",
+            "options": [
+              "rw",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "nvme0n1",
+                "layers": [
+                  {
+                    "logical_volume": "vgubuntu-root"
+                  },
+                  {
+                    "encrypted": "luks1"
+                  },
+                  {
+                    "partition": "nvme0n1p3"
+                  }
+                ]
+              }
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 252517216256,
+                "free": 225049812992,
+                "available": 212148133888,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/home",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-4"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/mapper/vgubuntu-home",
+            "root": "/",
+            "mount_point": "/home",
+            "device": "252:2",
+            "options": [
+              "rw",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "nvme0n1",
+                "layers": [
+                  {
+                    "logical_volume": "vgubuntu-home"
+                  },
+                  {
+                    "encrypted": "luks1"
+                  },
+                  {
+                    "partition": "nvme0n1p3"
+                  }
+                ]
+              }
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 1710692630528,
+                "free": 1372967157760,
+                "available": 1285993234432,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/EASY2BOOT",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-17"
+            },
+            "kind": "local",
+            "file_system": "vfat",
+            "source": "/dev/sda3",
+            "root": "/",
+            "mount_point": "/run/media/USER/EASY2BOOT",
+            "device": "8:3",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sda",
+                "layers": [
+                  {
+                    "partition": "sda3"
+                  }
+                ]
+              }
+            },
+            "label": "EASY2BOOT",
+            "space": {
+              "value": {
+                "total": 3904593920,
+                "free": 753811456,
+                "available": 753811456,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/PODEXFAT",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-13"
+            },
+            "kind": "local",
+            "file_system": "exfat",
+            "source": "/dev/sda1",
+            "root": "/",
+            "mount_point": "/run/media/USER/PODEXFAT",
+            "device": "8:1",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sda",
+                "layers": [
+                  {
+                    "partition": "sda1"
+                  }
+                ]
+              }
+            },
+            "label": "PODEXFAT",
+            "space": {
+              "value": {
+                "total": 10734272512,
+                "free": 10734141440,
+                "available": 10734141440,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      }
+    ]
+  },
+  "drives": {
+    "value": [
+      {
+        "name": "nvme0n1",
+        "device": "259:0",
+        "model": {
+          "value": "Samsung SSD 990 PRO 2TB"
+        },
+        "size": {
+          "value": 2000398934016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "nvme",
+        "partitions": 3,
+        "from_windows": false,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "pcie": {
+              "drive": {
+                "current": {
+                  "value": {
+                    "generation": "gen4",
+                    "lanes": 4
+                  }
+                },
+                "maximum": {
+                  "value": {
+                    "generation": "gen4",
+                    "lanes": 4
+                  }
+                }
+              },
+              "bridges": [
+                {
+                  "current": {
+                    "value": {
+                      "generation": "gen4",
+                      "lanes": 4
+                    }
+                  },
+                  "maximum": {
+                    "value": {
+                      "generation": "gen4",
+                      "lanes": 4
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "sda",
+        "device": "8:0",
+        "model": {
+          "value": "DataTraveler 2.0"
+        },
+        "size": {
+          "value": 15724707840
+        },
+        "removable": {
+          "value": true
+        },
+        "rotational": {
+          "value": true
+        },
+        "transport": "usb",
+        "partitions": 3,
+        "from_windows": false,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "usb": {
+              "speed": {
+                "value": 480
+              },
+              "port": {
+                "value": 480
+              }
+            }
+          }
+        },
+        "hint": {
+          "usb2": {
+            "megabytes": 40
+          }
+        }
+      }
+    ]
+  },
+  "counters": {
+    "nvme0n1": {
+      "value": {
+        "read_bytes": 2857276416,
+        "written_bytes": 3208696832,
+        "busy_milliseconds": 12226
+      }
+    },
+    "sda": {
+      "value": {
+        "read_bytes": 7424512,
+        "written_bytes": 1024,
+        "busy_milliseconds": 720
+      }
+    }
+  },
+  "power": {
+    "value": "battery"
+  },
+  "load": {
+    "value": {
+      "user": 11938,
+      "nice": 2658,
+      "system": 6995,
+      "idle": 2652183,
+      "iowait": 2219,
+      "irq": 0,
+      "softirq": 414,
+      "steal": 0
+    }
+  }
+}

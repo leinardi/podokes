@@ -1,0 +1,304 @@
+{
+  "flatpak": false,
+  "kernel": {
+    "value": "7.0.0-48-generic"
+  },
+  "own_storage": "/home/USER/.local/share/podokes",
+  "places": {
+    "value": [
+      {
+        "path": "/home/USER/.local/share/podokes",
+        "is_own_storage": true,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-2"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/mapper/sda7_crypt",
+            "root": "/",
+            "mount_point": "/",
+            "device": "252:0",
+            "options": [
+              "rw",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sda",
+                "layers": [
+                  {
+                    "encrypted": "sda7_crypt"
+                  },
+                  {
+                    "partition": "sda7"
+                  }
+                ]
+              }
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 368142626816,
+                "free": 96842862592,
+                "available": 78067220480,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-2"
+            },
+            "kind": "local",
+            "file_system": "ext4",
+            "source": "/dev/mapper/sda7_crypt",
+            "root": "/",
+            "mount_point": "/",
+            "device": "252:0",
+            "options": [
+              "rw",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sda",
+                "layers": [
+                  {
+                    "encrypted": "sda7_crypt"
+                  },
+                  {
+                    "partition": "sda7"
+                  }
+                ]
+              }
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 368142626816,
+                "free": 96842862592,
+                "available": 78067220480,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/EASY2BOOT",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-11"
+            },
+            "kind": "local",
+            "file_system": "vfat",
+            "source": "/dev/sdb3",
+            "root": "/",
+            "mount_point": "/run/media/USER/EASY2BOOT",
+            "device": "8:19",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sdb",
+                "layers": [
+                  {
+                    "partition": "sdb3"
+                  }
+                ]
+              }
+            },
+            "label": "EASY2BOOT",
+            "space": {
+              "value": {
+                "total": 3904593920,
+                "free": 753811456,
+                "available": 753811456,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/run/media/USER/PODEXFAT",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "file_system": "REDACTED-UUID-7"
+            },
+            "kind": "local",
+            "file_system": "exfat",
+            "source": "/dev/sdb1",
+            "root": "/",
+            "mount_point": "/run/media/USER/PODEXFAT",
+            "device": "8:17",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "drive": {
+                "name": "sdb",
+                "layers": [
+                  {
+                    "partition": "sdb1"
+                  }
+                ]
+              }
+            },
+            "label": "PODEXFAT",
+            "space": {
+              "value": {
+                "total": 10734272512,
+                "free": 10734141440,
+                "available": 10734141440,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      }
+    ]
+  },
+  "drives": {
+    "value": [
+      {
+        "name": "sda",
+        "device": "8:0",
+        "model": {
+          "value": "Micron 1100 SATA 512GB"
+        },
+        "size": {
+          "value": 512110190592
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "sata",
+        "partitions": 7,
+        "from_windows": true,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "sata": {
+              "speed": {
+                "value": 6000
+              },
+              "limit": {
+                "no_value": {
+                  "reason": "no_value_now"
+                }
+              }
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "sdb",
+        "device": "8:16",
+        "model": {
+          "value": "DataTraveler 2.0"
+        },
+        "size": {
+          "value": 15724707840
+        },
+        "removable": {
+          "value": true
+        },
+        "rotational": {
+          "value": true
+        },
+        "transport": "usb",
+        "partitions": 3,
+        "from_windows": false,
+        "in_use": "mounted",
+        "link": {
+          "value": {
+            "usb": {
+              "speed": {
+                "value": 480
+              },
+              "port": {
+                "value": 480
+              }
+            }
+          }
+        },
+        "hint": {
+          "usb2": {
+            "megabytes": 40
+          }
+        }
+      }
+    ]
+  },
+  "counters": {
+    "sda": {
+      "value": {
+        "read_bytes": 2861849088,
+        "written_bytes": 1708198912,
+        "busy_milliseconds": 104374
+      }
+    },
+    "sdb": {
+      "value": {
+        "read_bytes": 9357824,
+        "written_bytes": 512,
+        "busy_milliseconds": 1492
+      }
+    }
+  },
+  "power": {
+    "value": "mains"
+  },
+  "load": {
+    "value": {
+      "user": 21800,
+      "nice": 9525,
+      "system": 15559,
+      "idle": 566574,
+      "iowait": 9890,
+      "irq": 0,
+      "softirq": 440,
+      "steal": 0
+    }
+  }
+}

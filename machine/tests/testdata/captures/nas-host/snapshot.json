@@ -1,0 +1,4852 @@
+{
+  "flatpak": false,
+  "kernel": {
+    "value": "6.12.105-production+truenas"
+  },
+  "own_storage": "/home/USER/.local/share/podokes",
+  "places": {
+    "value": [
+      {
+        "path": "/home/USER/.local/share/podokes",
+        "is_own_storage": true,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-11",
+                "mount_point": "/home"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-11",
+            "root": "/",
+            "mount_point": "/home",
+            "device": "0:31",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "noexec",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72093794304,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3",
+                "mount_point": "/"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3",
+            "root": "/",
+            "mount_point": "/",
+            "device": "0:26",
+            "options": [
+              "ro",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "ro"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72201142272,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": true
+              }
+            },
+            "obstacle": "read_only"
+          }
+        }
+      },
+      {
+        "path": "/REDACTED-DATASET-5",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-4",
+                "mount_point": "/REDACTED-DATASET-5"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-4",
+            "root": "/",
+            "mount_point": "/REDACTED-DATASET-5",
+            "device": "0:27",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "noexec",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72103886848,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/REDACTED-DATASET-7",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-6",
+                "mount_point": "/REDACTED-DATASET-7"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-6",
+            "root": "/",
+            "mount_point": "/REDACTED-DATASET-7",
+            "device": "0:28",
+            "options": [
+              "ro",
+              "nosuid",
+              "nodev",
+              "noexec",
+              "relatime"
+            ],
+            "file_system_options": [
+              "ro"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72096415744,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": true
+              }
+            },
+            "obstacle": "read_only"
+          }
+        }
+      },
+      {
+        "path": "/REDACTED-DATASET-9",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-8",
+                "mount_point": "/REDACTED-DATASET-9"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-8",
+            "root": "/",
+            "mount_point": "/REDACTED-DATASET-9",
+            "device": "0:29",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "noexec",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72088027136,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/etc",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-10",
+                "mount_point": "/etc"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-10",
+            "root": "/",
+            "mount_point": "/etc",
+            "device": "0:30",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72094449664,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/home",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-11",
+                "mount_point": "/home"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-11",
+            "root": "/",
+            "mount_point": "/home",
+            "device": "0:31",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "noexec",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72093794304,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-12",
+                "mount_point": "/mnt"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-12",
+            "root": "/",
+            "mount_point": "/mnt",
+            "device": "0:32",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "noexec",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72087764992,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/opt",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-13",
+                "mount_point": "/opt"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-13",
+            "root": "/",
+            "mount_point": "/opt",
+            "device": "0:33",
+            "options": [
+              "ro",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "ro"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72092614656,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": true
+              }
+            },
+            "obstacle": "read_only"
+          }
+        }
+      },
+      {
+        "path": "/root",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-14",
+                "mount_point": "/root"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-14",
+            "root": "/",
+            "mount_point": "/root",
+            "device": "0:34",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "relatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72087896064,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/usr",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-15",
+                "mount_point": "/usr"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-15",
+            "root": "/",
+            "mount_point": "/usr",
+            "device": "0:35",
+            "options": [
+              "ro",
+              "nodev",
+              "noatime"
+            ],
+            "file_system_options": [
+              "ro"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 75503763456,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": true
+              }
+            },
+            "obstacle": "read_only"
+          }
+        }
+      },
+      {
+        "path": "/var",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16",
+                "mount_point": "/var"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16",
+            "root": "/",
+            "mount_point": "/var",
+            "device": "0:36",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72093270016,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-18/REDACTED-DATASET-19",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16/REDACTED-DATASET-17",
+                "mount_point": "/var/REDACTED-DATASET-18/REDACTED-DATASET-19"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16/REDACTED-DATASET-17",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-18/REDACTED-DATASET-19",
+            "device": "0:37",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "noexec",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72087764992,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-21",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16/REDACTED-DATASET-20",
+                "mount_point": "/var/REDACTED-DATASET-21"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16/REDACTED-DATASET-20",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-21",
+            "device": "0:38",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72118697984,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-21/REDACTED-DATASET-23",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16/REDACTED-DATASET-20/REDACTED-DATASET-22",
+                "mount_point": "/var/REDACTED-DATASET-21/REDACTED-DATASET-23"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16/REDACTED-DATASET-20/REDACTED-DATASET-22",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-21/REDACTED-DATASET-23",
+            "device": "0:39",
+            "options": [
+              "rw",
+              "nosuid",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72087764992,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-25",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16/REDACTED-DATASET-24",
+                "mount_point": "/var/REDACTED-DATASET-25"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16/REDACTED-DATASET-24",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-25",
+            "device": "0:40",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "noexec",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72116076544,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-25/REDACTED-DATASET-27",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16/REDACTED-DATASET-24/REDACTED-DATASET-26",
+                "mount_point": "/var/REDACTED-DATASET-25/REDACTED-DATASET-27"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3/REDACTED-DATASET-16/REDACTED-DATASET-24/REDACTED-DATASET-26",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-25/REDACTED-DATASET-27",
+            "device": "0:41",
+            "options": [
+              "rw",
+              "nosuid",
+              "nodev",
+              "noexec",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 72140324864,
+                "free": 72087633920,
+                "available": 72087633920,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28",
+                "mount_point": "/mnt/REDACTED-DATASET-29"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29",
+            "device": "0:54",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-31",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-30",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-31"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-30",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-31",
+            "device": "0:55",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33",
+            "device": "0:56",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-35",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-34",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-35"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-34",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-35",
+            "device": "0:57",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-35/REDACTED-DATASET-37",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-34/REDACTED-DATASET-36",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-35/REDACTED-DATASET-37"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-34/REDACTED-DATASET-36",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-35/REDACTED-DATASET-37",
+            "device": "0:58",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-39",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-38",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-39"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-38",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-39",
+            "device": "0:59",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-39/REDACTED-DATASET-41",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-38/REDACTED-DATASET-40",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-39/REDACTED-DATASET-41"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-38/REDACTED-DATASET-40",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-39/REDACTED-DATASET-41",
+            "device": "0:60",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-39/REDACTED-DATASET-41/REDACTED-DATASET-43",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-38/REDACTED-DATASET-40/REDACTED-DATASET-42",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-39/REDACTED-DATASET-41/REDACTED-DATASET-43"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-38/REDACTED-DATASET-40/REDACTED-DATASET-42",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-39/REDACTED-DATASET-41/REDACTED-DATASET-43",
+            "device": "0:61",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-44",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-44",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45",
+            "device": "0:62",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-47",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-44/REDACTED-DATASET-46",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-47"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-44/REDACTED-DATASET-46",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-47",
+            "device": "0:63",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-49",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-44/REDACTED-DATASET-48",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-49"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-44/REDACTED-DATASET-48",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-49",
+            "device": "0:64",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 337049157632,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-49/REDACTED-DATASET-51",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-44/REDACTED-DATASET-48/REDACTED-DATASET-50",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-49/REDACTED-DATASET-51"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-44/REDACTED-DATASET-48/REDACTED-DATASET-50",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-49/REDACTED-DATASET-51",
+            "device": "0:65",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336397942784,
+                "free": 336315482112,
+                "available": 336315482112,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-49/REDACTED-DATASET-53",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-44/REDACTED-DATASET-48/REDACTED-DATASET-52",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-49/REDACTED-DATASET-53"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-44/REDACTED-DATASET-48/REDACTED-DATASET-52",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-45/REDACTED-DATASET-49/REDACTED-DATASET-53",
+            "device": "0:66",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336321183744,
+                "free": 336315482112,
+                "available": 336315482112,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55",
+            "device": "0:67",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-57",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-56",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-57"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-56",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-57",
+            "device": "0:68",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-59",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-58",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-59"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-58",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-59",
+            "device": "0:69",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-59/REDACTED-DATASET-61",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-58/REDACTED-DATASET-60",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-59/REDACTED-DATASET-61"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-58/REDACTED-DATASET-60",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-59/REDACTED-DATASET-61",
+            "device": "0:70",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-59/REDACTED-DATASET-63",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-58/REDACTED-DATASET-62",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-59/REDACTED-DATASET-63"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-58/REDACTED-DATASET-62",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-59/REDACTED-DATASET-63",
+            "device": "0:71",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315596800,
+                "free": 336315482112,
+                "available": 336315482112,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-64",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-64",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65",
+            "device": "0:72",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 337442897920,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65/REDACTED-DATASET-67",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-64/REDACTED-DATASET-66",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65/REDACTED-DATASET-67"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-64/REDACTED-DATASET-66",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65/REDACTED-DATASET-67",
+            "device": "0:73",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336333635584,
+                "free": 336315482112,
+                "available": 336315482112,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65/REDACTED-DATASET-69",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-64/REDACTED-DATASET-68",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65/REDACTED-DATASET-69"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-64/REDACTED-DATASET-68",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65/REDACTED-DATASET-69",
+            "device": "0:74",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315596800,
+                "free": 336315482112,
+                "available": 336315482112,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65/REDACTED-DATASET-71",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-64/REDACTED-DATASET-70",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65/REDACTED-DATASET-71"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-54/REDACTED-DATASET-64/REDACTED-DATASET-70",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-55/REDACTED-DATASET-65/REDACTED-DATASET-71",
+            "device": "0:75",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315777024,
+                "free": 336315482112,
+                "available": 336315482112,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-73",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-72",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-73"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-72",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-73",
+            "device": "0:76",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-73/REDACTED-DATASET-75",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-72/REDACTED-DATASET-74",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-73/REDACTED-DATASET-75"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-72/REDACTED-DATASET-74",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-73/REDACTED-DATASET-75",
+            "device": "0:77",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-77",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-76",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-77"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-76",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-77",
+            "device": "0:78",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-77/REDACTED-DATASET-79",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-76/REDACTED-DATASET-78",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-77/REDACTED-DATASET-79"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-76/REDACTED-DATASET-78",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-77/REDACTED-DATASET-79",
+            "device": "0:79",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-77/REDACTED-DATASET-81",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-76/REDACTED-DATASET-80",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-77/REDACTED-DATASET-81"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-76/REDACTED-DATASET-80",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-77/REDACTED-DATASET-81",
+            "device": "0:80",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315809792,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-82",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-82",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83",
+            "device": "0:81",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-85",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-82/REDACTED-DATASET-84",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-85"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-82/REDACTED-DATASET-84",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-85",
+            "device": "0:82",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315809792,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-87",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-82/REDACTED-DATASET-86",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-87"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-82/REDACTED-DATASET-86",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-87",
+            "device": "0:83",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336645586944,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-89",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-82/REDACTED-DATASET-88",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-89"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-82/REDACTED-DATASET-88",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-89",
+            "device": "0:84",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-91",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-82/REDACTED-DATASET-90",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-91"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-82/REDACTED-DATASET-90",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-83/REDACTED-DATASET-91",
+            "device": "0:85",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336316956672,
+                "free": 336315490304,
+                "available": 336315490304,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93",
+            "device": "0:86",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-95",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92/REDACTED-DATASET-94",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-95"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92/REDACTED-DATASET-94",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-95",
+            "device": "0:87",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-97",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92/REDACTED-DATASET-96",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-97"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92/REDACTED-DATASET-96",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-97",
+            "device": "0:88",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-97/REDACTED-DATASET-99",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92/REDACTED-DATASET-96/REDACTED-DATASET-98",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-97/REDACTED-DATASET-99"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92/REDACTED-DATASET-96/REDACTED-DATASET-98",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-97/REDACTED-DATASET-99",
+            "device": "0:89",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336318300160,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-97/REDACTED-DATASET-99/REDACTED-DATASET-101",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92/REDACTED-DATASET-96/REDACTED-DATASET-98/REDACTED-DATASET-100",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-97/REDACTED-DATASET-99/REDACTED-DATASET-101"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92/REDACTED-DATASET-96/REDACTED-DATASET-98/REDACTED-DATASET-100",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-97/REDACTED-DATASET-99/REDACTED-DATASET-101",
+            "device": "0:90",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315973632,
+                "free": 336315482112,
+                "available": 336315482112,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-103",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92/REDACTED-DATASET-102",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-103"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-92/REDACTED-DATASET-102",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-93/REDACTED-DATASET-103",
+            "device": "0:91",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-104",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-104",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105",
+            "device": "0:92",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105/REDACTED-DATASET-107",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-104/REDACTED-DATASET-106",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105/REDACTED-DATASET-107"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-104/REDACTED-DATASET-106",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105/REDACTED-DATASET-107",
+            "device": "0:93",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315662336,
+                "free": 336315490304,
+                "available": 336315490304,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105/REDACTED-DATASET-109",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-104/REDACTED-DATASET-108",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105/REDACTED-DATASET-109"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-104/REDACTED-DATASET-108",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105/REDACTED-DATASET-109",
+            "device": "0:94",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105/REDACTED-DATASET-111",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-104/REDACTED-DATASET-110",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105/REDACTED-DATASET-111"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-104/REDACTED-DATASET-110",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-105/REDACTED-DATASET-111",
+            "device": "0:95",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-113",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-112",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-113"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-112",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-113",
+            "device": "0:96",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-113/REDACTED-DATASET-115",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-112/REDACTED-DATASET-114",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-113/REDACTED-DATASET-115"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-112/REDACTED-DATASET-114",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-113/REDACTED-DATASET-115",
+            "device": "0:97",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336316334080,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-117",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-116",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-117"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-116",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-117",
+            "device": "0:98",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-117/REDACTED-DATASET-119",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-116/REDACTED-DATASET-118",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-117/REDACTED-DATASET-119"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-116/REDACTED-DATASET-118",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-117/REDACTED-DATASET-119",
+            "device": "0:99",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336317014016,
+                "free": 336315490304,
+                "available": 336315490304,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-121",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-120",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-121"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-120",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-121",
+            "device": "0:100",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-121/REDACTED-DATASET-123",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-120/REDACTED-DATASET-122",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-121/REDACTED-DATASET-123"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-120/REDACTED-DATASET-122",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-121/REDACTED-DATASET-123",
+            "device": "0:101",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336318119936,
+                "free": 336315482112,
+                "available": 336315482112,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-121/REDACTED-DATASET-125",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-120/REDACTED-DATASET-124",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-121/REDACTED-DATASET-125"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-120/REDACTED-DATASET-124",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-121/REDACTED-DATASET-125",
+            "device": "0:102",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-127",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-126",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-127"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-126",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-127",
+            "device": "0:103",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-127/REDACTED-DATASET-129",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-126/REDACTED-DATASET-128",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-127/REDACTED-DATASET-129"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-126/REDACTED-DATASET-128",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-127/REDACTED-DATASET-129",
+            "device": "0:104",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336320397312,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-127/REDACTED-DATASET-131",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-126/REDACTED-DATASET-130",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-127/REDACTED-DATASET-131"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-126/REDACTED-DATASET-130",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-127/REDACTED-DATASET-131",
+            "device": "0:105",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-133",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-132",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-133"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-132",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-133",
+            "device": "0:106",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-133/REDACTED-DATASET-135",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-132/REDACTED-DATASET-134",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-133/REDACTED-DATASET-135"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-132/REDACTED-DATASET-134",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-133/REDACTED-DATASET-135",
+            "device": "0:107",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-136",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-136",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137",
+            "device": "0:108",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-139",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-136/REDACTED-DATASET-138",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-139"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-136/REDACTED-DATASET-138",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-139",
+            "device": "0:109",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-139/REDACTED-DATASET-141",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-136/REDACTED-DATASET-138/REDACTED-DATASET-140",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-139/REDACTED-DATASET-141"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-136/REDACTED-DATASET-138/REDACTED-DATASET-140",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-139/REDACTED-DATASET-141",
+            "device": "0:110",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-143",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-136/REDACTED-DATASET-142",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-143"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-136/REDACTED-DATASET-142",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-143",
+            "device": "0:111",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315670528,
+                "free": 336315490304,
+                "available": 336315490304,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-145",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-136/REDACTED-DATASET-144",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-145"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-136/REDACTED-DATASET-144",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-137/REDACTED-DATASET-145",
+            "device": "0:112",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-147",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-146",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-147"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-146",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-147",
+            "device": "0:113",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-147/REDACTED-DATASET-149",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-146/REDACTED-DATASET-148",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-147/REDACTED-DATASET-149"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-146/REDACTED-DATASET-148",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-147/REDACTED-DATASET-149",
+            "device": "0:114",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336316833792,
+                "free": 336315490304,
+                "available": 336315490304,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-151",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-150",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-151"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-150",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-151",
+            "device": "0:115",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-151/REDACTED-DATASET-153",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-150/REDACTED-DATASET-152",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-151/REDACTED-DATASET-153"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-150/REDACTED-DATASET-152",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-151/REDACTED-DATASET-153",
+            "device": "0:116",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336323149824,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-155",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-154",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-155"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-154",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-155",
+            "device": "0:117",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-157",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-156",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-157"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-156",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-157",
+            "device": "0:118",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-157/REDACTED-DATASET-159",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-156/REDACTED-DATASET-158",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-157/REDACTED-DATASET-159"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-156/REDACTED-DATASET-158",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-157/REDACTED-DATASET-159",
+            "device": "0:119",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 396007309312,
+                "free": 336315023360,
+                "available": 336315023360,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-161",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160",
+                "mount_point": "/mnt/REDACTED-DATASET-161"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-161",
+            "device": "0:120",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8050579210240,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-163",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-162",
+                "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-163"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-162",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-163",
+            "device": "0:121",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8050579079168,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-163/REDACTED-DATASET-165",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-162/REDACTED-DATASET-164",
+                "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-163/REDACTED-DATASET-165"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-162/REDACTED-DATASET-164",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-163/REDACTED-DATASET-165",
+            "device": "0:122",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8050579079168,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-163/REDACTED-DATASET-167",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-162/REDACTED-DATASET-166",
+                "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-163/REDACTED-DATASET-167"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-162/REDACTED-DATASET-166",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-163/REDACTED-DATASET-167",
+            "device": "0:123",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 13016814452736,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-169",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-168",
+                "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-169"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-168",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-169",
+            "device": "0:124",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 10850340831232,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-171",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-170",
+                "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-171"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-170",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-171",
+            "device": "0:125",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8050579341312,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-172",
+                "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-172",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174",
+            "device": "0:126",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8052583170048,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-176",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-175",
+                "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-176"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-175",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-176",
+            "device": "0:127",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 1073741824,
+                "free": 1073348608,
+                "available": 1073348608,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-178",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-177",
+                "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-178"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-177",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-178",
+            "device": "0:128",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8050579210240,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-180",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-179",
+                "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-180"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-179",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-180",
+            "device": "0:129",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8050579865600,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-182",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-181",
+                "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-182"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-181",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-182",
+            "device": "0:130",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8050579079168,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-184",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-183",
+                "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-184"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-183",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-184",
+            "device": "0:131",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8050646581248,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-186",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-185",
+                "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-186"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-172/REDACTED-DATASET-185",
+            "root": "/",
+            "mount_point": "/var/REDACTED-DATASET-173/REDACTED-DATASET-174/REDACTED-DATASET-186",
+            "device": "0:132",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8051001786368,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-192",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-191",
+                "mount_point": "/mnt/REDACTED-DATASET-192"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-191",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-192",
+            "device": "0:139",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-194",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-191/REDACTED-DATASET-193",
+                "mount_point": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-194"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-191/REDACTED-DATASET-193",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-194",
+            "device": "0:140",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336470474752,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-196",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-191/REDACTED-DATASET-195",
+                "mount_point": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-196"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-191/REDACTED-DATASET-195",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-196",
+            "device": "0:141",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-198",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-191/REDACTED-DATASET-197",
+                "mount_point": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-198"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-191/REDACTED-DATASET-197",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-198",
+            "device": "0:142",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 349576757248,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-200",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-191/REDACTED-DATASET-199",
+                "mount_point": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-200"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-191/REDACTED-DATASET-199",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-192/REDACTED-DATASET-200",
+            "device": "0:143",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336316858368,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-202",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-201",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-202"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-201",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-202",
+            "device": "0:186",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-204",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-203",
+                "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-204"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-203",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-204",
+            "device": "0:147",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8050579079168,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-204/REDACTED-DATASET-206",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-203/REDACTED-DATASET-205",
+                "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-204/REDACTED-DATASET-206"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-203/REDACTED-DATASET-205",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-204/REDACTED-DATASET-206",
+            "device": "0:153",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8059733803008,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-204/REDACTED-DATASET-208",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-160/REDACTED-DATASET-203/REDACTED-DATASET-207",
+                "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-204/REDACTED-DATASET-208"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-160/REDACTED-DATASET-203/REDACTED-DATASET-207",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-161/REDACTED-DATASET-204/REDACTED-DATASET-208",
+            "device": "0:185",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 8052969046016,
+                "free": 8050578685952,
+                "available": 8050578685952,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-202/REDACTED-DATASET-210",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-201/REDACTED-DATASET-209",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-202/REDACTED-DATASET-210"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-201/REDACTED-DATASET-209",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-202/REDACTED-DATASET-210",
+            "device": "0:212",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 161061273600,
+                "free": 161029160960,
+                "available": 161029160960,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-202/REDACTED-DATASET-212",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-201/REDACTED-DATASET-211",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-202/REDACTED-DATASET-212"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-201/REDACTED-DATASET-211",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-202/REDACTED-DATASET-212",
+            "device": "0:247",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315678720,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": "no_access"
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-214",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-213",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-214"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-213",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-214",
+            "device": "0:303",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336315547648,
+                "free": 336315416576,
+                "available": 336315416576,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      },
+      {
+        "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-214/REDACTED-DATASET-216",
+        "is_own_storage": false,
+        "mount": {
+          "value": {
+            "identity": {
+              "mount": {
+                "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-213/REDACTED-DATASET-215",
+                "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-214/REDACTED-DATASET-216"
+              }
+            },
+            "kind": "zfs",
+            "file_system": "zfs",
+            "source": "REDACTED-DATASET-28/REDACTED-DATASET-32/REDACTED-DATASET-213/REDACTED-DATASET-215",
+            "root": "/",
+            "mount_point": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-33/REDACTED-DATASET-214/REDACTED-DATASET-216",
+            "device": "0:323",
+            "options": [
+              "rw",
+              "noatime"
+            ],
+            "file_system_options": [
+              "rw"
+            ],
+            "behind": {
+              "not_one_drive": "zfs"
+            },
+            "label": null,
+            "space": {
+              "value": {
+                "total": 336318357504,
+                "free": 336315490304,
+                "available": 336315490304,
+                "read_only": false
+              }
+            },
+            "obstacle": null
+          }
+        }
+      }
+    ]
+  },
+  "drives": {
+    "value": [
+      {
+        "name": "nvme0n1",
+        "device": "259:0",
+        "model": {
+          "value": "Samsung SSD 970 PRO 512GB"
+        },
+        "size": {
+          "value": 512110190592
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "nvme",
+        "partitions": 4,
+        "from_windows": false,
+        "in_use": "not_seen",
+        "link": {
+          "value": {
+            "pcie": {
+              "drive": {
+                "current": {
+                  "value": {
+                    "generation": "gen3",
+                    "lanes": 4
+                  }
+                },
+                "maximum": {
+                  "value": {
+                    "generation": "gen3",
+                    "lanes": 4
+                  }
+                }
+              },
+              "bridges": [
+                {
+                  "current": {
+                    "value": {
+                      "generation": "gen3",
+                      "lanes": 4
+                    }
+                  },
+                  "maximum": {
+                    "value": {
+                      "generation": "gen3",
+                      "lanes": 4
+                    }
+                  }
+                },
+                {
+                  "current": {
+                    "value": {
+                      "generation": "gen3",
+                      "lanes": 4
+                    }
+                  },
+                  "maximum": {
+                    "value": {
+                      "generation": "gen3",
+                      "lanes": 4
+                    }
+                  }
+                },
+                {
+                  "current": {
+                    "value": {
+                      "generation": "gen3",
+                      "lanes": 4
+                    }
+                  },
+                  "maximum": {
+                    "value": {
+                      "generation": "gen3",
+                      "lanes": 4
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "nvme1n1",
+        "device": "259:5",
+        "model": {
+          "value": "Vi5000 Internal PCIe M.2 SSD"
+        },
+        "size": {
+          "value": 512110190592
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "nvme",
+        "partitions": 4,
+        "from_windows": false,
+        "in_use": "not_seen",
+        "link": {
+          "value": {
+            "pcie": {
+              "drive": {
+                "current": {
+                  "value": {
+                    "generation": "gen3",
+                    "lanes": 4
+                  }
+                },
+                "maximum": {
+                  "value": {
+                    "generation": "gen4",
+                    "lanes": 4
+                  }
+                }
+              },
+              "bridges": [
+                {
+                  "current": {
+                    "value": {
+                      "generation": "gen3",
+                      "lanes": 4
+                    }
+                  },
+                  "maximum": {
+                    "value": {
+                      "generation": "gen3",
+                      "lanes": 4
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "hint": {
+          "slot_limits_drive": {
+            "drive": {
+              "generation": "gen4",
+              "lanes": 4
+            },
+            "slot": {
+              "generation": "gen3",
+              "lanes": 4
+            },
+            "megabytes": 3900
+          }
+        }
+      },
+      {
+        "name": "sda",
+        "device": "8:0",
+        "model": {
+          "value": "Samsung SSD 870 EVO 4TB"
+        },
+        "size": {
+          "value": 4000787030016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "sata",
+        "partitions": 1,
+        "from_windows": false,
+        "in_use": "not_seen",
+        "link": {
+          "value": {
+            "sata": {
+              "speed": {
+                "value": 6000
+              },
+              "limit": {
+                "no_value": {
+                  "reason": "no_value_now"
+                }
+              }
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "sdb",
+        "device": "8:16",
+        "model": {
+          "value": "Samsung SSD 870 EVO 4TB"
+        },
+        "size": {
+          "value": 4000787030016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "sata",
+        "partitions": 1,
+        "from_windows": false,
+        "in_use": "not_seen",
+        "link": {
+          "value": {
+            "sata": {
+              "speed": {
+                "value": 6000
+              },
+              "limit": {
+                "no_value": {
+                  "reason": "no_value_now"
+                }
+              }
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "sdc",
+        "device": "8:32",
+        "model": {
+          "value": "Samsung SSD 870 EVO 4TB"
+        },
+        "size": {
+          "value": 4000787030016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "sata",
+        "partitions": 1,
+        "from_windows": false,
+        "in_use": "not_seen",
+        "link": {
+          "value": {
+            "sata": {
+              "speed": {
+                "value": 6000
+              },
+              "limit": {
+                "no_value": {
+                  "reason": "no_value_now"
+                }
+              }
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "sdd",
+        "device": "8:48",
+        "model": {
+          "value": "Samsung SSD 870 EVO 4TB"
+        },
+        "size": {
+          "value": 4000787030016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "sata",
+        "partitions": 1,
+        "from_windows": false,
+        "in_use": "not_seen",
+        "link": {
+          "value": {
+            "sata": {
+              "speed": {
+                "value": 6000
+              },
+              "limit": {
+                "no_value": {
+                  "reason": "no_value_now"
+                }
+              }
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "sde",
+        "device": "8:64",
+        "model": {
+          "value": "Samsung SSD 870 EVO 4TB"
+        },
+        "size": {
+          "value": 4000787030016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "sata",
+        "partitions": 1,
+        "from_windows": false,
+        "in_use": "not_seen",
+        "link": {
+          "value": {
+            "sata": {
+              "speed": {
+                "value": 6000
+              },
+              "limit": {
+                "no_value": {
+                  "reason": "no_value_now"
+                }
+              }
+            }
+          }
+        },
+        "hint": null
+      },
+      {
+        "name": "sdf",
+        "device": "8:80",
+        "model": {
+          "value": "Samsung SSD 870 EVO 4TB"
+        },
+        "size": {
+          "value": 4000787030016
+        },
+        "removable": {
+          "value": false
+        },
+        "rotational": {
+          "value": false
+        },
+        "transport": "sata",
+        "partitions": 1,
+        "from_windows": false,
+        "in_use": "not_seen",
+        "link": {
+          "value": {
+            "sata": {
+              "speed": {
+                "value": 6000
+              },
+              "limit": {
+                "no_value": {
+                  "reason": "no_value_now"
+                }
+              }
+            }
+          }
+        },
+        "hint": null
+      }
+    ]
+  },
+  "counters": {
+    "nvme0n1": {
+      "value": {
+        "read_bytes": 388933413888,
+        "written_bytes": 3312473226240,
+        "busy_milliseconds": 154587676
+      }
+    },
+    "nvme1n1": {
+      "value": {
+        "read_bytes": 382198964224,
+        "written_bytes": 3312473226240,
+        "busy_milliseconds": 116834232
+      }
+    },
+    "sda": {
+      "value": {
+        "read_bytes": 7428806701056,
+        "written_bytes": 2859836903424,
+        "busy_milliseconds": 69116216
+      }
+    },
+    "sdb": {
+      "value": {
+        "read_bytes": 7426137911296,
+        "written_bytes": 2859556765696,
+        "busy_milliseconds": 69220528
+      }
+    },
+    "sdc": {
+      "value": {
+        "read_bytes": 7432642498560,
+        "written_bytes": 2859568164864,
+        "busy_milliseconds": 67140192
+      }
+    },
+    "sdd": {
+      "value": {
+        "read_bytes": 7438904725504,
+        "written_bytes": 2859507646464,
+        "busy_milliseconds": 66807316
+      }
+    },
+    "sde": {
+      "value": {
+        "read_bytes": 7438609690624,
+        "written_bytes": 2859917094912,
+        "busy_milliseconds": 69637408
+      }
+    },
+    "sdf": {
+      "value": {
+        "read_bytes": 7429525372928,
+        "written_bytes": 2859491147776,
+        "busy_milliseconds": 69010276
+      }
+    }
+  },
+  "power": {
+    "value": "mains"
+  },
+  "load": {
+    "value": {
+      "user": 42397636,
+      "nice": 7028082,
+      "system": 43173654,
+      "idle": 10108135273,
+      "iowait": 24780442,
+      "irq": 0,
+      "softirq": 4701248,
+      "steal": 0
+    }
+  }
+}

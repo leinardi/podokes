@@ -748,8 +748,8 @@
       {
         "Ok": {
           "total": 252517216256,
-          "free": 19762802688,
-          "available": 6861123584,
+          "free": 19057037312,
+          "available": 6155358208,
           "read_only": false
         }
       }
@@ -758,8 +758,8 @@
       {
         "Ok": {
           "total": 827402002432,
-          "free": 137591468032,
-          "available": 95486529536,
+          "free": 137574752256,
+          "available": 95469813760,
           "read_only": false
         }
       }
@@ -768,8 +768,8 @@
       {
         "Ok": {
           "total": 827402002432,
-          "free": 137591468032,
-          "available": 95486529536,
+          "free": 137574752256,
+          "available": 95469813760,
           "read_only": false
         }
       }
@@ -790,6 +790,16 @@
           "total": 2851117195264,
           "free": 634224594944,
           "available": 489320935424,
+          "read_only": false
+        }
+      }
+    ],
+    "/mnt/castor": [
+      {
+        "Ok": {
+          "total": 336325509120,
+          "free": 336325509120,
+          "available": 336325509120,
           "read_only": false
         }
       }
@@ -931,6 +941,11 @@
         "Ok": true
       }
     ],
+    "/mnt/castor": [
+      {
+        "Ok": false
+      }
+    ],
     "/run/media/USER/Dati_NTFS": [
       {
         "Ok": true
@@ -1011,6 +1026,11 @@
     "/media/Steam": [
       {
         "Ok": 132
+      }
+    ],
+    "/mnt/castor": [
+      {
+        "Ok": 10986
       }
     ],
     "/run/media/USER/Dati_NTFS": [

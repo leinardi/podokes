@@ -281,3 +281,75 @@ fn what_is_installed_is_replaced_in_mounts_that_are_no_place() {
 "
     );
 }
+
+#[test]
+fn a_dataset_is_replaced_wherever_it_is_named() {
+    let table = "\
+30 1 0:30 / / ro - zfs boot/ROOT/25 ro
+31 30 0:31 / /mnt/tank rw - zfs tank rw
+32 31 0:32 / /mnt/tank/wiki rw - zfs tank/wiki rw
+33 32 0:33 / /mnt/tank/wiki/my\\040db rw - zfs tank/wiki/my\\040db rw
+";
+    let path = "/proc/self/mountinfo";
+    let mut first = redactor();
+    first.learn_contents(path, table.as_bytes());
+    let redacted = first.contents(path, table.as_bytes());
+    assert_eq!(
+        String::from_utf8_lossy(&redacted),
+        "\
+30 1 0:30 / / ro - zfs boot/REDACTED-DATASET-1/REDACTED-DATASET-2 ro
+31 30 0:31 / /mnt/REDACTED-DATASET-4 rw - zfs REDACTED-DATASET-3 rw
+32 31 0:32 / /mnt/REDACTED-DATASET-4/REDACTED-DATASET-6 rw - zfs REDACTED-DATASET-3/REDACTED-DATASET-5 rw
+33 32 0:33 / /mnt/REDACTED-DATASET-4/REDACTED-DATASET-6/REDACTED-DATASET-8 rw - zfs REDACTED-DATASET-3/REDACTED-DATASET-5/REDACTED-DATASET-7 rw
+"
+    );
+    // In a probed path, in the label udev gives a drive of the pool, and in the next capture.
+    let mut second = Redactor::new(&Identity::default(), first.into_mapping());
+    second.learn_mapped();
+    assert_eq!(
+        second.text("/mnt/tank/wiki/my db"),
+        "/mnt/REDACTED-DATASET-4/REDACTED-DATASET-6/REDACTED-DATASET-8"
+    );
+    assert_eq!(
+        second.contents("/run/udev/data/b8:1", b"E:ID_FS_LABEL=tank\n"),
+        b"E:ID_FS_LABEL=REDACTED-DATASET-3\n"
+    );
+}
+
+#[test]
+fn a_pool_that_is_not_mounted_is_replaced_in_the_labels_of_its_drives() {
+    let table = "31 1 0:31 / /wiki rw - zfs tank/apps/wiki rw\n";
+    let mut redactor = redactor();
+    redactor.learn_contents("/proc/self/mountinfo", table.as_bytes());
+    assert_eq!(
+        String::from_utf8_lossy(&redactor.contents("/proc/self/mountinfo", table.as_bytes())),
+        "31 1 0:31 / /REDACTED-DATASET-4 rw - zfs REDACTED-DATASET-1/REDACTED-DATASET-2/REDACTED-DATASET-3 rw\n"
+    );
+    assert_eq!(
+        redactor.contents("/run/udev/data/b8:1", b"E:ID_FS_LABEL=tank\n"),
+        b"E:ID_FS_LABEL=REDACTED-DATASET-1\n"
+    );
+    assert_eq!(
+        redactor.text("tank/apps"),
+        "REDACTED-DATASET-1/REDACTED-DATASET-2"
+    );
+}
+
+#[test]
+fn the_first_folder_of_a_dataset_is_kept_only_when_every_system_has_it() {
+    let table = "\
+31 1 0:31 / /tank rw - zfs tank rw
+32 31 0:32 / /tank/wiki rw - zfs tank/wiki rw
+33 1 0:33 / /home rw - zfs tank/home rw
+";
+    let mut redactor = redactor();
+    redactor.learn_contents("/proc/self/mountinfo", table.as_bytes());
+    assert_eq!(
+        String::from_utf8_lossy(&redactor.contents("/proc/self/mountinfo", table.as_bytes())),
+        "\
+31 1 0:31 / /REDACTED-DATASET-2 rw - zfs REDACTED-DATASET-1 rw
+32 31 0:32 / /REDACTED-DATASET-2/REDACTED-DATASET-4 rw - zfs REDACTED-DATASET-1/REDACTED-DATASET-3 rw
+33 1 0:33 / /home rw - zfs REDACTED-DATASET-1/REDACTED-DATASET-5 rw
+"
+    );
+}

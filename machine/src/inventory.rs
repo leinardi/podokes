@@ -118,7 +118,7 @@ impl Inventory {
                 inventory.add(&name);
             }
         }
-        inventory.gather_servers(root);
+        inventory.gather_sources(root);
         inventory.gather_packages(root);
         inventory
     }
@@ -263,16 +263,42 @@ impl Inventory {
         }
     }
 
-    fn gather_servers(&mut self, root: &Root) {
+    /// Adds the network shares, their servers and the ZFS datasets.
+    fn gather_sources(&mut self, root: &Root) {
         let Ok(mounts) = root.read_bytes(mountinfo::PATH, Bound::MOUNTINFO) else {
             return;
         };
         for line in String::from_utf8_lossy(&mounts).lines() {
-            if let Some(line) = Line::parse(line).filter(Line::is_network) {
+            let Some(line) = Line::parse(line) else {
+                continue;
+            };
+            if line.is_network() {
                 self.add(line.source);
                 if let Some(server) = mountinfo::server(line.source) {
                     self.add_name(server);
                 }
+            } else if line.fs_type == "zfs" {
+                // The name of a dataset is that of a service or of what it stores.
+                self.add_folders(line.source);
+                self.add_folders(line.mount_point);
+            }
+        }
+    }
+
+    /// Adds `path`, a dataset or where it is mounted, and every folder above it, which can be a pool that is
+    /// not mounted itself. A first folder that every system has says nothing.
+    fn add_folders(&mut self, path: &str) {
+        for path in BTreeSet::from([path.to_owned(), mountinfo::unescape(path)]) {
+            let mut folder = path.as_str();
+            loop {
+                let name = folder.trim_start_matches('/');
+                if !name.is_empty() && !mountinfo::is_system_folder(name) {
+                    self.add_name(folder);
+                }
+                let Some((above, _)) = folder.rsplit_once('/') else {
+                    break;
+                };
+                folder = above;
             }
         }
     }

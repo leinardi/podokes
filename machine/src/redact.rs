@@ -32,6 +32,7 @@
 //! | The serial number of a drive, its `wwid`, `eui` and `nguid` | sysfs, the VPD page `0x80`, udev | `REDACTED-SERIAL-<n>` |
 //! | The UUID of a filesystem, a partition, a namespace or a device-mapper device | sysfs, udev, any text of that form | `REDACTED-UUID-<n>` |
 //! | The server and the source of a network share | the mount table | `REDACTED-SERVER-<n>`, `REDACTED-SHARE-<n>` |
+//! | A ZFS pool and its datasets, and where they are mounted, but for a first folder that every system has | the mount table | `REDACTED-DATASET-<n>` for each folder |
 //! | A long hexadecimal number, such as a checksum | any text of that form | `REDACTED-ID-<n>` |
 //! | The path of a mount that is no place, below its first folder: it names a package, a container or a service | the mount table | `REDACTED-PATH-<n>` for each folder |
 //! | A MAC address | any text of that form | `REDACTED-MAC-<n>` |
@@ -76,6 +77,7 @@ enum Kind {
     Id,
     Mac,
     Path,
+    Dataset,
 }
 
 impl Kind {
@@ -88,6 +90,7 @@ impl Kind {
             Self::Id => "ID",
             Self::Mac => "MAC",
             Self::Path => "PATH",
+            Self::Dataset => "DATASET",
         }
     }
 }
@@ -193,6 +196,7 @@ impl Redactor {
                     Kind::Serial | Kind::Uuid | Kind::Id | Kind::Mac => self.learn(kind, &value),
                     // Private as the path of such a mount only: the sandbox has `/media` as one.
                     Kind::Path => {}
+                    Kind::Dataset => self.learn_dataset(&value),
                 }
             }
         }
@@ -248,6 +252,9 @@ impl Redactor {
             for line in text.lines().filter_map(Line::parse) {
                 if line.is_network() {
                     self.learn_share(line.source);
+                } else if line.fs_type == "zfs" {
+                    self.learn_dataset(line.source);
+                    self.learn_dataset(line.mount_point);
                 }
             }
             self.learn_hidden_mounts(&text);
@@ -445,6 +452,35 @@ impl Redactor {
             .collect()
     }
 
+    /// Learns `field` of the mount table, a ZFS dataset or where it is mounted: servers have one for each
+    /// service, named after it. Folder by folder, so that one inside another still is, and each folder on
+    /// its own too: a pool that is not mounted itself is in the labels of its drives. A first folder that
+    /// every system has is kept.
+    fn learn_dataset(&mut self, field: &str) {
+        let path = mountinfo::unescape(field);
+        let mut folder = String::new();
+        let mut replaced = String::new();
+        for (depth, part) in path.split('/').enumerate() {
+            if depth > 0 {
+                folder.push('/');
+                replaced.push('/');
+            }
+            folder.push_str(part);
+            let is_first = folder.trim_start_matches('/') == part;
+            if part.is_empty() || (is_first && mountinfo::is_system_folder(part)) {
+                replaced.push_str(part);
+                continue;
+            }
+            replaced.push_str(&self.mapping.placeholder(Kind::Dataset, folder.clone()));
+            self.add(mountinfo::escape(&folder), &replaced, true);
+            self.add(folder.clone(), &replaced, true);
+        }
+        if replaced != path {
+            // As the kernel wrote it, which can escape more than `escape` does.
+            self.add(field.to_owned(), &replaced, true);
+        }
+    }
+
     fn learn_shapes(&mut self, text: &str) {
         for (shape, range) in validate::shapes(text.as_bytes()) {
             let Some(value) = text.get(range) else {
@@ -598,7 +634,7 @@ pub(crate) fn without_placeholders(text: &[u8]) -> Vec<u8> {
 
 /// The length of the placeholder `text` starts with, 0 for none.
 fn placeholder_at(text: &[u8]) -> usize {
-    const KINDS: [Kind; 7] = [
+    const KINDS: [Kind; 8] = [
         Kind::Serial,
         Kind::Uuid,
         Kind::Server,
@@ -606,6 +642,7 @@ fn placeholder_at(text: &[u8]) -> usize {
         Kind::Id,
         Kind::Mac,
         Kind::Path,
+        Kind::Dataset,
     ];
     // As they are, and as device-mapper writes them, with their hyphens doubled.
     for hyphen in ["-", "--"] {

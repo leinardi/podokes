@@ -1,0 +1,86 @@
+{
+  "source": "docs/internal/research/spikes/03-drive-behind-folder.md",
+  "power": "battery",
+  "places": [
+    {
+      "path": "/",
+      "file_system": "ext4",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "nvme0n1",
+          "layers": [
+            {
+              "logical_volume": "vgubuntu-root"
+            },
+            {
+              "encrypted": "luks1"
+            },
+            {
+              "partition": "nvme0n1p3"
+            }
+          ]
+        }
+      },
+      "model": "Samsung SSD 990 PRO 2TB",
+      "transport": "nvme",
+      "hint": null
+    },
+    {
+      "path": "/home",
+      "file_system": "ext4",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "nvme0n1",
+          "layers": [
+            {
+              "logical_volume": "vgubuntu-home"
+            },
+            {
+              "encrypted": "luks1"
+            },
+            {
+              "partition": "nvme0n1p3"
+            }
+          ]
+        }
+      },
+      "model": "Samsung SSD 990 PRO 2TB",
+      "transport": "nvme",
+      "hint": null
+    },
+    {
+      "path": "/run/media/USER/PODEXFAT",
+      "file_system": "exfat",
+      "kind": "local",
+      "behind": {
+        "drive": {
+          "name": "sda",
+          "layers": [
+            {
+              "partition": "sda1"
+            }
+          ]
+        }
+      },
+      "model": "DataTraveler 2.0",
+      "transport": "usb",
+      "link": {
+        "usb": {
+          "speed": {
+            "value": 480
+          },
+          "port": {
+            "value": 480
+          }
+        }
+      },
+      "hint": {
+        "usb2": {
+          "megabytes": 40
+        }
+      }
+    }
+  ]
+}

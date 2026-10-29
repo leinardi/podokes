@@ -34,9 +34,13 @@ use machine::{
 use serde_json::Value;
 
 /// The machines, each with a capture of the host and maybe one of the sandbox.
-const HOSTS: [&str; 1] = ["desktop-host"];
+const HOSTS: [&str; 4] = ["desktop-host", "laptop-1-host", "laptop-2-host", "nas-host"];
 /// The captures taken with one mapping: the host, then the sandbox.
-const PAIRS: [(&str, &str); 1] = [("desktop-host", "desktop-sandbox")];
+const PAIRS: [(&str, &str); 3] = [
+    ("desktop-host", "desktop-sandbox"),
+    ("laptop-1-host", "laptop-1-sandbox"),
+    ("laptop-2-host", "laptop-2-sandbox"),
+];
 
 fn directory(of: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(of)
@@ -136,6 +140,13 @@ fn failures(expectations: &Value, snapshot: &Value) -> Vec<String> {
     if items.is_empty() {
         failures.push("no place is expected".to_owned());
     }
+    let power = &snapshot["power"]["value"];
+    if expectations["power"] != *power {
+        failures.push(format!(
+            "the power is {power}, not {}",
+            expectations["power"]
+        ));
+    }
     for item in items {
         let path = &item["path"];
         let expected = item.as_object().cloned().unwrap_or_default();
@@ -181,30 +192,45 @@ fn the_drives_are_those_spike_3_found() {
 }
 
 #[test]
+fn no_place_of_the_nas_has_a_drive_of_its_own() {
+    let snapshot: Value =
+        serde_json::from_str(&snapshot("nas-host")).unwrap_or_else(|error| panic!("{error}"));
+    let places = snapshot["places"]["value"].as_array().expect("the places");
+    assert_eq!(places.len(), 109);
+    for place in places {
+        let mount = &place["mount"]["value"];
+        assert_eq!(mount["kind"], "zfs", "{place}");
+        assert_eq!(mount["behind"]["not_one_drive"], "zfs", "{place}");
+    }
+}
+
+#[test]
 fn an_expectation_that_asserts_nothing_is_refused() {
     let snapshot = serde_json::json!({
         "places": { "value": [
             { "path": "/mnt/a", "mount": { "value": { "kind": "local" } } }
         ] },
-        "drives": { "value": [] }
+        "drives": { "value": [] },
+        "power": { "value": "mains" }
     });
     let check = |text: &str| {
         let expectations = serde_json::from_str(text).unwrap_or_else(|error| panic!("{error}"));
         failures(&expectations, &snapshot).len()
     };
     assert_eq!(
-        check(r#"{"places": [{"path": "/mnt/a", "kind": "local"}]}"#),
+        check(r#"{"power": "mains", "places": [{"path": "/mnt/a", "kind": "local"}]}"#),
         0
     );
     for refused in [
-        r"{}",
-        r#"{"places": []}"#,
-        r#"{"places": [{"path": "/mnt/a"}]}"#,
-        r#"{"places": [{"path": "/mnt/b", "kind": "local"}]}"#,
-        r#"{"places": [{"path": "/mnt/a", "kind": "loop"}]}"#,
-        r#"{"places": [{"path": "/mnt/a", "kinds": "local"}]}"#,
-        r#"{"places": [{"path": "/mnt/a", "model": "Disk"}]}"#,
-        r#"{"places": [{"path": "/mnt/a", "model": null}]}"#,
+        r#"{"power": "mains"}"#,
+        r#"{"places": [{"path": "/mnt/a", "kind": "local"}]}"#,
+        r#"{"power": "mains", "places": []}"#,
+        r#"{"power": "mains", "places": [{"path": "/mnt/a"}]}"#,
+        r#"{"power": "mains", "places": [{"path": "/mnt/b", "kind": "local"}]}"#,
+        r#"{"power": "mains", "places": [{"path": "/mnt/a", "kind": "loop"}]}"#,
+        r#"{"power": "mains", "places": [{"path": "/mnt/a", "kinds": "local"}]}"#,
+        r#"{"power": "mains", "places": [{"path": "/mnt/a", "model": "Disk"}]}"#,
+        r#"{"power": "mains", "places": [{"path": "/mnt/a", "model": null}]}"#,
     ] {
         assert_eq!(check(refused), 1, "{refused}");
     }

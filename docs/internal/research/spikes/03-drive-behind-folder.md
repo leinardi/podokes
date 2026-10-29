@@ -1,9 +1,10 @@
 # Spike 3: from a folder to a drive, and is the result real
 
-**In progress.** The part that needs no other device was run on 2026-09-20 on the development
-machine, inside the sandbox. Tools: `spikes/03-drive-behind-folder`.
+**Done** on 2026-10-29. The measurements were run on 2026-09-26 on the development machine, inside
+the sandbox where nothing else is said. Tools: `spikes/03-drive-behind-folder`. What the readers of
+the `machine` crate find on every computer used here was added in M1.
 
-## So far
+## Measured
 
 | Folder on | Drive found | Direct read, share from the drive | Cached read, share |
 | --- | --- | --: | --: |
@@ -84,12 +85,43 @@ the host and not in a sandbox.
 **Decision.** In v1 ZFS is shown as "cannot be verified", with the reason. Finding the drives
 through udev is possible later without a change of design.
 
-## Rule, so far
+## Network shares
+
+Checked on 2026-10-29 with one dataset of castor, mounted below `/mnt` on the development machine,
+once over NFS 4.2 and once over SMB. Nothing was written to the share and no speed was measured.
+
+- The mount names a server and a folder, not a device, and its device number is anonymous. The
+  filesystem type (`nfs4`, `cifs`) says that it is a network share, on the host and in the sandbox
+  alike. That is the reason given for "cannot be verified".
+- The sandbox sees the share through `--filesystem=/mnt` with the same source and type as the host.
+- No counter of this computer counts the server's drives, so the check of the bytes has nothing to
+  compare with, whatever fio reports.
+- The name or address of the server and the shared folder are private: captures replace them in the
+  source of the mount. The mount point is the user's choice and is kept, as it is for every other
+  place, so a folder named after the server still says its name, as `/mnt/castor` does here.
+
+**Decision.** A network share is shown as "cannot be verified", with the reason, as ZFS is.
+
+## The readers on every computer
+
+The readers of `machine` take the drive from `/sys`, udev's data and the mount table. On 2026-10-29
+they were run on the development machine and both laptops, on the host and inside the Devel Flatpak,
+and on castor on the host. The recorded trees are test data now, and `machine/tests/expectations`
+holds what each has to give.
+
+| Computer | Places with their drive | Host and sandbox |
+| --- | --- | --- |
+| Development machine | The rows of the first table, Btrfs and NTFS on the USB SSD and the hard disk included; the loop image and the share as "not one drive" | Equal, 14 places |
+| Laptop 1 | LVM on LUKS on the 990 PRO 2 TB, and the stick | Equal |
+| Laptop 2 | LUKS on the Micron 1100, and the stick | Equal |
+| castor | None: its 109 places are ZFS datasets, all "not one drive" | Host only |
+
+The two laptops were on the host only when their speed was measured. In the sandbox the readers find
+the same drives; the share of the bytes was not measured there again.
+
+## Rule
 
 Less than 90 % of fio's bytes on the drive's counters: not from the drive. Without a physical drive
-behind the folder, loop devices included: cannot be verified. More than fio's bytes proves nothing,
-since other programs use the drive too, and a run's warm-up is counted by the drive and not by fio.
-
-## Still to do
-
-A network share.
+behind the folder, loop devices and network shares included: cannot be verified. More than fio's
+bytes proves nothing, since other programs use the drive too, and a run's warm-up is counted by the
+drive and not by fio.

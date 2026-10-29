@@ -28,6 +28,12 @@ pub(crate) const PATH: &str = "/proc/self/mountinfo";
 /// The filesystems whose data is on another computer.
 const NETWORK: [&str; 7] = ["cifs", "smb3", "nfs", "nfs4", "fuse.sshfs", "9p", "ceph"];
 
+/// The folders at the top of a file system that every computer has, so that their names say nothing.
+const SYSTEM_FOLDERS: [&str; 20] = [
+    "bin", "boot", "dev", "efi", "etc", "home", "lib", "lib64", "media", "mnt", "opt", "proc",
+    "root", "run", "sbin", "srv", "sys", "tmp", "usr", "var",
+];
+
 /// The options of a filesystem that say how it stores data, and so the only ones that are used. The
 /// others can hold an address, a user name or the folders of a container.
 const SUPER_OPTIONS: [&str; 20] = [
@@ -223,6 +229,11 @@ pub(crate) fn server(source: &str) -> Option<&str> {
         }
     };
     (!host.is_empty()).then_some(host)
+}
+
+/// Whether `name` is a folder that every computer has at the top.
+pub(crate) fn is_system_folder(name: &str) -> bool {
+    SYSTEM_FOLDERS.contains(&name)
 }
 
 /// `text` as a field of the mount table: the inverse of [`unescape`].

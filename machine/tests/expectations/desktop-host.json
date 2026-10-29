@@ -1,5 +1,6 @@
 {
   "source": "docs/internal/research/spikes/03-drive-behind-folder.md",
+  "power": "mains",
   "places": [
     {
       "path": "/",
@@ -282,6 +283,14 @@
       "transport": "sata",
       "hint": null,
       "from_windows": true
+    },
+    {
+      "path": "/mnt/castor",
+      "file_system": "nfs4",
+      "kind": "network",
+      "behind": {
+        "not_one_drive": "network"
+      }
     },
     {
       "path": "/run/media/USER/REDACTED-UUID-14",

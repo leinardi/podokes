@@ -1,0 +1,38 @@
+{
+  "source": "docs/internal/research/spikes/03-drive-behind-folder.md",
+  "power": "mains",
+  "places": [
+    {
+      "path": "/",
+      "file_system": "zfs",
+      "kind": "zfs",
+      "behind": {
+        "not_one_drive": "zfs"
+      }
+    },
+    {
+      "path": "/home/USER/.local/share/podokes",
+      "file_system": "zfs",
+      "kind": "zfs",
+      "behind": {
+        "not_one_drive": "zfs"
+      }
+    },
+    {
+      "path": "/mnt/REDACTED-DATASET-29",
+      "file_system": "zfs",
+      "kind": "zfs",
+      "behind": {
+        "not_one_drive": "zfs"
+      }
+    },
+    {
+      "path": "/mnt/REDACTED-DATASET-29/REDACTED-DATASET-31",
+      "file_system": "zfs",
+      "kind": "zfs",
+      "behind": {
+        "not_one_drive": "zfs"
+      }
+    }
+  ]
+}

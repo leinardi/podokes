@@ -67,7 +67,7 @@ planned, and dated results are appended as tasks finish, as in GX52 and Cautes.
 
 - **`docs/internal/ui.md`**: done, written from the final prototype.
 - **The detailed plan** of M0: done on 2026-10-13, the tasks below. M1 got its task list at the end
-  of M0, and M2 gets its own at the end of M1.
+  of M0, and M2 got its own at the end of M1.
 - **Publishing**: at the start of M7. The drive serial numbers in three early commits were removed
   from the history on 2026-10-13 (M0 task 0).
 
@@ -181,7 +181,7 @@ v1.22.0, gh-reusable-workflows v1.9.0.
    check. The commands of the SDK checks pass locally in the same SDK. The workflows themselves have
    not run.
 
-M1 got its task list at the end of M0; M2 gets its own at the end of M1.
+M1 got its task list at the end of M0, and M2 got its own at the end of M1.
 
 **Done when** the Devel Flatpak builds locally on x86-64 and, under emulation, on aarch64, shows an
 empty window, and its bundled fio runs a short direct job.
@@ -304,7 +304,13 @@ for every code task above apply, those for hooks and `meta` tests included.
 7. **(code, devices) Other machines and the network share**: castor, host only and read-only, for
    ZFS; both laptops, host and sandbox, each with the stick as its required place; a share from
    castor below `/mnt`, which closes the last open point of spike 3. Done when: DW, plus the
-   condition of the milestone below holds.
+   condition of the milestone below holds. **Done** on 2026-10-29: `laptop-1` on battery and
+   `laptop-2` on mains, host and sandbox, both equal with the stick required; `nas-host`, 109 places
+   that are all ZFS; and the desktop's captures taken again with a share over NFS, equal for 14
+   places. The same share over SMB was compared live, also equal, and is in no capture. The first
+   capture of castor showed every name of a dataset: they are private now and replaced folder by
+   folder, wherever they appear, the label of a pool on its drives and a mount point at the top
+   included. Nothing was left on the laptops or on castor.
 
 **Done when** every reader passes against every recorded tree, and the drive found for each place
 agrees with [spike 3](research/spikes/03-drive-behind-folder.md): the encrypted and plain NVMe
@@ -319,11 +325,108 @@ back.
 
 ## M2: the `bench` crate
 
-- Tests and schedules, the test file and its clean-up, fio jobs and their command lines.
-- The runner: fio, live counters, stopping, failures, the guard that keeps fio from outliving the
-  application.
-- Verification, analysis, `RunState`, the run record and its replay.
-- The harness, and `podokes run` with its progress printed, so a test runs without a window.
+Planned on 2026-10-29. The tasks go from what is pure to what needs a drive: schedules, the test
+file, the jobs, the analysis and the record can each be tested alone, the runner joins them, and the
+command line runs it in the Flatpak. The crate depends on `machine` and on neither GLib nor GTK. The
+lock, the guard, the record and the harness start from the `engine` and the application of Cautes at
+`f5f54ab`, with provenance comments where they are adapted.
+
+1. **(code) Tests, schedules and estimates**, `bench::test` and `bench::schedule`.
+   - `Test` with its settings, and `Schedule`, a pure function of the test, the place, the facts of
+     its drive and the free space: the steps with what each writes, its limits and an estimate, the
+     two folders on Btrfs, and the reasons a test cannot run (not enough free space, a read-only
+     place, fio missing or too old). The choice of the size of the test file on a slow drive, and
+     the estimate, are functions that take the speeds seen so far.
+   - Done when: DW, plus unit tests give the three schedules of
+     [architecture.md](../architecture.md#tests-and-schedules) step by step: five rounds with the
+     reads first and the random writes last; both Btrfs folders for the quick test, one for the
+     others; the 13 block sizes; the limits of the sustained write, by time, by capacity and by free
+     space, whichever comes first; 64 MiB, 256 MiB and 1 GiB at the speeds of spike 5; reading only;
+     one workload; each reason for a refusal; and the estimates of the quick test for the stick and
+     the hard disk agree with the research decisions, about 6 and 4 minutes.
+2. **(code) The test file**, `bench::file`.
+   - Random data, direct and aligned writes, `fsync`; the folder `.podokes-<run id>`; the attribute
+     against copy-on-write, set before a file exists; `pending.json` written before the folder; the
+     clean-up at the end, after a stop, at the next start and when a place comes back; the check
+     that the folder is still on the same device. Nothing but a folder that the application itself
+     entered in the list is ever removed, no link is followed, and a folder of a live run is left
+     alone.
+   - Settled here, by measurement: how the file is written so that the random data is not the limit
+     on the fastest drive here, and how the attribute is set without `unsafe`.
+   - Done when: DW, plus tests in a temporary folder cover a clean end, a stop in the middle of a
+     write, a full filesystem, a list that does not parse, an entry whose folder is a link or
+     belongs to a live run, and a place that is absent; on the development machine the writer
+     reaches the speed of fio's own sequential write within the ranges of spike 4 on the NVMe drive,
+     and on the Btrfs partition the attribute is there; and the numbers and both choices are
+     recorded in the research decisions.
+3. **(code) fio's jobs**, `bench::fio`.
+   - One function builds the command line of a `Job`, for the runner and for Copy Commands. fio's
+     path, its version (at least 3.41) and the engine: io_uring, else libaio, when it is refused as
+     unavailable, never after an I/O error. The parser of the JSON takes what is used, ignores the
+     rest, caps its size, and refuses an answer whose job or options are not the ones asked for.
+   - Done when: DW, plus the arguments of every workload match the jobs of the spikes, a path with
+     spaces and one that starts with a dash included; recorded answers of fio 3.41 and 3.43 parse,
+     also one of a stopped job and one with an error; a truncated, an oversized and a foreign answer
+     are refused without a panic; and the bundled fio accepts each job of the three tests against a
+     temporary folder, in `meson test` of the Devel build.
+4. **(code) Verification and analysis**, `bench::verify` and `bench::analysis`, pure functions.
+   - Verified, not from the drive, not verified; other activity; limited by the processor; median,
+     range and "varied a lot"; the comparison of two results; full speed; the drop and the uneven
+     speed of a sustained write. And the three warnings before a start, from two readings of
+     `machine`'s counters and load. Every threshold is one named constant that says where it comes
+     from, *provisional* ones marked.
+   - Done when: DW, plus the tests give the verdicts of spike 3, the drops and the absences of a
+     drop of spike 5 for its recorded and its made-up curves, and the rule of spike 4 for its
+     recorded runs; a missing counter, a counter that went backwards and a drive that is unknown
+     give "not verified" and never "verified"; and each threshold is tested on both sides.
+5. **(code) Events, state and the run record**, `bench::event`, `bench::state` and `bench::record`.
+   - `RunEvent`, `RunState::apply`, and the four files of the [run
+     record](../architecture.md#the-run-record) with their version number: written as the run goes,
+     atomic where written once, read with a cap. No serial number is in a record; the drive is there
+     by its `DriveId`. A run that ended before any value is not kept.
+   - Done when: DW, plus a recorded journal replays to the state the live run had, value by value; a
+     journal cut at every line, and in the middle of a line, loads as a failed run; a record of a
+     newer format is refused and left as it is; a run without its end that no live run owns reads
+     "Podokes was closed during the test"; and a test finds no serial number in any file of a
+     record.
+6. **(code) The runner**, `bench::runner`, with a fake fio.
+   - The thread that owns a run: the steps, the live speed from the counters four times a second,
+     the comparison of the bytes for every job, the record, the lock that allows one run at a time
+     in the application and the command line together. Stopping is SIGTERM, then SIGKILL after 2 s,
+     and ends the writing of a test file too. The guard that keeps fio from outliving the
+     application, from Cautes, or the sandbox alone where that is enough: settled here for each
+     build. Nothing is written to the drive under test while a job runs: the record waits when it is
+     on that drive.
+   - The fake fio is a small test program that follows a script: results, an error with its number,
+     a crash, a hang, a refused engine, an answer cut short, SIGTERM ignored.
+   - Done when: DW, plus the runner handles every script with a fake clock, each with the right end,
+     reason and clean-up; a stop is tested in every kind of step; a second run is refused while one
+     runs; with the real fio, killing the application with SIGKILL leaves no fio process, in the
+     Flatpak and outside, and the folder is removed at the next start; and a journal is on the disk
+     after every job.
+7. **(code) `podokes run`** and the harness.
+   - `podokes run <test> [--place PATH] [options]`, taken before GTK: progress and results printed,
+     Ctrl+C as Stop, the exit statuses and `--json` with a format number as in Cautes; the words are
+     translatable. `--place` takes a place that `machine` lists; the rest of the command line comes
+     with M6. The harness, in development builds only, prints the events.
+   - Done when: DW, plus in the Devel Flatpak each of the three tests runs on the internal drive
+     from the command line and leaves a record that replays to the results it printed; a stopped one
+     keeps its finished values; `make smoke-test` runs a short test on the installed bundle; a share
+     and a loop image print "not verified" with the reason; and the command is described in
+     architecture.md.
+8. **(code, devices) Real drives and the thresholds.**
+   - The quick test against the spike's tool on the SATA SSD, alternating; the quick test, block
+     sizes and a sustained write on the stick and the hard disk, for the slow-drive rule and the
+     estimates; whether a smaller test file changes the result of a slow drive; an unplug during a
+     run; a laptop on battery. Every provisional threshold of [ui.md](ui.md), rules 24 and 31, is
+     checked on quiet and on busy runs of these drives: kept, changed, or still provisional with the
+     reason.
+   - Done when: DW, plus the condition of the milestone below holds; every drive took at most 10
+     minutes for a quick test, or the rule is changed; the estimates before and after the first file
+     are compared with the time taken; and the recorded runs, without private values, are test data
+     of tasks 4 and 5.
+
+M3 gets its task list at the end of M2.
 
 **Done when** each test runs from the command line in the Devel Flatpak and leaves a record that
 replays to the same results; the runner handles every script of the fake fio; a record cut at any

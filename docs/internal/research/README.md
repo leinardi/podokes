@@ -11,7 +11,7 @@ Findings and decisions behind Podokes. Internal, not user documentation. Last up
 | [02-reference.md](02-reference.md) | What does Podokes take from Cautes and GX52? | Done 2026-10-04 |
 | [Spike 1](spikes/01-fio-flatpak.md) | Does fio in a real Flatpak measure the same as outside? | Done |
 | [Spike 2](spikes/02-fio-control.md) | Can the application drive fio reliably? | Done |
-| [Spike 3](spikes/03-drive-behind-folder.md) | Which drive is behind a folder, and is the result real? | Waits for a network share |
+| [Spike 3](spikes/03-drive-behind-folder.md) | Which drive is behind a folder, and is the result real? | Done |
 | [Spike 4](spikes/04-repeatability.md) | How repeatable is a result? | Done |
 | [Spike 5](spikes/05-sustained-write.md) | Can the drop in a sustained write be found? | Done, with one real drop |
 
@@ -208,7 +208,6 @@ The specification of every view, dialog and state, written from the prototype, i
 
 ## Open
 
-- A network share mounted from castor, for the wording of "cannot be verified". (spike 3)
 - The slow-drive rule and the block-size rounds on real drives: the USB stick and the hard disk.
 - Whether a smaller test file changes the results of a slow drive beyond its range.
 - An SSD with a large fast cache that drops within a limit people accept: none was at hand.
