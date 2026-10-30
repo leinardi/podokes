@@ -189,7 +189,27 @@ run a job) with what each writes, its limits and an estimate. Building it is a p
 | Sustained write | One sequential write until a drop is confirmed or the limit ends it: 2 minutes, at most 10 % of the drive's capacity, never leaving less than 10 % of the free space |
 
 A schedule also says when a test cannot run, and why: not enough free space, a read-only place, fio
-missing or too old.
+missing or too old, a fixed file size that the filesystem does not take (FAT: 4 GiB), a limit of the
+run below the test files of its first round.
+
+- **Order on Btrfs**: both test files of a round are written first, then all reads, the sequential
+  writes in both folders, and the random writes in both folders. Reading only needs one file.
+- **Block sizes** run in order with 8 requests waiting at once, as in spike 4, and the size of the
+  test file is automatic.
+- **Free space**: every test leaves at least 10 % of it. What a round needs is its test files and,
+  in the normal folder of Btrfs, what it writes there, because copy-on-write stores the new data
+  beside the old at first. The files of a round are removed before the next one starts.
+- **The automatic size** starts at 1 GiB, and the speed at which the first file is written settles
+  it: the largest of the three sizes that takes at most 15 s.
+- **The file of a sustained write** is not written in advance, since that would fill the cache the
+  test looks for. The application reserves it with its full size, and the job fills it.
+- **The limit of a run** (`--limit`) makes the automatic size start smaller where the test files of
+  a round, two on Btrfs, do not fit with 1 GiB, and shortens a sustained write. For the rest,
+  `bench::limit` says before each step and request what is still allowed. A test file that does not
+  fit in what is left is not started, since no job can use a part of it.
+- **An estimate** has two ends: writes whose speed was not seen yet take between the time at the
+  speed of writing the test file and their whole time. It narrows as the run sees them, and ends
+  where the limit of the run does.
 
 ### The test file
 
@@ -240,8 +260,8 @@ When something does not fit:
 
 - **The place is not mounted**, or a live run owns the folder: the entry is kept as it is, until a
   mount with the same identity comes back or that run has ended.
-- **A check of the folder fails** (a link, another inode, another run ID): it is not ours. It is left
-  as it is, the log says why, and the entry is dropped.
+- **A check of the folder fails** (a link, another inode, another run ID): it is not ours. It is
+  left as it is, the log says why, and the entry is dropped.
 - **Something else is in the folder**, so that `rmdir` refuses: the application's files are gone,
   the rest stays, the log says so, and the entry is kept as removing for the next attempt.
 - **No folder, and the place is known by a device name only** (no UUID, and a source such as
@@ -259,8 +279,8 @@ is the one that ran, but for the name of the file. Every job gets `--output-form
 I/O, `--thread`, the application's test file, `--allow_file_create=0`, no `--refill_buffers`.
 
 - **The limits** of the jobs are those of the [table of tests](#tests-and-schedules), which is
-  authoritative. The tools of the spikes are a reference only where they agree with it: they read for
-  5 s, do not limit the time of writes, and let fio create files.
+  authoritative. The tools of the spikes are a reference only where they agree with it: they read
+  for 5 s, do not limit the time of writes, and let fio create files.
 - **The file is the one that was checked.** Podokes opens the test file once, without following a
   link, checks on that descriptor that it is a regular file which covers the whole range of the job,
   and passes the descriptor to fio, whose `--filename` is `/proc/self/fd/<n>`. What happens to the
@@ -291,10 +311,10 @@ together, guarded by a lock in the data directory.
 
 - **Live values come from the counters, results from fio's JSON.** fio's own status output gives
   averages since the start only ([spike 2](internal/research/spikes/02-fio-control.md)).
-- **Stopping** is a state of its own: a request to the guard, which sends SIGTERM, then SIGKILL after
-  2 s. The runner never signals fio itself. fio ends a job within a fraction of a second and leaves
-  its JSON; a stop during the application's own file writing ends that write. A stopped run keeps its
-  finished values.
+- **Stopping** is a state of its own: a request to the guard, which sends SIGTERM, then SIGKILL
+  after 2 s. The runner never signals fio itself. fio ends a job within a fraction of a second and
+  leaves its JSON; a stop during the application's own file writing ends that write. A stopped run
+  keeps its finished values.
 - **Failures**: fio's exit status with an `errno` in its JSON (an unplugged drive gives error 5
   within 0.1 s), a full or read-only filesystem, a missing folder, fio not starting. Each becomes a
   failure of the run with its reason, never a panic or a dialog.
@@ -311,9 +331,9 @@ together, guarded by a lock in the data directory.
   Podokes takes that solution, in every build. In the Flatpak the end of the sandbox is a second
   line, not the mechanism.
 - **The guard** starts fio with the descriptor of the test file, holds the lease of the run, and
-  reaps fio. It asks the kernel for a SIGHUP when the application dies. Then, as for a stop, it sends
-  fio SIGTERM, SIGKILL after 2 s, reaps it, and only after that releases the lease and exits. The
-  lease never decides when to end: it says that nothing of the run is left.
+  reaps fio. It asks the kernel for a SIGHUP when the application dies. Then, as for a stop, it
+  sends fio SIGTERM, SIGKILL after 2 s, reaps it, and only after that releases the lease and exits.
+  The lease never decides when to end: it says that nothing of the run is left.
 
 ### Verification and analysis
 
@@ -531,8 +551,9 @@ Left open on purpose, each settled by the first task that needs it:
 
 - How the test file is written fast enough on fast drives with direct I/O and random data, without
   the random generator becoming the limit.
-- Whether the slow-drive size is chosen from the first two seconds of writing or from the drive's
-  link and a short probe.
+- After how much of the first test file its speed is taken for the choice of the size.
+- How the file of a sustained write is reserved on FAT and exFAT, where making a file longer can
+  write zeros for all of it.
 - How the no-copy-on-write attribute is set on Btrfs: an ioctl through a safe wrapper such as
   `rustix`, or `chattr` where present.
 - The exact provisional thresholds of ui.md, checked on real drives.

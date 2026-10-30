@@ -26,5 +26,10 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+# The places and what is behind them; thiserror for the error types.
+[dependencies]
+machine = { path = "../machine" }
+thiserror = "2"
+
 [lints]
 workspace = true

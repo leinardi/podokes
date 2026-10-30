@@ -146,7 +146,9 @@ it, with its evidence there.
   size, then all writes, 128 MiB or 2 s for each size. The result is the median and the range per
   size. Comparisons overlay the curves and do not say "faster" or "slower", because no rule was
   tested for them. About 6 GB written and 2 to 3 minutes on a fast drive; calculated from spike 4.
-  (2026-10-03)
+  (2026-10-03) Eight requests wait at once, as in spike 4. (M2, 2026-10-30)
+- **Free space**: every test, not only the sustained write, leaves at least 10 % of the free space.
+  (M2, 2026-10-30)
 - **Sustained write**: a drop is a level, the median over 10 s, below 70 % of the best level so far,
   held for at least 20 s, so the live view can name a drop only about 20 s after it began. Default
   limit: 2 minutes, at most 10 % of the drive's capacity, and never leaving less than 10 % of the

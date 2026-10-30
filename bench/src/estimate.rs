@@ -1,0 +1,158 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! How long steps take, from the speeds known so far.
+
+use std::time::Duration;
+
+use crate::{
+    limit::{Budget, LimitReached},
+    schedule::{Action, Folder, Job, Step, Work},
+    speed::Speed,
+    test::Shape,
+};
+
+/// What is known of the speed of a place: from an earlier run or its connection before a start, and
+/// from the run itself after that.
+#[derive(Clone, Debug)]
+pub struct Speeds {
+    writing: Speed,
+    seen: Vec<(Folder, Shape, Speed)>,
+}
+
+impl Speeds {
+    /// Only the speed at which a test file is written is known.
+    #[must_use]
+    pub const fn new(writing: Speed) -> Self {
+        Self {
+            writing,
+            seen: Vec::new(),
+        }
+    }
+
+    /// The speed at which a test file is written, seen again.
+    pub const fn set_writing(&mut self, speed: Speed) {
+        self.writing = speed;
+    }
+
+    /// The speed a write job reached. The last one seen of a kind counts.
+    pub fn saw(&mut self, job: &Job, speed: Speed) {
+        match self
+            .seen
+            .iter_mut()
+            .find(|(folder, shape, _)| (*folder, *shape) == (job.folder, job.shape))
+        {
+            Some((_, _, seen)) => *seen = speed,
+            None => self.seen.push((job.folder, job.shape, speed)),
+        }
+    }
+
+    fn of(&self, job: &Job) -> Option<Speed> {
+        self.seen
+            .iter()
+            .find(|(folder, shape, _)| (*folder, *shape) == (job.folder, job.shape))
+            .map(|(_, _, speed)| *speed)
+    }
+}
+
+/// How long something takes: exact when both ends are equal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Estimate {
+    /// If every write whose speed was not seen is as fast as writing a test file.
+    pub shortest: Duration,
+    /// If every such write takes all its time and writes next to nothing.
+    pub longest: Duration,
+}
+
+/// What is assumed of a write whose speed was not seen.
+#[derive(Clone, Copy, Debug)]
+enum Unseen {
+    AsFastAsTheFile,
+    AsSlowAsItMay,
+}
+
+/// How long `steps` take from `now` on at `speeds`: those of a whole schedule, or those that are
+/// left. With a limit, `budget` is what is left of it: the steps end where the run would. The time
+/// fio needs to start is not counted.
+#[must_use]
+pub fn estimate(
+    steps: &[Step],
+    speeds: &Speeds,
+    budget: Option<&Budget>,
+    now: Duration,
+) -> Estimate {
+    let walk = |unseen| walk(steps, speeds, unseen, budget.cloned(), now);
+    Estimate {
+        shortest: walk(Unseen::AsFastAsTheFile),
+        longest: walk(Unseen::AsSlowAsItMay),
+    }
+}
+
+/// Goes through `steps` as the runner does, on a clock that only the steps move.
+fn walk(
+    steps: &[Step],
+    speeds: &Speeds,
+    unseen: Unseen,
+    mut budget: Option<Budget>,
+    start: Duration,
+) -> Duration {
+    let mut now = start;
+    for step in steps {
+        let Ok(action) = allowed(budget.as_ref(), now, step.action) else {
+            break;
+        };
+        let (takes, writes) = cost(action, speeds, unseen);
+        now = now.saturating_add(takes);
+        if let Some(budget) = &mut budget {
+            budget.count_request(writes);
+        }
+    }
+    let end = budget.map_or(now, |budget| now.min(budget.deadline()));
+    end.saturating_sub(start)
+}
+
+/// `action` as far as the budget lets it run.
+fn allowed(budget: Option<&Budget>, now: Duration, action: Action) -> Result<Action, LimitReached> {
+    let Some(budget) = budget else {
+        return Ok(action);
+    };
+    match action {
+        Action::WriteFile { bytes, .. } => budget.allow_file(now, bytes).map(|()| action),
+        Action::ReserveFile { .. } => Ok(action),
+        Action::Run(job) => budget.allow_job(now, &job).map(Action::Run),
+    }
+}
+
+/// The time an action takes and the bytes it writes.
+fn cost(action: Action, speeds: &Speeds, unseen: Unseen) -> (Duration, u64) {
+    match action {
+        Action::WriteFile { bytes, .. } => (speeds.writing.time_for(bytes), bytes),
+        Action::ReserveFile { .. } => (Duration::ZERO, 0),
+        Action::Run(job) => match job.work {
+            Work::Read { warm_up, time } => (warm_up.saturating_add(time), 0),
+            Work::Write { amount, at_most } => {
+                let speed = match (speeds.of(&job), unseen) {
+                    (Some(seen), _) => seen,
+                    (None, Unseen::AsFastAsTheFile) => speeds.writing,
+                    (None, Unseen::AsSlowAsItMay) => return (at_most, 0),
+                };
+                (
+                    speed.time_for(amount).min(at_most),
+                    speed.bytes_in(at_most).min(amount),
+                )
+            }
+        },
+    }
+}

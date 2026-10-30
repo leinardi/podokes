@@ -350,7 +350,10 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      others; the 13 block sizes; the limits of the sustained write, by time, by capacity and by free
      space, whichever comes first; 64 MiB, 256 MiB and 1 GiB at the speeds of spike 5; reading only;
      one workload; each reason for a refusal; and the estimates of the quick test for the stick and
-     the hard disk agree with the research decisions, about 6 and 4 minutes.
+     the hard disk agree with the research decisions, about 6 and 4 minutes. **Done** on 2026-10-30:
+     all of it holds. The 6 minutes of the stick are for files of 256 MiB, chosen at its first
+     20 MB/s, and its 7.5 MB/s after the drop. `bench::limit` holds what is left of the limit of a
+     run, tested with given times; the runner of task 6 asks it.
 2. **(code) The test file**, `bench::file`.
    - Random data, direct and aligned writes, `fsync`; the folder `.podokes-<run id>`; the attribute
      against copy-on-write, set before a file exists; `pending.json` written before the folder; the

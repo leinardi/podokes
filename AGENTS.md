@@ -13,8 +13,8 @@ work, the tasks of the current milestone and their results; what to build is in
 [`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
 why is in the [research](docs/internal/research/README.md).
 
-**State**: M0 and M1 are complete, M2 (the `bench` crate) is next. In place are the tooling, the
-Cargo workspaces, the Meson build of an empty window, the Flatpak manifests with fio, the CI
+**State**: M0 and M1 are complete, M2 (the `bench` crate) is in progress. In place are the tooling,
+the Cargo workspaces, the Meson build of an empty window, the Flatpak manifests with fio, the CI
 workflows and the `machine` crate with the recorded trees of four computers. The workflows start by
 hand only and have not run yet: there is no GitHub repository until the maintainer creates it.
 
