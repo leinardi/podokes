@@ -26,10 +26,21 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
-# The places and what is behind them; thiserror for the error types.
+# The places and what is behind them (machine); a fast generator for the test file (rand_xoshiro);
+# direct I/O, folders opened relative to each other, the attribute against copy-on-write and the locks
+# (rustix); the application's own files (serde, serde_json); thiserror for the error types, tracing for
+# what is left behind.
 [dependencies]
 machine = { path = "../machine" }
+rand_xoshiro = "0.8"
+rustix = { version = "1.1.6", default-features = false, features = ["std", "fs", "rand"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1"
 thiserror = "2"
+tracing = "0.1"
+
+[dev-dependencies]
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

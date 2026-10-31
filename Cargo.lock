@@ -22,7 +22,13 @@ name = "bench"
 version = "0.0.0"
 dependencies = [
  "machine",
+ "rand_xoshiro",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
  "thiserror",
+ "tracing",
 ]
 
 [[package]]
@@ -765,9 +771,12 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 name = "podokes"
 version = "0.0.0"
 dependencies = [
+ "bench",
  "gettext-rs",
  "gtk4",
  "libadwaita",
+ "machine",
+ "thiserror",
  "tracing",
  "tracing-subscriber",
 ]
@@ -804,6 +813,21 @@ name = "r-efi"
 version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
+
+[[package]]
+name = "rand_core"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
+
+[[package]]
+name = "rand_xoshiro"
+version = "0.8.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "905ba3ffb2d41441ed3382287a8c9d7cde1bdf49c33db808956e9f01ebb13436"
+dependencies = [
+ "rand_core",
+]
 
 [[package]]
 name = "regex"

@@ -26,7 +26,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     block::{self, DeviceNumber},
@@ -72,6 +72,10 @@ pub struct MountedAt {
     pub root: String,
     /// The mount point.
     pub mount_point: String,
+    /// The kernel's number of the mount, which `statx` gives for every file on it. It is of this mount
+    /// only, so it is in no snapshot.
+    #[serde(skip)]
+    pub mount_id: u64,
     /// The number of the device, anonymous for Btrfs, ZFS and shares.
     pub device: DeviceNumber,
     /// The options of the mount.
@@ -91,7 +95,7 @@ pub struct MountedAt {
 
 /// What a place is known by, also after it was unplugged. The subvolumes of one Btrfs filesystem share
 /// it.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlaceIdentity {
     /// The UUID of its filesystem.
@@ -289,6 +293,7 @@ impl Probe {
             source: mount.source,
             root: mount.root,
             mount_point: mount.point,
+            mount_id: mount.id,
             device: mount.device,
             options: mount.options,
             file_system_options: mount.super_options,

@@ -20,6 +20,8 @@
 
 mod application;
 mod config;
+mod harness;
+mod paths;
 mod window;
 
 use std::{
@@ -58,6 +60,12 @@ fn main() -> glib::ExitCode {
 
     tracing::info!("Podokes {} ({})", config::VERSION, config::APP_ID);
     init_i18n(Path::new(config::LOCALEDIR));
+
+    if config::is_devel()
+        && let Some(status) = harness::run(env::args_os().skip(1))
+    {
+        return status;
+    }
 
     let path = match resources_path() {
         Ok(path) => path,

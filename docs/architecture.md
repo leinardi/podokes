@@ -220,8 +220,9 @@ writes, syncs it, and uses it for one round only
 
 - Files live in a directory of the run, `.podokes-<run id>` at the top of the place, removed at the
   end of the run, after a stop or a failure too. On Btrfs it has a subfolder, `nocow`, with the
-  no-copy-on-write attribute, set before any file is created: its files give the drive's result, and
-  those directly in the directory of the run are the normal files. Elsewhere there is no subfolder.
+  no-copy-on-write attribute, set through `rustix` before any file is created: its files give the
+  drive's result, and those directly in the directory of the run are the normal files. Elsewhere
+  there is no subfolder.
 - Before any write, the directory is entered in `$XDG_STATE_HOME/podokes/pending.json`. At the next
   start, and whenever a place comes back, a directory listed there and not owned by a live run is
   removed, and a toast says so. This is how a crash or a power cut is cleaned up.
@@ -236,7 +237,10 @@ new one. An entry goes through these states:
    mount point. Then the folder is made with `mkdir`; if it exists already it
    is not ours, the run fails, the entry is dropped and the folder is not touched. Then the marker,
    `.podokes-run`, with the run ID, is created in it with `O_EXCL` and synced with the folder.
-2. **Owned**: the entry has the inode of the folder. Only now are the subfolder of Btrfs and the
+2. **Owned**: the entry has the inode of the folder, where the filesystem keeps that number. FAT and
+   exFAT, which most sticks have, number their inodes anew at every mount, so there the entry has
+   none, and the run ID in the marker, 128 random bits, is the proof alone. The same goes for
+   filesystems of which it is not known. Only now are the subfolder of Btrfs and the
    test files made. The one entry, inode and marker cover both.
 3. **Removing**: set before anything is deleted. Then go the test files in `nocow`, the subfolder
    itself, the test files beside it, the marker, the folder with `rmdir`, a sync of the folder above
@@ -252,8 +256,8 @@ entry, and no live run may own it. Then, by state:
 | Reserved, no folder | none | The entry is dropped: no data was written |
 | Reserved, folder without a marker, or with an empty or incomplete one | none: whose it is cannot be known | The folder stays, the log says so, the entry is dropped |
 | Reserved, marker with this run ID | the run ID | The inode is recorded, then as owned |
-| Owned | the inode, and the run ID in the marker | Marked as removing, then removed |
-| Removing | the inode; the marker may be gone | The removal goes on where it stopped |
+| Owned | the inode if the entry has one, and the run ID in the marker | Marked as removing, then removed |
+| Removing | the inode; the marker may be gone. Without an inode: the run ID in the marker, or an empty folder | The removal goes on where it stopped |
 | Owned or removing, no folder | the place is known for certain, see below | The folder above is synced, then the entry is dropped |
 
 When something does not fit:
@@ -262,11 +266,23 @@ When something does not fit:
   mount with the same identity comes back or that run has ended.
 - **A check of the folder fails** (a link, another inode, another run ID): it is not ours. It is
   left as it is, the log says why, and the entry is dropped.
-- **Something else is in the folder**, so that `rmdir` refuses: the application's files are gone,
-  the rest stays, the log says so, and the entry is kept as removing for the next attempt.
+- **Something else is in the folder**: the application's files are gone, the rest stays with the
+  marker, the log says so, and the entry is kept as removing for the next attempt.
 - **No folder, and the place is known by a device name only** (no UUID, and a source such as
   `/dev/sdb1`): another drive may have that name now, so an owned or removing entry is kept. A UUID,
   the source of a network share and the name of a dataset are certain.
+
+Only the active run changes the list: it holds the lock of [the runner](#the-runner), so nobody
+else's folder is live while it looks. A list that cannot be understood is renamed and kept, and a
+new one is started.
+
+**Writing** (`bench::file::write`). The space of the file is reserved with `fallocate`, then 8
+threads fill it, each with its own random data in blocks of 1 MiB, with direct writes; the file is
+synced at the end. That is as fast as fio's own sequential write on the fastest drive measured
+([research decisions](internal/research/README.md#the-tests)). Where the filesystem cannot reserve
+space, one thread writes in order, because the filesystem would take one write at a time anyway. A
+stop is seen before every request: what the drive already has is finished, nothing is submitted
+after it. The file can be made smaller while it is written, for the automatic size.
 
 One exception is accepted: a crash after `mkdir` and before the marker is complete leaves a folder
 `.podokes-<run id>` behind, empty or with an incomplete marker. It holds no test data.
@@ -528,7 +544,10 @@ private value before the archive is written; a hit refuses the report.
 | The repository | The `meta` workspace |
 
 Two development-only entry points run before GTK starts, as in GX52 and Cautes: the demo mode, and a
-harness that runs a test from the command line and prints its events.
+harness that runs a test from the command line and prints its events. So far the harness has
+`podokes harness test-file --place PATH --size N [--keep]`, which writes a test file in the folder
+of a run and leaves it there with `--keep`, and `podokes harness clean`, which removes what earlier
+runs left.
 
 ### The command line
 
@@ -549,11 +568,7 @@ the command line is built.
 
 Left open on purpose, each settled by the first task that needs it:
 
-- How the test file is written fast enough on fast drives with direct I/O and random data, without
-  the random generator becoming the limit.
 - After how much of the first test file its speed is taken for the choice of the size.
 - How the file of a sustained write is reserved on FAT and exFAT, where making a file longer can
   write zeros for all of it.
-- How the no-copy-on-write attribute is set on Btrfs: an ioctl through a safe wrapper such as
-  `rustix`, or `chattr` where present.
 - The exact provisional thresholds of ui.md, checked on real drives.

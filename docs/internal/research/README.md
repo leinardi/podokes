@@ -82,9 +82,9 @@ it, with its evidence there.
   (brainstorm and spike 1)
 - **No root and no helper.** `/sys` and `/proc/self/mountinfo` are enough to name the drive;
   UDisks2 is not used. (spike 3)
-- **`--filesystem=/run/udev:ro`** joins the permissions, as in Cautes. `/sys` stays the base; udev adds
-  the filesystem's UUID, for the identity of a place, the partition types, for "from Windows", and the
-  labels of ZFS for later. Checked: the sandbox has no `/run/udev` without it. (2026-10-24)
+- **`--filesystem=/run/udev:ro`** joins the permissions, as in Cautes. `/sys` stays the base; udev
+  adds the filesystem's UUID, for the identity of a place, the partition types, for "from Windows",
+  and the labels of ZFS for later. Checked: the sandbox has no `/run/udev` without it. (2026-10-24)
 - **`--filesystem=/sys/fs/btrfs:ro`** joins them too: the members of a Btrfs filesystem are listed
   only there, and the sandbox has no `/sys/fs`, so every Btrfs place would be "Cannot be verified"
   in the Flatpak. `/sys/fs:ro` would also show it when the module loads after the start, but opens
@@ -93,10 +93,11 @@ it, with its evidence there.
   [architecture.md](../../architecture.md#which-mounts-are-places). (2026-10-24)
 - **The full model of a SATA drive** comes from `device/vpd_pg89`, readable inside the sandbox too.
   Checked: "SanDisk SDSSDH32000G" where `model` says "SanDisk SDSSDH32". (2026-10-24)
-- **Identity of a drive**: its model and a keyed hash of its serial number, HMAC-SHA-256 truncated to
-  128 bits, with a random key for each installation. The `machine` crate stores nothing. (2026-10-24)
-- **castor is only read**: the static capture tool is copied into the runtime directory of the user's
-  account there, run read-only, its redacted tree copied back, and both deleted. (2026-10-24)
+- **Identity of a drive**: its model and a keyed hash of its serial number, HMAC-SHA-256 truncated
+  to 128 bits, with a random key for each installation. The `machine` crate stores nothing.
+  (2026-10-24)
+- **castor is only read**: the static capture tool is copied into the runtime directory of the
+  user's account there, run read-only, its redacted tree copied back, and both deleted. (2026-10-24)
 - A drive mounted after the start is visible if its parent folder existed at the start; otherwise
   the application has to be restarted, and says so. (spike 1)
 
@@ -134,6 +135,17 @@ it, with its evidence there.
   of warm-up. A write run stops at its amount (512 MiB sequential, 128 MiB random at depth 32,
   32 MiB random at depth 1) or after 5 s, whichever comes first. About 12 GB written on a fast
   drive, 2 to 3 minutes. (spike 4; the time limit on writes from spike 5)
+- **Writing the test file**: 8 threads, each with a generator of its own (xoshiro256++) and blocks
+  of 1 MiB, into a file whose space is reserved. On the plain NVMe partition of the development
+  machine, 1 GiB with the final sync, three rounds, MB/s: fio with depth 8 on a reserved file 3,387
+  to 3,497 and on a new one 2,796 to 2,933; this writer 3,490 to 3,499 with 8 threads, 3,384 to
+  3,414 with 4, and 2,346 to 2,500 with one, with blocks of 1 or 8 MiB. The slot limits that drive,
+  so a faster one was not seen. A debug build writes at about 2,300. (M2, 2026-10-31)
+- **The attribute against copy-on-write** is set with the `ioctl_setflags` of rustix, a safe call;
+  `chattr` is not needed. (M2, 2026-10-31)
+- **Inodes do not identify a folder on FAT and exFAT**, which number them anew at every mount. There
+  the run ID in the marker does, or a folder on an unplugged stick would never be removed. Seen on
+  an exFAT stick: 32884 before it was unplugged, 32997 after. (M2, 2026-10-31)
 - **Slow drives**: the size of the test file follows the drive. While the first file is written,
   its size is set so that writing it takes about 15 s, rounded down to 64 MiB, 256 MiB or 1 GiB so
   that similar drives match more often, and every round uses that size. The aim is at most 10

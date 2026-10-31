@@ -363,8 +363,8 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      alone. The states of an entry and what is checked before a removal are in
      [architecture.md](../architecture.md#the-test-file).
    - Accepted: a crash after `mkdir` and before the marker is complete leaves one folder,
-     `.podokes-<run id>`, empty or with an incomplete marker, which is never removed, because nothing
-     proves that this run made it. It holds no test data.
+     `.podokes-<run id>`, empty or with an incomplete marker, which is never removed, because
+     nothing proves that this run made it. It holds no test data.
    - An entry point of development builds, `podokes harness test-file --place PATH --size N --keep`
      and `podokes harness clean`, so that the installed Flatpak can use the writer and the removal
      before `podokes run` exists.
@@ -377,7 +377,14 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      and on the Btrfs partition of the USB SSD the attribute is there, seen with `lsattr` on the
      host after a native write and after one from the installed Devel Flatpak; the removal is
      interrupted at each of its steps and finished by the next attempt; and the numbers and both
-     choices are recorded in the research decisions.
+     choices are recorded in the research decisions. **Done** on 2026-10-31: all of it holds. The
+     writer reaches 3,490 to 3,499 MB/s on the plain NVMe partition, fio's own best there 3,387 to
+     3,497. On the Btrfs partition the subfolder and its file have the attribute, after a write from
+     the native build and after one from the installed Devel Flatpak. A SIGKILL in the middle of a
+     file of 4 GiB leaves a folder that the next start removes. One thing changed from the plan: the
+     inode proves nothing on FAT and exFAT, so there the marker does. On the exFAT stick the folder
+     of a run had another inode after the stick was plugged in again; its entry was kept while the
+     stick was away, and the folder removed when it was back.
 3. **(code) fio's jobs**, `bench::fio`.
    - One function builds the command line of a `Job`, for the runner and for Copy Commands. fio's
      path, its version (at least 3.41) and the engine: io_uring, else libaio, when it is refused as
@@ -431,14 +438,14 @@ lock, the guard, the record and the harness start from the `engine` and the appl
    - The fake fio is a small test program that follows a script: results, an error with its number,
      a crash, a hang, a refused engine, an answer cut short, SIGTERM ignored.
    - Done when: DW, plus the runner handles every script with a fake clock, each with the right end,
-     reason and clean-up; a stop is tested in every kind of step; the limit of a run is tested on the
-     fake clock: a preparation that uses up the time starts no job, a job gets only the time and the
-     bytes left, a read keeps its workload, a job without its JSON makes the count of bytes
+     reason and clean-up; a stop is tested in every kind of step; the limit of a run is tested on
+     the fake clock: a preparation that uses up the time starts no job, a job gets only the time and
+     the bytes left, a read keeps its workload, a job without its JSON makes the count of bytes
      inconclusive, and a write that hangs over the deadline is asked to stop at it, submits nothing
-     more and is reported as late; a second run is refused while one
-     runs; with the real fio, seen writing before the kill, killing the application with SIGKILL
-     leaves no fio process within 3 s, in the Flatpak and outside, and the folder is removed at the
-     next start; and a journal is on the disk after every job.
+     more and is reported as late; a second run is refused while one runs; with the real fio, seen
+     writing before the kill, killing the application with SIGKILL leaves no fio process within 3 s,
+     in the Flatpak and outside, and the folder is removed at the next start; and a journal is on
+     the disk after every job.
 7. **(code) `podokes run`** and the harness.
    - `podokes run <test> [--place PATH] [options]`, taken before GTK: progress and results printed,
      Ctrl+C as Stop, the exit statuses and `--json` with a format number as in Cautes; the words are
@@ -451,9 +458,10 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      write with `--limit 4GiB,30s`: the run's own count of written bytes stays within the limit, the
      stop is asked for by 30 s, a later end is reported, and the difference of the drive's counters
      is printed and recorded apart. This shows that the command line and the replay work; the
-     evidence for a slowdown is the full sustained writes of task 8. A stopped run keeps its finished
-     values; `make smoke-test` runs a short test on the installed bundle; a share and a loop image
-     print "not verified" with the reason; and the command is described in architecture.md.
+     evidence for a slowdown is the full sustained writes of task 8. A stopped run keeps its
+     finished values; `make smoke-test` runs a short test on the installed bundle; a share and a
+     loop image print "not verified" with the reason; and the command is described in
+     architecture.md.
 8. **(code, devices) Real drives and the thresholds.**
    - The quick test against the spike's tool on the SATA SSD, alternating; the quick test, block
      sizes and a sustained write on the stick and the hard disk, for the slow-drive rule and the
