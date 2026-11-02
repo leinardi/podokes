@@ -50,7 +50,7 @@ const HASH_BYTES: usize = 16;
 const MAX_LAYERS: usize = 16;
 
 /// What is behind a mounted filesystem.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Behind {
     /// One drive.
@@ -67,7 +67,7 @@ pub enum Behind {
 }
 
 /// What is behind a filesystem that is not on one drive.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NotOneDrive {
     /// Another computer.
@@ -83,7 +83,7 @@ pub enum NotOneDrive {
 }
 
 /// A device between a filesystem and its drive.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Layer {
     /// A partition, with its name.
@@ -97,7 +97,7 @@ pub enum Layer {
 }
 
 /// How a drive is connected.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Transport {
     /// `NVMe`, on PCI Express.

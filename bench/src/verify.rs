@@ -18,6 +18,8 @@
 
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use machine::{counters::Counters, drives::Behind};
 
 use crate::{
@@ -41,7 +43,8 @@ const WARM_UP_FACTOR: u64 = 2;
 const PROCESSOR_PERCENT: f64 = 90.0;
 
 /// Whether a value is the drive's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Trust {
     /// The drive counted what fio says.
     Verified,
@@ -52,7 +55,8 @@ pub enum Trust {
 }
 
 /// Why a value cannot be verified.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Unverified {
     /// There is not one known drive behind the place.
     NoDrive,
@@ -64,7 +68,7 @@ pub enum Unverified {
 }
 
 /// What a drive counted from before a job until after it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Counted {
     /// What it moved, for anyone.
     pub moved: Counters,
@@ -98,7 +102,7 @@ impl Counted {
 }
 
 /// What the counters and the processor say of the value of a job.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Check {
     /// Whether it is the drive's.
     pub trust: Trust,

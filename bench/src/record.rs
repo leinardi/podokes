@@ -1,0 +1,62 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//
+// From engine/src/record.rs and engine/src/record/ of Cautes at f5f54ab, reduced to one thread and
+// adapted.
+
+//! The run record (docs/architecture.md, "The run record"): one directory per run, written while the
+//! run goes on so that a crash leaves evidence, and read back for the history.
+//!
+//! A [`Recorder`] belongs to the runner: it takes every event, keeps the run's state and writes the
+//! files. [`load`] reads a record back by replaying its journal; [`list`], [`delete`] and [`prune`]
+//! keep the records as a history.
+
+mod info;
+mod key;
+mod read;
+mod write;
+
+pub use self::{
+    info::{DriveInfo, PlaceInfo, RunInfo, Versions},
+    key::identity_key,
+    read::{DeleteError, Entry, LoadError, Loaded, Status, delete, list, load, prune},
+    write::{Recorder, Timing},
+};
+
+/// The version of every file of a record.
+pub const FORMAT: u32 = 1;
+
+/// What ran and on what, written once at the start.
+const RUN: &str = "run.json";
+/// What happened, one [`crate::event::RunEvent`] per line.
+const JOURNAL: &str = "journal.jsonl";
+/// The speed of the drive, four times a second.
+const TRACE: &str = "trace.csv";
+/// How the run ended and what the history shows, written once at the end.
+const RESULT: &str = "result.json";
+/// Held by the live run, so that nobody takes its record for one that has died.
+const LIVE: &str = "live.lock";
+
+/// The columns of [`TRACE`]: milliseconds into the run, the number of the step, and the speed.
+const TRACE_HEADER: &str = "ms,step,bytes_per_second\n";
+
+/// `result.json`.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+struct ResultFile {
+    format: u32,
+    end: crate::event::End,
+    results: crate::state::Results,
+}

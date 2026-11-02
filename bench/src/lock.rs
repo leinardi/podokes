@@ -94,11 +94,31 @@ impl ActiveRun {
 /// process that another thread is starting has a copy of every descriptor until it runs its program,
 /// and the lock would last as long.
 #[derive(Debug)]
-struct Lock(File);
+pub(crate) struct Lock(File);
 
 impl Lock {
+    /// Makes the file at `path` if needed and locks it, after whoever only looks at the lock.
+    pub(crate) fn exclusive(path: &Path) -> io::Result<Self> {
+        let file = File::create(path)?;
+        rustix::fs::flock(&file, FlockOperation::LockExclusive)?;
+        Ok(Self(file))
+    }
+
+    /// Whether somebody holds the lock at `path`. Those who ask do not disturb each other.
+    pub(crate) fn is_held(path: &Path) -> io::Result<bool> {
+        let file = File::open(path)?;
+        match rustix::fs::flock(&file, FlockOperation::NonBlockingLockShared) {
+            Ok(()) => {
+                drop(Self(file));
+                Ok(false)
+            }
+            Err(Errno::WOULDBLOCK) => Ok(true),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     /// Locks the file at `path`, which is made if needed, without waiting; `None` when it is taken.
-    fn try_exclusive(path: &Path) -> Result<Option<Self>, AcquireError> {
+    pub(crate) fn try_exclusive(path: &Path) -> Result<Option<Self>, AcquireError> {
         let failed = |source| AcquireError::Io {
             path: path.to_path_buf(),
             source,

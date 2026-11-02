@@ -20,6 +20,8 @@
 
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use crate::{
     schedule::{Job, Work},
     test::MIB,
@@ -30,7 +32,8 @@ const LEAST_TIME: Duration = Duration::from_secs(1);
 
 /// The budget of a run: every byte it writes, and the time from its first write to the end of its
 /// last job.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RunLimitFields")]
 pub struct RunLimit {
     bytes: u64,
     time: Duration,
@@ -57,13 +60,29 @@ impl RunLimit {
     }
 }
 
+/// A limit as a record has it, not checked yet.
+#[derive(Deserialize)]
+struct RunLimitFields {
+    bytes: u64,
+    time: Duration,
+}
+
+impl TryFrom<RunLimitFields> for RunLimit {
+    type Error = &'static str;
+
+    fn try_from(fields: RunLimitFields) -> Result<Self, Self::Error> {
+        Self::new(fields.bytes, fields.time).ok_or("no step can start within the limit")
+    }
+}
+
 /// The limit is reached: the step is not started, and the run ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the limit of the run is reached")]
 pub struct LimitReached;
 
 /// Whether a run kept to the bytes of its limit, by its own count.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Kept {
     /// It wrote no more than the limit.
     Yes,

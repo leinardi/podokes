@@ -110,7 +110,7 @@ pub enum PlaceIdentity {
 }
 
 /// Where the data of a place is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     /// On a block device of this computer.

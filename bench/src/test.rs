@@ -20,6 +20,8 @@
 
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use crate::{limit::RunLimit, speed::Speed};
 
 /// 1 KiB in bytes.
@@ -33,7 +35,7 @@ pub const GIB: u64 = 1 << 30;
 pub const FILE_WRITING_TIME: Duration = Duration::from_secs(15);
 
 /// A test, with its settings and the limit of the whole run, if it has one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Test {
     /// Which test, with its settings.
     pub kind: Kind,
@@ -42,7 +44,8 @@ pub struct Test {
 }
 
 /// Which test, with its settings.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Kind {
     /// The speed of four ways of working, in several rounds.
     Quick(Quick),
@@ -53,7 +56,7 @@ pub enum Kind {
 }
 
 /// The settings of a quick test.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Quick {
     /// The size of the test file.
     pub file_size: FileSizeSetting,
@@ -66,7 +69,8 @@ pub struct Quick {
 }
 
 /// How often every value of a quick test is measured: 1 to 9 times, five unless the user changes it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "u8", into = "u8")]
 pub struct Rounds(u8);
 
 impl Rounds {
@@ -87,6 +91,20 @@ impl Rounds {
     }
 }
 
+impl TryFrom<u8> for Rounds {
+    type Error = &'static str;
+
+    fn try_from(rounds: u8) -> Result<Self, Self::Error> {
+        Self::new(rounds).ok_or("the rounds are not from 1 to 9")
+    }
+}
+
+impl From<Rounds> for u8 {
+    fn from(rounds: Rounds) -> Self {
+        rounds.0
+    }
+}
+
 impl Default for Rounds {
     fn default() -> Self {
         Self(5)
@@ -94,7 +112,8 @@ impl Default for Rounds {
 }
 
 /// Whether a quick test measures writing. Every round writes its test file in either case.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Directions {
     /// Reading, then writing.
     #[default]
@@ -104,7 +123,8 @@ pub enum Directions {
 }
 
 /// The workloads a quick test measures.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Workloads {
     /// All four.
     #[default]
@@ -125,7 +145,8 @@ impl Workloads {
 }
 
 /// One of the four ways of working a quick test measures.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Workload {
     /// Large files, many requests at once.
     LargeMany,
@@ -169,7 +190,7 @@ impl Workload {
 }
 
 /// The shape of the requests of a job.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Shape {
     /// The order of the requests.
     pub access: Access,
@@ -202,7 +223,8 @@ impl Shape {
 }
 
 /// The order of the requests of a job.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Access {
     /// One after the other.
     Sequential,
@@ -211,7 +233,8 @@ pub enum Access {
 }
 
 /// The size of the test file, as the user sets it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum FileSizeSetting {
     /// It follows the drive: see [`FileSize::for_speed`].
     #[default]
@@ -221,7 +244,8 @@ pub enum FileSizeSetting {
 }
 
 /// The size of a test file. Results are compared only when theirs are equal.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum FileSize {
     /// 64 MiB.
     Mib64,
@@ -260,14 +284,31 @@ impl FileSize {
 }
 
 /// The settings of a sustained write: it ends at whichever limit comes first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "SustainedWriteFields")]
 pub struct SustainedWrite {
     time: Duration,
     amount: Amount,
 }
 
+/// A sustained write as a record has it, not checked yet.
+#[derive(Deserialize)]
+struct SustainedWriteFields {
+    time: Duration,
+    amount: Amount,
+}
+
+impl TryFrom<SustainedWriteFields> for SustainedWrite {
+    type Error = SustainedWriteError;
+
+    fn try_from(fields: SustainedWriteFields) -> Result<Self, Self::Error> {
+        Self::new(fields.time, fields.amount)
+    }
+}
+
 /// How much a sustained write may write. Less, where less than 10 % of the free space would remain.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Amount {
     /// This many percent of the drive's capacity.
     ShareOfCapacity(u8),

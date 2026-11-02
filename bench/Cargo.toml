@@ -37,12 +37,15 @@ nix = { version = "0.31.4", default-features = false, features = ["signal"] }
 rand_xoshiro = "0.8"
 rustix = { version = "1.1.6", default-features = false, features = ["event", "fs", "process", "rand", "std"] }
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1"
+# float_roundtrip: a replayed record has to give the values the run had, to the last bit.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 signal-hook = { version = "0.3.18", default-features = false }
 thiserror = "2"
 tracing = "0.1"
 
+# machine's synthetic trees, for the test that a record holds no serial number.
 [dev-dependencies]
+machine = { path = "../machine", features = ["test-util"] }
 tempfile = "3.27.0"
 
 [lints]

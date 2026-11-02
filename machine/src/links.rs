@@ -20,7 +20,7 @@
 
 use std::str::FromStr;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     drives::{Transport, usb_device},
@@ -32,7 +32,7 @@ use crate::{
 const USB_2: u32 = 480;
 
 /// The generation of a PCI Express link, by its rate.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PcieGeneration {
     /// 1.0, 2.5 GT/s.
@@ -103,7 +103,7 @@ impl FromStr for PcieGeneration {
 }
 
 /// The rate and the width of a PCI Express link.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PcieLink {
     /// The generation of the rate.
     pub generation: PcieGeneration,
@@ -129,7 +129,7 @@ impl PcieLink {
 }
 
 /// One end of a PCI Express link: a drive, or a bridge above it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PcieEnd {
     /// The link now. Some drives lower its rate while they are idle.
     pub current: Reading<PcieLink>,
@@ -138,7 +138,7 @@ pub struct PcieEnd {
 }
 
 /// The connection of a drive.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Link {
     /// PCI Express.
@@ -167,7 +167,7 @@ pub enum Link {
 }
 
 /// What holds a drive back. The interface makes a sentence of it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Hint {
     /// The slot does less than the drive.

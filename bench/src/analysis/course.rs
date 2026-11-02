@@ -17,6 +17,8 @@
 
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use super::repeats::median;
 use crate::share::{is_at_least, is_more_than};
 
@@ -34,7 +36,8 @@ const UNEVEN_PERCENT: u64 = 20;
 
 /// What a sustained write shows. `Course` is told of the speeds so far, so it can change until the
 /// end.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Course {
     /// It is too short for a level.
     TooShort,
@@ -47,7 +50,7 @@ pub enum Course {
 }
 
 /// A drop. The speeds are in bytes per second.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Drop {
     /// The time until it.
     pub after: Duration,
@@ -96,7 +99,7 @@ pub fn course(seconds: &[u64]) -> Course {
     let (before, after) = seconds.split_at(at);
     Course::Dropped(Drop {
         after: before.iter().map(|_| Duration::from_secs(1)).sum(),
-        written: before.iter().sum(),
+        written: total(before),
         level_before: best,
         speed_after: mean(after),
     })
@@ -125,5 +128,12 @@ fn level(window: &[u64]) -> u64 {
 
 fn mean(speeds: &[u64]) -> u64 {
     let count = u64::try_from(speeds.len()).unwrap_or(u64::MAX);
-    speeds.iter().sum::<u64>().checked_div(count).unwrap_or(0)
+    total(speeds).checked_div(count).unwrap_or(0)
+}
+
+/// The sum, which a damaged record cannot make overflow.
+pub(crate) fn total(seconds: &[u64]) -> u64 {
+    seconds
+        .iter()
+        .fold(0, |sum, second| u64::saturating_add(sum, *second))
 }

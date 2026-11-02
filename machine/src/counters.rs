@@ -21,7 +21,7 @@
 
 use std::{collections::BTreeMap, time::Duration};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     reading::{Reading, Reason, read_string},
@@ -32,7 +32,7 @@ use crate::{
 const SECTOR: u64 = 512;
 
 /// The counters of a drive.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Counters {
     /// The bytes read from it.
     pub read_bytes: u64,

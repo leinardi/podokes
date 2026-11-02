@@ -408,14 +408,25 @@ evidence. One directory per run in `$XDG_DATA_HOME/podokes/runs/`:
 | File | Content | Written |
 | --- | --- | --- |
 | `run.json` | The test with its settings, the place and drive snapshot (no serial number), the versions of Podokes, fio and the kernel, the start time | Once, at the start |
-| `journal.jsonl` | `RunEvent`s, one per line: steps, each job's parsed result with its counters, failures, the end | Appended; flushed after every job |
-| `trace.csv` | The drive's speed four times a second, with the step it belongs to | Appended; flushed every few seconds |
+| `journal.jsonl` | `RunEvent`s, one per line: steps, each job's parsed result with its counters, each second of a sustained write, failures, the end | Appended; on the disk after every step |
+| `trace.csv` | The drive's speed four times a second, with the step it belongs to | Appended every 5 s and after every step |
 | `result.json` | How the run ended and the summary shown in History | Once, at the end |
 
-A directory without `result.json` that no live run owns is a run that died with the application; it
-opens as failed, with the reason "Podokes was closed during the test". Notes and the baseline of
-each place are kept apart from the records, in `$XDG_DATA_HOME/podokes/history.json`, so that a
-record is never rewritten.
+While a run lives it holds `live.lock` in its directory. A record without an end that nobody holds
+is a run that died with the application; it opens as failed, with the reason "Podokes was closed
+during the test". Its journal counts up to the first line that is not whole. A run that ended before
+any value is not kept, and one that died before any is removed at the next start. What History shows
+of a run that ended is what `result.json` says; when the journal gives something else, it is
+damaged, and the record is loaded with that remark. A record of a newer format is refused and left
+as it is.
+
+When the record is on the drive under test, or that is not known, it waits in memory during a step
+and is written between two, so that it does not disturb the measurement.
+
+The drive is in the record by its `DriveId`: the model, and a hash of the serial number with the key
+of this installation, `identity.key`, which the first run makes. Notes and the baseline of each
+place are kept apart from the records, in `$XDG_DATA_HOME/podokes/history.json`, so that a record is
+never rewritten.
 
 ## Processes, threads and data flow
 

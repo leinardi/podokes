@@ -18,6 +18,8 @@
 
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use machine::places::Obstacle;
 
 use crate::{
@@ -62,7 +64,7 @@ pub fn block_sizes() -> [u64; 13] {
 }
 
 /// A version of fio.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct FioVersion {
     /// The number before the point.
     pub major: u32,
@@ -149,7 +151,8 @@ pub enum Refusal {
 }
 
 /// The folder a file is in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Folder {
     /// The one whose results are the drive's: on Btrfs, the folder without copy-on-write.
     Drive,
@@ -158,7 +161,7 @@ pub enum Folder {
 }
 
 /// One step of a schedule.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Step {
     /// The round it belongs to, from 1. The files of a round are removed before the next one starts.
     pub round: u8,
@@ -167,7 +170,8 @@ pub struct Step {
 }
 
 /// What a step does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Action {
     /// The application writes a new test file with random data.
     WriteFile {
@@ -203,7 +207,7 @@ impl Action {
 }
 
 /// One run of fio on the test file of a folder.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Job {
     /// The folder of its file.
     pub folder: Folder,
@@ -216,7 +220,8 @@ pub struct Job {
 }
 
 /// What a job does with its file, and when it ends.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Work {
     /// It reads for a time.
     Read {

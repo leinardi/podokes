@@ -14,6 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use crate::share::{is_at_least, is_more_than};
+use serde::{Deserialize, Serialize};
 
 /// Two medians have to differ by more than this, in percent of the reference, besides ranges that do
 /// not overlap (spike 4: at most 0.8 % false alarms with five repeats).
@@ -27,7 +28,7 @@ const VARIED_REPEATS: usize = 3;
 const FULL_SPEED_PERCENT: u64 = 90;
 
 /// The repeats of one value, in bytes per second.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Summary {
     /// The middle one, or the mean of the two in the middle.
     pub median: u64,
@@ -56,7 +57,7 @@ impl Summary {
     /// Whether the repeats lie so far apart that only very large differences can be seen.
     #[must_use]
     pub fn varied_a_lot(&self) -> bool {
-        let range = self.highest - self.lowest;
+        let range = self.highest.saturating_sub(self.lowest);
         self.repeats >= VARIED_REPEATS && is_more_than(range, VARIED_PERCENT, self.median)
     }
 }

@@ -435,7 +435,9 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      journal cut at every line, and in the middle of a line, loads as a failed run; a record of a
      newer format is refused and left as it is; a run without its end that no live run owns reads
      "Podokes was closed during the test"; and a test finds no serial number in any file of a
-     record.
+     record. **Done** on 2026-11-02: all of it holds. The state a record gives equals the live one
+     to the last bit, and the journal was cut after every line and every 37 bytes. Notes and
+     baselines come with the history of the window.
 6. **(code) The runner**, `bench::runner`, with a fake fio.
    - The thread that owns a run: the steps, the live speed from the counters four times a second,
      the comparison of the bytes for every job, the record, the lock that allows one run at a time

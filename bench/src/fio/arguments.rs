@@ -15,6 +15,8 @@
 
 use std::{ffi::OsString, os::unix::ffi::OsStringExt as _, path::Path, time::Duration};
 
+use serde::{Deserialize, Serialize};
+
 use crate::{
     schedule::{Job, Work},
     test::{Access, KIB, MIB},
@@ -24,7 +26,8 @@ use crate::{
 pub(super) const JOB_NAME: &str = "podokes";
 
 /// How fio gives its requests to the kernel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Engine {
     /// `io_uring`, the first choice.
     IoUring,

@@ -22,15 +22,18 @@
 pub mod analysis;
 mod crash;
 pub mod estimate;
+pub mod event;
 pub mod file;
 pub mod files;
 pub mod fio;
 pub mod guard;
 pub mod limit;
 pub mod lock;
+pub mod record;
 pub mod schedule;
 mod share;
 pub mod speed;
+pub mod state;
 pub mod test;
 pub mod time;
 pub mod verify;

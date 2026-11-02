@@ -15,7 +15,7 @@
 
 use std::{collections::BTreeMap, time::Duration};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::arguments::{Engine, JOB_NAME, options};
 use crate::schedule::{Job, Work};
@@ -24,7 +24,7 @@ use crate::schedule::{Job, Work};
 pub(super) const CAP: usize = 1 << 20;
 
 /// What fio reported about one job.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Report {
     /// The version of fio, as it writes it.
     pub fio: String,
@@ -49,7 +49,7 @@ pub struct Report {
 }
 
 /// The share of one processor core, in percent.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Processor {
     /// In fio's own code.
     pub user: f64,
