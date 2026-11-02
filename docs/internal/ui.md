@@ -151,10 +151,10 @@ and records the result in the research decisions.
     research decisions (Q10).
 24. **Remarks and warnings**, *provisional*: "Varied a lot" when the range exceeds 25 % of the
     median with at least 3 repeats; "Other activity" when other programs moved more than 10 % of the
-    test's own bytes on the drive during a run. Warnings before a start, three of them: the drive
-    moved more than 10 MB/s for other programs over the last 5 s; the processor was more than 50 %
-    busy over the last 5 s; the computer runs on battery or in power saver, each with its own
-    sentence (Q18, Q19).
+    test's own bytes on the drive while a value was measured, a read's warm-up allowed for. Warnings
+    before a start, three of them: the drive moved more than 10 MB/s for other programs over the
+    last 5 s; the processor was more than 50 % busy over the last 5 s; the computer runs on battery
+    or in power saver, each with its own sentence (Q18, Q19).
 25. **"Could not start"** has one sentence per cause: fio missing (the installation wording only for
     the Flatpak), fio older than 3.41, no usable engine, the folder check failed (Q15). Each failure
     says whether the test file was removed (Q16).
@@ -176,8 +176,11 @@ and records the result in the research decisions.
     last sustained write, and says "Up to {minutes} min" without one (S20).
 30. **A drop too late to confirm** keeps "No slowdown within …" and adds "The speed fell in the last
     seconds, too briefly to tell." when the last level was below 70 % of the best (S6).
-31. **The note for uneven drives** appears when the 1-second speeds swing by more than 30 % around
+31. **The note for uneven drives** appears when the 1-second speeds swing by more than 20 % around
     the level, *provisional*, with the general wording "the speed swings around its level" (S13).
+    The swing is the distance from the lowest to the highest speed in 10 s, the middle one of all
+    such stretches: 36 % on the stick and 25 % on the hard disk of spike 5, 10 % and 2 % on its two
+    SSDs.
     "Speed Every 10 Seconds" ends with a row for the remainder (S14). A failed sustained write has
     no empty sentence row, and Share and hints as a stopped run (S7). While stopping, every test's
     live caption says "Stopping" (S8). The "no baseline" note is one string per kind (S3). The wear

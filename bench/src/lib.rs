@@ -19,6 +19,7 @@
 //! A complete test runs from here without a window: the crate depends on neither GLib nor GTK
 //! (docs/architecture.md, "The `bench` crate").
 
+pub mod analysis;
 mod crash;
 pub mod estimate;
 pub mod file;
@@ -28,6 +29,8 @@ pub mod guard;
 pub mod limit;
 pub mod lock;
 pub mod schedule;
+mod share;
 pub mod speed;
 pub mod test;
 pub mod time;
+pub mod verify;

@@ -370,18 +370,27 @@ together, guarded by a lock in the data directory.
 Pure functions over what a job reported and what the drive counted:
 
 - **Verified** when at least 90 % of fio's bytes appear on the drive's counters, **not from the
-  drive** below that, **not verified** when no physical drive is known. More bytes than fio's prove
-  nothing ([spike 3](internal/research/spikes/03-drive-behind-folder.md)).
+  drive** below that, **not verified** when no physical drive is known, when its counters could not
+  be read or went back, or when the job moved nothing. What a read's warm-up put on the counters, by
+  the job's speed, is taken off first: fio does not count it. More bytes than fio's prove nothing
+  ([spike 3](internal/research/spikes/03-drive-behind-folder.md)).
 - **Other activity**: what the counters show beyond the job's own bytes, against the provisional
-  threshold of ui.md.
+  threshold of ui.md. A write of a job reaches the counters one to one. A read has a warm-up, which
+  the drive counts and fio does not say, so other programs' reads show only beyond twice the job's
+  speed in the time that was not measured; what they write shows at once.
 - **Limited by the processor**: fio's own processor time at 90 % of a core or more.
 - **Results**: the median and the range of the repeats; "varied a lot" by ui.md's provisional rule.
 - **Comparison**: "faster" or "slower" only when the ranges do not overlap and the medians differ by
   more than 5 %; values of different settings, of stopped runs or not from the drive are not
-  comparable ([spike 4](internal/research/spikes/04-repeatability.md)).
+  comparable ([spike 4](internal/research/spikes/04-repeatability.md)). That is decided from the
+  records of the two runs, before their values are compared.
 - **Block sizes**: full speed is the smallest size reaching 90 % of the highest median.
 - **Sustained write**: a drop is a level, the median over 10 s, below 70 % of the best level so far,
-  held for 20 s ([spike 5](internal/research/spikes/05-sustained-write.md)).
+  held for 20 s ([spike 5](internal/research/spikes/05-sustained-write.md)). A drop too late to
+  hold for that long is told apart from none. A curve is uneven when its speeds swing around the
+  level by more than the provisional share of ui.md.
+- **Warnings before a start**: a busy drive, a busy processor, the battery and the power saver, from
+  two readings 5 s apart, with the provisional thresholds of ui.md.
 - **Estimates**: from the schedule and the speeds known for the place, refined after each step.
 
 ### Run state

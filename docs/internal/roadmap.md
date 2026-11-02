@@ -423,6 +423,9 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      drop of spike 5 for its recorded and its made-up curves, and the rule of spike 4 for its
      recorded runs; a missing counter, a counter that went backwards and a drive that is unknown
      give "not verified" and never "verified"; and each threshold is tested on both sides.
+     **Done** on 2026-11-02: all of it holds, with the runs of the laptops and the curves of the
+     four drives as test data. Two rules of [ui.md](ui.md) changed with them: other activity allows
+     for the warm-up of a read, and a curve is uneven from a swing of 20 % on.
 5. **(code) Events, state and the run record**, `bench::event`, `bench::state` and `bench::record`.
    - `RunEvent`, `RunState::apply`, and the four files of the [run
      record](../architecture.md#the-run-record) with their version number: written as the run goes,

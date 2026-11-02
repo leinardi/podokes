@@ -23,7 +23,7 @@ mod snippet;
 mod version;
 
 pub use self::{
-    answer::{AnswerError, Report},
+    answer::{AnswerError, Processor, Report},
     arguments::{Engine, Target, arguments},
     process::{Ended, Fio, Guarded, JobError, StartError, VersionError},
     snippet::{TestFiles, snippet},

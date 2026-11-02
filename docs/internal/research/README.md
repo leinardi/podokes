@@ -213,7 +213,17 @@ it, with its evidence there.
 - **Sharing** leaves the note out unless the user includes it. **The support report** includes the
   last five results, without notes, as Cautes does. (prototype review, 2026-10-03)
 - **Other activity**: what the drive's counters show beyond the test's own bytes is recorded, and a
-  run with much of it is marked. (spike 4)
+  run with much of it is marked. (spike 4) The warm-up of a read is on the counters and not in fio's
+  bytes, so taken literally every read of an idle computer would be marked. Up to twice the job's
+  speed is allowed for the time outside the measurement. That marks none of the 372 jobs of spike
+  4's second series, on idle laptops, and 12 of the 407 of its first, where updates are known as the
+  cause on laptop 1 only. A write needs no allowance: on ext4, Btrfs with and
+  without copy-on-write, NTFS and exFAT the drive counted 100 % of it. (M2, 2026-11-02)
+- **A warm-up is no proof.** Its bytes, by the job's speed, are taken off the counters before the
+  90 % check, or a read of 3 s after 1 s of warm-up could come from memory by half and pass. All
+  direct reads of spike 4 still pass. (M2, 2026-11-02)
+- **An uneven curve** swings by more than 20 % around its level, *provisional*: 30 %, the first
+  proposal, would miss the hard disk of spike 5. (M2, 2026-11-02)
 
 ## Interface
 
