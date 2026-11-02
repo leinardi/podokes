@@ -42,7 +42,7 @@ GX52 and Cautes.
 | Member | Kind | Purpose | May depend on |
 | --- | --- | --- | --- |
 | `.` (`podokes`) | binary | The application: GTK, libadwaita, portals; the command line | everything below |
-| `bench/` | library | Tests and schedules, the test file, fio jobs, the runner and supervisor, verification, analysis, run records and history | `machine` |
+| `bench/` | library, and the program `podokes-fio-guard` | Tests and schedules, the test file, fio jobs, the runner and supervisor, verification, analysis, run records and history | `machine` |
 | `machine/` | library | Reads the machine: places, the drive behind each, links, counters, filesystems, free space, power source, processor load | nothing of ours |
 | `meta/` | tests, a workspace of its own | Tests of the repository itself, with rust-common's `repo-meta` | nothing of ours |
 
@@ -53,8 +53,8 @@ Rules the compiler enforces through these boundaries:
   Its `test-util` feature builds synthetic trees in temporary directories, for tests only.
 - `unsafe_code` is denied for the whole workspace. The expected exceptions, item by item with
   `#[expect(unsafe_code, reason = "...")]`: `set_locale` in `src/main.rs`, as in Cautes, and none
-  in `bench` if the children can be tied to their parent without a `pre_exec` hook (see [Starting
-  and ending fio](#starting-and-ending-fio)). The `unsafe_items` meta-test keeps the list.
+  in `bench`, whose guard ties fio to the application without a `pre_exec` hook (see [Starting and
+  ending fio](#starting-and-ending-fio)). The `unsafe_items` meta-test keeps the list.
 - `meta/` is excluded from the root workspace, so `repo-meta` and what it needs stay in
   `meta/Cargo.lock` and never reach the application's `Cargo.lock` or the `cargo-sources.json` of
   an offline build. The shipped program has no git dependency.
@@ -297,9 +297,9 @@ I/O, `--thread`, the application's test file, `--allow_file_create=0`, no `--ref
 - **The limits** of the jobs are those of the [table of tests](#tests-and-schedules), which is
   authoritative. The tools of the spikes are a reference only where they agree with it: they read
   for 5 s, do not limit the time of writes, and let fio create files.
-- **The file is the one that was checked.** Podokes opens the test file once, without following a
-  link, checks on that descriptor that it is a regular file which covers the whole range of the job,
-  and passes the descriptor to fio, whose `--filename` is `/proc/self/fd/<n>`. What happens to the
+- **The file is the one that was checked.** Podokes keeps the test file open from when it makes it,
+  checks on that descriptor that it is a regular file which covers the whole range of the job,
+  and gives it to fio as its standard input: `--filename` is `/proc/self/fd/0`. What happens to the
   name or the mount afterwards does not lead fio to another file. The check of the size is needed
   besides `--allow_file_create=0`: fio can still unlink a file that is too small and lay it out
   again.
@@ -311,12 +311,21 @@ I/O, `--thread`, the application's test file, `--allow_file_create=0`, no `--ref
   shell. When a run on Btrfs wrote in both folders, there is a second file, `TESTFILE_NORMAL`, for
   the jobs on normal files, with the same comment and the same checks. The comment of `TESTFILE`
   then adds that it needs the no-copy-on-write attribute, set with `chattr +C` while it is empty.
-
+  The checks and the jobs run in a subshell, so a refusal does not close the terminal the text was
+  pasted into.
 - **Engine**: io_uring, with libaio when io_uring is refused, as hardened systems do; the engine
-  used is recorded with the result ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
+  used is recorded with the result ([spike 1](internal/research/spikes/01-fio-flatpak.md)). Refused
+  means that fio cannot set io_uring up (`ENOSYS` or `EPERM` from `io_queue_init`, which it says on
+  its standard output before the JSON). An error of a request is a failure of the job, never a
+  reason for another engine.
 - **fio's version** is read at start: at least 3.41, else the tests are unavailable, with that
   reason. fio's JSON is parsed for what the application uses and nothing else; unknown keys are
-  ignored ([spike 2](internal/research/spikes/02-fio-control.md)).
+  ignored ([spike 2](internal/research/spikes/02-fio-control.md)). It is refused when it is larger
+  than 1 MiB, when it is cut short, and when its job name or one of its options is not the one that
+  was asked for. A stopped fio writes a line before it, which is skipped.
+- **Latency** is the whole time of a request, from when it is handed to the engine
+  (`--lat_percentiles=1`). fio's default, from when it was handed over, misses the work that libaio
+  does during that: on Btrfs with copy-on-write it says 1.7 µs for a request of 3.9 ms.
 
 ### The runner
 
@@ -339,17 +348,22 @@ together, guarded by a lock in the data directory.
 
 ### Starting and ending fio
 
-- fio is found as a build constant: the Flatpak's `/app/bin/fio`, or the distribution's in `PATH`
-  for a distribution's package. A development build can point elsewhere through an environment
-  variable.
+- fio is the one that `PATH` finds: the Flatpak's `/app/bin/fio`, or the distribution's. A
+  development build takes another one from `PODOKES_FIO`.
 - **fio must not outlive the application.** Outside a sandbox, fio outlived a killed parent in
   spike 2. Cautes solved the same problem for its engines with a guard process and no `unsafe`;
   Podokes takes that solution, in every build. In the Flatpak the end of the sandbox is a second
   line, not the mechanism.
-- **The guard** starts fio with the descriptor of the test file, holds the lease of the run, and
-  reaps fio. It asks the kernel for a SIGHUP when the application dies. Then, as for a stop, it
-  sends fio SIGTERM, SIGKILL after 2 s, reaps it, and only after that releases the lease and exits.
-  The lease never decides when to end: it says that nothing of the run is left.
+- **The guard**, `podokes-fio-guard`, is a program of its own (`bench/src/guard.rs`), installed in
+  the `libexec` directory; a development build prefers the one that was built next to it. It starts
+  fio with the test file as its standard input, holds the lease of the run, and reaps fio. It asks
+  the kernel for a SIGHUP when the application dies. Then, as for a stop, which is a SIGTERM to the
+  guard, it sends fio SIGTERM, SIGKILL after 2 s, reaps it, and only after that releases the lease
+  and exits. The lease never decides when to end: it says that nothing of the run is left.
+- **How fio ended** is the last line the guard writes to its standard error output: the exit status,
+  the signal that killed fio, or why fio was not started. Without that line the job has failed.
+- The kernel sends the SIGHUP when the *thread* that started the guard ends, so that thread has to
+  live as long as the job. It is the `run` thread.
 
 ### Verification and analysis
 
@@ -522,13 +536,15 @@ private value before the archive is written; a hit refuses the report.
   and libaio's the LGPL, version 2.1; fio runs as a program of its own, so the application's licence
   is not affected. `scripts/fio-check.sh` proves that the bundled fio runs a direct job with
   io_uring or libaio, in `meson test` of the Devel build and, through `make smoke-test`, in the
-  installed application.
+  installed application. `meson test` also gives it every job of the three tests, through the guard.
 - **Distributions**: the same program with the distribution's fio (at least 3.41) and no other
   runtime dependency; the folder restrictions of the sandbox do not apply there, so the places are
   those of the [native rule](#which-mounts-are-places).
 - **Architectures**: x86-64 and aarch64, both built and tested in CI on native runners, which run a
   short fio job on the runner's disk in the Flatpak. Until the first CI run, aarch64 is built on the
-  development machine under emulation (see the roadmap, M0).
+  development machine under emulation (see the roadmap, M0). qemu has neither io_uring nor libaio, so
+  `fio-jobs` of `meson test`, the jobs through the guard, cannot pass there: it fails, it is not
+  skipped.
 
 ## Testing
 
@@ -537,7 +553,7 @@ private value before the archive is written; a hit refuses the report.
 | `machine` | Recorded trees of the setups the research measured (the encrypted and plain NVMe, the SATA SSD, the USB SSD with NTFS and Btrfs, the stick, the hard disk, both laptops, a network share, ZFS on castor) as fixtures; every reader runs against each. A capture tool records a tree and strips serial numbers |
 | Schedules, verification, analysis | Unit tests of pure functions; the recorded runs and curves of spikes 2, 4 and 5 as test data |
 | Runner | A fake fio: a small test program that follows a script (results, an error, a crash, a hang, ignoring SIGTERM), run by the real runner with a fake clock |
-| Real fio | The jobs of the quick test against a temporary directory, in CI and in the Flatpak on both architectures |
+| Real fio | Every job of the three tests, shortened, with io_uring and libaio, on a file in the build directory (`bench/tests/real_fio.rs`): in `meson test` of the Devel Flatpak on both architectures, and by hand with `PODOKES_FIO=/usr/bin/fio cargo test -p bench --test real_fio -- --ignored` |
 | Run records | Replay of recorded journals; a record cut off at every line loads as a failed run and never fails to load |
 | Application logic | Tests without a display: GSettings with the memory backend, list models |
 | Interface | A development-only demo mode: the drives A to H of the brief, recorded or built by hand, and scripted runs behind the real interface. It is what the review controls of the prototype are, and it makes the screenshots |
@@ -546,8 +562,9 @@ private value before the archive is written; a hit refuses the report.
 Two development-only entry points run before GTK starts, as in GX52 and Cautes: the demo mode, and a
 harness that runs a test from the command line and prints its events. So far the harness has
 `podokes harness test-file --place PATH --size N [--keep]`, which writes a test file in the folder
-of a run and leaves it there with `--keep`, and `podokes harness clean`, which removes what earlier
-runs left.
+of a run and leaves it there with `--keep`; `podokes harness jobs --place PATH [--engine NAME]`,
+which runs each job of the quick test once on files of 64 MiB, with the installed fio and guard; and
+`podokes harness clean`, which removes what earlier runs left.
 
 ### The command line
 

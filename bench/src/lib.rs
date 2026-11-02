@@ -23,6 +23,8 @@ mod crash;
 pub mod estimate;
 pub mod file;
 pub mod files;
+pub mod fio;
+pub mod guard;
 pub mod limit;
 pub mod lock;
 pub mod schedule;

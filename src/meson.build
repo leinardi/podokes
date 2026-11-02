@@ -17,6 +17,7 @@ cargo_vars = {
     'VERSION': version + version_suffix,
     'GETTEXT_PACKAGE': gettext_package,
     'LOCALEDIR': localedir,
+    'LIBEXECDIR': libexecdir,
     'PKGDATADIR': pkgdatadir,
 }
 cargo_env = environment(cargo_vars)
@@ -38,15 +39,18 @@ else
     message('Building in debug mode')
 endif
 
+# The program that ends fio with the application (bench/src/guard.rs).
+fio_guard = 'podokes-fio-guard'
+
 custom_target(
     'cargo-build',
     build_by_default: true,
     # Meson cannot see Rust dependencies: always run cargo and let it decide.
     build_always_stale: true,
-    output: meson.project_name(),
+    output: [meson.project_name(), fio_guard],
     console: true,
     install: true,
-    install_dir: bindir,
+    install_dir: [bindir, libexecdir],
     depends: resources,
     env: cargo_env,
     command: [
@@ -55,11 +59,17 @@ custom_target(
         cargo_options,
         '-p',
         'podokes',
-        # cargo --artifact-dir is unstable, so copy the binary out ourselves.
+        '-p',
+        'bench',
+        # cargo --artifact-dir is unstable, so copy the binaries out ourselves.
         '&&',
         'cp',
         cargo_target_dir / rust_target / meson.project_name(),
-        '@OUTPUT@',
+        '@OUTPUT0@',
+        '&&',
+        'cp',
+        cargo_target_dir / rust_target / fio_guard,
+        '@OUTPUT1@',
     ],
 )
 
@@ -103,6 +113,30 @@ test(
     timeout: 600,
     is_parallel: false,
 )
+
+# The jobs of the tests with the installed fio, on the disk of the build directory. Like scripts/fio-check.sh,
+# only where fio is there.
+if get_option('fio_check')
+    test(
+        'fio-jobs',
+        cargo,
+        args: [
+            'test',
+            cargo_options,
+            '-p',
+            'bench',
+            '--test',
+            'real_fio',
+            '--',
+            '--ignored',
+        ],
+        env: cargo_vars + {
+            'PODOKES_FIO': bindir / 'fio',
+        },
+        timeout: 600,
+        is_parallel: false,
+    )
+endif
 
 # `meson devenv -C _build` exports the same environment, so plain cargo runs share the caches.
 meson.add_devenv(cargo_env)

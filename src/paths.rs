@@ -13,13 +13,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! Where the application keeps its files (docs/architecture.md, "Persistence").
+//! Where the application keeps its files (docs/architecture.md, "Persistence"), and the programs it
+//! starts.
 
-use std::path::PathBuf;
+use std::{env, path::PathBuf};
 
+use bench::{fio::Fio, guard};
 use gtk::glib;
 
 use crate::config;
+
+const FIO: &str = "fio";
 
 /// The name of the application's directories. Development builds have their own.
 fn directory() -> &'static str {
@@ -38,4 +42,25 @@ pub(crate) fn data() -> PathBuf {
 /// The list of the test folders that are still to remove.
 pub(crate) fn state() -> PathBuf {
     glib::user_state_dir().join(directory())
+}
+
+/// The programs that run a job: the fio that `PATH` finds, which is the bundled one in the Flatpak,
+/// and the installed guard. A development build takes another fio from `PODOKES_FIO`, and the guard
+/// that was built next to it when there is one, so that it runs from the build directory.
+pub(crate) fn fio() -> Fio {
+    let installed = PathBuf::from(config::LIBEXECDIR).join(guard::PROGRAM);
+    if !config::is_devel() {
+        return Fio {
+            program: FIO.into(),
+            guard: installed,
+        };
+    }
+    let built = env::current_exe()
+        .ok()
+        .map(|program| program.with_file_name(guard::PROGRAM))
+        .filter(|path| path.is_file());
+    Fio {
+        program: env::var_os("PODOKES_FIO").map_or_else(|| FIO.into(), PathBuf::from),
+        guard: built.unwrap_or(installed),
+    }
 }

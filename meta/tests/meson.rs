@@ -42,7 +42,10 @@ fn a_narrower_run_is_refused() {
     let build = repo().read(BUILD);
     for (from, to) in [
         ("        '-p',\n        'machine',\n", ""),
-        ("'-p',\n        'bench'", "'-p',\n        'other'"),
+        (
+            "'bench',\n        '-p',\n        'machine'",
+            "'other',\n        '-p',\n        'machine'",
+        ),
         (
             "        'test',\n",
             "        'test',\n        'some_test',\n",

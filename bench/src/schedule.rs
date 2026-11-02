@@ -382,6 +382,19 @@ impl Schedule {
         &self.steps
     }
 
+    /// The jobs of a round.
+    #[must_use]
+    pub fn jobs(&self, round: u8) -> Vec<Job> {
+        self.steps
+            .iter()
+            .filter(|step| step.round == round)
+            .filter_map(|step| match step.action {
+                Action::Run(job) => Some(job),
+                Action::WriteFile { .. } | Action::ReserveFile { .. } => None,
+            })
+            .collect()
+    }
+
     /// The size of the test files; `None` for a sustained write, which has its own limits.
     #[must_use]
     pub const fn file_size(&self) -> Option<ScheduledSize> {

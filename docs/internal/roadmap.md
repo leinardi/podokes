@@ -406,6 +406,13 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      file put in place of the validated one gets no I/O; the copied commands run in a fresh shell
      against a prepared file, and refuse a missing or a small one; and a child of the guard is gone
      within 3 s of a SIGKILL of its parent, with the lease released only after it is reaped.
+     **Done** on 2026-11-02: all of it holds, with fio 3.41 of the distribution and the bundled
+     3.43. The bundled one accepts the descriptor with io_uring and with libaio, in the Flatpak and
+     outside. Where the system refuses io_uring, tried with a filter of system calls, the jobs run with
+     libaio. A program that ignores SIGTERM is gone 2 s after its parent was killed, and the lease
+     is free only then. For the check in the installed Flatpak there is one more entry point of
+     development builds, `podokes harness jobs --place PATH`, which runs the quick test's jobs
+     through the installed guard.
 4. **(code) Verification and analysis**, `bench::verify` and `bench::analysis`, pure functions.
    - Verified, not from the drive, not verified; other activity; limited by the processor; median,
      range and "varied a lot"; the comparison of two results; full speed; the drop and the uneven
@@ -437,6 +444,9 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      under test while a job runs: the record waits when it is on that drive.
    - The fake fio is a small test program that follows a script: results, an error with its number,
      a crash, a hang, a refused engine, an answer cut short, SIGTERM ignored.
+   - From the review of task 3: a guard that is itself killed leaves fio running until its time is
+     over, and a stop has nobody to ask. The lease refuses a new run until then. The runner says so
+     instead of waiting without a word.
    - Done when: DW, plus the runner handles every script with a fake clock, each with the right end,
      reason and clean-up; a stop is tested in every kind of step; the limit of a run is tested on
      the fake clock: a preparation that uses up the time starts no job, a job gets only the time and

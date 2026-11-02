@@ -146,6 +146,19 @@ it, with its evidence there.
 - **Inodes do not identify a folder on FAT and exFAT**, which number them anew at every mount. There
   the run ID in the marker does, or a folder on an unplugged stick would never be removed. Seen on
   an exFAT stick: 32884 before it was unplugged, 32997 after. (M2, 2026-10-31)
+- **fio gets the test file as its standard input**, with `--filename=/proc/self/fd/0`. fio 3.41 of
+  the distribution and the bundled 3.43 open such a path for direct I/O with io_uring and with
+  libaio, in the Flatpak and outside; a file put under the old name gets nothing. (M2, 2026-11-02)
+- **The guard of fio** is a program that Podokes starts for each job, simpler than the one of
+  Cautes: one program, a stop by SIGTERM, and the outcome as its last line of standard error. fio
+  3.41 and 3.43 end within a fraction of a second of a SIGTERM, with exit status 128 and a complete
+  JSON after a line of text. A job stopped while it warms up reports the warm-up, with no latency.
+  (M2, 2026-11-02)
+- **Latency** is fio's total latency, not the completion latency: with libaio on Btrfs normal files
+  the latter is 1.7 µs for requests of 3.9 ms. (M2, 2026-11-02)
+- **A job takes longer than its schedule**: about 0.4 s to start and end, and with fio 3.43 a warm-up
+  of 1 s lasts about 2 s. The measured time is 3 s in both versions. The estimates do not count this
+  yet: task 8 of M2 compares them with real runs. (M2, 2026-11-02)
 - **Slow drives**: the size of the test file follows the drive. While the first file is written,
   its size is set so that writing it takes about 15 s, rounded down to 64 MiB, 256 MiB or 1 GiB so
   that similar drives match more often, and every round uses that size. The aim is at most 10

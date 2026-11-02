@@ -59,7 +59,7 @@ pub enum AcquireError {
 /// lives, so the list of test folders and what is left of dead runs are theirs to change.
 #[derive(Debug)]
 pub struct ActiveRun {
-    _held: File,
+    _held: Lock,
     fio: PathBuf,
 }
 
@@ -74,15 +74,10 @@ impl ActiveRun {
             path: data.to_path_buf(),
             source,
         })?;
-        let held = open(&data.join(ACTIVE_RUN))?;
-        if !try_exclusive(&held, &data.join(ACTIVE_RUN))? {
-            return Err(AcquireError::AlreadyRunning);
-        }
+        let held =
+            Lock::try_exclusive(&data.join(ACTIVE_RUN))?.ok_or(AcquireError::AlreadyRunning)?;
         let fio = data.join(FIO);
-        let probe = open(&fio)?;
-        if !try_exclusive(&probe, &fio)? {
-            return Err(AcquireError::PreviousEnding);
-        }
+        let probe = Lock::try_exclusive(&fio)?.ok_or(AcquireError::PreviousEnding)?;
         // Given back here, before any guard of this run takes it shared.
         drop(probe);
         Ok(Self { _held: held, fio })
@@ -95,28 +90,38 @@ impl ActiveRun {
     }
 }
 
-fn open(path: &Path) -> Result<File, AcquireError> {
-    OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
-        .map_err(|source| AcquireError::Io {
+/// A lock file that is locked. Dropping it unlocks it, and does not leave that to closing it: a
+/// process that another thread is starting has a copy of every descriptor until it runs its program,
+/// and the lock would last as long.
+#[derive(Debug)]
+struct Lock(File);
+
+impl Lock {
+    /// Locks the file at `path`, which is made if needed, without waiting; `None` when it is taken.
+    fn try_exclusive(path: &Path) -> Result<Option<Self>, AcquireError> {
+        let failed = |source| AcquireError::Io {
             path: path.to_path_buf(),
             source,
-        })
+        };
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)
+            .map_err(failed)?;
+        match rustix::fs::flock(&file, FlockOperation::NonBlockingLockExclusive) {
+            Ok(()) => Ok(Some(Self(file))),
+            Err(Errno::WOULDBLOCK) => Ok(None),
+            Err(error) => Err(failed(error.into())),
+        }
+    }
 }
 
-/// Takes an exclusive lock without waiting; whether it was taken.
-fn try_exclusive(file: &File, path: &Path) -> Result<bool, AcquireError> {
-    match rustix::fs::flock(file, FlockOperation::NonBlockingLockExclusive) {
-        Ok(()) => Ok(true),
-        Err(Errno::WOULDBLOCK) => Ok(false),
-        Err(error) => Err(AcquireError::Io {
-            path: path.to_path_buf(),
-            source: error.into(),
-        }),
+impl Drop for Lock {
+    fn drop(&mut self) {
+        // It cannot fail on a lock that is held; closing the file is still there.
+        let _ = rustix::fs::flock(&self.0, FlockOperation::Unlock);
     }
 }
 
@@ -137,11 +142,22 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_in_a_process_that_is_starting_does_not_keep_the_lock() {
+        let data = tempfile::tempdir().unwrap();
+        let path = data.path().join("a.lock");
+        let lock = Lock::try_exclusive(&path).unwrap().unwrap();
+        let _copy = lock.0.try_clone().unwrap();
+        assert!(Lock::try_exclusive(&path).unwrap().is_none());
+        drop(lock);
+        assert!(Lock::try_exclusive(&path).unwrap().is_some());
+    }
+
+    #[test]
     fn a_fio_that_is_still_ending_refuses_a_run() {
         let data = tempfile::tempdir().unwrap();
         let run = ActiveRun::acquire(data.path()).unwrap();
-        let lease = File::open(run.fio_lock()).unwrap();
-        rustix::fs::flock(&lease, FlockOperation::LockShared).unwrap();
+        let lease = Lock(File::open(run.fio_lock()).unwrap());
+        rustix::fs::flock(&lease.0, FlockOperation::LockShared).unwrap();
         drop(run);
         assert!(matches!(
             ActiveRun::acquire(data.path()),

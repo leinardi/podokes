@@ -1,0 +1,331 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+// From engine/src/process/guard.rs of Cautes at f5f54ab, reduced to one program and two signals.
+
+//! `podokes-fio-guard`: the process between Podokes and one fio, which sees to it that fio does not
+//! outlive the application (docs/architecture.md, "Starting and ending fio").
+//!
+//! `podokes-fio-guard --owner <pid> --lease <file> -- <program> [<argument>...]`
+//!
+//! In this order it asks for SIGHUP when the thread that started it ends, catches SIGTERM and SIGHUP,
+//! takes its shared lease, checks that its parent is still the owner, and only then starts the
+//! program, in a process group of its own and with its own standard input, output and errors: the
+//! input is the test file. On either signal it sends the program SIGTERM, and SIGKILL after 2 s. It
+//! reaps the program, gives back the lease, and says how it went in one last line on the standard
+//! error output.
+
+use std::{
+    ffi::OsString,
+    fmt,
+    io::{self, Read as _, Write as _},
+    os::{
+        fd::{AsFd as _, OwnedFd},
+        unix::{
+            net::UnixStream,
+            process::{CommandExt as _, ExitStatusExt as _},
+        },
+    },
+    path::{Path, PathBuf},
+    process::{Child, Command, ExitCode, ExitStatus},
+    time::Duration,
+};
+
+use nix::sys::signal::{SigSet, SigmaskHow, Signal as Blocked, pthread_sigmask};
+use rustix::{
+    event::{PollFd, PollFlags, Timespec, poll},
+    fs::{FlockOperation, Mode, OFlags},
+    io::Errno,
+    process::{Pid, PidfdFlags, Signal, getppid, kill_process_group, pidfd_open},
+};
+use signal_hook::{
+    consts::signal::{SIGHUP, SIGTERM},
+    low_level::pipe,
+};
+
+use crate::time::{Clock, SystemClock};
+
+/// The name of the program, as it is installed.
+pub const PROGRAM: &str = "podokes-fio-guard";
+
+/// How long the program has to end after SIGTERM, before SIGKILL.
+pub const GRACE: Duration = Duration::from_secs(2);
+
+/// The exit status for a command line that is not understood.
+const USAGE_ERROR: u8 = 2;
+
+/// How the program of a guard ended, or why it never started.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// It exited with this status.
+    Exited(i32),
+    /// This signal ended it.
+    Killed(i32),
+    /// It could not be started: the error number of the system.
+    NotStarted(i32),
+    /// The lease could not be taken: the error number of the system.
+    NoLease(i32),
+    /// A stop came before it was started, or the owner was gone.
+    Stopped,
+}
+
+impl fmt::Display for Outcome {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{PROGRAM}: ")?;
+        match self {
+            Self::Exited(status) => write!(formatter, "exited {status}"),
+            Self::Killed(signal) => write!(formatter, "killed {signal}"),
+            Self::NotStarted(error) => write!(formatter, "not-started {error}"),
+            Self::NoLease(error) => write!(formatter, "no-lease {error}"),
+            Self::Stopped => formatter.write_str("stopped 0"),
+        }
+    }
+}
+
+impl Outcome {
+    /// The outcome a line of the guard gives.
+    #[must_use]
+    pub fn parse(line: &str) -> Option<Self> {
+        let (kind, number) = line
+            .strip_prefix(PROGRAM)?
+            .strip_prefix(": ")?
+            .split_once(' ')?;
+        let number = number.parse().ok()?;
+        match kind {
+            "exited" => Some(Self::Exited(number)),
+            "killed" => Some(Self::Killed(number)),
+            "not-started" => Some(Self::NotStarted(number)),
+            "no-lease" => Some(Self::NoLease(number)),
+            "stopped" => Some(Self::Stopped),
+            _ => None,
+        }
+    }
+
+    fn of(status: ExitStatus) -> Self {
+        status.signal().map_or_else(
+            // On Linux a process that no signal ended has a status.
+            || Self::Exited(status.code().unwrap_or(-1)),
+            Self::Killed,
+        )
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct CommandLine {
+    owner: Pid,
+    lease: PathBuf,
+    program: PathBuf,
+    arguments: Vec<OsString>,
+}
+
+impl CommandLine {
+    fn parse(arguments: impl IntoIterator<Item = OsString>) -> Option<Self> {
+        let mut arguments = arguments.into_iter();
+        let (mut owner, mut lease) = (None, None);
+        loop {
+            let option = arguments.next()?;
+            if option == "--" {
+                break;
+            }
+            let value = arguments.next()?;
+            if option == "--owner" {
+                owner = Pid::from_raw(value.to_str()?.parse().ok().filter(|pid| *pid > 0)?);
+            } else if option == "--lease" {
+                lease = Some(PathBuf::from(value));
+            } else {
+                return None;
+            }
+        }
+        Some(Self {
+            owner: owner?,
+            lease: lease?,
+            program: PathBuf::from(arguments.next()?),
+            arguments: arguments.collect(),
+        })
+    }
+}
+
+/// The guard's `main`: `arguments` is the whole command line, program name first.
+#[must_use = "the exit status says whether the guard did its work"]
+pub fn main(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
+    // Nobody may be left to read it.
+    let say = |line: &dyn fmt::Display| {
+        let _ = writeln!(io::stderr().lock(), "{line}");
+    };
+    let Some(arguments) = CommandLine::parse(arguments.into_iter().skip(1)) else {
+        say(&"usage: podokes-fio-guard --owner <pid> --lease <file> -- <program> [<argument>...]");
+        return ExitCode::from(USAGE_ERROR);
+    };
+    match run(&arguments, &SystemClock::new()) {
+        Ok(outcome) => {
+            say(&outcome);
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            say(&error);
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(arguments: &CommandLine, clock: &dyn Clock) -> io::Result<Outcome> {
+    rustix::process::set_parent_process_death_signal(Some(Signal::HUP))?;
+    let mut stops = Stops::catch()?;
+    let lease = match take_lease(&arguments.lease) {
+        Ok(lease) => lease,
+        Err(error) => return Ok(Outcome::NoLease(error.raw_os_error())),
+    };
+    // An owner that ended before the first line above sent no signal.
+    if getppid() != Some(arguments.owner) || stops.came()? {
+        return Ok(Outcome::Stopped);
+    }
+    let mut child = match Command::new(&arguments.program)
+        .args(&arguments.arguments)
+        .process_group(0)
+        .spawn()
+    {
+        Ok(child) => child,
+        Err(error) => return Ok(Outcome::NotStarted(error.raw_os_error().unwrap_or(0))),
+    };
+    let ended = supervise(&mut child, &mut stops, clock).or_else(|error| {
+        // Whatever went wrong here, the program does not stay behind.
+        child.kill()?;
+        child.wait()?;
+        Err(error)
+    });
+    // Only now, with the program reaped.
+    drop(lease);
+    ended.map(Outcome::of)
+}
+
+/// Opens the lease without close-on-exec, so that the program holds it too should the guard itself be
+/// killed, and takes it shared.
+fn take_lease(path: &Path) -> rustix::io::Result<OwnedFd> {
+    let lease = rustix::fs::open(path, OFlags::RDONLY | OFlags::NOCTTY, Mode::empty())?;
+    rustix::fs::flock(&lease, FlockOperation::LockShared)?;
+    Ok(lease)
+}
+
+/// Waits for the program to end, and ends it when a stop comes.
+fn supervise(child: &mut Child, stops: &mut Stops, clock: &dyn Clock) -> io::Result<ExitStatus> {
+    // Not reaped before this function returns, so the number stays that of the program and its group.
+    let pid = Pid::from_child(child);
+    let handle = pidfd_open(pid, PidfdFlags::empty())?;
+    let mut kill_at = None;
+    loop {
+        let timeout = kill_at.map(|at: Duration| at.saturating_sub(clock.now()));
+        let timeout = timeout.map(Timespec::try_from).transpose();
+        let timeout = timeout.map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+        let mut events = [
+            PollFd::new(&handle, PollFlags::IN),
+            PollFd::from_borrowed_fd(stops.caught.as_fd(), PollFlags::IN),
+        ];
+        match poll(&mut events, timeout.as_ref()) {
+            Ok(_) | Err(Errno::INTR) => {}
+            Err(error) => return Err(error.into()),
+        }
+        if let Some(status) = child.try_wait()? {
+            return Ok(status);
+        }
+        if stops.came()? && kill_at.is_none() {
+            kill_process_group(pid, Signal::TERM)?;
+            kill_at = Some(clock.now().saturating_add(GRACE));
+        }
+        if kill_at.is_some_and(|at| clock.now() >= at) {
+            kill_process_group(pid, Signal::KILL)?;
+            // The end is all there is to wait for.
+            return child.wait();
+        }
+    }
+}
+
+/// The signals that ask for a stop: SIGTERM from the runner, SIGHUP when the owner ends.
+struct Stops {
+    caught: UnixStream,
+}
+
+impl Stops {
+    fn catch() -> io::Result<Self> {
+        let (caught, sender) = UnixStream::pair()?;
+        caught.set_nonblocking(true)?;
+        sender.set_nonblocking(true)?;
+        pipe::register(SIGTERM, sender.try_clone()?)?;
+        pipe::register(SIGHUP, sender)?;
+        // A process inherits what its parent blocked.
+        let mut mask = SigSet::empty();
+        mask.add(Blocked::SIGTERM);
+        mask.add(Blocked::SIGHUP);
+        pthread_sigmask(SigmaskHow::SIG_UNBLOCK, Some(&mask), None).map_err(io::Error::from)?;
+        Ok(Self { caught })
+    }
+
+    /// Whether one came since the last call.
+    fn came(&mut self) -> io::Result<bool> {
+        let mut bytes = [0; 64];
+        match self.caught.read(&mut bytes) {
+            Ok(count) => Ok(count > 0),
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => Ok(false),
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_outcome_reads_back() {
+        for outcome in [
+            Outcome::Exited(128),
+            Outcome::Killed(9),
+            Outcome::NotStarted(2),
+            Outcome::NoLease(13),
+            Outcome::Stopped,
+        ] {
+            assert_eq!(Outcome::parse(&outcome.to_string()), Some(outcome));
+        }
+        for line in [
+            "",
+            "exited 0",
+            "podokes-fio-guard: exited",
+            "podokes-fio-guard: left 0",
+        ] {
+            assert_eq!(Outcome::parse(line), None, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_command_line_needs_its_owner_its_lease_and_a_program() {
+        let parse = |line: &str| CommandLine::parse(line.split_whitespace().map(OsString::from));
+        let parsed = parse("--owner 7 --lease /l -- fio --name=x -- y").unwrap();
+        assert_eq!(parsed.owner.as_raw_nonzero().get(), 7);
+        assert_eq!(parsed.program, Path::new("fio"));
+        assert_eq!(parsed.arguments, ["--name=x", "--", "y"]);
+        for line in [
+            "",
+            "--owner 7 -- fio",
+            "--lease /l -- fio",
+            "--owner 0 --lease /l -- fio",
+            "--owner x --lease /l -- fio",
+            "--owner 7 --lease /l --",
+            "--owner 7 --lease /l fio",
+            "--owner 7 --lease /l --grace 1 -- fio",
+        ] {
+            assert_eq!(parse(line), None, "{line}");
+        }
+    }
+}

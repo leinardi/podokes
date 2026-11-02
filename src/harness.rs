@@ -18,7 +18,7 @@
 
 use std::{
     ffi::OsString,
-    fs,
+    fs::{self, File},
     io::{self, Write as _},
     path::{Path, PathBuf},
 };
@@ -28,10 +28,11 @@ use bench::{
         CreateError, Layout, Location, Outcome, Pending, Progress, RunFolder, RunId, WriteError,
         recover, write,
     },
+    fio::{Engine, JobError, Report, StartError, VersionError},
     lock::{AcquireError, ActiveRun},
-    schedule::Folder,
+    schedule::{Folder, Job, PlaceFacts, Refusal, Schedule, Work},
     speed::Speed,
-    test::{GIB, MIB},
+    test::{Access, FileSize, FileSizeSetting, GIB, Kind, MIB, Quick, Test},
     time::{Clock as _, SystemClock},
 };
 use gtk::glib;
@@ -45,6 +46,9 @@ use crate::paths;
 const USAGE: &str = "Usage:
   podokes harness test-file --place PATH --size N(MiB|GiB) [--keep]
       Write one test file in a new folder in the place PATH, and remove it unless --keep is given.
+  podokes harness jobs --place PATH [--engine io_uring|libaio]
+      Run each job of the quick test once, on files of 64 MiB in a new folder in the place PATH, and
+      remove it. Without --engine, libaio is used only where the system refuses io_uring.
   podokes harness clean
       Remove the folders that earlier runs left.";
 
@@ -57,6 +61,10 @@ enum Command {
         place: String,
         size: u64,
         keep: bool,
+    },
+    Jobs {
+        place: String,
+        engine: Option<Engine>,
     },
     Clean,
 }
@@ -76,6 +84,14 @@ enum HarnessError {
     #[error(transparent)]
     Write(#[from] WriteError),
     #[error(transparent)]
+    Test(#[from] Refusal),
+    #[error(transparent)]
+    Version(#[from] VersionError),
+    #[error(transparent)]
+    Start(#[from] StartError),
+    #[error(transparent)]
+    Job(#[from] JobError),
+    #[error(transparent)]
     Io(#[from] io::Error),
 }
 
@@ -91,6 +107,7 @@ pub(crate) fn run(arguments: impl IntoIterator<Item = OsString>) -> Option<glib:
     };
     let done = match command {
         Command::TestFile { place, size, keep } => test_file(&place, size, keep),
+        Command::Jobs { place, engine } => jobs(&place, engine),
         Command::Clean => clean(),
     };
     Some(match done {
@@ -108,23 +125,34 @@ fn parse(arguments: impl Iterator<Item = OsString>) -> Option<Command> {
     if command == "clean" {
         return arguments.next().is_none().then_some(Command::Clean);
     }
-    if command != "test-file" {
-        return None;
-    }
-    let (mut place, mut size, mut keep) = (None, None, false);
+    let (mut place, mut size, mut keep, mut engine) = (None, None, false, None);
     while let Some(argument) = arguments.next() {
-        match argument?.as_str() {
-            "--place" => place = Some(arguments.next()??),
-            "--size" => size = Some(parse_size(&arguments.next()??)?),
-            "--keep" => keep = true,
+        match (command.as_str(), argument?.as_str()) {
+            (_, "--place") => place = Some(arguments.next()??),
+            ("test-file", "--size") => size = Some(parse_size(&arguments.next()??)?),
+            ("test-file", "--keep") => keep = true,
+            ("jobs", "--engine") => engine = Some(parse_engine(&arguments.next()??)?),
             _ => return None,
         }
     }
-    Some(Command::TestFile {
-        place: place?,
-        size: size?,
-        keep,
-    })
+    match command.as_str() {
+        "test-file" => Some(Command::TestFile {
+            place: place?,
+            size: size?,
+            keep,
+        }),
+        "jobs" => Some(Command::Jobs {
+            place: place?,
+            engine,
+        }),
+        _ => None,
+    }
+}
+
+fn parse_engine(text: &str) -> Option<Engine> {
+    [Engine::IoUring, Engine::Libaio]
+        .into_iter()
+        .find(|engine| engine.name() == text)
 }
 
 /// A size in whole MiB or GiB, at least one.
@@ -148,8 +176,8 @@ fn read_places() -> Result<Vec<Place>, HarnessError> {
     }
 }
 
-fn test_file(wanted: &str, size: u64, keep: bool) -> Result<(), HarnessError> {
-    let run = ActiveRun::acquire(&paths::data())?;
+/// The place at `wanted`, if a test can run there.
+fn find_place(wanted: &str) -> Result<(PlaceFacts, Location), HarnessError> {
     let places = read_places()?;
     let canonical = fs::canonicalize(wanted).unwrap_or_else(|_| PathBuf::from(wanted));
     let found = places
@@ -164,22 +192,45 @@ fn test_file(wanted: &str, size: u64, keep: bool) -> Result<(), HarnessError> {
             paths.join("\n  "),
         ));
     };
-    let available = mount.space.value().map_or(0, |space| space.available);
-    if size > available / 10 * 9 {
+    let space = mount.space.value();
+    let facts = PlaceFacts {
+        file_system: mount.file_system.clone(),
+        total_bytes: space.map_or(0, |space| space.total),
+        free_bytes: space.map_or(0, |space| space.available),
+        drive_bytes: None,
+        obstacle: mount.obstacle,
+    };
+    Ok((facts, location))
+}
+
+fn test_file(wanted: &str, size: u64, keep: bool) -> Result<(), HarnessError> {
+    let run = ActiveRun::acquire(&paths::data())?;
+    let (place, location) = find_place(wanted)?;
+    if size > place.free_bytes / 10 * 9 {
         return Err(HarnessError::NoSpace(size));
     }
 
     let mut pending = Pending::open(&paths::state(), &run)?;
     let folder = RunFolder::create(&mut pending, location, RunId::random()?)?;
     let path = folder.file_path(Folder::Drive);
-    let written = write_file(&folder, size);
+    let written = write_file(&folder, Folder::Drive, size).map(drop);
     if keep && written.is_ok() {
         writeln!(io::stdout(), "Kept {}", path.display())?;
         return Ok(());
     }
-    let removed = folder.remove(&mut pending);
+    finish(folder, &mut pending, written)
+}
+
+/// Removes the folder, whatever came of the `work` in it.
+fn finish(
+    folder: RunFolder,
+    pending: &mut Pending<'_>,
+    work: Result<(), HarnessError>,
+) -> Result<(), HarnessError> {
+    let path = folder.path();
+    let removed = folder.remove(pending);
     // What went wrong first is what is told.
-    written?;
+    work?;
     let outcome = removed?;
     writeln!(io::stdout(), "{outcome:?} {}", path.display())?;
     if outcome == Outcome::Removed {
@@ -189,9 +240,9 @@ fn test_file(wanted: &str, size: u64, keep: bool) -> Result<(), HarnessError> {
     }
 }
 
-fn write_file(folder: &RunFolder, size: u64) -> Result<(), HarnessError> {
+fn write_file(folder: &RunFolder, of: Folder, size: u64) -> Result<File, HarnessError> {
     let clock = SystemClock::new();
-    let file = folder.new_file(Folder::Drive)?;
+    let file = folder.new_file(of)?;
     let start = clock.now();
     let written = write(&file, &Progress::new(size), Layout::default())?;
     let time = clock.now().saturating_sub(start);
@@ -203,7 +254,82 @@ fn write_file(folder: &RunFolder, size: u64) -> Result<(), HarnessError> {
         time.as_secs_f64(),
         speed / 1_000_000
     )?;
+    Ok(file)
+}
+
+fn jobs(wanted: &str, engine: Option<Engine>) -> Result<(), HarnessError> {
+    let run = ActiveRun::acquire(&paths::data())?;
+    let (place, location) = find_place(wanted)?;
+    let version = paths::fio().version()?;
+    let quick = Quick {
+        file_size: FileSizeSetting::Fixed(FileSize::Mib64),
+        ..Quick::default()
+    };
+    let test = Test {
+        kind: Kind::Quick(quick),
+        limit: None,
+    };
+    let jobs = Schedule::new(test, &place, Some(version))?.jobs(1);
+
+    let mut pending = Pending::open(&paths::state(), &run)?;
+    let folder = RunFolder::create(&mut pending, location, RunId::random()?)?;
+    let done = run_jobs(&folder, &jobs, engine, &run);
+    finish(folder, &mut pending, done)
+}
+
+fn run_jobs(
+    folder: &RunFolder,
+    jobs: &[Job],
+    engine: Option<Engine>,
+    run: &ActiveRun,
+) -> Result<(), HarnessError> {
+    let fio = paths::fio();
+    writeln!(io::stdout(), "Guard {}", fio.guard.display())?;
+    let mut using = engine.unwrap_or(Engine::IoUring);
+    for of in [Folder::Drive, Folder::NormalFiles] {
+        let jobs: Vec<&Job> = jobs.iter().filter(|job| job.folder == of).collect();
+        let Some(bytes) = jobs.iter().map(|job| job.file_bytes).max() else {
+            continue;
+        };
+        let file = write_file(folder, of, bytes)?;
+        for job in jobs {
+            let run_with = |engine| -> Result<Report, HarnessError> {
+                let ended = fio.start(job, engine, &file, run)?.wait()?;
+                Ok(ended.report(job, engine)?)
+            };
+            let report = match run_with(using) {
+                Err(HarnessError::Job(JobError::EngineRefused)) if engine.is_none() => {
+                    using = Engine::Libaio;
+                    run_with(using)?
+                }
+                report => report?,
+            };
+            tell(job, using, &report)?;
+        }
+    }
     Ok(())
+}
+
+fn tell(job: &Job, engine: Engine, report: &Report) -> io::Result<()> {
+    let access = match job.shape.access {
+        Access::Sequential => "sequential",
+        Access::Random => "random",
+    };
+    let direction = match job.work {
+        Work::Read { .. } => "read",
+        Work::Write { .. } => "write",
+    };
+    writeln!(
+        io::stdout(),
+        "{} {:?} {access} {direction} {} KiB × {}: {} MB/s, {:.0} requests/s, {} µs",
+        engine.name(),
+        job.folder,
+        job.shape.block_size / 1024,
+        job.shape.depth,
+        report.bytes_per_second / 1_000_000,
+        report.requests_per_second,
+        report.latency.unwrap_or_default().as_micros(),
+    )
 }
 
 fn clean() -> Result<(), HarnessError> {
@@ -248,8 +374,19 @@ mod tests {
                 keep: true
             })
         );
+        assert_eq!(
+            parsed("jobs --place /mnt/x --engine libaio"),
+            Some(Command::Jobs {
+                place: "/mnt/x".to_owned(),
+                engine: Some(Engine::Libaio),
+            })
+        );
         for bad in [
             "",
+            "jobs",
+            "jobs --place /mnt/x --engine psync",
+            "jobs --place /mnt/x --size 1GiB",
+            "other --place /mnt/x",
             "clean all",
             "test-file",
             "test-file --place /mnt/x",

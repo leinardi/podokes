@@ -141,6 +141,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `meson.build`, `data/com.leinardi.Podokes.metainfo.xml.in.in` (the version) | `cargo test --manifest-path meta/Cargo.toml --locked --test version` |
 | `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make smoke-test` (which runs `make flatpak-build` and its tests; `make flatpak-install` skips the tests), `make flatpak-build-stable`; a permission also in the list of `docs/architecture.md`, which `cargo test --manifest-path meta/Cargo.toml --locked --test permissions` compares |
 | `scripts/fio-check.sh`, `scripts/smoke-test.sh`, `.mk/smoke-test.mk` | `make smoke-test`, `cargo test --manifest-path meta/Cargo.toml --locked --test fio_check` |
+| `bench/src/guard.rs`, `bench/src/fio/**`, `bench/tests/real_fio.rs` | `make verify`, `PODOKES_FIO=/usr/bin/fio cargo test -p bench --test real_fio -- --ignored`, `make smoke-test` (its build gives the bundled fio the same jobs) |
 | `.license-headers.conf` | `pre-commit run check-license-headers --all-files --verbose`, `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
 | `.markdownlint-cli2.yaml`, `.yamllint.yaml` | `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
 | `build-aux/release.conf`, the fetched make fragments and scripts (`make mk-common-update`) | `cargo test --manifest-path meta/Cargo.toml --locked`, `make help`; `make release-bump VERSION=X.Y.Z` in a disposable clone |

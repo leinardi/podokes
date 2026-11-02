@@ -37,6 +37,8 @@ pub const PKGDATADIR: &str = default_env(
     option_env!("PKGDATADIR"),
     concat!("/usr/share/", env!("CARGO_PKG_NAME")),
 );
+/// Where the programs are installed that only the application starts.
+pub const LIBEXECDIR: &str = default_env(option_env!("LIBEXECDIR"), "/usr/libexec");
 // Kept out of the expressions above so the application ID cannot push them past rustfmt's width.
 const DEFAULT_APP_ID: &str = "com.leinardi.Podokes.Devel";
 /// Base path of the `GResource` bundle, without the `.Devel` suffix.
