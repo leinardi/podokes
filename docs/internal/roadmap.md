@@ -460,7 +460,15 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      more and is reported as late; a second run is refused while one runs; with the real fio, seen
      writing before the kill, killing the application with SIGKILL leaves no fio process within 3 s,
      in the Flatpak and outside, and the folder is removed at the next start; and a journal is on
-     the disk after every job.
+     the disk after every job. **Done** on 2026-11-05: all of it holds. The fake fio is a shell
+     script, `bench/tests/testdata/fake-fio.sh`. With the real fio seen writing on the Btrfs
+     partition of the USB SSD, a SIGKILL of the application left no fio after 0.3 s outside the
+     Flatpak and after 0.1 s inside, and the next start removed the folder. A whole run of the real
+     fio is part of `meson test` in the Devel Flatpak, and a complete quick test on that partition
+     took 3 min 13 s, with every value verified. The unplug is only simulated until task 8. Two
+     things came up: a sustained write on FAT is refused until it is measured, and Btrfs's own
+     writes can look like other activity (both in task 8). For the check with a real crash there is
+     `podokes harness run quick|block-sizes|sustained-write --place PATH`.
 7. **(code) `podokes run`** and the harness.
    - `podokes run <test> [--place PATH] [options]`, taken before GTK: progress and results printed,
      Ctrl+C as Stop, the exit statuses and `--json` with a format number as in Cautes; the words are
@@ -484,6 +492,13 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      run; a laptop on battery. Every provisional threshold of [ui.md](ui.md), rules 24 and 31, is
      checked on quiet and on busy runs of these drives: kept, changed, or still provisional with the
      reason.
+   - "Other activity" on Btrfs with copy-on-write: in the first complete quick test nothing else
+     used the drive, and yet one of ten jobs of random writes there had it. The filesystem had
+     written 44 MB of its own data during a job of 134 MB. That is no other program.
+   - A FAT stick, if one is at hand: whether a sustained write can be measured there, or stays
+     refused (task 6).
+   - Whether the 2 s the guard gives fio to end are enough on a slow stick, so that the end of a
+     sustained write has its JSON.
    - Done when: DW, plus the condition of the milestone below holds; every drive took at most 10
      minutes for a quick test, or the rule is changed; the estimates before and after the first file
      are compared with the time taken; and the recorded runs, without private values, are test data

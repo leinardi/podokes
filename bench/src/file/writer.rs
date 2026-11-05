@@ -103,7 +103,14 @@ impl Progress {
         self.is_stopped.store(true, Ordering::Release);
     }
 
-    fn is_stopped(&self) -> bool {
+    /// Counts `bytes` as written: for whoever writes the file.
+    pub fn add(&self, bytes: u64) {
+        self.written.fetch_add(bytes, Ordering::AcqRel);
+    }
+
+    /// Whether the write has to end.
+    #[must_use]
+    pub fn is_stopped(&self) -> bool {
         self.is_stopped.load(Ordering::Acquire)
     }
 }
@@ -136,6 +143,20 @@ trait Sink: Sync {
 impl Sink for File {
     fn write_at(&self, bytes: &[u8], offset: u64) -> io::Result<usize> {
         std::os::unix::fs::FileExt::write_at(self, bytes, offset)
+    }
+}
+
+/// Makes the new, empty `file` `bytes` long without writing data to it. Where the filesystem cannot
+/// reserve space, as exFAT, it only becomes that long.
+///
+/// # Errors
+///
+/// The system refused.
+pub fn reserve(file: &File, bytes: u64) -> io::Result<()> {
+    match rustix::fs::fallocate(file, FallocateFlags::empty(), 0, bytes) {
+        Ok(()) => Ok(()),
+        Err(Errno::OPNOTSUPP | Errno::NOSYS | Errno::INVAL) => file.set_len(bytes),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -279,7 +300,7 @@ fn write_all_at(
                     return Err(io::ErrorKind::WriteZero.into());
                 }
                 done += whole;
-                progress.written.fetch_add(count as u64, Ordering::AcqRel);
+                progress.add(count as u64);
             }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => return Err(error),

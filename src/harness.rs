@@ -24,24 +24,26 @@ use std::{
 };
 
 use bench::{
+    event::How,
     file::{
         CreateError, Layout, Location, Outcome, Pending, Progress, RunFolder, RunId, WriteError,
         recover, write,
     },
     fio::{Engine, JobError, Report, StartError, VersionError},
     lock::{AcquireError, ActiveRun},
+    runner::{self, Environment, Request, Stop},
     schedule::{Folder, Job, PlaceFacts, Refusal, Schedule, Work},
     speed::Speed,
-    test::{Access, FileSize, FileSizeSetting, GIB, Kind, MIB, Quick, Test},
+    test::{Access, FileSize, FileSizeSetting, GIB, Kind, MIB, Quick, SustainedWrite, Test},
     time::{Clock as _, SystemClock},
 };
 use gtk::glib;
 use machine::{
-    Root,
+    Root, drives,
     places::{self, Place},
 };
 
-use crate::paths;
+use crate::{config, paths};
 
 const USAGE: &str = "Usage:
   podokes harness test-file --place PATH --size N(MiB|GiB) [--keep]
@@ -49,6 +51,8 @@ const USAGE: &str = "Usage:
   podokes harness jobs --place PATH [--engine io_uring|libaio]
       Run each job of the quick test once, on files of 64 MiB in a new folder in the place PATH, and
       remove it. Without --engine, libaio is used only where the system refuses io_uring.
+  podokes harness run quick|block-sizes|sustained-write --place PATH
+      Run a test in the place PATH as the application does, print its events and record it.
   podokes harness clean
       Remove the folders that earlier runs left.";
 
@@ -65,6 +69,10 @@ enum Command {
     Jobs {
         place: String,
         engine: Option<Engine>,
+    },
+    Run {
+        place: String,
+        kind: Kind,
     },
     Clean,
 }
@@ -92,6 +100,10 @@ enum HarnessError {
     #[error(transparent)]
     Job(#[from] JobError),
     #[error(transparent)]
+    Run(#[from] runner::StartError),
+    #[error("the test ended with {0:?}")]
+    Ended(How),
+    #[error(transparent)]
     Io(#[from] io::Error),
 }
 
@@ -108,6 +120,7 @@ pub(crate) fn run(arguments: impl IntoIterator<Item = OsString>) -> Option<glib:
     let done = match command {
         Command::TestFile { place, size, keep } => test_file(&place, size, keep),
         Command::Jobs { place, engine } => jobs(&place, engine),
+        Command::Run { place, kind } => run_test(&place, kind),
         Command::Clean => clean(),
     };
     Some(match done {
@@ -125,6 +138,11 @@ fn parse(arguments: impl Iterator<Item = OsString>) -> Option<Command> {
     if command == "clean" {
         return arguments.next().is_none().then_some(Command::Clean);
     }
+    let kind = if command == "run" {
+        Some(parse_test(&arguments.next()??)?)
+    } else {
+        None
+    };
     let (mut place, mut size, mut keep, mut engine) = (None, None, false, None);
     while let Some(argument) = arguments.next() {
         match (command.as_str(), argument?.as_str()) {
@@ -145,6 +163,19 @@ fn parse(arguments: impl Iterator<Item = OsString>) -> Option<Command> {
             place: place?,
             engine,
         }),
+        "run" => Some(Command::Run {
+            place: place?,
+            kind: kind?,
+        }),
+        _ => None,
+    }
+}
+
+fn parse_test(text: &str) -> Option<Kind> {
+    match text {
+        "quick" => Some(Kind::Quick(Quick::default())),
+        "block-sizes" => Some(Kind::BlockSizes),
+        "sustained-write" => Some(Kind::SustainedWrite(SustainedWrite::default())),
         _ => None,
     }
 }
@@ -176,36 +207,37 @@ fn read_places() -> Result<Vec<Place>, HarnessError> {
     }
 }
 
-/// The place at `wanted`, if a test can run there.
-fn find_place(wanted: &str) -> Result<(PlaceFacts, Location), HarnessError> {
-    let places = read_places()?;
+/// The place at the path `wanted` among `places`, if a test can run there.
+fn find_place<'places>(
+    places: &'places [Place],
+    wanted: &str,
+) -> Result<&'places Place, HarnessError> {
     let canonical = fs::canonicalize(wanted).unwrap_or_else(|_| PathBuf::from(wanted));
-    let found = places
+    places
         .iter()
-        .find(|place| Path::new(&place.path) == canonical)
-        .and_then(|place| Some((place.mount.value()?, Location::of(place)?)))
-        .filter(|(mount, _)| mount.obstacle.is_none());
-    let Some((mount, location)) = found else {
-        let paths: Vec<&str> = places.iter().map(|place| place.path.as_str()).collect();
-        return Err(HarnessError::NoSuchPlace(
-            wanted.to_owned(),
-            paths.join("\n  "),
-        ));
-    };
-    let space = mount.space.value();
-    let facts = PlaceFacts {
-        file_system: mount.file_system.clone(),
-        total_bytes: space.map_or(0, |space| space.total),
-        free_bytes: space.map_or(0, |space| space.available),
-        drive_bytes: None,
-        obstacle: mount.obstacle,
-    };
-    Ok((facts, location))
+        .filter(|place| Path::new(&place.path) == canonical)
+        .find(|place| {
+            let mount = place.mount.value();
+            mount.is_some_and(|mount| mount.obstacle.is_none())
+        })
+        .ok_or_else(|| {
+            let paths: Vec<&str> = places.iter().map(|place| place.path.as_str()).collect();
+            HarnessError::NoSuchPlace(wanted.to_owned(), paths.join("\n  "))
+        })
+}
+
+/// What a test has to know of the place at `wanted`, and where its folder goes.
+fn look_at(wanted: &str) -> Result<(PlaceFacts, Location), HarnessError> {
+    let places = read_places()?;
+    let place = find_place(&places, wanted)?;
+    PlaceFacts::of(place, &[])
+        .zip(Location::of(place))
+        .ok_or(HarnessError::Run(runner::StartError::PlaceUnknown))
 }
 
 fn test_file(wanted: &str, size: u64, keep: bool) -> Result<(), HarnessError> {
     let run = ActiveRun::acquire(&paths::data())?;
-    let (place, location) = find_place(wanted)?;
+    let (place, location) = look_at(wanted)?;
     if size > place.free_bytes / 10 * 9 {
         return Err(HarnessError::NoSpace(size));
     }
@@ -259,7 +291,7 @@ fn write_file(folder: &RunFolder, of: Folder, size: u64) -> Result<File, Harness
 
 fn jobs(wanted: &str, engine: Option<Engine>) -> Result<(), HarnessError> {
     let run = ActiveRun::acquire(&paths::data())?;
-    let (place, location) = find_place(wanted)?;
+    let (place, location) = look_at(wanted)?;
     let version = paths::fio().version()?;
     let quick = Quick {
         file_size: FileSizeSetting::Fixed(FileSize::Mib64),
@@ -332,6 +364,46 @@ fn tell(job: &Job, engine: Engine, report: &Report) -> io::Result<()> {
     )
 }
 
+/// Runs a test as the application does and prints what happens.
+fn run_test(wanted: &str, kind: Kind) -> Result<(), HarnessError> {
+    let root = Root::live("/");
+    let places = read_places()?;
+    let drives = drives::read(&root);
+    let clock = SystemClock::new();
+    let environment = Environment {
+        clock: &clock,
+        root: &root,
+        fio: &paths::fio(),
+        writer: &runner::fill,
+        data: &paths::data(),
+        state: &paths::state(),
+        version: config::VERSION,
+    };
+    let request = Request {
+        test: Test { kind, limit: None },
+        place: find_place(&places, wanted)?,
+        places: &places,
+        drives: drives.value().map_or(&[], Vec::as_slice),
+    };
+    let finished = runner::run(&environment, &request, &Stop::new(), &mut |event| {
+        // Nobody may be left to read it.
+        let _ = writeln!(
+            io::stdout(),
+            "{:.3} {:?}",
+            event.at.as_secs_f64(),
+            event.kind
+        );
+    })?;
+    writeln!(io::stdout(), "{:#?}", finished.state.results())?;
+    if let Some(record) = &finished.record {
+        writeln!(io::stdout(), "Recorded in {}", record.display())?;
+    }
+    match finished.state.end.map(|end| end.how) {
+        Some(How::Finished) | None => Ok(()),
+        Some(how) => Err(HarnessError::Ended(how)),
+    }
+}
+
 fn clean() -> Result<(), HarnessError> {
     let run = ActiveRun::acquire(&paths::data())?;
     let locations: Vec<Location> = read_places()?.iter().filter_map(Location::of).collect();
@@ -381,8 +453,28 @@ mod tests {
                 engine: Some(Engine::Libaio),
             })
         );
+        for (name, kind) in [
+            ("quick", Kind::Quick(Quick::default())),
+            ("block-sizes", Kind::BlockSizes),
+            (
+                "sustained-write",
+                Kind::SustainedWrite(SustainedWrite::default()),
+            ),
+        ] {
+            assert_eq!(
+                parsed(&format!("run {name} --place /mnt/x")),
+                Some(Command::Run {
+                    place: "/mnt/x".to_owned(),
+                    kind,
+                })
+            );
+        }
         for bad in [
             "",
+            "run",
+            "run quick",
+            "run other --place /mnt/x",
+            "run --place /mnt/x quick",
             "jobs",
             "jobs --place /mnt/x --engine psync",
             "jobs --place /mnt/x --size 1GiB",

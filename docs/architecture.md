@@ -189,8 +189,9 @@ run a job) with what each writes, its limits and an estimate. Building it is a p
 | Sustained write | One sequential write until a drop is confirmed or the limit ends it: 2 minutes, at most 10 % of the drive's capacity, never leaving less than 10 % of the free space |
 
 A schedule also says when a test cannot run, and why: not enough free space, a read-only place, fio
-missing or too old, a fixed file size that the filesystem does not take (FAT: 4 GiB), a limit of the
-run below the test files of its first round.
+missing or too old, a fixed file size that the filesystem does not take (FAT: 4 GiB), a sustained
+write on FAT, where the kernel would fill the file with zeros before it is written in place, a limit
+of the run below the test files of its first round.
 
 - **Order on Btrfs**: both test files of a round are written first, then all reads, the sequential
   writes in both folders, and the random writes in both folders. Reading only needs one file.
@@ -329,20 +330,41 @@ I/O, `--thread`, the application's test file, `--allow_file_create=0`, no `--ref
 
 ### The runner
 
-One `run` thread per run owns the schedule. For each step it starts the job, reads the drive's
-counters four times a second for the live speed, waits for fio's JSON, compares the bytes, and sends
-`RunEvent`s to whoever listens. One run at a time, in the application and the command line
-together, guarded by a lock in the data directory.
+One `run` thread per run owns the schedule, in `bench::runner::run`. For each step it starts the
+job, reads the drive's counters four times a second for the live speed, waits for fio's JSON,
+compares the bytes, records what happened and gives each `RunEvent` to a function of the caller. One
+run at a time, in the application and the command line together, guarded by a lock in the data
+directory. It first removes the folders and the empty records that dead runs left. A test that is
+refused leaves no trace. The free space is read after that removal, on Btrfs after a sync of the
+filesystem too, which counts the space as free only then.
 
 - **Live values come from the counters, results from fio's JSON.** fio's own status output gives
   averages since the start only ([spike 2](internal/research/spikes/02-fio-control.md)).
 - **Stopping** is a state of its own: a request to the guard, which sends SIGTERM, then SIGKILL
   after 2 s. The runner never signals fio itself. fio ends a job within a fraction of a second and
   leaves its JSON; a stop during the application's own file writing ends that write. A stopped run
-  keeps its finished values.
+  keeps its finished values; the repeat that was cut is none, but the course of a sustained write is
+  a result until then.
+- **The limit of a run** starts with its first step. The file writer has a thread of its own, so a
+  request that hangs does not hold up the clock: at the time of the limit it is told to submit
+  nothing more, and fio is stopped as by the user. A job that was cut there counts when it measured
+  for at least 1 s. What ends later is reported as late, and a job without its answer makes the
+  count of bytes inconclusive.
+- **The size of an automatic test file** is settled by the speed of the first 3 s of the first one
+  (*provisional*), or of all of it when it is written sooner. The file then becomes smaller while it
+  is written, and the later ones have that size.
+- **A sustained write** gets a file that is as long as its limit but not written: `fallocate`, and
+  on exFAT, which has none, only the length, which writes nothing. The speed of each second comes
+  from the counters, from when the first bytes reach the drive; without a known drive there is no
+  course, only fio's mean. The runner stops it once the drop is confirmed.
+- **A job that does not end** is given up 1 minute after its time (*provisional*). A guard that is
+  itself killed leaves fio running until its time is over; the run fails with that reason instead of
+  waiting, and the lease refuses the next run until that fio has ended.
 - **Failures**: fio's exit status with an `errno` in its JSON (an unplugged drive gives error 5
   within 0.1 s), a full or read-only filesystem, a missing folder, fio not starting. Each becomes a
-  failure of the run with its reason, never a panic or a dialog.
+  failure of the run with its reason, never a panic or a dialog. After any error but a full place,
+  the runner looks for up to 2 s whether the kernel still knows the drive, because the error of a
+  request can come before that: then the drive was unplugged.
 - **Time** comes from an injected monotonic clock and wall clock; reading the time directly is
   banned by clippy, as in GX52.
 
@@ -440,7 +462,8 @@ in GX52 and Cautes.
 | blocking pool | on demand | `gio::spawn_blocking` for reading places, the history, export and the support report |
 
 - Workers send to the main thread over one `async_channel`, read in a `glib::spawn_future_local`
-  loop. The main thread sends commands (`Stop`) over `std::sync::mpsc`, which never blocks it.
+  loop. The main thread asks a run to stop through `bench::runner::Stop`, a shared flag, which never
+  blocks it.
 - Everything asynchronous carries the generation of the run it belongs to. Events of an earlier run
   are dropped.
 - The main thread reads no file in `/sys` and starts no process.
@@ -583,8 +606,10 @@ Two development-only entry points run before GTK starts, as in GX52 and Cautes: 
 harness that runs a test from the command line and prints its events. So far the harness has
 `podokes harness test-file --place PATH --size N [--keep]`, which writes a test file in the folder
 of a run and leaves it there with `--keep`; `podokes harness jobs --place PATH [--engine NAME]`,
-which runs each job of the quick test once on files of 64 MiB, with the installed fio and guard; and
-`podokes harness clean`, which removes what earlier runs left.
+which runs each job of the quick test once on files of 64 MiB, with the installed fio and guard;
+`podokes harness run quick|block-sizes|sustained-write --place PATH`, which runs and records a test
+as the application does and prints its events; and `podokes harness clean`, which removes what
+earlier runs left.
 
 ### The command line
 
@@ -605,7 +630,5 @@ the command line is built.
 
 Left open on purpose, each settled by the first task that needs it:
 
-- After how much of the first test file its speed is taken for the choice of the size.
-- How the file of a sustained write is reserved on FAT and exFAT, where making a file longer can
-  write zeros for all of it.
+- Whether a sustained write on FAT can be measured. Until a FAT stick was tried, it is refused.
 - The exact provisional thresholds of ui.md, checked on real drives.

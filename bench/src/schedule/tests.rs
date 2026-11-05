@@ -273,14 +273,28 @@ fn a_sustained_write_takes_the_smallest_amount() {
     let by_space = sustained(default, &nearly_full);
     assert_eq!(by_space.bytes, whole(9 * GB));
     assert_eq!(by_space.bytes_from, AmountFrom::FreeSpace);
-    let on_fat = sustained(default, &place("vfat"));
-    assert_eq!(on_fat.bytes, 4095 * MIB);
-    assert_eq!(on_fat.bytes_from, AmountFrom::FileSystem);
     let unknown_drive = PlaceFacts {
         drive_bytes: None,
         ..place("ext4")
     };
     assert_eq!(sustained(default, &unknown_drive).bytes, whole(49 * GB));
+}
+
+#[test]
+fn a_filesystem_that_fills_files_with_zeros_takes_no_sustained_write() {
+    let test = test(Kind::SustainedWrite(SustainedWrite::default()));
+    for (file_system, refusal) in [
+        ("vfat", Some(Refusal::FileFilledWithZeros)),
+        ("msdos", Some(Refusal::FileFilledWithZeros)),
+        ("exfat", None),
+        ("ntfs3", None),
+    ] {
+        assert_eq!(
+            Schedule::new(test, &place(file_system), FIO).err(),
+            refusal,
+            "{file_system}"
+        );
+    }
 }
 
 #[test]

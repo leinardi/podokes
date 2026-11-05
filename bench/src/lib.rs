@@ -30,6 +30,7 @@ pub mod guard;
 pub mod limit;
 pub mod lock;
 pub mod record;
+pub mod runner;
 pub mod schedule;
 mod share;
 pub mod speed;

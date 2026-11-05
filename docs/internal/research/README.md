@@ -219,6 +219,13 @@ it, with its evidence there.
   4's second series, on idle laptops, and 12 of the 407 of its first, where updates are known as the
   cause on laptop 1 only. A write needs no allowance: on ext4, Btrfs with and
   without copy-on-write, NTFS and exFAT the drive counted 100 % of it. (M2, 2026-11-02)
+- **Btrfs frees space late.** After a file of 2 GiB was removed, `statfs` still counted it as used
+  1 s later, and as free after `syncfs`. ext4 and NTFS say so at once. (M2, 2026-11-05)
+- **The file of a sustained write is reserved, not written.** For 2 GiB, `fallocate` moved 0.1 to
+  0.2 MB on ext4, Btrfs and NTFS. exFAT has no `fallocate`; giving the file its length moved
+  nothing, and fio's bytes then reached the drive one to one. FAT was not at hand: its driver fills
+  a longer file with zeros (from its source, not measured), so a sustained write would start on a
+  drive that has just written all of it. It is refused there until it is measured. (M2, 2026-11-05)
 - **A warm-up is no proof.** Its bytes, by the job's speed, are taken off the counters before the
   90 % check, or a read of 3 s after 1 s of warm-up could come from memory by half and pass. All
   direct reads of spike 4 still pass. (M2, 2026-11-02)

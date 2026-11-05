@@ -71,7 +71,7 @@ fn a_job_that_ran_has_a_report() {
 fn an_error_of_the_drive_is_told_by_its_number() {
     let ended = ended(Some(Outcome::Exited(1)), ERROR, "fio: io_u error on file");
     let report = ended.report(&write(Workload::LargeOne), Engine::IoUring);
-    assert!(matches!(report, Err(JobError::Failed(27))));
+    assert!(matches!(report, Err(JobError::Failed { error: 27, .. })));
 }
 
 #[test]
@@ -93,12 +93,15 @@ fn only_an_engine_that_cannot_be_set_up_is_refused() {
         // The same error of a request is one of the job, and no memory for the engine is another.
         let request = answer.replace("func=io_queue_init", "func=io_u error");
         assert_ne!(request, answer);
-        assert!(matches!(told(1, &request), JobError::Failed(1 | 38)));
+        assert!(matches!(
+            told(1, &request),
+            JobError::Failed { error: 1 | 38, .. }
+        ));
         let memory = answer
             .replace("err=1/", "err=12/")
             .replace("err=38/", "err=12/");
         assert_ne!(memory, answer);
-        assert!(matches!(told(1, &memory), JobError::Failed(_)));
+        assert!(matches!(told(1, &memory), JobError::Failed { .. }));
     }
     // One that ran was not refused.
     let line = REFUSED[0].lines().next().unwrap();

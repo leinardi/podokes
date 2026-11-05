@@ -1,0 +1,658 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The steps of a run: what is started, watched and judged, and what ends it early.
+
+use std::{fs::File, io, thread, time::Duration};
+
+use machine::{counters::Counters, drives::Behind};
+use rustix::io::Errno;
+
+use super::{
+    Environment, Log, Stop, counters, drive_name, of_the_place,
+    watch::{Point, Watch},
+};
+use crate::{
+    analysis::{Course, course},
+    event::{EventKind, Failure, How, LimitKept, Measurement, Written},
+    file::{Progress, RunFolder, reserve},
+    fio::{Engine, JobError, Report, StartError},
+    guard::Outcome,
+    limit::{Budget, LimitReached},
+    lock::ActiveRun,
+    schedule::{Action, Folder, Job, Schedule, ScheduledSize, Step, Work},
+    speed::Speed,
+    state::Direction,
+    verify::{Check, Counted, Unverified},
+};
+
+/// How often the runner looks at what runs.
+const TICK: Duration = Duration::from_millis(25);
+/// How long the first test file is written before its speed settles the size, unless it is complete
+/// earlier: long enough to pass what a slow stick first takes into its memory. Provisional.
+const SETTLE_AFTER: Duration = Duration::from_secs(3);
+/// How much longer than it was told a job may take before it is given up. A slow drive still has to
+/// finish what waits at the end, up to 128 MiB in the block-size test. Provisional.
+const OVERTIME: Duration = Duration::from_mins(1);
+/// The least a job that was cut short has to have measured to count.
+const LEAST_MEASURED: Duration = Duration::from_secs(1);
+/// How long after an error the kernel may take to say that the drive is gone.
+const GONE_WITHIN: Duration = Duration::from_secs(2);
+/// How often that is looked at.
+const GONE_LOOK: Duration = Duration::from_millis(100);
+
+/// What the steps left.
+pub(super) struct Done {
+    /// How they ended.
+    pub(super) how: How,
+    /// What was written, by the own count.
+    pub(super) written: Written,
+    /// Whether the limit was kept, if there is one and its time had started.
+    pub(super) limit: Option<LimitKept>,
+    /// What the drive had counted before the first write.
+    pub(super) counted_before: Option<Counters>,
+}
+
+/// The run while its steps go on.
+pub(super) struct Steps<'run, 'log> {
+    environment: &'run Environment<'run>,
+    active: &'run ActiveRun,
+    folder: &'run RunFolder,
+    behind: &'run Behind,
+    schedule: Schedule,
+    stop: &'run Stop,
+    log: &'run mut Log<'log>,
+    /// The test files of this round.
+    files: Vec<(Folder, File)>,
+    engine: Engine,
+    /// Whether the first step has started.
+    has_begun: bool,
+    /// What is left of the limit, from then on.
+    budget: Option<Budget>,
+    counted_before: Option<Counters>,
+    written: Written,
+    /// When the last request of the run ended.
+    work_ended: Duration,
+    /// Whether the request to stop was told.
+    is_stopping: bool,
+}
+
+/// Why something was asked to end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Cause {
+    /// The user stopped the run.
+    Stop,
+    /// The time of the limit is over.
+    Limit,
+    /// A sustained write showed its drop: there is nothing more to learn.
+    Drop,
+    /// fio does not end by itself.
+    Overtime,
+}
+
+impl Cause {
+    /// How the run ends with it. After a drop it goes on.
+    fn how(self) -> Result<(), How> {
+        match self {
+            Self::Stop => Err(How::Stopped),
+            Self::Limit => Err(How::LimitReached),
+            Self::Drop => Ok(()),
+            Self::Overtime => Err(fio_failed(&"fio did not end in its time")),
+        }
+    }
+}
+
+/// A job that has ended.
+struct Ran {
+    result: Result<Report, JobError>,
+    /// Whether fio ended because it was asked to.
+    was_stopped: bool,
+    /// Why the runner asked it to.
+    cause: Option<Cause>,
+    counted: Result<Counted, Unverified>,
+}
+
+impl<'run, 'log> Steps<'run, 'log> {
+    pub(super) fn new(
+        environment: &'run Environment<'run>,
+        active: &'run ActiveRun,
+        folder: &'run RunFolder,
+        behind: &'run Behind,
+        schedule: Schedule,
+        stop: &'run Stop,
+        log: &'run mut Log<'log>,
+    ) -> Self {
+        Self {
+            environment,
+            active,
+            folder,
+            behind,
+            schedule,
+            stop,
+            log,
+            files: Vec::new(),
+            engine: Engine::IoUring,
+            has_begun: false,
+            budget: None,
+            counted_before: None,
+            written: Written::default(),
+            work_ended: Duration::ZERO,
+            is_stopping: false,
+        }
+    }
+
+    /// Does every step, or as many as can be.
+    pub(super) fn run(mut self) -> Done {
+        let how = self.every_step().err().unwrap_or(How::Finished);
+        Done {
+            how,
+            written: self.written,
+            limit: self.budget.as_ref().map(|budget| LimitKept {
+                bytes: budget.kept(),
+                late: budget.lateness(self.work_ended),
+            }),
+            counted_before: self.counted_before,
+        }
+    }
+
+    /// Fails with the end of the run when it comes before the last step.
+    fn every_step(&mut self) -> Result<(), How> {
+        let mut round = 0;
+        let mut number = 0;
+        // By number, because settling the size changes the steps, though not how many there are.
+        while let Some(step) = self.schedule.steps().get(number).copied() {
+            self.heed_stop()?;
+            if step.round != round {
+                self.files.clear();
+                self.folder
+                    .remove_files()
+                    .map_err(|error| self.folder_failed(&error))?;
+                round = step.round;
+            }
+            match step.action {
+                Action::WriteFile { folder, bytes } => {
+                    self.write_file(number, step, folder, bytes)?;
+                }
+                Action::ReserveFile { folder, bytes } => {
+                    self.reserve_file(number, step, folder, bytes)?;
+                }
+                Action::Run(job) => self.run_job(number, step, job)?,
+            }
+            number += 1;
+        }
+        Ok(())
+    }
+
+    fn now(&self) -> Duration {
+        self.environment.clock.now()
+    }
+
+    /// The time at which a step starts. The first one starts the limit.
+    fn begin(&mut self) -> Duration {
+        let now = self.now();
+        if !self.has_begun {
+            self.has_begun = true;
+            self.counted_before = self.counters();
+            self.budget = self
+                .schedule
+                .test()
+                .limit
+                .map(|limit| Budget::start(limit, now));
+        }
+        now
+    }
+
+    fn counters(&self) -> Option<Counters> {
+        counters(self.environment.root, self.behind)
+    }
+
+    /// Ends the run between two steps when it was asked to stop.
+    fn heed_stop(&mut self) -> Result<(), How> {
+        if self.stop.is_asked() {
+            self.tell_stopping();
+            return Err(How::Stopped);
+        }
+        Ok(())
+    }
+
+    fn tell_stopping(&mut self) {
+        if !self.is_stopping {
+            self.is_stopping = true;
+            self.log.say(EventKind::Stopping);
+        }
+    }
+
+    /// Why what runs has to end `now`, if it has to.
+    fn cause(&mut self, now: Duration) -> Option<Cause> {
+        if self.stop.is_asked() {
+            self.tell_stopping();
+            return Some(Cause::Stop);
+        }
+        self.budget
+            .as_ref()
+            .is_some_and(|budget| now >= budget.deadline())
+            .then_some(Cause::Limit)
+    }
+
+    /// Waits for a moment, and not past the time of the limit.
+    fn wait(&self) {
+        let left = self
+            .budget
+            .as_ref()
+            .map(|budget| budget.time_left(self.now()))
+            .filter(|left| !left.is_zero());
+        self.environment
+            .clock
+            .wait(left.map_or(TICK, |left| left.min(TICK)));
+    }
+
+    /// Tells what the drive's counter for `direction` shows, when it is time.
+    fn follow(&mut self, watch: Option<&mut Watch>, direction: Direction) {
+        let now = self.now();
+        let Some(watch) = watch.filter(|watch| watch.is_due(now)) else {
+            return;
+        };
+        let Some(counters) = self.counters() else {
+            return;
+        };
+        let seen = watch.see(point(now, counters, direction));
+        for second in seen.seconds {
+            self.log.say(EventKind::Second(second));
+        }
+        if let Some(speed) = seen.live {
+            self.log.say(EventKind::Live(speed));
+        }
+    }
+
+    fn write_file(
+        &mut self,
+        number: usize,
+        step: Step,
+        folder: Folder,
+        bytes: u64,
+    ) -> Result<(), How> {
+        let started = self.begin();
+        if let Some(budget) = &self.budget {
+            budget.allow_file(started, bytes).map_err(limit_reached)?;
+        }
+        let file = self.new_file(folder)?;
+        self.log.say(EventKind::Step { number, step });
+        let mut watch = self
+            .counters()
+            .map(|counters| Watch::live(point(started, counters, Direction::Writing)));
+        let progress = Progress::new(bytes);
+        let writer = self.environment.writer;
+        let mut cause = None;
+        // On a thread of its own, so that a request that hangs does not hold up the clock.
+        let written = thread::scope(|scope| {
+            let writer = thread::Builder::new()
+                .name("test-file-writer".to_owned())
+                .spawn_scoped(scope, || writer(&file, &progress))?;
+            while !writer.is_finished() {
+                self.wait();
+                self.follow(watch.as_mut(), Direction::Writing);
+                let now = self.now();
+                if cause.is_none() {
+                    cause = self.cause(now);
+                    if cause.is_some() {
+                        progress.stop();
+                    } else if now.saturating_sub(started) >= SETTLE_AFTER {
+                        self.settle(&progress, now.saturating_sub(started));
+                    }
+                }
+            }
+            writer
+                .join()
+                .map_err(|_| io::Error::other("the writer of the test file panicked"))
+        });
+        self.work_ended = self.now();
+        let time = self.work_ended.saturating_sub(started);
+        self.count_written(progress.written());
+        let is_complete = match written {
+            Ok(Ok(written)) => written.is_complete,
+            // What the drive said while it was being stopped does not matter any more.
+            Ok(Err(_)) if cause == Some(Cause::Stop) => false,
+            Ok(Err(error)) => {
+                return Err(self.drive_failed(&error.source, Direction::Writing));
+            }
+            Err(error) => return Err(self.drive_failed(&error, Direction::Writing)),
+        };
+        if !is_complete {
+            cause.map_or(Ok(()), Cause::how)?;
+            let error = io::Error::other("the test file is not complete");
+            return Err(self.drive_failed(&error, Direction::Writing));
+        }
+        self.settle(&progress, time);
+        self.log.say(EventKind::FileWritten {
+            folder,
+            bytes: progress.written(),
+            time,
+        });
+        self.files.push((folder, file));
+        Ok(())
+    }
+
+    /// Settles the size of the test files by what was written of the first in `time`, unless it is.
+    fn settle(&mut self, progress: &Progress, time: Duration) {
+        let Some(ScheduledSize::Provisional(_)) = self.schedule.file_size() else {
+            return;
+        };
+        // Nothing yet: the next look decides.
+        let Some(speed) = Speed::of(progress.written(), time) else {
+            return;
+        };
+        self.schedule = self.schedule.clone().settle(speed);
+        if let Some(size) = self.schedule.file_size().map(ScheduledSize::size) {
+            progress.shrink_to(size.bytes());
+            self.log.say(EventKind::SizeSettled(size));
+        }
+    }
+
+    fn reserve_file(
+        &mut self,
+        number: usize,
+        step: Step,
+        folder: Folder,
+        bytes: u64,
+    ) -> Result<(), How> {
+        self.begin();
+        let file = self.new_file(folder)?;
+        self.log.say(EventKind::Step { number, step });
+        reserve(&file, bytes).map_err(|error| self.drive_failed(&error, Direction::Writing))?;
+        self.files.push((folder, file));
+        Ok(())
+    }
+
+    fn new_file(&self, folder: Folder) -> Result<File, How> {
+        self.folder
+            .check()
+            .map_err(|gone| self.folder_failed(&io::Error::other(gone)))?;
+        self.folder
+            .new_file(folder)
+            .map_err(|error| self.folder_failed(&error))
+    }
+
+    fn run_job(&mut self, number: usize, step: Step, planned: Job) -> Result<(), How> {
+        let mut is_told = false;
+        loop {
+            let now = self.begin();
+            let job = match &self.budget {
+                Some(budget) => budget.allow_job(now, &planned).map_err(limit_reached)?,
+                None => planned,
+            };
+            if !is_told {
+                is_told = true;
+                let action = Action::Run(job);
+                self.log.say(EventKind::Step {
+                    number,
+                    step: Step { action, ..step },
+                });
+            }
+            let ran = self.run_once(&job)?;
+            self.count_job(&job, &ran.result);
+            if self.engine == Engine::IoUring && matches!(ran.result, Err(JobError::EngineRefused))
+            {
+                tracing::info!("The system refuses io_uring: the jobs run with libaio");
+                self.engine = Engine::Libaio;
+                self.heed_stop()?;
+                continue;
+            }
+            return self.judge(step.round, job, ran);
+        }
+    }
+
+    /// Runs `job` until it ends, or until something ends it.
+    fn run_once(&mut self, job: &Job) -> Result<Ran, How> {
+        let direction = Direction::of(job.work);
+        let Some((_, file)) = self.files.iter().find(|(folder, _)| *folder == job.folder) else {
+            return Err(How::Failed(Failure::Folder(
+                "a job has no test file".to_owned(),
+            )));
+        };
+        let before = self.counters();
+        let started = self.now();
+        let mut guarded = self
+            .environment
+            .fio
+            .start(job, self.engine, file, self.active)
+            .map_err(|error| match error {
+                StartError::NotAFile | StartError::TooSmall { .. } => {
+                    How::Failed(Failure::Folder(error.to_string()))
+                }
+                StartError::Io(_) => fio_failed(&error),
+            })?;
+        let is_sustained = self.is_sustained();
+        let mut watch = before.map(|counters| {
+            let first = point(started, counters, direction);
+            if is_sustained {
+                Watch::with_seconds(first)
+            } else {
+                Watch::live(first)
+            }
+        });
+        let too_late = started
+            .saturating_add(longest(job))
+            .saturating_add(OVERTIME);
+        let mut cause = None;
+        // An error here is the one `wait` gives below.
+        while !guarded.has_ended().unwrap_or(true) {
+            self.wait();
+            self.follow(watch.as_mut(), direction);
+            if cause.is_some() {
+                continue;
+            }
+            let now = self.now();
+            cause = self
+                .cause(now)
+                .or_else(|| (is_sustained && self.has_dropped()).then_some(Cause::Drop))
+                .or_else(|| (now >= too_late).then_some(Cause::Overtime));
+            if cause.is_some()
+                && let Err(error) = guarded.stop()
+            {
+                tracing::error!("The guard of fio cannot be asked to stop: {error}");
+            }
+        }
+        let after = self.counters();
+        self.work_ended = self.now();
+        let elapsed = self.work_ended.saturating_sub(started);
+        let ended = guarded.wait().map_err(|error| fio_failed(&error))?;
+        Ok(Ran {
+            result: ended.report(job, self.engine),
+            was_stopped: ended.was_stopped(),
+            cause,
+            counted: Counted::between(self.behind, before, after, elapsed),
+        })
+    }
+
+    fn is_sustained(&self) -> bool {
+        self.schedule.sustained_limit().is_some()
+    }
+
+    fn has_dropped(&self) -> bool {
+        matches!(
+            course(&self.log.recorder.state().seconds),
+            Course::Dropped(_)
+        )
+    }
+
+    /// Tells the value of `job`, if it is one, and whether the run goes on.
+    fn judge(&mut self, round: u8, job: Job, ran: Ran) -> Result<(), How> {
+        let report = match (ran.result, ran.cause) {
+            (Ok(report), _) => report,
+            // It ended, though not with an answer.
+            (Err(_), Some(cause @ (Cause::Stop | Cause::Drop))) => return cause.how(),
+            (Err(JobError::Failed { error, .. }), _) => {
+                let error = io::Error::from_raw_os_error(error);
+                return Err(self.drive_failed(&error, Direction::of(job.work)));
+            }
+            (Err(_), Some(cause)) => return cause.how(),
+            (Err(error), None) => return Err(job_failed(&error)),
+        };
+        let is_long_enough = report.latency.is_some() && report.time >= LEAST_MEASURED;
+        let is_value = !ran.was_stopped
+            || match ran.cause {
+                Some(Cause::Drop) => true,
+                Some(Cause::Limit) => is_long_enough,
+                // A repeat that was cut is none; the course of a sustained write is until then.
+                Some(Cause::Stop) => self.is_sustained() && is_long_enough,
+                Some(Cause::Overtime) | None => false,
+            };
+        if is_value {
+            let check = Check::of(&job, &report, ran.counted);
+            self.log.say(EventKind::Measured(Box::new(Measurement {
+                round,
+                job,
+                engine: self.engine,
+                report,
+                counted: ran.counted,
+                check,
+            })));
+        }
+        match ran.cause {
+            // It was done before the time was over: the next step sees whether anything is left.
+            Some(Cause::Limit) if !ran.was_stopped => Ok(()),
+            Some(cause) => cause.how(),
+            None if ran.was_stopped => Err(fio_failed(&"something else stopped fio")),
+            None => Ok(()),
+        }
+    }
+
+    fn count_written(&mut self, bytes: u64) {
+        self.written.bytes = self.written.bytes.saturating_add(bytes);
+        if let Some(budget) = &mut self.budget {
+            budget.count_request(bytes);
+        }
+    }
+
+    /// Counts what `job` wrote, as far as its `result` tells.
+    fn count_job(&mut self, job: &Job, result: &Result<Report, JobError>) {
+        let moved = match result {
+            Ok(report) => Some(report.bytes),
+            Err(JobError::Failed { bytes, .. }) => Some(*bytes),
+            // fio did not run, or did not get to a request.
+            Err(
+                JobError::EngineRefused
+                | JobError::Guard(Some(
+                    Outcome::NotStarted(_) | Outcome::NoLease(_) | Outcome::Stopped,
+                )),
+            ) => Some(0),
+            Err(
+                JobError::Refused(_)
+                | JobError::Killed(_)
+                | JobError::Guard(_)
+                | JobError::Answer(_),
+            ) => None,
+        };
+        let written = match job.work {
+            Work::Read { .. } => moved.map(|_| 0),
+            Work::Write { .. } => moved,
+        };
+        match written {
+            Some(bytes) => self.written.bytes = self.written.bytes.saturating_add(bytes),
+            None => self.written.is_incomplete = true,
+        }
+        if let Some(budget) = &mut self.budget {
+            budget.count_job(job, written);
+        }
+    }
+
+    /// How the run ends after an `error` of the folder or a file in it.
+    fn folder_failed(&self, error: &io::Error) -> How {
+        How::Failed(
+            self.known_failure(error)
+                .unwrap_or_else(|| Failure::Folder(error.to_string())),
+        )
+    }
+
+    /// How the run ends after an `error` of reading or writing the test file.
+    fn drive_failed(&self, error: &io::Error, direction: Direction) -> How {
+        tracing::warn!("The test ends with an error of its file: {error}");
+        How::Failed(self.known_failure(error).unwrap_or(match direction {
+            Direction::Reading => Failure::ReadError,
+            Direction::Writing => Failure::WriteError,
+        }))
+    }
+
+    /// What is behind `error`, if it is not the file itself. A drive that was unplugged gives all
+    /// kinds of errors, so that is looked at first, but for one that only a full place gives.
+    fn known_failure(&self, error: &io::Error) -> Option<Failure> {
+        let of_the_place = of_the_place(error);
+        if of_the_place != Some(Failure::Full) && self.is_unplugged() {
+            return Some(Failure::Unplugged);
+        }
+        of_the_place
+    }
+
+    /// Whether the kernel does not know the drive any more. The error of a request can come before it
+    /// says so.
+    fn is_unplugged(&self) -> bool {
+        if drive_name(self.behind).is_none() || self.counted_before.is_none() {
+            return false;
+        }
+        let latest = self.now().saturating_add(GONE_WITHIN);
+        loop {
+            if self.counters().is_none() {
+                return true;
+            }
+            if self.now() >= latest {
+                return false;
+            }
+            self.environment.clock.wait(GONE_LOOK);
+        }
+    }
+}
+
+/// The longest `job` takes, by its own limits.
+fn longest(job: &Job) -> Duration {
+    match job.work {
+        Work::Read { warm_up, time } => warm_up.saturating_add(time),
+        Work::Write { at_most, .. } => at_most,
+    }
+}
+
+const fn point(at: Duration, counters: Counters, direction: Direction) -> Point {
+    Point {
+        at,
+        bytes: match direction {
+            Direction::Reading => counters.read_bytes,
+            Direction::Writing => counters.written_bytes,
+        },
+    }
+}
+
+fn limit_reached(_: LimitReached) -> How {
+    How::LimitReached
+}
+
+fn fio_failed(why: &impl ToString) -> How {
+    How::Failed(Failure::FioFailed(why.to_string()))
+}
+
+/// How the run ends when fio did not do a job, for a reason that is not the drive's.
+fn job_failed(error: &JobError) -> How {
+    let no_such_file = Errno::NOENT.raw_os_error();
+    match error {
+        JobError::EngineRefused => How::Failed(Failure::NoEngine),
+        JobError::Guard(Some(Outcome::NotStarted(number))) if *number == no_such_file => {
+            How::Failed(Failure::FioMissing)
+        }
+        JobError::Guard(None) => fio_failed(&"the guard of fio ended before fio did"),
+        JobError::Guard(Some(_))
+        | JobError::Failed { .. }
+        | JobError::Refused(_)
+        | JobError::Killed(_)
+        | JobError::Answer(_) => fio_failed(error),
+    }
+}

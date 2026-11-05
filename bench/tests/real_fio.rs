@@ -33,12 +33,21 @@ use std::{
 };
 
 use bench::{
+    event::{How, Leftover},
     file::{Layout, Progress, write},
     fio::{Engine, Fio, JobError, Report, Target, TestFiles, arguments, snippet},
     lock::ActiveRun,
+    record::load,
+    runner::{self, Environment, Request, Stop},
     schedule::{FioVersion, Folder, Job, OLDEST_FIO, PlaceFacts, Schedule, Work},
-    test::{FileSize, FileSizeSetting, Kind, MIB, Quick, SustainedWrite, Test, Workload},
+    test::{
+        Amount, Directions, FileSize, FileSizeSetting, Kind, MIB, Quick, Rounds, SustainedWrite,
+        Test, Workload, Workloads,
+    },
+    time::SystemClock,
+    verify::Trust,
 };
+use machine::{Root, places};
 use tempfile::TempDir;
 
 /// Shorter than in a test: that fio takes the job is what counts here.
@@ -145,8 +154,7 @@ fn fio_takes_every_job_of_the_three_tests() {
         file_size: FileSizeSetting::Fixed(FileSize::Mib64),
         ..Quick::default()
     };
-    let sustained =
-        SustainedWrite::new(Duration::from_mins(1), bench::test::Amount::Bytes(64 * MIB)).unwrap();
+    let sustained = SustainedWrite::new(Duration::from_mins(1), Amount::Bytes(64 * MIB)).unwrap();
     // libaio works everywhere, so it is always tried; io_uring where the system allows it.
     let mut engines = vec![bed.engine];
     if bed.engine != Engine::Libaio {
@@ -185,6 +193,65 @@ fn fio_takes_every_job_of_the_three_tests() {
         let after = fs::metadata(&path).unwrap();
         assert_eq!((after.ino(), after.len()), (inode, 64 * MIB));
         fs::remove_file(path).unwrap();
+    }
+}
+
+#[test]
+#[ignore = "needs PODOKES_FIO: meson test of the Devel Flatpak sets it"]
+fn a_whole_run_ends_and_replays() {
+    let Bed { dir, run, fio, .. } = Bed::new();
+    drop(run);
+    let storage = dir.path().join("storage");
+    let root = Root::live("/");
+    let places = places::read(&root, storage.to_str().unwrap());
+    let places = places.value().unwrap();
+    let place = places.iter().find(|place| place.is_own_storage).unwrap();
+    fs::create_dir(&storage).unwrap();
+    let quick = Quick {
+        file_size: FileSizeSetting::Fixed(FileSize::Mib64),
+        rounds: Rounds::new(1).unwrap(),
+        directions: Directions::ReadingAndWriting,
+        workloads: Workloads::One(Workload::SmallOne),
+    };
+    let sustained = SustainedWrite::new(Duration::from_mins(1), Amount::Bytes(64 * MIB)).unwrap();
+    for (kind, values, most) in [
+        (Kind::Quick(quick), 2, 96 * MIB),
+        (Kind::SustainedWrite(sustained), 1, 64 * MIB),
+    ] {
+        let finished = runner::run(
+            &Environment {
+                clock: &SystemClock::new(),
+                root: &root,
+                fio: &fio,
+                writer: &runner::fill,
+                data: &dir.path().join("data"),
+                state: &dir.path().join("state"),
+                version: "0.0.0",
+            },
+            &Request {
+                test: Test { kind, limit: None },
+                place,
+                places,
+                drives: &[],
+            },
+            &Stop::new(),
+            &mut |_| (),
+        )
+        .unwrap();
+        let end = finished.state.end.as_ref().unwrap();
+        assert_eq!(end.how, How::Finished);
+        // On Btrfs both are done twice.
+        assert!(end.written.bytes <= 2 * most, "{:?}", end.written);
+        assert!(!end.written.is_incomplete);
+        assert!(finished.state.values.len() >= values);
+        for value in &finished.state.values {
+            assert_ne!(value.trust(), Some(Trust::NotFromDrive), "{:?}", value.id);
+        }
+        assert_eq!(finished.state.leftover, Some(Leftover::None));
+        assert_eq!(fs::read_dir(&storage).unwrap().count(), 0);
+        let loaded = load(finished.record.as_ref().unwrap()).unwrap();
+        assert_eq!(loaded.results, finished.state.results());
+        assert!(!loaded.is_damaged);
     }
 }
 

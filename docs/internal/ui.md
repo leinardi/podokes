@@ -214,6 +214,9 @@ and records the result in the research decisions.
     legal section for fio and its licence, GPL-2.0, to be checked against the bundled source (H16).
 38. **Stale example texts** in the review panel and the design notes (W28, S19) and the demo's
     relaunch (W29) are fixed in the demo mode, not in the application.
+39. **A sustained write on FAT** cannot be started, provisionally: Linux would first fill its file
+    with zeros, so the drive would not be fresh (research README, "The tests"). The place page says
+    so as for the other reasons a test cannot run; the quick test and block sizes run there.
 
 ## The window and the desktop
 

@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     fio::{Engine, Report},
     limit::Kept,
-    schedule::{FioVersion, Folder, Job, Step},
+    schedule::{Folder, Job, Step},
     test::FileSize,
     verify::{Check, Counted, Unverified},
 };
@@ -57,7 +57,7 @@ pub enum EventKind {
     FileWritten {
         /// Where.
         folder: Folder,
-        /// Its size.
+        /// What was written: its size, or more when it was made smaller on the way.
         bytes: u64,
         /// How long it took.
         time: Duration,
@@ -139,8 +139,6 @@ pub enum How {
 pub enum Failure {
     /// There is no fio.
     FioMissing,
-    /// fio is older than [`crate::schedule::OLDEST_FIO`].
-    FioTooOld(FioVersion),
     /// fio, or the program that starts it, does not work: what is known of it, in English.
     FioFailed(String),
     /// The system has neither engine.

@@ -20,7 +20,10 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use machine::places::Obstacle;
+use machine::{
+    drives::{Behind, Drive},
+    places::{MountedAt, Obstacle, Place},
+};
 
 use crate::{
     estimate::{Estimate, Speeds, estimate},
@@ -88,17 +91,47 @@ pub struct PlaceFacts {
 }
 
 impl PlaceFacts {
+    /// The facts of `place`, with `drives`, the drives of the computer; `None` when nothing is known
+    /// of its mount. Of a place that does not tell its space, nothing counts as free.
+    #[must_use]
+    pub fn of(place: &Place, drives: &[Drive]) -> Option<Self> {
+        let mount = place.mount.value()?;
+        let space = mount.space.value();
+        Some(Self {
+            file_system: mount.file_system.clone(),
+            total_bytes: space.map_or(0, |space| space.total),
+            free_bytes: space.map_or(0, |space| space.available),
+            drive_bytes: drive_behind(mount, drives).and_then(|drive| drive.size.value().copied()),
+            obstacle: mount.obstacle,
+        })
+    }
+
     fn is_btrfs(&self) -> bool {
         self.file_system == "btrfs"
     }
 
     fn largest_file(&self) -> Option<u64> {
-        matches!(self.file_system.as_str(), "vfat" | "msdos").then_some(FAT_LARGEST_FILE)
+        self.is_fat().then_some(FAT_LARGEST_FILE)
+    }
+
+    fn is_fat(&self) -> bool {
+        matches!(self.file_system.as_str(), "vfat" | "msdos")
     }
 
     /// What a test may put there: at least 10 % of the free space remains.
     fn usable_bytes(&self) -> u64 {
         share(self.free_bytes, 90)
+    }
+}
+
+/// The drive of `drives` that `mount` is on.
+pub(crate) fn drive_behind<'drives>(
+    mount: &MountedAt,
+    drives: &'drives [Drive],
+) -> Option<&'drives Drive> {
+    match &mount.behind {
+        Behind::Drive { name, .. } => drives.iter().find(|drive| drive.name == *name),
+        Behind::NotOneDrive(_) | Behind::Unknown(_) => None,
     }
 }
 
@@ -142,6 +175,10 @@ pub enum Refusal {
         /// The largest file it takes, in whole MiB.
         largest: u64,
     },
+    /// The filesystem fills a file with zeros before it can be written in place. A sustained write
+    /// would start on a drive that has just written all of it once.
+    #[error("the filesystem would write the whole file once before the test")]
+    FileFilledWithZeros,
     /// The limit of the run is smaller than the test files of the first round.
     #[error("the limit of the run is less than the {needed} bytes of the first test files")]
     LimitTooSmall {
@@ -257,8 +294,6 @@ pub enum AmountFrom {
     Setting,
     /// The free space, of which 10 % has to remain.
     FreeSpace,
-    /// The largest file of the filesystem.
-    FileSystem,
     /// The limit of the whole run.
     RunLimit,
 }
@@ -486,13 +521,16 @@ fn first_size(
     }
 }
 
-/// The limits of a sustained write in `place`: the smallest amount of the setting, the free space,
-/// the filesystem and the limit of the run.
+/// The limits of a sustained write in `place`: the smallest amount of the setting, the free space and
+/// the limit of the run.
 fn sustained_limit(
     write: SustainedWrite,
     limit: Option<RunLimit>,
     place: &PlaceFacts,
 ) -> Result<SustainedLimit, Refusal> {
+    if place.is_fat() {
+        return Err(Refusal::FileFilledWithZeros);
+    }
     let asked = match write.amount() {
         Amount::ShareOfCapacity(percent) => {
             share(place.drive_bytes.unwrap_or(place.total_bytes), percent)
@@ -503,7 +541,6 @@ fn sustained_limit(
     let mut bytes_from = AmountFrom::Setting;
     for (other, from) in [
         (Some(place.usable_bytes()), AmountFrom::FreeSpace),
-        (place.largest_file(), AmountFrom::FileSystem),
         (limit.map(RunLimit::bytes), AmountFrom::RunLimit),
     ] {
         if let Some(other) = other

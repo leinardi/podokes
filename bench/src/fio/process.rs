@@ -21,6 +21,7 @@ use std::{
     path::{Path, PathBuf},
     process::{self, Child, Command, Stdio},
     thread::{self, JoinHandle},
+    time::Duration,
 };
 
 use rustix::process::{Pid, Signal, kill_process};
@@ -34,10 +35,16 @@ use crate::{
     guard::Outcome,
     lock::ActiveRun,
     schedule::{FioVersion, Job},
+    time::{Clock as _, SystemClock},
 };
 
 /// Where fio finds the test file: its standard input is open on it.
 const FILE: Target<'static> = Target::Descriptor(0);
+
+/// How long the pipes may stay open after the guard failed: fio, if it is gone too, closed them.
+const ORPHAN_WAIT: Duration = Duration::from_millis(500);
+/// How often they are looked at meanwhile.
+const ORPHAN_LOOK: Duration = Duration::from_millis(10);
 
 /// The status fio exits with after SIGTERM, with a complete answer.
 const STOPPED: i32 = 128;
@@ -91,8 +98,13 @@ pub enum JobError {
     #[error("the system refuses the engine")]
     EngineRefused,
     /// The drive or the filesystem reported an error.
-    #[error("the job ended with error {0}")]
-    Failed(i32),
+    #[error("the job ended with error {error}")]
+    Failed {
+        /// The error number.
+        error: i32,
+        /// What it had read or written until then.
+        bytes: u64,
+    },
     /// fio could not run the job, by its own words.
     #[error("fio refused the job: {0}")]
     Refused(String),
@@ -254,7 +266,8 @@ impl Guarded {
         Ok(self.guard.try_wait()?.is_some())
     }
 
-    /// Waits for the end of the program.
+    /// Waits for the end of the program. A guard that was itself killed says nothing, and the program
+    /// may go on until its own end: that is not waited for.
     ///
     /// # Errors
     ///
@@ -265,7 +278,15 @@ impl Guarded {
                 .join()
                 .map_err(|_| io::Error::other("a thread that reads from the job panicked"))
         };
-        self.guard.wait()?;
+        let status = self.guard.wait()?;
+        // Only a guard that was killed can leave the program behind, which then keeps the pipes open.
+        if !status.success() && !self.is_silent_soon() {
+            return Ok(Ended {
+                outcome: None,
+                answer: Vec::new(),
+                messages: String::new(),
+            });
+        }
         let answer = joined(self.answer)?;
         let messages = joined(self.messages)?;
         let messages = String::from_utf8_lossy(&messages);
@@ -279,6 +300,22 @@ impl Guarded {
             answer,
             messages: messages.join("\n"),
         })
+    }
+}
+
+impl Guarded {
+    /// Whether both pipes are closed, or get closed in the time a program takes to end.
+    fn is_silent_soon(&self) -> bool {
+        let clock = SystemClock::new();
+        loop {
+            if self.answer.is_finished() && self.messages.is_finished() {
+                return true;
+            }
+            if clock.now() >= ORPHAN_WAIT {
+                return false;
+            }
+            clock.wait(ORPHAN_LOOK);
+        }
     }
 }
 
@@ -323,7 +360,10 @@ impl Ended {
             return Err(JobError::EngineRefused);
         }
         match (status, Report::parse(&self.answer, job, engine)) {
-            (_, Ok(report)) if report.error != 0 => Err(JobError::Failed(report.error)),
+            (_, Ok(report)) if report.error != 0 => Err(JobError::Failed {
+                error: report.error,
+                bytes: report.bytes,
+            }),
             (0 | STOPPED, Ok(report)) => Ok(report),
             (0 | STOPPED, Err(error)) => Err(error.into()),
             // fio ends with an error and has no job to tell of: it did not take what it was given.

@@ -27,7 +27,7 @@ pub use self::{
     pending::Pending,
     removal::{Kept, Left, Outcome, Recovered, recover},
     run_id::{ParseRunIdError, RunId},
-    writer::{Layout, Progress, WriteError, Written, write},
+    writer::{Layout, Progress, WriteError, Written, reserve, write},
 };
 
 use std::path::{Path, PathBuf};
