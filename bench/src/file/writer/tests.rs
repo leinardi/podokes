@@ -201,3 +201,17 @@ fn a_file_that_shrinks_below_what_is_written_is_cut() {
     finish(&file, &progress).unwrap();
     assert_eq!(file.metadata().unwrap().len(), 2 * MIB);
 }
+
+#[test]
+fn only_fat_gets_its_space_without_the_length_and_one_thread() {
+    const EXT4_MAGIC: rustix::fs::FsWord = 0xef53;
+    let threads = Layout::default().threads;
+    assert_eq!(
+        reservation(FAT_MAGIC, threads),
+        (FallocateFlags::KEEP_SIZE, 1)
+    );
+    assert_eq!(
+        reservation(EXT4_MAGIC, threads),
+        (FallocateFlags::empty(), threads.get())
+    );
+}

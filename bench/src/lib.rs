@@ -35,6 +35,7 @@ pub mod schedule;
 mod share;
 pub mod speed;
 pub mod state;
+pub mod terminal;
 pub mod test;
 pub mod time;
 pub mod verify;

@@ -1,0 +1,205 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! Numbers as Podokes writes them (docs/internal/ui.md, "Number and duration formats").
+
+use std::time::Duration;
+
+use bench::speed::Speed;
+
+use crate::i18n::gettext_f;
+
+/// What stands for a value that is missing.
+pub(crate) const NOTHING: &str = "—";
+
+/// `text` that comes from outside, such as the path of a place, as it can stand in a sentence: a
+/// character that would move the cursor, start a new line or turn the direction of the text around is
+/// written as its escape, so a name never changes what is said around it.
+pub(crate) fn printable(text: &str) -> String {
+    text.chars().fold(
+        String::with_capacity(text.len()),
+        |mut printed, character| {
+            if is_disruptive(character) {
+                printed.extend(character.escape_default());
+            } else {
+                printed.push(character);
+            }
+            printed
+        },
+    )
+}
+
+/// Whether `character` controls a terminal, a line or the direction of the text.
+fn is_disruptive(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{61c}'
+                | '\u{200e}'
+                | '\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2066}'..='\u{2069}'
+        )
+}
+
+/// A speed in MB/s, without the unit: whole from 100 on, one decimal from 1 on, two significant digits
+/// below.
+pub(crate) fn speed(bytes_per_second: u64) -> String {
+    match bytes_per_second {
+        0 => "0".to_owned(),
+        1..9_950 => format!("0.{:04}", (bytes_per_second + 50) / 100),
+        9_950..99_500 => format!("0.{:03}", (bytes_per_second + 500) / 1_000),
+        99_500..995_000 => format!("0.{:02}", (bytes_per_second + 5_000) / 10_000),
+        995_000..99_950_000 => tenths((bytes_per_second + 50_000) / 100_000),
+        _ => grouped((bytes_per_second.saturating_add(500_000)) / 1_000_000),
+    }
+}
+
+/// An amount of data: two significant digits below 1 GB, one decimal below 10 GB, whole from there on.
+pub(crate) fn amount(bytes: u64) -> String {
+    match bytes {
+        0..950_000 => format!("{} kB", bytes.div_ceil(1_000)),
+        950_000..9_950_000 => format!("{} MB", tenths((bytes + 50_000) / 100_000)),
+        9_950_000..99_500_000 => format!("{} MB", (bytes + 500_000) / 1_000_000),
+        99_500_000..995_000_000 => format!("{} MB", (bytes + 5_000_000) / 10_000_000 * 10),
+        995_000_000..9_950_000_000 => {
+            format!("{} GB", tenths((bytes + 50_000_000) / 100_000_000))
+        }
+        _ => format!(
+            "{} GB",
+            grouped((bytes.saturating_add(500_000_000)) / 1_000_000_000)
+        ),
+    }
+}
+
+/// The size of a test file or of a request, which are powers of two.
+pub(crate) fn binary_size(bytes: u64) -> String {
+    const KIB: u64 = 1 << 10;
+    const MIB: u64 = 1 << 20;
+    const GIB: u64 = 1 << 30;
+    match bytes {
+        GIB.. if bytes.is_multiple_of(GIB) => format!("{} GiB", bytes / GIB),
+        MIB.. if bytes.is_multiple_of(MIB) => format!("{} MiB", bytes / MIB),
+        _ => format!("{} KiB", bytes / KIB),
+    }
+}
+
+/// A time in seconds and minutes.
+pub(crate) fn duration(time: Duration) -> String {
+    let seconds = (time + Duration::from_millis(500)).as_secs();
+    let (minutes, rest) = (seconds / 60, seconds % 60);
+    let (minutes, padded) = (minutes.to_string(), format!("{rest:02}"));
+    if seconds < 60 {
+        // Translators: a time in seconds.
+        gettext_f("{seconds} s", &[("seconds", &rest.to_string())])
+    } else if rest == 0 {
+        // Translators: a time in minutes.
+        gettext_f("{minutes} min", &[("minutes", &minutes)])
+    } else {
+        // Translators: a time in minutes and seconds.
+        gettext_f(
+            "{minutes} min {seconds} s",
+            &[("minutes", &minutes), ("seconds", &padded)],
+        )
+    }
+}
+
+/// The mean speed of `bytes` in `time`, without the unit.
+pub(crate) fn mean_speed(bytes: u64, time: Duration) -> String {
+    Speed::of(bytes, time).map_or_else(|| NOTHING.to_owned(), |mean| speed(mean.bytes_per_second()))
+}
+
+fn tenths(tenths: u64) -> String {
+    format!("{}.{}", tenths / 10, tenths % 10)
+}
+
+fn grouped(number: u64) -> String {
+    let digits = number.to_string();
+    let mut out = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_cannot_change_the_text_around_it() {
+        assert_eq!(printable("/media/Dati è 数"), "/media/Dati è 数");
+        assert_eq!(
+            printable("a\u{1b}[2Kb\nVerified\u{202e}c\u{2069}\u{9b}"),
+            "a\\u{1b}[2Kb\\nVerified\\u{202e}c\\u{2069}\\u{9b}"
+        );
+    }
+
+    #[test]
+    fn a_speed_has_the_digits_that_say_something() {
+        for (bytes, text) in [
+            (0, "0"),
+            (3_100, "0.0031"),
+            (31_000, "0.031"),
+            (620_000, "0.62"),
+            (994_999, "0.99"),
+            (995_000, "1.0"),
+            (55_300_000, "55.3"),
+            (99_949_999, "99.9"),
+            (99_950_000, "100"),
+            (3_325_400_000, "3,325"),
+            (12_345_678_000_000, "12,345,678"),
+        ] {
+            assert_eq!(speed(bytes), text, "{bytes}");
+        }
+    }
+
+    #[test]
+    fn an_amount_is_as_long_as_it_has_to_be() {
+        for (bytes, text) in [
+            (0, "0 kB"),
+            (4_096, "5 kB"),
+            (1_048_576, "1.0 MB"),
+            (33_554_432, "34 MB"),
+            (184_000_000, "180 MB"),
+            (994_999_999, "990 MB"),
+            (995_000_000, "1.0 GB"),
+            (1_600_000_000, "1.6 GB"),
+            (9_950_000_000, "10 GB"),
+            (1_234_000_000_000, "1,234 GB"),
+        ] {
+            assert_eq!(amount(bytes), text, "{bytes}");
+        }
+        assert_eq!(binary_size(4 << 10), "4 KiB");
+        assert_eq!(binary_size(16 << 20), "16 MiB");
+        assert_eq!(binary_size(1 << 30), "1 GiB");
+    }
+
+    #[test]
+    fn a_time_is_rounded_to_seconds() {
+        for (milliseconds, text) in [
+            (400, "0 s"),
+            (48_000, "48 s"),
+            (59_600, "1 min"),
+            (94_000, "1 min 34 s"),
+            (125_000, "2 min 05 s"),
+        ] {
+            assert_eq!(duration(Duration::from_millis(milliseconds)), text);
+        }
+    }
+}

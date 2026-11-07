@@ -19,10 +19,13 @@
 //! Podokes: how fast a drive is, and whether the result can be trusted.
 
 mod application;
+mod cli;
 mod config;
 mod harness;
+mod i18n;
 mod paths;
 mod window;
+mod words;
 
 use std::{
     env, io,
@@ -58,9 +61,13 @@ fn main() -> glib::ExitCode {
         .with_writer(io::stderr)
         .init();
 
-    tracing::info!("Podokes {} ({})", config::VERSION, config::APP_ID);
     init_i18n(Path::new(config::LOCALEDIR));
 
+    if let Some(status) = cli::run(env::args_os().skip(1)) {
+        return glib::ExitCode::from(status);
+    }
+    // Not for a command, whose standard error is for its own words.
+    tracing::info!("Podokes {} ({})", config::VERSION, config::APP_ID);
     if config::is_devel()
         && let Some(status) = harness::run(env::args_os().skip(1))
     {

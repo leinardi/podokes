@@ -466,9 +466,9 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      Flatpak and after 0.1 s inside, and the next start removed the folder. A whole run of the real
      fio is part of `meson test` in the Devel Flatpak, and a complete quick test on that partition
      took 3 min 13 s, with every value verified. The unplug is only simulated until task 8. Two
-     things came up: a sustained write on FAT is refused until it is measured, and Btrfs's own
-     writes can look like other activity (both in task 8). For the check with a real crash there is
-     `podokes harness run quick|block-sizes|sustained-write --place PATH`.
+     things came up: a sustained write on FAT is refused (measured on 2026-11-07, see the research
+     decisions), and Btrfs's own writes can look like other activity (both in task 8). For the check
+     with a real crash there is `podokes harness run`.
 7. **(code) `podokes run`** and the harness.
    - `podokes run <test> [--place PATH] [options]`, taken before GTK: progress and results printed,
      Ctrl+C as Stop, the exit statuses and `--json` with a format number as in Cautes; the words are
@@ -484,7 +484,16 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      evidence for a slowdown is the full sustained writes of task 8. A stopped run keeps its
      finished values; `make smoke-test` runs a short test on the installed bundle; a share and a
      loop image print "not verified" with the reason; and the command is described in
-     architecture.md.
+     architecture.md. **Done** on 2026-11-07, but for the share and the loop image. In the installed
+     Devel Flatpak, on the internal drive, the quick test took 126 s, the block sizes 119 s, and the
+     sustained write with its limit 1.7 s: it wrote exactly 4 GiB, and the drive counted 0.9 MB
+     more. Every value was verified, and each record replays to the results that were printed. On a
+     stick the same limit was reached by its time, and the last work ended 0.15 s after it, which
+     the end says. Ctrl+C under `flatpak run` kept the finished value and left no process and no
+     folder. The reasons of every place without one known drive are tested without a real one: the
+     loop image at hand is writable by root only and there was no share. Both are run in task 8. On
+     FAT the first files were written twice, once as zeros, until the file writer reserved the space
+     without giving the file its length.
 8. **(code, devices) Real drives and the thresholds.**
    - The quick test against the spike's tool on the SATA SSD, alternating; the quick test, block
      sizes and a sustained write on the stick and the hard disk, for the slow-drive rule and the
@@ -495,8 +504,8 @@ lock, the guard, the record and the harness start from the `engine` and the appl
    - "Other activity" on Btrfs with copy-on-write: in the first complete quick test nothing else
      used the drive, and yet one of ten jobs of random writes there had it. The filesystem had
      written 44 MB of its own data during a job of 134 MB. That is no other program.
-   - A FAT stick, if one is at hand: whether a sustained write can be measured there, or stays
-     refused (task 6).
+   - From task 7: a quick test on a network share and on a loop image prints "not verified" with the
+     reason.
    - Whether the 2 s the guard gives fio to end are enough on a slow stick, so that the end of a
      sustained write has its JSON.
    - Done when: DW, plus the condition of the milestone below holds; every drive took at most 10

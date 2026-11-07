@@ -31,10 +31,11 @@ use bench::{
     },
     fio::{Engine, JobError, Report, StartError, VersionError},
     lock::{AcquireError, ActiveRun},
+    record::{Status, load},
     runner::{self, Environment, Request, Stop},
     schedule::{Folder, Job, PlaceFacts, Refusal, Schedule, Work},
     speed::Speed,
-    test::{Access, FileSize, FileSizeSetting, GIB, Kind, MIB, Quick, SustainedWrite, Test},
+    test::{Access, FileSize, FileSizeSetting, Kind, Quick, Test},
     time::{Clock as _, SystemClock},
 };
 use gtk::glib;
@@ -43,7 +44,11 @@ use machine::{
     places::{self, Place},
 };
 
-use crate::{config, paths};
+use crate::{
+    cli::options::{self, Options},
+    config, paths,
+    words::format::printable,
+};
 
 const USAGE: &str = "Usage:
   podokes harness test-file --place PATH --size N(MiB|GiB) [--keep]
@@ -51,8 +56,10 @@ const USAGE: &str = "Usage:
   podokes harness jobs --place PATH [--engine io_uring|libaio]
       Run each job of the quick test once, on files of 64 MiB in a new folder in the place PATH, and
       remove it. Without --engine, libaio is used only where the system refuses io_uring.
-  podokes harness run quick|block-sizes|sustained-write --place PATH
-      Run a test in the place PATH as the application does, print its events and record it.
+  podokes harness run TEST [--place PATH] [OPTIONS]
+      Run a test with the options of podokes run and print every event as it is.
+  podokes harness replay RUN
+      Read the record of a run and print, as JSON, what it gives.
   podokes harness clean
       Remove the folders that earlier runs left.";
 
@@ -70,10 +77,8 @@ enum Command {
         place: String,
         engine: Option<Engine>,
     },
-    Run {
-        place: String,
-        kind: Kind,
-    },
+    Run(Options),
+    Replay(String),
     Clean,
 }
 
@@ -120,7 +125,8 @@ pub(crate) fn run(arguments: impl IntoIterator<Item = OsString>) -> Option<glib:
     let done = match command {
         Command::TestFile { place, size, keep } => test_file(&place, size, keep),
         Command::Jobs { place, engine } => jobs(&place, engine),
-        Command::Run { place, kind } => run_test(&place, kind),
+        Command::Run(options) => run_test(&options),
+        Command::Replay(run) => replay(&run),
         Command::Clean => clean(),
     };
     Some(match done {
@@ -132,22 +138,33 @@ pub(crate) fn run(arguments: impl IntoIterator<Item = OsString>) -> Option<glib:
     })
 }
 
+/// `path` as it can stand in a line.
+fn shown(path: &Path) -> String {
+    printable(&path.to_string_lossy())
+}
+
 fn parse(arguments: impl Iterator<Item = OsString>) -> Option<Command> {
     let mut arguments = arguments.map(|argument| argument.into_string().ok());
     let command = arguments.next()??;
     if command == "clean" {
         return arguments.next().is_none().then_some(Command::Clean);
     }
-    let kind = if command == "run" {
-        Some(parse_test(&arguments.next()??)?)
-    } else {
-        None
-    };
+    match command.as_str() {
+        "run" => {
+            let arguments: Option<Vec<String>> = arguments.collect();
+            return Options::parse(&arguments?).ok().map(Command::Run);
+        }
+        "replay" => {
+            let run = arguments.next()??;
+            return arguments.next().is_none().then_some(Command::Replay(run));
+        }
+        _ => {}
+    }
     let (mut place, mut size, mut keep, mut engine) = (None, None, false, None);
     while let Some(argument) = arguments.next() {
         match (command.as_str(), argument?.as_str()) {
             (_, "--place") => place = Some(arguments.next()??),
-            ("test-file", "--size") => size = Some(parse_size(&arguments.next()??)?),
+            ("test-file", "--size") => size = Some(options::size(&arguments.next()??)?),
             ("test-file", "--keep") => keep = true,
             ("jobs", "--engine") => engine = Some(parse_engine(&arguments.next()??)?),
             _ => return None,
@@ -163,19 +180,6 @@ fn parse(arguments: impl Iterator<Item = OsString>) -> Option<Command> {
             place: place?,
             engine,
         }),
-        "run" => Some(Command::Run {
-            place: place?,
-            kind: kind?,
-        }),
-        _ => None,
-    }
-}
-
-fn parse_test(text: &str) -> Option<Kind> {
-    match text {
-        "quick" => Some(Kind::Quick(Quick::default())),
-        "block-sizes" => Some(Kind::BlockSizes),
-        "sustained-write" => Some(Kind::SustainedWrite(SustainedWrite::default())),
         _ => None,
     }
 }
@@ -184,18 +188,6 @@ fn parse_engine(text: &str) -> Option<Engine> {
     [Engine::IoUring, Engine::Libaio]
         .into_iter()
         .find(|engine| engine.name() == text)
-}
-
-/// A size in whole MiB or GiB, at least one.
-fn parse_size(text: &str) -> Option<u64> {
-    let (number, unit) = [("MiB", MIB), ("GiB", GIB)]
-        .into_iter()
-        .find_map(|(name, unit)| Some((text.strip_suffix(name)?, unit)))?;
-    number
-        .parse::<u64>()
-        .ok()?
-        .checked_mul(unit)
-        .filter(|size| *size > 0)
 }
 
 fn read_places() -> Result<Vec<Place>, HarnessError> {
@@ -221,8 +213,8 @@ fn find_place<'places>(
             mount.is_some_and(|mount| mount.obstacle.is_none())
         })
         .ok_or_else(|| {
-            let paths: Vec<&str> = places.iter().map(|place| place.path.as_str()).collect();
-            HarnessError::NoSuchPlace(wanted.to_owned(), paths.join("\n  "))
+            let paths: Vec<String> = places.iter().map(|place| printable(&place.path)).collect();
+            HarnessError::NoSuchPlace(printable(wanted), paths.join("\n  "))
         })
 }
 
@@ -247,7 +239,7 @@ fn test_file(wanted: &str, size: u64, keep: bool) -> Result<(), HarnessError> {
     let path = folder.file_path(Folder::Drive);
     let written = write_file(&folder, Folder::Drive, size).map(drop);
     if keep && written.is_ok() {
-        writeln!(io::stdout(), "Kept {}", path.display())?;
+        writeln!(io::stdout(), "Kept {}", shown(&path))?;
         return Ok(());
     }
     finish(folder, &mut pending, written)
@@ -264,7 +256,7 @@ fn finish(
     // What went wrong first is what is told.
     work?;
     let outcome = removed?;
-    writeln!(io::stdout(), "{outcome:?} {}", path.display())?;
+    writeln!(io::stdout(), "{outcome:?} {}", shown(&path))?;
     if outcome == Outcome::Removed {
         Ok(())
     } else {
@@ -365,23 +357,28 @@ fn tell(job: &Job, engine: Engine, report: &Report) -> io::Result<()> {
 }
 
 /// Runs a test as the application does and prints what happens.
-fn run_test(wanted: &str, kind: Kind) -> Result<(), HarnessError> {
+fn run_test(options: &Options) -> Result<(), HarnessError> {
     let root = Root::live("/");
     let places = read_places()?;
     let drives = drives::read(&root);
     let clock = SystemClock::new();
+    let storage = paths::data();
+    let place = options
+        .place
+        .as_deref()
+        .map_or(storage.as_path(), Path::new);
     let environment = Environment {
         clock: &clock,
         root: &root,
         fio: &paths::fio(),
         writer: &runner::fill,
-        data: &paths::data(),
+        data: &storage,
         state: &paths::state(),
         version: config::VERSION,
     };
     let request = Request {
-        test: Test { kind, limit: None },
-        place: find_place(&places, wanted)?,
+        test: options.test,
+        place: find_place(&places, &place.to_string_lossy())?,
         places: &places,
         drives: drives.value().map_or(&[], Vec::as_slice),
     };
@@ -396,7 +393,7 @@ fn run_test(wanted: &str, kind: Kind) -> Result<(), HarnessError> {
     })?;
     writeln!(io::stdout(), "{:#?}", finished.state.results())?;
     if let Some(record) = &finished.record {
-        writeln!(io::stdout(), "Recorded in {}", record.display())?;
+        writeln!(io::stdout(), "Recorded in {}", shown(record))?;
     }
     match finished.state.end.map(|end| end.how) {
         Some(How::Finished) | None => Ok(()),
@@ -404,6 +401,22 @@ fn run_test(wanted: &str, kind: Kind) -> Result<(), HarnessError> {
     }
 }
 
+/// Prints what the record of the run `id` gives.
+fn replay(id: &str) -> Result<(), HarnessError> {
+    let loaded = load(&paths::data().join("runs").join(id))
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    let told = serde_json::json!({
+        "ended": loaded.status == Status::Ended,
+        "damaged": loaded.is_damaged,
+        "results": loaded.results,
+        "replayed": loaded.state.results(),
+        "end": loaded.state.end,
+    });
+    writeln!(io::stdout(), "{told}")?;
+    Ok(())
+}
+
+/// Removes the folders that earlier runs left.
 fn clean() -> Result<(), HarnessError> {
     let run = ActiveRun::acquire(&paths::data())?;
     let locations: Vec<Location> = read_places()?.iter().filter_map(Location::of).collect();
@@ -413,7 +426,7 @@ fn clean() -> Result<(), HarnessError> {
         let path = item
             .path
             .as_ref()
-            .map_or_else(|| item.run.to_string(), |path| path.display().to_string());
+            .map_or_else(|| item.run.to_string(), |path| shown(path));
         writeln!(io::stdout(), "{:?} {path}", item.outcome)?;
     }
     if recovered
@@ -427,6 +440,8 @@ fn clean() -> Result<(), HarnessError> {
 
 #[cfg(test)]
 mod tests {
+    use bench::test::GIB;
+
     use super::*;
 
     fn parsed(arguments: &str) -> Option<Command> {
@@ -453,26 +468,18 @@ mod tests {
                 engine: Some(Engine::Libaio),
             })
         );
-        for (name, kind) in [
-            ("quick", Kind::Quick(Quick::default())),
-            ("block-sizes", Kind::BlockSizes),
-            (
-                "sustained-write",
-                Kind::SustainedWrite(SustainedWrite::default()),
-            ),
-        ] {
-            assert_eq!(
-                parsed(&format!("run {name} --place /mnt/x")),
-                Some(Command::Run {
-                    place: "/mnt/x".to_owned(),
-                    kind,
-                })
-            );
-        }
+        assert_eq!(
+            parsed("run block-sizes --place /mnt/x"),
+            Options::parse(&["block-sizes", "--place", "/mnt/x"].map(str::to_owned))
+                .ok()
+                .map(Command::Run)
+        );
+        assert_eq!(parsed("replay 1f"), Some(Command::Replay("1f".to_owned())));
         for bad in [
             "",
             "run",
-            "run quick",
+            "replay",
+            "replay a b",
             "run other --place /mnt/x",
             "run --place /mnt/x quick",
             "jobs",

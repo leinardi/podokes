@@ -20,7 +20,8 @@
 # user installation of its own, starts it on a private headless weston inside a private D-Bus session,
 # waits for the window to map, quits it through app.quit and requires exit status 0. Then it runs
 # scripts/fio-check.sh with the bundled fio in the application's sandbox, on a file in its private data
-# directory. It tests the bundle just built, never what is installed on the machine. The GNOME runtime
+# directory, and a short test with `podokes run`, whose record has to give the results it printed. It
+# tests the bundle just built, never what is installed on the machine. The GNOME runtime
 # comes from the system installation, or is installed from Flathub into the temporary one when it is
 # absent. Everything temporary is removed on exit.
 #
@@ -49,7 +50,7 @@ die() {
 }
 bundle=$(realpath "$1")
 [[ -f $bundle ]] || die "$bundle does not exist"
-for tool in flatpak weston dbus-run-session gdbus; do
+for tool in flatpak weston dbus-run-session gdbus python3; do
 	command -v "$tool" >/dev/null || die "$tool is not installed"
 done
 
@@ -168,3 +169,35 @@ echo "smoke-test: the window mapped and the application quit with status 0"
 flatpak run --user --die-with-parent --no-documents-portal --command=bash "$APP_ID" \
 	-c 'mkdir -p "$XDG_DATA_HOME" && exec bash -s -- /app/bin/fio "$XDG_DATA_HOME"' \
 	<"$(dirname "$0")/fio-check.sh"
+
+# A short quick test on the private data directory through the command line, and the replay of its
+# record. It reads only, after it has written its test file of 64 MiB. Whether its value is verified
+# depends on the computer, so that is only shown.
+podokes() {
+	flatpak run --user --die-with-parent --no-documents-portal "$APP_ID" "$@"
+}
+podokes run quick --reading-only --rounds 1 --file-size 64MiB --workload large-one --json >"$work/run.jsonl" ||
+	die "podokes run ended with status $?"
+status=0
+podokes run quick --place /nowhere --json >"$work/refused.jsonl" || status=$?
+[[ $status -eq 1 ]] || die "podokes run in no place ended with status $status"
+python3 -c 'import json, sys; [line] = open(sys.argv[1]); assert set(json.loads(line)) == {"format", "error"}, line' \
+	"$work/refused.jsonl" || die "podokes run in no place does not say so in JSON"
+run=$(python3 -c 'import json, sys; print(json.loads(open(sys.argv[1]).readlines()[-1])["end"]["run"]["id"])' \
+	"$work/run.jsonl")
+podokes harness replay "$run" >"$work/replay.json" || die "the record of the run does not load"
+python3 - "$work/run.jsonl" "$work/replay.json" <<'EOF' || die "the record of the run gives something else"
+import json
+import sys
+
+lines = [json.loads(line) for line in open(sys.argv[1])]
+replay = json.load(open(sys.argv[2]))
+end = lines[-1]["end"]
+assert all(line["format"] == 1 for line in lines)
+assert end["end"]["how"] == "finished", end["end"]
+assert end["leftover"] == "none", end["leftover"]
+assert replay["ended"] and not replay["damaged"], replay
+assert end["results"] == replay["results"] == replay["replayed"], replay
+[value] = end["results"]["values"]
+print(f"smoke-test: podokes run read {value['summary']['median'] / 1e6:.0f} MB/s ({value['trust']})")
+EOF

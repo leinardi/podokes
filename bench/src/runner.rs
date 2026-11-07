@@ -25,6 +25,7 @@ mod watch;
 use std::{
     fs::File,
     io,
+    os::fd::AsFd,
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -39,6 +40,7 @@ use machine::{
     places::Place,
 };
 use rustix::io::Errno;
+use signal_hook::consts::{SIGINT, SIGTERM};
 
 use self::steps::Steps;
 use crate::{
@@ -52,6 +54,7 @@ use crate::{
     record::{DriveInfo, PlaceInfo, Recorder, RunInfo, Timing, Versions, identity_key, prune},
     schedule::{PlaceFacts, Refusal, Schedule, drive_behind},
     state::RunState,
+    terminal::TerminalKeys,
     test::Test,
     time::Clock,
 };
@@ -114,6 +117,30 @@ impl Stop {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// One that SIGINT and SIGTERM ask for from now on, for a run started from a terminal. The guard of
+    /// fio has a process group of its own, so a Ctrl+C reaches the application only.
+    ///
+    /// # Errors
+    ///
+    /// A handler could not be installed.
+    pub fn on_signals() -> io::Result<Self> {
+        let stop = Self::new();
+        for signal in [SIGINT, SIGTERM] {
+            signal_hook::flag::register(signal, Arc::clone(&stop.0))?;
+        }
+        Ok(stop)
+    }
+
+    /// Reads the keys of `terminal` while what this returns lives: Ctrl+C then asks as SIGINT does.
+    /// `None` when it is no terminal, or one that another program uses.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`TerminalKeys::start`].
+    pub fn on_terminal_keys(&self, terminal: impl AsFd) -> io::Result<Option<TerminalKeys>> {
+        TerminalKeys::start(terminal, Arc::clone(&self.0))
     }
 
     /// Asks for it. It never waits.

@@ -223,9 +223,13 @@ it, with its evidence there.
   1 s later, and as free after `syncfs`. ext4 and NTFS say so at once. (M2, 2026-11-05)
 - **The file of a sustained write is reserved, not written.** For 2 GiB, `fallocate` moved 0.1 to
   0.2 MB on ext4, Btrfs and NTFS. exFAT has no `fallocate`; giving the file its length moved
-  nothing, and fio's bytes then reached the drive one to one. FAT was not at hand: its driver fills
-  a longer file with zeros (from its source, not measured), so a sustained write would start on a
-  drive that has just written all of it. It is refused there until it is measured. (M2, 2026-11-05)
+  nothing, and fio's bytes then reached the drive one to one. On FAT, giving a
+  file of 256 MiB its length, with `fallocate` or without, made the kernel write 269 MB of zeros,
+  50 s on the stick at hand, so a sustained write would start on a drive that has just written all
+  of it. It is refused there. (M2, 2026-11-07)
+- **A test file on FAT was written twice** by the first version of the writer, for the same reason:
+  268 MB on the drive for 134 MB. With the space reserved but not the length, and one thread that
+  writes in order, it is one to one, and took 22 s instead of 59 s. (M2, 2026-11-07)
 - **A warm-up is no proof.** Its bytes, by the job's speed, are taken off the counters before the
   90 % check, or a read of 3 s after 1 s of warm-up could come from memory by half and pass. All
   direct reads of spike 4 still pass. (M2, 2026-11-02)

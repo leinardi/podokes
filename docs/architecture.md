@@ -281,7 +281,9 @@ new one is started.
 threads fill it, each with its own random data in blocks of 1 MiB, with direct writes; the file is
 synced at the end. That is as fast as fio's own sequential write on the fastest drive measured
 ([research decisions](internal/research/README.md#the-tests)). Where the filesystem cannot reserve
-space, one thread writes in order, because the filesystem would take one write at a time anyway. A
+space, one thread writes in order, because the filesystem would take one write at a time anyway. On
+FAT, reserving with a new length would write zeros for all of it first, so there the space is
+reserved without the length and one thread writes in order. A
 stop is seen before every request: what the drive already has is finished, nothing is submitted
 after it. The file can be made smaller while it is written, for the automatic size.
 
@@ -607,28 +609,59 @@ harness that runs a test from the command line and prints its events. So far the
 `podokes harness test-file --place PATH --size N [--keep]`, which writes a test file in the folder
 of a run and leaves it there with `--keep`; `podokes harness jobs --place PATH [--engine NAME]`,
 which runs each job of the quick test once on files of 64 MiB, with the installed fio and guard;
-`podokes harness run quick|block-sizes|sustained-write --place PATH`, which runs and records a test
-as the application does and prints its events; and `podokes harness clean`, which removes what
-earlier runs left.
+`podokes harness run`, which takes the options of `podokes run` and prints every event as it is;
+`podokes harness replay RUN`, which reads the record of a run and prints as JSON what it gives; and
+`podokes harness clean`, which removes what earlier runs left.
 
 ### The command line
 
-`podokes <command>` is taken before the harness, the demo and GTK, in every build, as in Cautes:
+`podokes <command>` is taken before the harness, the demo and GTK, in every build, as in Cautes.
+With Flatpak the command is `flatpak run com.leinardi.Podokes <command>`. Text is translated, JSON
+is not.
 
-- `podokes run <test> [--place PATH] [options]` runs a quick test, a block-size test or a sustained
-  write as the window does, records it in History, and prints its progress and results; Ctrl+C stops
-  it and keeps what was measured.
-- `podokes places [--json]` lists the places with their drives and why one cannot be tested.
-- `podokes history [--json]` lists the results; `podokes history <id>` prints one as the forum
-  text; `podokes export <id> [--csv]` writes its JSON or CSV.
-- `podokes report [-o FILE]` saves the support report.
+- `podokes run TEST [OPTIONS]` runs a test as the window does, records it in the history, and prints
+  its progress and results. TEST is `quick`, `block-sizes` or `sustained-write`.
+- `podokes help [COMMAND]` and `--help` print the options.
+- The rest comes with M6: `podokes places [--json]` lists the places with their drives and why one
+  cannot be tested; `podokes history [--json]` lists the results; `podokes history <id>` prints one
+  as the forum text; `podokes export <id> [--csv]` writes its JSON or CSV; `podokes report [-o
+  FILE]` saves the support report.
 
-Exit statuses and `--json` output follow Cautes's conventions; the exact options are settled when
-the command line is built.
+| Option of `run` | For | Meaning |
+| --- | --- | --- |
+| `--place PATH` | every test | One of the places `machine` lists; the application's own storage without |
+| `--limit SIZE,TIME` | every test | The most the whole run writes and the longest it takes, as `4GiB,30s`: see [the runner](#the-runner) |
+| `--json` | every test | Lines of JSON instead of text |
+| `--file-size SIZE` | `quick` | `automatic` (the default), `64MiB`, `256MiB`, `1GiB` or `4GiB` |
+| `--rounds N` | `quick` | 1 to 9, 5 without |
+| `--reading-only` | `quick` | Writing is not measured |
+| `--workload NAME` | `quick` | One of `large-many`, `large-one`, `small-many` and `small-one` |
+| `--time TIME` | `sustained-write` | `1m` to `4h`, 2 minutes without |
+| `--amount SIZE` | `sustained-write` | A size, or a share of the capacity as `10%`, which is the default |
+
+Sizes are whole MiB or GiB, times whole seconds, minutes or hours.
+
+- **Exit statuses**: 0 every step ran; 1 something went wrong; 2 the test failed; 3 it was stopped,
+  or reached its limit before its last step; 4 it was refused, because another test runs or it
+  cannot run in that place; 5 its results were not recorded; 64 the command line is wrong.
+- **Ctrl+C** stops the test and keeps what was measured, as SIGINT and SIGTERM do. On a terminal it
+  is read as a key (`bench::terminal`): under `flatpak run` a signal would end the wrapper of the
+  sandbox too, and the shell would have the terminal back before the test has ended.
+- **JSON**: a line `{"format": 1, "event": …}` for each `RunEvent` but the live speed, then
+  `{"format": 1, "end": …}` with the description of the run, the directory of its record, how it
+  ended, the results, and how many lines were left out. A test that does not begin gives one line
+  with `refused` or `error`; a command line that is wrong gives text only.
+- **What comes from outside**, such as the path of a place, is written with its control and
+  direction characters as escapes in the text (`words::format::printable`), so a name cannot change
+  what is said around it.
+- **A value with fewer repeats** than the heading of the table says, as a stop in the middle of a
+  round leaves it, is named below the table with its own count.
+- **The output never holds up the test**: a thread of its own prints from a bounded queue
+  (`src/cli/printer.rs`). What standard output is too slow for is left out and counted.
+- The run's own count of what it wrote is told apart from what the drive counted for all programs.
 
 ## Decided during implementation
 
 Left open on purpose, each settled by the first task that needs it:
 
-- Whether a sustained write on FAT can be measured. Until a FAT stick was tried, it is refused.
 - The exact provisional thresholds of ui.md, checked on real drives.

@@ -86,6 +86,8 @@ gtk = { package = "gtk4", version = "0.11", features = ["gnome_50"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_9", "gtk_v4_22"] }
 # Named after its library (gettextrs), so cargo-machete matches it to the code that uses it.
 gettextrs = { package = "gettext-rs", version = "0.8", features = ["gettext-system"] }
+# What the commands print with --json.
+serde_json = "1"
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

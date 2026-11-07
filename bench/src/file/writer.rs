@@ -39,6 +39,8 @@ use crate::test::MIB;
 /// What the memory, the offset and the length of direct I/O are aligned to: enough for every drive
 /// with sectors of 512 or 4096 bytes.
 const ALIGNMENT: usize = 4096;
+/// The number by which the kernel names FAT, `MSDOS_SUPER_MAGIC`.
+const FAT_MAGIC: rustix::fs::FsWord = 0x4d44;
 
 /// How a test file is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,8 +177,10 @@ pub fn write(file: &File, progress: &Progress, layout: Layout) -> Result<Written
         written: progress.written(),
         source,
     };
-    let threads = match rustix::fs::fallocate(file, FallocateFlags::empty(), 0, progress.size()) {
-        Ok(()) => layout.threads.get(),
+    let file_system = rustix::fs::fstatfs(file).map_err(|error| fail(error.into()))?;
+    let (flags, threads) = reservation(file_system.f_type, layout.threads);
+    let threads = match rustix::fs::fallocate(file, flags, 0, progress.size()) {
+        Ok(()) => threads,
         Err(Errno::OPNOTSUPP | Errno::NOSYS | Errno::INVAL) => 1,
         Err(error) => return Err(fail(error.into())),
     };
@@ -188,6 +192,21 @@ pub fn write(file: &File, progress: &Progress, layout: Layout) -> Result<Written
         bytes: progress.written(),
         is_complete,
     })
+}
+
+/// How the space of a new file is reserved on the filesystem that the kernel numbers `file_system`, and
+/// how many of `threads` can then write it.
+const fn reservation(
+    file_system: rustix::fs::FsWord,
+    threads: NonZeroUsize,
+) -> (FallocateFlags, usize) {
+    if file_system == FAT_MAGIC {
+        // A file that is made longer is filled with zeros there. The space alone costs nothing, and the
+        // file then grows with what is written, in order.
+        (FallocateFlags::KEEP_SIZE, 1)
+    } else {
+        (FallocateFlags::empty(), threads.get())
+    }
 }
 
 /// Cuts what lies beyond the size the file was shrunk to, and syncs it.

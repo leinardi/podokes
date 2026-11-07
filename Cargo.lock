@@ -796,6 +796,7 @@ dependencies = [
  "gtk4",
  "libadwaita",
  "machine",
+ "serde_json",
  "thiserror",
  "tracing",
  "tracing-subscriber",
