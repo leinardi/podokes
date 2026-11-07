@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "id": "4ffeb20804c028f7d1238639125c392c",
+  "started_unix_ms": 1797886918836,
+  "test": {
+    "kind": {
+      "quick": {
+        "file_size": "automatic",
+        "rounds": 5,
+        "directions": "reading_and_writing",
+        "workloads": "all"
+      }
+    },
+    "limit": null
+  },
+  "place": {
+    "identity": {
+      "file_system": "REDACTED-UUID"
+    },
+    "path": "/media/drive-13",
+    "is_own_storage": false,
+    "label": "SD_exFAT",
+    "file_system": "exfat",
+    "kind": "local",
+    "total_bytes": {
+      "value": 128282263552
+    },
+    "free_bytes": {
+      "value": 92709322752
+    },
+    "behind": {
+      "drive": {
+        "name": "sde",
+        "layers": [
+          {
+            "partition": "sde1"
+          }
+        ]
+      }
+    }
+  },
+  "drive": {
+    "id": {
+      "model": "Flash Drive",
+      "serial_hash": null
+    },
+    "size": {
+      "value": 256641603584
+    },
+    "transport": "usb",
+    "link": {
+      "value": {
+        "usb": {
+          "speed": {
+            "value": 5000
+          },
+          "port": {
+            "value": 10000
+          }
+        }
+      }
+    },
+    "hint": {
+      "port_allows_more": {
+        "speed": 5000,
+        "port": 10000
+      }
+    }
+  },
+  "versions": {
+    "podokes": "0.0.0",
+    "fio": {
+      "major": 3,
+      "minor": 43
+    },
+    "kernel": "7.0.0-48-generic"
+  }
+}

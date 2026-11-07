@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "id": "535641c47720a6b79df4792bb890369a",
+  "started_unix_ms": 1797887450661,
+  "test": {
+    "kind": {
+      "quick": {
+        "file_size": "automatic",
+        "rounds": 5,
+        "directions": "reading_and_writing",
+        "workloads": "all"
+      }
+    },
+    "limit": null
+  },
+  "place": {
+    "identity": {
+      "file_system": "REDACTED-UUID"
+    },
+    "path": "/media/drive-14",
+    "is_own_storage": false,
+    "label": "PODHDD",
+    "file_system": "ext4",
+    "kind": "local",
+    "total_bytes": {
+      "value": 41956900864
+    },
+    "free_bytes": {
+      "value": 39790518272
+    },
+    "behind": {
+      "drive": {
+        "name": "sdg",
+        "layers": [
+          {
+            "partition": "sdg1"
+          }
+        ]
+      }
+    }
+  },
+  "drive": {
+    "id": {
+      "model": "My Passport 0748",
+      "serial_hash": null
+    },
+    "size": {
+      "value": 1000170586112
+    },
+    "transport": "usb",
+    "link": {
+      "value": {
+        "usb": {
+          "speed": {
+            "value": 5000
+          },
+          "port": {
+            "value": 10000
+          }
+        }
+      }
+    },
+    "hint": {
+      "port_allows_more": {
+        "speed": 5000,
+        "port": 10000
+      }
+    }
+  },
+  "versions": {
+    "podokes": "0.0.0",
+    "fio": {
+      "major": 3,
+      "minor": 43
+    },
+    "kernel": "7.0.0-48-generic"
+  }
+}

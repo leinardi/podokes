@@ -1,0 +1,193 @@
+{
+  "format": 1,
+  "end": {
+    "how": "finished",
+    "after": {
+      "secs": 89,
+      "nanos": 412375329
+    },
+    "written": {
+      "bytes": 6945767424,
+      "is_incomplete": false
+    },
+    "limit": null,
+    "on_drive": {
+      "read_bytes": 18155048960,
+      "written_bytes": 11397672960,
+      "busy_milliseconds": 67955
+    }
+  },
+  "results": {
+    "values": [
+      {
+        "id": {
+          "folder": "drive",
+          "shape": {
+            "access": "sequential",
+            "block_size": 1048576,
+            "depth": 8
+          },
+          "direction": "reading"
+        },
+        "summary": {
+          "median": 477858515,
+          "lowest": 471789665,
+          "highest": 480640806,
+          "repeats": 3
+        },
+        "trust": "verified",
+        "varied_a_lot": false,
+        "other_activity": true,
+        "limited_by_processor": false
+      },
+      {
+        "id": {
+          "folder": "drive",
+          "shape": {
+            "access": "sequential",
+            "block_size": 1048576,
+            "depth": 1
+          },
+          "direction": "reading"
+        },
+        "summary": {
+          "median": 404480682,
+          "lowest": 403083512,
+          "highest": 405742694,
+          "repeats": 3
+        },
+        "trust": "verified",
+        "varied_a_lot": false,
+        "other_activity": true,
+        "limited_by_processor": false
+      },
+      {
+        "id": {
+          "folder": "drive",
+          "shape": {
+            "access": "random",
+            "block_size": 4096,
+            "depth": 32
+          },
+          "direction": "reading"
+        },
+        "summary": {
+          "median": 353784663,
+          "lowest": 353170468,
+          "highest": 354116329,
+          "repeats": 3
+        },
+        "trust": "verified",
+        "varied_a_lot": false,
+        "other_activity": true,
+        "limited_by_processor": false
+      },
+      {
+        "id": {
+          "folder": "drive",
+          "shape": {
+            "access": "random",
+            "block_size": 4096,
+            "depth": 1
+          },
+          "direction": "reading"
+        },
+        "summary": {
+          "median": 27066903,
+          "lowest": 27050524,
+          "highest": 27297567,
+          "repeats": 3
+        },
+        "trust": "verified",
+        "varied_a_lot": false,
+        "other_activity": true,
+        "limited_by_processor": false
+      },
+      {
+        "id": {
+          "folder": "drive",
+          "shape": {
+            "access": "sequential",
+            "block_size": 1048576,
+            "depth": 8
+          },
+          "direction": "writing"
+        },
+        "summary": {
+          "median": 472181980,
+          "lowest": 472181980,
+          "highest": 475107001,
+          "repeats": 3
+        },
+        "trust": "verified",
+        "varied_a_lot": false,
+        "other_activity": true,
+        "limited_by_processor": false
+      },
+      {
+        "id": {
+          "folder": "drive",
+          "shape": {
+            "access": "sequential",
+            "block_size": 1048576,
+            "depth": 1
+          },
+          "direction": "writing"
+        },
+        "summary": {
+          "median": 445906073,
+          "lowest": 426426459,
+          "highest": 449264361,
+          "repeats": 3
+        },
+        "trust": "verified",
+        "varied_a_lot": false,
+        "other_activity": true,
+        "limited_by_processor": false
+      },
+      {
+        "id": {
+          "folder": "drive",
+          "shape": {
+            "access": "random",
+            "block_size": 4096,
+            "depth": 32
+          },
+          "direction": "writing"
+        },
+        "summary": {
+          "median": 247634184,
+          "lowest": 221847484,
+          "highest": 309257437,
+          "repeats": 3
+        },
+        "trust": "verified",
+        "varied_a_lot": true,
+        "other_activity": true,
+        "limited_by_processor": false
+      },
+      {
+        "id": {
+          "folder": "drive",
+          "shape": {
+            "access": "random",
+            "block_size": 4096,
+            "depth": 1
+          },
+          "direction": "writing"
+        },
+        "summary": {
+          "median": 51542906,
+          "lowest": 49490312,
+          "highest": 51861564,
+          "repeats": 3
+        },
+        "trust": "verified",
+        "varied_a_lot": false,
+        "other_activity": true,
+        "limited_by_processor": false
+      }
+    ],
+    "sustained": null
+  }
+}

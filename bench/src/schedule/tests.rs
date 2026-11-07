@@ -403,12 +403,17 @@ fn an_estimate_ends_where_the_bytes_of_the_limit_do() {
     let schedule = schedule(limited(kind, 2 * GIB, 600 * SECOND), &place("ext4"));
     let speeds = Speeds::new(Speed::new(512 * MIB).expect("not zero"));
     let estimate = schedule.estimate(&speeds);
-    // The file in 2 s, four reads of 4 s, and 1 GiB of writes at 512 MiB/s, in the first round.
-    assert_eq!(estimate.shortest, 20 * SECOND);
+    // A read takes its time, twice its warm-up and the start and end of fio; a write that runs its
+    // amount, or its time, and the start and end too.
+    let (read, overhead) = (Duration::from_millis(5400), Duration::from_millis(400));
+    // The file in 2 s, four reads, and the two writes of 512 MiB that the limit leaves, at 512 MiB/s,
+    // in the first round.
+    let first_round = 2 * SECOND + 4 * read + 2 * (SECOND + overhead);
+    assert_eq!(estimate.shortest, first_round);
     // Writes that write nothing leave the bytes for the file of a second round. Its reads still run,
     // its writes have no byte left.
-    let first_round = 2 + 4 * 4 + 4 * 5;
-    assert_eq!(estimate.longest, (first_round + 2 + 4 * 4) * SECOND);
+    let slow_round = 2 * SECOND + 4 * read + 4 * (5 * SECOND + overhead);
+    assert_eq!(estimate.longest, slow_round + 2 * SECOND + 4 * read);
     // Once the speeds are seen, both ends are the first round.
     let mut speeds = speeds;
     for step in schedule.steps() {
@@ -417,7 +422,7 @@ fn an_estimate_ends_where_the_bytes_of_the_limit_do() {
         }
     }
     let seen = schedule.estimate(&speeds);
-    assert_eq!((seen.shortest, seen.longest), (20 * SECOND, 20 * SECOND));
+    assert_eq!((seen.shortest, seen.longest), (first_round, first_round));
 }
 
 #[test]
@@ -528,9 +533,11 @@ fn slow_drives_take_what_the_research_says() {
     // The USB stick of spike 5: 20 MB/s at first, 7.5 MB/s after its drop.
     let after_the_drop = Speed::new(7_500_000).expect("not zero");
     let (shortest, longest) = quick_minutes(mb_per_second(20), &Speeds::new(after_the_drop));
-    assert!((5.7..=6.3).contains(&shortest), "{shortest}");
-    assert!((5.7..=6.3).contains(&longest), "{longest}");
-    // The hard disk: 105 MB/s in order, 0.6 MB/s for small pieces.
+    assert!((6.2..=6.9).contains(&shortest), "{shortest}");
+    assert!((6.2..=6.9).contains(&longest), "{longest}");
+
+    // The hard disk: 105 MB/s in order, 0.6 MB/s for small pieces. Its quick test took 4.6 minutes in
+    // task 8 of M2.
     let mut speeds = Speeds::new(mb_per_second(105));
     for step in schedule(quick(), &place("ext4")).steps() {
         if let Action::Run(job) = step.action
@@ -540,8 +547,8 @@ fn slow_drives_take_what_the_research_says() {
         }
     }
     let (shortest, longest) = quick_minutes(mb_per_second(105), &speeds);
-    assert!((3.5..=4.3).contains(&shortest), "{shortest}");
-    assert!((3.5..=4.3).contains(&longest), "{longest}");
+    assert!((4.2..=4.7).contains(&shortest), "{shortest}");
+    assert!((4.2..=4.7).contains(&longest), "{longest}");
 }
 
 #[test]
@@ -578,10 +585,12 @@ fn a_sustained_write_ends_at_its_amount_or_its_time() {
     );
     let mut speeds = Speeds::new(mb_per_second(100));
     let slow = schedule.estimate(&speeds);
-    assert_eq!((slow.shortest, slow.longest), (120 * SECOND, 120 * SECOND));
+    // The job's time, and the start and end of fio.
+    let whole = Duration::from_millis(120_400);
+    assert_eq!((slow.shortest, slow.longest), (whole, whole));
     // 50 GB in 10 s, if the drive keeps the speed.
     speeds.set_writing(mb_per_second(5000));
     let fast = schedule.estimate(&speeds);
-    assert_eq!(fast.shortest.as_millis().div_ceil(1000), 10);
-    assert_eq!(fast.longest, 120 * SECOND);
+    assert_eq!(fast.shortest.as_millis().div_ceil(1000), 11);
+    assert_eq!(fast.longest, whole);
 }

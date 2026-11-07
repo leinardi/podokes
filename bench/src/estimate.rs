@@ -84,8 +84,8 @@ enum Unseen {
 }
 
 /// How long `steps` take from `now` on at `speeds`: those of a whole schedule, or those that are
-/// left. With a limit, `budget` is what is left of it: the steps end where the run would. The time
-/// fio needs to start is not counted.
+/// left. With a limit, `budget` is what is left of it: the steps end where the run would. Every job
+/// counts the 0.4 s that fio takes to start and end, and a read its warm-up twice.
 #[must_use]
 pub fn estimate(
     steps: &[Step],
@@ -99,6 +99,10 @@ pub fn estimate(
         longest: walk(Unseen::AsSlowAsItMay),
     }
 }
+
+/// What a job takes beyond its own time: fio starting and ending (M2, task 8: real quick tests took
+/// 36 s more than their estimate on a hard disk, for 40 jobs and 20 warm-ups).
+const JOB_OVERHEAD: Duration = Duration::from_millis(400);
 
 /// Goes through `steps` as the runner does, on a clock that only the steps move.
 fn walk(
@@ -141,15 +145,23 @@ fn cost(action: Action, speeds: &Speeds, unseen: Unseen) -> (Duration, u64) {
         Action::WriteFile { bytes, .. } => (speeds.writing.time_for(bytes), bytes),
         Action::ReserveFile { .. } => (Duration::ZERO, 0),
         Action::Run(job) => match job.work {
-            Work::Read { warm_up, time } => (warm_up.saturating_add(time), 0),
+            // A warm-up lasts about twice its length.
+            Work::Read { warm_up, time } => (
+                JOB_OVERHEAD
+                    .saturating_add(warm_up.saturating_mul(2))
+                    .saturating_add(time),
+                0,
+            ),
             Work::Write { amount, at_most } => {
                 let speed = match (speeds.of(&job), unseen) {
                     (Some(seen), _) => seen,
                     (None, Unseen::AsFastAsTheFile) => speeds.writing,
-                    (None, Unseen::AsSlowAsItMay) => return (at_most, 0),
+                    (None, Unseen::AsSlowAsItMay) => {
+                        return (JOB_OVERHEAD.saturating_add(at_most), 0);
+                    }
                 };
                 (
-                    speed.time_for(amount).min(at_most),
+                    JOB_OVERHEAD.saturating_add(speed.time_for(amount).min(at_most)),
                     speed.bytes_in(at_most).min(amount),
                 )
             }

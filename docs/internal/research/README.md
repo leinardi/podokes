@@ -113,7 +113,9 @@ it, with its evidence there.
   `MORAL-LICENSE` says so in words. The latter also asks whoever publishes results to name fio and
   its version: to settle with the shared results of M6. (M0, 2026-10-18)
 - **Live values come from the drive's counters, results from fio's JSON.** (spike 2)
-- **Stop** is SIGTERM, then SIGKILL after 2 s. fio must not outlive the application. (spike 2)
+- **Stop** is SIGTERM, then SIGKILL after 5 s, or after 2 s when the application is gone. fio must
+  not outlive the application. (spike 2; 5 s instead of 2 s for a stop since M2, 2026-11-07: on a
+  FAT stick that writes 6 MB/s, fio took 1.65 s to finish its 8 MiB of requests and answer)
 - No `--refill_buffers`. A row that used 90 % of a processor core or more is marked as limited by
   the processor. (spike 2)
 
@@ -157,14 +159,52 @@ it, with its evidence there.
 - **Latency** is fio's total latency, not the completion latency: with libaio on Btrfs normal files
   the latter is 1.7 µs for requests of 3.9 ms. (M2, 2026-11-02)
 - **A job takes longer than its schedule**: about 0.4 s to start and end, and with fio 3.43 a warm-up
-  of 1 s lasts about 2 s. The measured time is 3 s in both versions. The estimates do not count this
-  yet: task 8 of M2 compares them with real runs. (M2, 2026-11-02)
+  of 1 s lasts about 2 s. The measured time is 3 s in both versions. The estimates count both:
+  without them, real quick tests on the stick and the hard disk took 10 to 40 s more than the longest
+  estimate; with them, 11 of the 16 finished quick tests and block sizes of the test data
+  (`bench/tests/testdata/records`) took between the two ends. Three on the hard disk took 2 to 3 s
+  more than the longest, two while another program wrote and one with 64 MiB files. Two ended
+  before the shortest, by 6 and 11 s: one whose first file was written slowly while another program
+  wrote, and the block sizes on the hard disk. (M2, 2026-11-07)
 - **Slow drives**: the size of the test file follows the drive. While the first file is written,
   its size is set so that writing it takes about 15 s, rounded down to 64 MiB, 256 MiB or 1 GiB so
   that similar drives match more often, and every round uses that size. The aim is at most 10
   minutes for a quick test on the slowest drive. By the speeds measured, about 6 minutes on the USB
   stick and 4 on the hard disk; calculated, not yet run. A result names its file size and is
-  compared only with results of the same size. (2026-10-03)
+  compared only with results of the same size. (2026-10-03) Run on 2026-11-07: 4 min 2 s on a USB
+  stick that writes 115 MB/s, 4 min 35 s on a hard disk; both chose 1 GiB. A smaller file changes
+  the result: with 64 MiB files the stick's sequential reads spread over 23 %, and random writes
+  of the hard disk rose from 1.5 to 2.3 MB/s, because the requests land closer together. 256 MiB and
+  1 GiB agree within 1 to 3 %. (M2)
+- **Podokes against spike 4's tool**: five pairs of rounds in turn on the SATA SSD of the
+  development machine, the order swapped every time: every median of the quick test within 0.8 % of
+  the tool's, and "no clear difference" by the rule below for all eight. Laptop 1 on mains gives the
+  medians of spike 4 within its ranges. (M2, 2026-11-07)
+- **On battery** laptop 1 measured large reads 7 % and reads one request at a time 32 % slower than
+  on mains, minutes apart: the warning before a start is earned. Its two records went with the
+  application's data; these figures come from what `podokes run --json` printed. (M2, 2026-11-07)
+- **Thresholds on real drives** (ui.md rules 24 and 31), quick tests of three rounds while another
+  program wrote or the processor was busy, M2, 2026-11-07, in `bench/tests/testdata/records` but
+  for laptop 1:
+  - A busy processor warns from 50 %: at 51 % the values moved by at most 4 %, at 100 % random
+    reads at depth 32 fell 17 % and random writes 38 %. Kept.
+  - Another program writing 10 MB/s cost the SATA SSD about 3 % and marked only the small jobs; at
+    50 MB/s values fell 7 to 20 % and every one was marked. On the hard disk 5 MB/s cost the
+    sequential values 5 to 7 %, through its seeks, and neither marked them nor warned: the 10 %
+    of the job's bytes and the 10 MB/s before a start stay provisional for hard disks.
+  - On a quiet machine "other activity" was right every time it appeared: a program of the
+    computer had read about 100 MB/s from the drive, or written 17 MB during a job of 162 MB; the
+    second changed nothing measurable.
+  - "Varied a lot" (25 %) marked the writes of laptop 1, which vary, and none of the steady drives.
+    Kept.
+  - The sustained writes of the stick and the hard disk swing by 16 and 6 % around their level,
+    below the 20 % for "uneven", and neither drops within 2 minutes. No uneven drive was at hand,
+    so 20 % stays provisional.
+- **A stop takes up to 5 s before SIGKILL**: fio on a FAT stick that writes 6 MB/s took 1.65 s to
+  finish its 8 MiB of requests and give its answer. When the application is gone nobody reads the
+  answer, and fio still gets 2 s. (M2, 2026-11-07)
+- **An unplugged stick** ends the run within 4 s as "unplugged", keeps the values measured before,
+  and leaves the folder on the list until the stick is back, when it is removed. (M2, 2026-11-07)
 - **"Faster" or "slower"** only when the ranges of the two results do not overlap and their medians
   differ by more than 5 %. Otherwise "no meaningful difference". (spike 4)
 - **Block sizes**: three rounds, each with a new test file; in each round all reads, 2 s for each
@@ -275,8 +315,6 @@ The specification of every view, dialog and state, written from the prototype, i
 
 ## Open
 
-- The slow-drive rule and the block-size rounds on real drives: the USB stick and the hard disk.
-- Whether a smaller test file changes the results of a slow drive beyond its range.
 - An SSD with a large fast cache that drops within a limit people accept: none was at hand.
 - Inside the sandbox: the udev label that names the drives of a ZFS pool, for a later version.
 - Two tests of one drive on different days, to see whether the rule for a difference holds over

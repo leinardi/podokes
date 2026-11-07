@@ -23,7 +23,7 @@
 //! In this order it asks for SIGHUP when the thread that started it ends, catches SIGTERM and SIGHUP,
 //! takes its shared lease, checks that its parent is still the owner, and only then starts the
 //! program, in a process group of its own and with its own standard input, output and errors: the
-//! input is the test file. On either signal it sends the program SIGTERM, and SIGKILL after 2 s. It
+//! input is the test file. On either signal it sends the program SIGTERM, and SIGKILL after 5 s, or after 2 s when its owner is gone. It
 //! reaps the program, gives back the lease, and says how it went in one last line on the standard
 //! error output.
 
@@ -60,8 +60,13 @@ use crate::time::{Clock, SystemClock};
 /// The name of the program, as it is installed.
 pub const PROGRAM: &str = "podokes-fio-guard";
 
-/// How long the program has to end after SIGTERM, before SIGKILL.
-pub const GRACE: Duration = Duration::from_secs(2);
+/// How long the program has to end after SIGTERM, before SIGKILL. fio has to finish the requests it
+/// has handed over, and give its answer: 8 MiB took 1.65 s on a FAT stick that writes 6 MB/s (M2,
+/// task 8), so 2 s would cut the answer off on a stick half as fast.
+pub const GRACE: Duration = Duration::from_secs(5);
+/// How long the program has to end after SIGTERM when the owner is gone, before SIGKILL: nobody reads
+/// its answer then, and it must not outlive the application by more.
+pub const ORPHAN_GRACE: Duration = Duration::from_secs(2);
 
 /// The exit status for a command line that is not understood.
 const USAGE_ERROR: u8 = 2;
@@ -188,7 +193,7 @@ fn run(arguments: &CommandLine, clock: &dyn Clock) -> io::Result<Outcome> {
         Err(error) => return Ok(Outcome::NoLease(error.raw_os_error())),
     };
     // An owner that ended before the first line above sent no signal.
-    if getppid() != Some(arguments.owner) || stops.came()? {
+    if getppid() != Some(arguments.owner) || stops.came()?.is_some() {
         return Ok(Outcome::Stopped);
     }
     let mut child = match Command::new(&arguments.program)
@@ -230,7 +235,8 @@ fn supervise(child: &mut Child, stops: &mut Stops, clock: &dyn Clock) -> io::Res
         let timeout = timeout.map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
         let mut events = [
             PollFd::new(&handle, PollFlags::IN),
-            PollFd::from_borrowed_fd(stops.caught.as_fd(), PollFlags::IN),
+            PollFd::from_borrowed_fd(stops.term.as_fd(), PollFlags::IN),
+            PollFd::from_borrowed_fd(stops.hangup.as_fd(), PollFlags::IN),
         ];
         match poll(&mut events, timeout.as_ref()) {
             Ok(_) | Err(Errno::INTR) => {}
@@ -239,9 +245,13 @@ fn supervise(child: &mut Child, stops: &mut Stops, clock: &dyn Clock) -> io::Res
         if let Some(status) = child.try_wait()? {
             return Ok(status);
         }
-        if stops.came()? && kill_at.is_none() {
-            kill_process_group(pid, Signal::TERM)?;
-            kill_at = Some(clock.now().saturating_add(GRACE));
+        if let Some(grace) = stops.came()? {
+            if kill_at.is_none() {
+                kill_process_group(pid, Signal::TERM)?;
+            }
+            // The owner's end during a stop shortens what is left of it.
+            let at = clock.now().saturating_add(grace);
+            kill_at = Some(kill_at.map_or(at, |was| was.min(at)));
         }
         if kill_at.is_some_and(|at| clock.now() >= at) {
             kill_process_group(pid, Signal::KILL)?;
@@ -253,33 +263,46 @@ fn supervise(child: &mut Child, stops: &mut Stops, clock: &dyn Clock) -> io::Res
 
 /// The signals that ask for a stop: SIGTERM from the runner, SIGHUP when the owner ends.
 struct Stops {
-    caught: UnixStream,
+    term: UnixStream,
+    hangup: UnixStream,
 }
 
 impl Stops {
     fn catch() -> io::Result<Self> {
-        let (caught, sender) = UnixStream::pair()?;
-        caught.set_nonblocking(true)?;
-        sender.set_nonblocking(true)?;
-        pipe::register(SIGTERM, sender.try_clone()?)?;
-        pipe::register(SIGHUP, sender)?;
+        let caught = |signal| -> io::Result<UnixStream> {
+            let (caught, sender) = UnixStream::pair()?;
+            caught.set_nonblocking(true)?;
+            sender.set_nonblocking(true)?;
+            pipe::register(signal, sender)?;
+            Ok(caught)
+        };
+        let (term, hangup) = (caught(SIGTERM)?, caught(SIGHUP)?);
         // A process inherits what its parent blocked.
         let mut mask = SigSet::empty();
         mask.add(Blocked::SIGTERM);
         mask.add(Blocked::SIGHUP);
         pthread_sigmask(SigmaskHow::SIG_UNBLOCK, Some(&mask), None).map_err(io::Error::from)?;
-        Ok(Self { caught })
+        Ok(Self { term, hangup })
     }
 
-    /// Whether one came since the last call.
-    fn came(&mut self) -> io::Result<bool> {
-        let mut bytes = [0; 64];
-        match self.caught.read(&mut bytes) {
-            Ok(count) => Ok(count > 0),
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => Ok(false),
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => Ok(false),
-            Err(error) => Err(error),
+    /// The time the program has to end, if a signal came since the last call: the shorter one when
+    /// the owner is gone.
+    fn came(&mut self) -> io::Result<Option<Duration>> {
+        if has_come(&mut self.hangup)? {
+            return Ok(Some(ORPHAN_GRACE));
         }
+        Ok(has_come(&mut self.term)?.then_some(GRACE))
+    }
+}
+
+/// Whether a signal was written to `caught` since the last call.
+fn has_come(caught: &mut UnixStream) -> io::Result<bool> {
+    let mut bytes = [0; 64];
+    match caught.read(&mut bytes) {
+        Ok(count) => Ok(count > 0),
+        Err(error) if error.kind() == io::ErrorKind::WouldBlock => Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::Interrupted => Ok(false),
+        Err(error) => Err(error),
     }
 }
 

@@ -21,9 +21,11 @@ use std::{
     fs::{self, File},
     io::{self, Write as _},
     path::{Path, PathBuf},
+    thread,
 };
 
 use bench::{
+    analysis::{Load, Power, WATCHED, warnings},
     event::How,
     file::{
         CreateError, Layout, Location, Outcome, Pending, Progress, RunFolder, RunId, WriteError,
@@ -38,10 +40,13 @@ use bench::{
     test::{Access, FileSize, FileSizeSetting, Kind, Quick, Test},
     time::{Clock as _, SystemClock},
 };
-use gtk::glib;
+use gtk::{gio, glib, prelude::*};
 use machine::{
-    Root, drives,
+    Root, counters,
+    drives::{self, Behind},
+    load,
     places::{self, Place},
+    power,
 };
 
 use crate::{
@@ -60,6 +65,9 @@ const USAGE: &str = "Usage:
       Run a test with the options of podokes run and print every event as it is.
   podokes harness replay RUN
       Read the record of a run and print, as JSON, what it gives.
+  podokes harness warnings --place PATH
+      Look at the computer and the drive of the place PATH for 5 s, and print what is read and what a
+      test there would warn of before its start.
   podokes harness clean
       Remove the folders that earlier runs left.";
 
@@ -78,6 +86,7 @@ enum Command {
         engine: Option<Engine>,
     },
     Run(Options),
+    Warnings(String),
     Replay(String),
     Clean,
 }
@@ -126,6 +135,7 @@ pub(crate) fn run(arguments: impl IntoIterator<Item = OsString>) -> Option<glib:
         Command::TestFile { place, size, keep } => test_file(&place, size, keep),
         Command::Jobs { place, engine } => jobs(&place, engine),
         Command::Run(options) => run_test(&options),
+        Command::Warnings(place) => warn_of(&place),
         Command::Replay(run) => replay(&run),
         Command::Clean => clean(),
     };
@@ -180,6 +190,7 @@ fn parse(arguments: impl Iterator<Item = OsString>) -> Option<Command> {
             place: place?,
             engine,
         }),
+        "warnings" => place.map(Command::Warnings),
         _ => None,
     }
 }
@@ -401,6 +412,43 @@ fn run_test(options: &Options) -> Result<(), HarnessError> {
     }
 }
 
+/// Prints what a test in the place at `wanted` would warn of now, and from which readings.
+fn warn_of(wanted: &str) -> Result<(), HarnessError> {
+    let root = Root::live("/");
+    let places = read_places()?;
+    let mount = find_place(&places, wanted)?.mount.value();
+    let drive = mount.and_then(|mount| match &mount.behind {
+        Behind::Drive { name, .. } => Some(name.as_str()),
+        Behind::NotOneDrive(_) | Behind::Unknown(_) => None,
+    });
+    let look = || Load {
+        drive: drive.and_then(|name| counters::read(&root, name).value().copied()),
+        processor: load::read(&root).value().copied(),
+    };
+    let clock = SystemClock::new();
+    let before = look();
+    thread::sleep(WATCHED);
+    let (after, elapsed) = (look(), clock.now());
+    let power = Power {
+        source: power::read(&root).value().copied(),
+        is_saving: gio::PowerProfileMonitor::get_default().is_power_saver_enabled(),
+    };
+    writeln!(
+        io::stdout(),
+        "Drive {:?}\nProcessor busy {:?}\nPower {power:?}\nWarnings {:?}",
+        before
+            .drive
+            .zip(after.drive)
+            .and_then(|(before, after)| after.since(before)),
+        before
+            .processor
+            .zip(after.processor)
+            .and_then(|(before, after)| after.busy_since(before)),
+        warnings(before, after, elapsed, power)
+    )?;
+    Ok(())
+}
+
 /// Prints what the record of the run `id` gives.
 fn replay(id: &str) -> Result<(), HarnessError> {
     let loaded = load(&paths::data().join("runs").join(id))
@@ -474,10 +522,16 @@ mod tests {
                 .ok()
                 .map(Command::Run)
         );
+        assert_eq!(
+            parsed("warnings --place /mnt/x"),
+            Some(Command::Warnings("/mnt/x".to_owned()))
+        );
         assert_eq!(parsed("replay 1f"), Some(Command::Replay("1f".to_owned())));
         for bad in [
             "",
             "run",
+            "warnings",
+            "warnings --place /mnt/x --size 1GiB",
             "replay",
             "replay a b",
             "run other --place /mnt/x",

@@ -209,8 +209,9 @@ of the run below the test files of its first round.
   `bench::limit` says before each step and request what is still allowed. A test file that does not
   fit in what is left is not started, since no job can use a part of it.
 - **An estimate** has two ends: writes whose speed was not seen yet take between the time at the
-  speed of writing the test file and their whole time. It narrows as the run sees them, and ends
-  where the limit of the run does.
+  speed of writing the test file and their whole time. Every job adds the 0.4 s that fio takes to
+  start and end, and a read its warm-up twice, as real runs showed. It narrows as the run sees
+  them, and ends where the limit of the run does.
 
 ### The test file
 
@@ -343,7 +344,7 @@ filesystem too, which counts the space as free only then.
 - **Live values come from the counters, results from fio's JSON.** fio's own status output gives
   averages since the start only ([spike 2](internal/research/spikes/02-fio-control.md)).
 - **Stopping** is a state of its own: a request to the guard, which sends SIGTERM, then SIGKILL
-  after 2 s. The runner never signals fio itself. fio ends a job within a fraction of a second and
+  after 5 s. The runner never signals fio itself. fio ends a job within a fraction of a second and
   leaves its JSON; a stop during the application's own file writing ends that write. A stopped run
   keeps its finished values; the repeat that was cut is none, but the course of a sustained write is
   a result until then.
@@ -382,8 +383,10 @@ filesystem too, which counts the space as free only then.
   the `libexec` directory; a development build prefers the one that was built next to it. It starts
   fio with the test file as its standard input, holds the lease of the run, and reaps fio. It asks
   the kernel for a SIGHUP when the application dies. Then, as for a stop, which is a SIGTERM to the
-  guard, it sends fio SIGTERM, SIGKILL after 2 s, reaps it, and only after that releases the lease
-  and exits. The lease never decides when to end: it says that nothing of the run is left.
+  guard, it sends fio SIGTERM and reaps it, and only after that releases the lease and exits. After
+  a stop fio gets 5 s before SIGKILL, to finish what the drive still has and give its answer; after
+  the application's death only 2 s, since nobody reads the answer. The lease never decides when to
+  end: it says that nothing of the run is left.
 - **How fio ended** is the last line the guard writes to its standard error output: the exit status,
   the signal that killed fio, or why fio was not started. Without that line the job has failed.
 - The kernel sends the SIGHUP when the *thread* that started the guard ends, so that thread has to
@@ -610,8 +613,9 @@ harness that runs a test from the command line and prints its events. So far the
 of a run and leaves it there with `--keep`; `podokes harness jobs --place PATH [--engine NAME]`,
 which runs each job of the quick test once on files of 64 MiB, with the installed fio and guard;
 `podokes harness run`, which takes the options of `podokes run` and prints every event as it is;
-`podokes harness replay RUN`, which reads the record of a run and prints as JSON what it gives; and
-`podokes harness clean`, which removes what earlier runs left.
+`podokes harness warnings --place PATH`, which prints what a test there would warn of before its
+start; `podokes harness replay RUN`, which reads the record of a run and prints as JSON what it
+gives; and `podokes harness clean`, which removes what earlier runs left.
 
 ### The command line
 

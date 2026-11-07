@@ -154,7 +154,10 @@ and records the result in the research decisions.
     test's own bytes on the drive while a value was measured, a read's warm-up allowed for. Warnings
     before a start, three of them: the drive moved more than 10 MB/s for other programs over the
     last 5 s; the processor was more than 50 % busy over the last 5 s; the computer runs on battery
-    or in power saver, each with its own sentence (Q18, Q19).
+    or in power saver, each with its own sentence (Q18, Q19). Checked on real drives in M2 (research
+    decisions, "Thresholds on real drives"): "Varied a lot" and the busy processor are kept; the
+    drive's 10 % and 10 MB/s stay provisional, because a hard disk loses 5 to 7 % to 5 MB/s of other
+    writes without either.
 25. **"Could not start"** has one sentence per cause: fio missing (the installation wording only for
     the Flatpak), fio older than 3.41, no usable engine, the folder check failed (Q15). Each failure
     says whether the test file was removed (Q16).
@@ -180,7 +183,8 @@ and records the result in the research decisions.
     the level, *provisional*, with the general wording "the speed swings around its level" (S13).
     The swing is the distance from the lowest to the highest speed in 10 s, the middle one of all
     such stretches: 36 % on the stick and 25 % on the hard disk of spike 5, 10 % and 2 % on its two
-    SSDs.
+    SSDs. In M2, 16 % on another stick and 6 % on a hard disk; no uneven drive was at hand, so the
+    20 % stays provisional.
     "Speed Every 10 Seconds" ends with a row for the remainder (S14). A failed sustained write has
     no empty sentence row, and Share and hints as a stopped run (S7). While stopping, every test's
     live caption says "Stopping" (S8). The "no baseline" note is one string per kind (S3). The wear
@@ -1242,7 +1246,7 @@ prototype (gap Q12).
   "Stop" with the spinner and "Stopping…" (Main 1001, 1012, 1015, 1023).
 - In the prototype stopping lasts about 2.2 s of real time (6 s in the state "Quick · Stopping"),
   then the test ends as stopped (Main 1246, 1306). The application stops fio with SIGTERM and
-  SIGKILL after 2 s (research README, "fio").
+  SIGKILL after 5 s (research README, "fio").
 
 ### The results table
 

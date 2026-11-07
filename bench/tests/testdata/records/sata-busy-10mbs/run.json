@@ -1,0 +1,75 @@
+{
+  "format": 1,
+  "id": "42f1a6e7f7632c5513de903b1b370830",
+  "started_unix_ms": 1797888376041,
+  "test": {
+    "kind": {
+      "quick": {
+        "file_size": "automatic",
+        "rounds": 3,
+        "directions": "reading_and_writing",
+        "workloads": "all"
+      }
+    },
+    "limit": null
+  },
+  "place": {
+    "identity": {
+      "file_system": "REDACTED-UUID"
+    },
+    "path": "/media/drive-2",
+    "is_own_storage": false,
+    "label": "Dati_ext4",
+    "file_system": "ext4",
+    "kind": "local",
+    "total_bytes": {
+      "value": 817429495808
+    },
+    "free_bytes": {
+      "value": 386205532160
+    },
+    "behind": {
+      "drive": {
+        "name": "sdc",
+        "layers": [
+          {
+            "partition": "sdc1"
+          }
+        ]
+      }
+    }
+  },
+  "drive": {
+    "id": {
+      "model": "SanDisk SDSSDH32000G",
+      "serial_hash": null
+    },
+    "size": {
+      "value": 2000398934016
+    },
+    "transport": "sata",
+    "link": {
+      "value": {
+        "sata": {
+          "speed": {
+            "value": 6000
+          },
+          "limit": {
+            "no_value": {
+              "reason": "no_value_now"
+            }
+          }
+        }
+      }
+    },
+    "hint": null
+  },
+  "versions": {
+    "podokes": "0.0.0",
+    "fio": {
+      "major": 3,
+      "minor": 43
+    },
+    "kernel": "7.0.0-48-generic"
+  }
+}

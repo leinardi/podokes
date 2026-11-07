@@ -442,7 +442,8 @@ lock, the guard, the record and the harness start from the `engine` and the appl
    - The thread that owns a run: the steps, the live speed from the counters four times a second,
      the comparison of the bytes for every job, the record, the lock that allows one run at a time
      in the application and the command line together. Stopping is a request to the guard of task 3,
-     which sends SIGTERM, then SIGKILL after 2 s; it ends the writing of a test file too. The guard
+     which sends SIGTERM, then SIGKILL after 2 s (5 s for a stop since task 8, 2 s still when the
+     application is gone); it ends the writing of a test file too. The guard
      signals and reaps fio in every build, and in the Flatpak the end of the sandbox is a second
      line, not the mechanism. The limit of a run is enforced here, as the
      [research decisions](research/README.md#the-tests) define it. Nothing is written to the drive
@@ -511,9 +512,24 @@ lock, the guard, the record and the harness start from the `engine` and the appl
    - Done when: DW, plus the condition of the milestone below holds; every drive took at most 10
      minutes for a quick test, or the rule is changed; the estimates before and after the first file
      are compared with the time taken; and the recorded runs, without private values, are test data
-     of tasks 4 and 5.
-
-M3 gets its task list at the end of M2.
+     of tasks 4 and 5. **Done** on 2026-11-07, but for the network share. On the SATA SSD five
+     rounds of Podokes and five of spike 4's tool, in turn, gave every median within 0.8 %. A quick
+     test took 4 min 2 s on the stick and 4 min 35 s on the hard disk; block sizes about 3 minutes
+     and the sustained write its 2 minutes on both, with no drop. Laptop 1 showed the warning on
+     battery and measured up to 32 % less than on mains. A stick pulled out during a write ended
+     the run within 4 s as unplugged, with five values kept, and its folder went when it was back.
+     The loop image printed "Not verified: it is in a file that acts as a drive". Every threshold
+     of ui.md rules 24 and 31 was checked on quiet and busy runs and is kept or stays provisional
+     with its reason, in the research decisions. Three things changed: the estimates count the
+     start and end of every job, which real runs showed; the guard waits 5 s instead of 2 s before
+     SIGKILL, since fio on a slow FAT stick needed 1.65 s; and `podokes harness warnings` prints
+     the warnings before a start, which nothing showed before the window. Nineteen records of
+     these runs, without paths, UUIDs or serial hashes (`scripts/redact-records.sh`), are in
+     `bench/tests/testdata/records`, where `bench/tests/real_records.rs` replays them, checks
+     what they show and the estimates against their times, and finds nothing private in them; a
+     list of the 74 serial numbers, UUIDs and names of this computer and laptop 1 finds none of
+     them there either. The two records of laptop 1 went with its application data. No
+     network share was mounted: that check moves to the "By hand" list of M3.
 
 **Done when** each test runs from the command line in the Devel Flatpak and leaves a record that
 replays to the same results; the runner handles every script of the fake fio; a record cut at any
@@ -525,6 +541,8 @@ drives and recorded in the research decisions.
 which test the slow-drive rule and the time estimates; an unplug during a run; a run on a laptop on
 battery for the warning.
 
+**Done** on 2026-11-07: all of it holds (tasks 6 to 8); the network share moves to M3.
+
 ## M3: the window and the quick test
 
 - The application object, single instance, settings, the window with its sidebar of places.
@@ -533,11 +551,52 @@ battery for the warning.
   remarks, stopping and failures, notifications, closing during a test.
 - History at its simplest: the list by drive and the result dialog, without comparison or sharing.
 
+Planned on 2026-11-07, at the end of M2. The window is built from the outside in: the shell and its
+places first, then the demo mode that every later page is checked with, then the place page, the
+running test, its answer and the history. The interface talks to `bench` and `machine` through
+worker threads and channels only; the window, the actions and the place list start from GX52 and
+Cautes, with provenance comments where they are adapted.
+
+1. **(code) The application and the window.** The application object, single instance, settings,
+   the window with its split view and the sidebar of places, which a worker keeps up to date as
+   drives come and go; the toasts for a drive plugged in and for a leftover folder removed.
+   - Done when: DW, plus nothing on the main thread reads `/sys` or starts a process, which a test
+     of the worker's channel shows; plugging in the USB SSD adds its places within 2 s and
+     unplugging removes them; the window opens at the sizes of ui.md rule 8.
+2. **(code) The demo mode.** The drives A to H of the brief and scripted runs behind the real
+   interface, in development builds only, with the review controls of the prototype.
+   - Done when: DW, plus each drive and each scripted run can be chosen from the command line and
+     from the controls; a test fails if a demo string is not translatable.
+3. **(code) The place page.** The drive and its facts, the warnings before a start from two readings
+   5 s apart, the estimate, the settings of the quick test and Start.
+   - Done when: DW, plus every warning of ui.md rule 24 and every refusal of the runner has its
+     sentence on the page, in the demo mode and on a real place; the estimate comes from
+     `bench::schedule`.
+4. **(code) The quick test while it runs.** The runner on a worker, the live values at most four
+   times a second, the steps, Stop, the failures, closing during a test, the notifications.
+   - Done when: DW, plus nothing animates and nothing is written to the drive under test while a
+     job runs; a stop, an unplug and closing the window each end as ui.md says, with the real fio
+     in the Devel Flatpak; the live updates are counted in a test and stay at four a second.
+5. **(code) The answer.** The results table with every cell state of ui.md, trust, remarks, the
+   file size and the limit, "fewer repeats" and "not verified" with the reason.
+   - Done when: DW, plus each record of `bench/tests/testdata/records` is shown as its result in a
+     test of the view models; every state appears in the demo mode.
+6. **(code) History at its simplest.** The list by drive and the result dialog, from the records,
+   without comparison or sharing; a damaged record and one that died are shown as such.
+   - Done when: DW, plus the history lists the runs of M2's test data and of real runs, and a
+     record cut at any line opens.
+7. **(devices) Real quick tests from the window.** A locally built bundle on both laptops, the USB
+   stick, the hard disk, a loop image and a network share; screenshots wide and narrow, light and
+   dark.
+   - Done when: DW, plus the condition of the milestone below holds, and the network share, open
+     since M2, prints "not verified" with its reason.
+
 **Done when** every state of the quick test in ui.md can be shown in the demo mode on each drive,
 wide and narrow, light and dark, a real quick test can be started, watched, stopped and read in the
 Devel Flatpak.
 
-**By hand**: a quick test from a locally built bundle on both laptops.
+**By hand**: a quick test from a locally built bundle on both laptops; a network share mounted for
+the check that M2 could not run.
 
 ## M4: block sizes
 

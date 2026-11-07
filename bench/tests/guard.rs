@@ -33,7 +33,7 @@ use std::{
 
 use bench::{
     fio::{Engine, Fio, Guarded, StartError},
-    guard::{GRACE, Outcome},
+    guard::{GRACE, ORPHAN_GRACE, Outcome},
     lock::{AcquireError, ActiveRun},
     schedule::{Folder, Job, Work},
     test::{MIB, Workload},
@@ -184,8 +184,8 @@ fn a_killed_owner_takes_the_program_with_it() {
         assert!(since < Duration::from_secs(3), "still there");
     }
     assert!(!is_there(pid));
-    // The program ignores SIGTERM, so it had its grace.
-    assert!(clock.now().saturating_sub(killed) >= GRACE);
+    // The program ignores SIGTERM, so it had the grace of a program whose owner is gone.
+    assert!(clock.now().saturating_sub(killed) >= ORPHAN_GRACE);
 }
 
 #[test]

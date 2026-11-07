@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "id": "00811764b4e15795a2d0c231d949a0ec",
+  "started_unix_ms": 1797886797790,
+  "test": {
+    "kind": {
+      "sustained_write": {
+        "time": {
+          "secs": 120,
+          "nanos": 0
+        },
+        "amount": {
+          "share_of_capacity": 10
+        }
+      }
+    },
+    "limit": null
+  },
+  "place": {
+    "identity": {
+      "file_system": "REDACTED-UUID"
+    },
+    "path": "/media/drive-11",
+    "is_own_storage": false,
+    "label": "SD_ext4",
+    "file_system": "ext4",
+    "kind": "local",
+    "total_bytes": {
+      "value": 125689233408
+    },
+    "free_bytes": {
+      "value": 119257292800
+    },
+    "behind": {
+      "drive": {
+        "name": "sde",
+        "layers": [
+          {
+            "encrypted": "luks-REDACTED-UUID"
+          },
+          {
+            "partition": "sde3"
+          }
+        ]
+      }
+    }
+  },
+  "drive": {
+    "id": {
+      "model": "Flash Drive",
+      "serial_hash": null
+    },
+    "size": {
+      "value": 256641603584
+    },
+    "transport": "usb",
+    "link": {
+      "value": {
+        "usb": {
+          "speed": {
+            "value": 5000
+          },
+          "port": {
+            "value": 10000
+          }
+        }
+      }
+    },
+    "hint": {
+      "port_allows_more": {
+        "speed": 5000,
+        "port": 10000
+      }
+    }
+  },
+  "versions": {
+    "podokes": "0.0.0",
+    "fio": {
+      "major": 3,
+      "minor": 43
+    },
+    "kernel": "7.0.0-48-generic"
+  }
+}

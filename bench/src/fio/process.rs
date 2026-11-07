@@ -244,7 +244,7 @@ impl Guarded {
         }
     }
 
-    /// Asks the guard to end the program: SIGTERM, then SIGKILL after 2 s. It does not wait.
+    /// Asks the guard to end the program: SIGTERM, then SIGKILL after 5 s. It does not wait.
     ///
     /// # Errors
     ///
