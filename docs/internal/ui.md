@@ -351,8 +351,8 @@ name. (Main 58-62, 516-521, 1648)
 Examples from the prototype: "Archive has 0.4 GB free. …"; "Photos is open for reading only, …";
 "This 2 TB drive (ST2000DM008-2FR102) has 4 partitions from Windows: …". "Open Files" opens the
 system's file manager; in the prototype it only shows the toast "Prototype: Files opens", which is
-not part of Podokes. No place of the prototype has the reason "No access". (Main 501-506, 517-520,
-1648)
+not part of Podokes. No place of the prototype has the reason "No access"; the demo mode adds
+"Office". (Main 501-506, 517-520, 1648)
 
 **No place can be tested.** When no place can be tested, nothing is selected and the content is an
 AdwStatusPage with the icon drive-harddisk, the title "No Drive Can Be Tested", the description
@@ -420,17 +420,20 @@ button, Ctrl+W or Ctrl+Q; in the prototype the drawn window's close button is no
 review control "Close the Window", Ctrl+W and Ctrl+Q stand for it. (Main 347, 1398-1402, 1444;
 research README 56-57)
 
-- **No test running**, or a test that is already stopping: the window closes and Podokes quits.
-  (Main 1399-1401)
-- **A test running**: the AdwAlertDialog opens: (Main 1397, 1400, 1256)
+- **No test running**: the window closes and Podokes quits. (Main 1399-1401)
+- **A test running, or stopping** after "Stop" or Ctrl+.: the AdwAlertDialog opens. Closing while a
+  test stops is treated like closing while it runs (rule 15); the prototype closed at once then.
+  (Main 1397, 1400, 1256)
 
 | Heading | Body | Responses, in order | Default | Close (Escape) |
 | --- | --- | --- | --- | --- |
 | "Stop the Test?" | "Podokes can’t keep testing with its window closed. What was measured so far is kept." | "Keep Testing"; "Stop and Close" (destructive) | "Keep Testing" | "Keep Testing" |
 
-"Keep Testing" changes nothing. "Stop and Close" stops the test as Ctrl+. does: the window stays
-shown through the stopping state, and when the test has ended as stopped, with its values kept in
-History, the window closes and Podokes quits. (Main 1403-1405, 1306, 1326)
+"Keep Testing" changes nothing: a test that was stopping goes on stopping, and the window stays open
+after it. "Stop and Close" stops the test as Ctrl+. does: the window stays shown through the stopping
+state, and when the test has ended as stopped, its test file is removed and its values, if any were
+measured, are kept in History (rule 21), the window closes and Podokes quits. Closing again after
+"Stop and Close" does nothing: the question is not asked twice. (Main 1403-1405, 1306, 1326)
 
 **Dashed box (prototype only).** When the window is closed, the prototype draws a dashed box in
 its place with the application icon, the title "Podokes Is Not Running", the text "The window was
@@ -650,6 +653,7 @@ E, the pool and the share do not slow down. (Main 444-471, 478-494, 699-701)
 | desktop | "Steam" | A | This Computer | ext4 | 2.6 TB | 456 GB |  | /mnt/Steam |
 | desktop | "Dati_ext4" | B | This Computer | ext4 | 762 GB | 360 GB |  | /mnt/Dati_ext4 |
 | desktop | "Archive" | G (full) | This Computer | ext4 | 1.8 TB | 0.4 GB | Full |  |
+| desktop | "Office" | G (full) | This Computer | ext4 | 100 GB | 40 GB | No access |  |
 | desktop | "ST2000DM008-2FR102" | G (not mounted) | This Computer |  |  |  | Not opened |  |
 | desktop | "Backup" | C | Plugged In | Btrfs | 1 TB | 612 GB | Btrfs | /run/media/alex/Backup |
 | desktop | "KINGSTON" | D | Plugged In | exFAT | 15.5 GB | 9.8 GB |  | /run/media/alex/KINGSTON |
@@ -661,6 +665,9 @@ E, the pool and the share do not slow down. (Main 444-471, 478-494, 699-701)
 | none testable | "Home" | H | This Computer | ext4 | 476 GB | 0.6 GB | Full |  |
 | none testable | "ST2000DM008-2FR102", "Photos" | G | as on the desktop |  |  |  | as on the desktop |  |
 | any | "Projects", "Videos" or "Games" | A on the desktop, H on the laptop | Other Storage | ext4 | as the home drive | as the home drive | reached indirectly | /run/user/1000/doc/3f1a2b7c/{folder} |
+
+"Office" is not in the prototype: it is the sample place that rule 14 asks for, and belongs to the
+demo mode.
 
 **Seeded history** (Main 692-732), which the review descriptions refer to: on the desktop, A's
 "Home" has two quick tests ("New drive", the baseline, and "After the firmware update") and two
