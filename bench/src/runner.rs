@@ -60,7 +60,7 @@ use crate::{
 };
 
 /// The directory of the records, in that of the application's data.
-const RUNS: &str = "runs";
+pub const RUNS: &str = "runs";
 /// Where the kernel tells its version.
 const KERNEL: &str = "/proc/sys/kernel/osrelease";
 

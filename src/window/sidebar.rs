@@ -1,0 +1,247 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The sidebar of places (ui.md, "Sidebar of places"): the history, the places by section, and "Another
+//! Folder…". A row is only replaced when what it says has changed, so the others keep the focus.
+
+use adw::{prelude::*, subclass::prelude::*};
+use gettextrs::gettext;
+use gtk::glib::{self, clone};
+
+use super::Window;
+use crate::{
+    application::Application,
+    place_entry::{PlaceEntry, PlaceKey, Section},
+    shell::{Content, Shell},
+    words::places as words,
+};
+
+/// What a row stands for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Target {
+    History,
+    Place(PlaceKey),
+    AnotherFolder,
+}
+
+/// A row, as it is said.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Row {
+    target: Target,
+    title: String,
+    subtitle: Option<String>,
+    icon: &'static str,
+    tooltip: Option<String>,
+}
+
+impl Row {
+    fn history(results: usize) -> Self {
+        Self {
+            target: Target::History,
+            title: gettext("History"),
+            subtitle: Some(words::results(results)),
+            icon: "document-open-recent-symbolic",
+            tooltip: None,
+        }
+    }
+
+    fn place(entry: &PlaceEntry) -> Self {
+        Self {
+            target: Target::Place(entry.key.clone()),
+            title: entry.name.clone(),
+            subtitle: Some(words::subtitle(entry)),
+            icon: entry.icon(),
+            tooltip: Some(words::tooltip(entry)),
+        }
+    }
+
+    fn another_folder() -> Self {
+        Self {
+            target: Target::AnotherFolder,
+            title: gettext("Another Folder…"),
+            subtitle: None,
+            icon: "folder-open-symbolic",
+            tooltip: Some(gettext("Test a folder you choose")),
+        }
+    }
+
+    fn item(&self) -> adw::SidebarItem {
+        let item = adw::SidebarItem::new(&self.title);
+        item.set_icon_name(Some(self.icon));
+        item.set_subtitle(self.subtitle.as_deref());
+        // Unlike the title and the subtitle, the tooltip is markup.
+        let tooltip = self.tooltip.as_deref().map(glib::markup_escape_text);
+        item.set_tooltip(tooltip.as_deref());
+        item
+    }
+}
+
+/// A section that is shown, with its rows. The first one has no title.
+#[derive(Debug)]
+struct Group {
+    of: Option<Section>,
+    section: adw::SidebarSection,
+    rows: Vec<Row>,
+}
+
+/// What the sidebar shows.
+#[derive(Debug, Default)]
+pub(super) struct Rows {
+    groups: Vec<Group>,
+}
+
+impl Rows {
+    /// Makes `sidebar` show `wanted`, whose sections are in their order.
+    fn update(&mut self, sidebar: &adw::Sidebar, wanted: Vec<(Option<Section>, Vec<Row>)>) {
+        self.groups.retain(|group| {
+            let is_wanted = wanted.iter().any(|(of, _)| *of == group.of);
+            if !is_wanted {
+                sidebar.remove(&group.section);
+            }
+            is_wanted
+        });
+        for (position, (of, rows)) in wanted.into_iter().enumerate() {
+            if self.groups.get(position).is_none_or(|group| group.of != of) {
+                let section = adw::SidebarSection::new();
+                section.set_title(of.map(words::section).as_deref());
+                sidebar.insert(section.clone(), i32::try_from(position).unwrap_or(-1));
+                self.groups.insert(
+                    position,
+                    Group {
+                        of,
+                        section,
+                        rows: Vec::new(),
+                    },
+                );
+            }
+            if let Some(group) = self.groups.get_mut(position) {
+                replace(group, rows);
+            }
+        }
+    }
+
+    /// What the row at `index` stands for, counted over all sections.
+    fn target(&self, index: u32) -> Option<Target> {
+        self.groups
+            .iter()
+            .flat_map(|group| &group.rows)
+            .nth(usize::try_from(index).ok()?)
+            .map(|row| row.target.clone())
+    }
+
+    fn index_of(&self, target: &Target) -> Option<u32> {
+        self.groups
+            .iter()
+            .flat_map(|group| &group.rows)
+            .position(|row| row.target == *target)
+            .and_then(|index| u32::try_from(index).ok())
+    }
+}
+
+/// The rows there should be, by section. An empty section is left out.
+fn wanted(shell: &Shell, results: usize) -> Vec<(Option<Section>, Vec<Row>)> {
+    let mut groups = vec![(None, vec![Row::history(results)])];
+    for section in Section::ALL {
+        let mut rows: Vec<Row> = shell.section(section).map(Row::place).collect();
+        if section == Section::OtherStorage {
+            rows.push(Row::another_folder());
+        }
+        if !rows.is_empty() {
+            groups.push((Some(section), rows));
+        }
+    }
+    groups
+}
+
+/// Makes `group` say `rows`, and touches only those between what stays the same at both ends.
+fn replace(group: &mut Group, rows: Vec<Row>) {
+    let kept = group
+        .rows
+        .iter()
+        .zip(&rows)
+        .take_while(|(old, new)| old == new)
+        .count();
+    let kept_after = group.rows[kept..]
+        .iter()
+        .rev()
+        .zip(rows[kept..].iter().rev())
+        .take_while(|(old, new)| old == new)
+        .count();
+    let position = u32::try_from(kept).unwrap_or(u32::MAX);
+    for _ in kept..group.rows.len() - kept_after {
+        if let Some(item) = group.section.item(position) {
+            group.section.remove(&item);
+        }
+    }
+    for (index, row) in rows
+        .iter()
+        .enumerate()
+        .take(rows.len() - kept_after)
+        .skip(kept)
+    {
+        group
+            .section
+            .insert(row.item(), i32::try_from(index).unwrap_or(-1));
+    }
+    group.rows = rows;
+}
+
+impl Window {
+    /// Acts on the rows that are activated.
+    pub(super) fn follow_sidebar(&self) {
+        self.imp().sidebar.connect_activated(clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_, index| {
+                let target = window.imp().rows.borrow().target(index);
+                match target {
+                    Some(Target::History) => window.show_history(),
+                    Some(Target::Place(key)) => window.show_place(&key),
+                    Some(Target::AnotherFolder) => {
+                        // It is no page: what was selected stays selected.
+                        window.refresh();
+                        glib::spawn_future_local(clone!(
+                            #[weak]
+                            window,
+                            async move { window.pick_folder().await }
+                        ));
+                    }
+                    None => {}
+                }
+            }
+        ));
+    }
+
+    /// Shows the places of `app` in the sidebar, and which row is selected.
+    pub(super) fn update_sidebar(&self, app: &Application) {
+        let imp = self.imp();
+        let (wanted, selected) = {
+            let shell = app.shell();
+            let selected = match shell.content() {
+                Content::History => Some(Target::History),
+                Content::Place(key) => Some(Target::Place(key.clone())),
+                Content::Loading | Content::Unplugged(_) | Content::NoneTestable => None,
+            };
+            (wanted(&shell, app.results()), selected)
+        };
+        let mut rows = imp.rows.take();
+        rows.update(&imp.sidebar, wanted);
+        imp.rows.replace(rows);
+        let index = selected
+            .and_then(|target| imp.rows.borrow().index_of(&target))
+            .unwrap_or(gtk::INVALID_LIST_POSITION);
+        imp.sidebar.set_selected(index);
+    }
+}

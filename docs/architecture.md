@@ -50,7 +50,8 @@ Rules the compiler enforces through these boundaries:
 
 - `machine` and `bench` do not depend on GLib or GTK.
 - `machine` starts no process and writes nothing. It only reads, below a root directory it is given.
-  Its `test-util` feature builds synthetic trees in temporary directories, for tests only.
+  Its `test-util` feature builds synthetic trees in temporary directories, for tests only. The module
+  `synthetic` makes up a whole computer in memory, for the demo mode and for the application's tests.
 - `unsafe_code` is denied for the whole workspace. The expected exceptions, item by item with
   `#[expect(unsafe_code, reason = "...")]`: `set_locale` in `src/main.rs`, as in Cautes, and none
   in `bench`, whose guard ties fio to the application without a `pre_exec` hook (see [Starting and
@@ -132,7 +133,8 @@ What the research settled for this crate:
   is installed and running, then checked against an inventory of the private values that is gathered
   on its own, and published only if it is clean and replays to that snapshot.
 - **Places change.** A drive plugged in is found by reading the mounts again; the application asks
-  for that when GIO's mount monitor reports a change. A permitted folder that did not exist when the
+  for that when GIO's monitors, the desktop's and the one of the kernel's mount table, report a
+  change. A permitted folder that did not exist when the
   sandbox started stays invisible, and the interface says so
   ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
 
@@ -154,6 +156,10 @@ placeholders, so only placeholders are compared and printed.
   expectations of the captures to say.
 
 ### Which mounts are places
+
+These are the places the readers find. A folder that the user picks is read on its own
+(`places::read_folder`), whatever it is on; what the document portal brings in is then reached
+indirectly.
 
 - **In the Flatpak** (`/.flatpak-info` exists): the application's own storage, and every mount below
   `/media`, `/run/media` and `/mnt` that stores data. The three folders themselves are the sandbox's
@@ -463,15 +469,24 @@ in GX52 and Cautes.
 | Thread | Lives | Does |
 | --- | --- | --- |
 | Main | always | GTK, the application state, all decisions about windows, dialogs and notifications |
+| `places` | always | Reads the places, their drives and the picked folder; removes the test files that interrupted tests left, holding the lock of a run |
 | `run` | during a run | The runner: fio, the counters four times a second, the record |
-| blocking pool | on demand | `gio::spawn_blocking` for reading places, the history, export and the support report |
+| blocking pool | on demand | `gio::spawn_blocking` for the history, export and the support report |
 
 - Workers send to the main thread over one `async_channel`, read in a `glib::spawn_future_local`
   loop. The main thread asks a run to stop through `bench::runner::Stop`, a shared flag, which never
   blocks it.
 - Everything asynchronous carries the generation of the run it belongs to. Events of an earlier run
   are dropped.
-- The main thread reads no file in `/sys` and starts no process.
+- **The worker of the places** alone has the `Root`. It is asked for a look when a monitor reports a
+  change, and when the window becomes the active one, because what is free changes without a mount;
+  it waits until the changes stop for 250 ms, because one drive makes several, looks, and looks
+  once more 1.5 s later for what the kernel settles afterwards. A look that finds nothing new is not
+  sent.
+- The main thread reads no file in `/sys` and starts no process. The `main_thread` meta-test lists the
+  sources of the application that may, with the reason of each.
+- **Where the records, the locks and `pending.json` are** is decided once, in `Paths`, and handed to
+  whoever needs it, so that the demo mode brings folders of its own.
 - **The interface must not disturb the measurement**: live values reach the widgets at most four
   times a second, nothing animates during a test, and the window does nothing that writes to the
   drive under test while a job runs.
@@ -481,8 +496,13 @@ in GX52 and Cautes.
 `PodokesApplication` owns the state: the places and their drives, the `RunState` of the current
 run, the history index with notes and baselines, the preferences.
 
-- **Lists are models**: places, history entries, the rows of a results table and of a comparison are
-  GObjects in `gio::ListStore`s, updated by a minimal splice so that rows keep focus.
+- **The state of the window is no widget**: `Shell` holds the entries of the sidebar, what is selected
+  and what the content shows, and decides what a new reading of the machine changes; `Closing` decides
+  what closing the window does. Both are plain Rust, tested without a display, and the window shows
+  what they say.
+- **Lists are models**: history entries, the rows of a results table and of a comparison are GObjects
+  in `gio::ListStore`s, updated by a minimal splice so that rows keep focus. The sidebar is an
+  `AdwSidebar`, which has items of its own: only those whose text changed are replaced.
 - **Drawn widgets take a value**: the graph, the sparkline, the spread strip and the result card
   each have one setter that takes a plain struct and queues a redraw.
 - **Widgets change state through actions and methods of the application**, never by reaching into

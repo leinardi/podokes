@@ -17,5 +17,7 @@
 
 pub(crate) mod cli;
 pub(crate) mod format;
+pub(crate) mod places;
 pub(crate) mod run;
 pub(crate) mod summary;
+pub(crate) mod window;

@@ -15,10 +15,13 @@
 
 use std::{
     ffi::CStr,
-    fs::File,
+    fs::{self, File},
     io::{self, Read as _},
-    os::fd::{AsFd, OwnedFd},
-    path::PathBuf,
+    os::{
+        fd::{AsFd, OwnedFd},
+        unix::fs::MetadataExt as _,
+    },
+    path::{Path, PathBuf},
 };
 
 use machine::places::PlaceIdentity;
@@ -77,6 +80,8 @@ pub struct Recovered {
     pub run: RunId,
     /// Where it is or was, if its place is mounted.
     pub path: Option<PathBuf>,
+    /// The size of its largest test file before it was looked at, 0 without one.
+    pub file_bytes: u64,
     /// What became of it.
     pub outcome: Outcome,
 }
@@ -103,10 +108,32 @@ pub fn recover(
                 .find(|entry| entry.run == run)
                 .and_then(|entry| directories(entry, locations).into_iter().next())
                 .map(|location| location.directory.join(run.folder_name()));
+            let file_bytes = path.as_deref().map_or(0, test_file_bytes);
             let outcome = recover_one(pending, locations, &run);
-            Recovered { run, path, outcome }
+            Recovered {
+                run,
+                path,
+                file_bytes,
+                outcome,
+            }
         })
         .collect()
+}
+
+/// The size of the largest test file in the folder of a run at `path`. It is only told, nothing
+/// decides on it.
+fn test_file_bytes(path: &Path) -> u64 {
+    [path.join(TEST_FILE), path.join(NO_COW).join(TEST_FILE)]
+        .iter()
+        .filter_map(|file| fs::symlink_metadata(file).ok())
+        .filter(fs::Metadata::is_file)
+        // On FAT the space of a file is reserved without its length.
+        .map(|file| match file.len() {
+            0 => file.blocks().saturating_mul(512),
+            length => length,
+        })
+        .max()
+        .unwrap_or(0)
 }
 
 /// Goes on with the folder of `run` where the list says it is.

@@ -570,7 +570,13 @@ place list start from GX52 and Cautes, with provenance comments where they are a
    - Done when: DW, plus nothing on the main thread reads `/sys` or starts a process, which a test
      of the worker's channel shows; with a fake mount monitor and a tree of `machine` that changes,
      a drive plugged in adds its places and an unplugged one loses them (the real drive is in task 9);
-     the window opens at the sizes of ui.md rule 8.
+     the window opens at the sizes of ui.md rule 8. **Done** on 2026-11-08: all of it holds. The worker
+     and its channel are tested with a machine made up in memory, through which a USB stick comes and
+     goes; the `main_thread` meta-test finds a read of the machine planted in the window. On a
+     headless compositor the window lists this computer's drives, wide and narrow, and there the
+     filesystem of `/home` was listed a second time beside "Home", which is fixed. The place page and
+     the History view are only named so far, and nothing starts a test, so that closing the window
+     during one is tested as rules without a window until task 6. The primary menu holds what works.
 2. **(code) The demo mode.** The drives A to H of the brief and scripted runs behind the real
    interface, in development builds only, with the review controls of the prototype.
    - Done when: DW, plus each drive and each scripted run can be chosen from the command line and

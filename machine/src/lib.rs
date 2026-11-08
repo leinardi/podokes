@@ -41,6 +41,7 @@ pub mod recording;
 pub mod redact;
 mod root;
 mod snapshot;
+pub mod synthetic;
 #[cfg(feature = "test-util")]
 pub mod test_util;
 mod udev;

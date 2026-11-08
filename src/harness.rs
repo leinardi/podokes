@@ -51,7 +51,8 @@ use machine::{
 
 use crate::{
     cli::options::{self, Options},
-    config, paths,
+    config,
+    paths::{self, Paths},
     words::format::printable,
 };
 
@@ -202,7 +203,7 @@ fn parse_engine(text: &str) -> Option<Engine> {
 }
 
 fn read_places() -> Result<Vec<Place>, HarnessError> {
-    let storage = paths::data();
+    let storage = Paths::live().data;
     let places = places::read(&Root::live("/"), &storage.to_string_lossy());
     match places {
         machine::Reading::Value(places) => Ok(places),
@@ -239,13 +240,13 @@ fn look_at(wanted: &str) -> Result<(PlaceFacts, Location), HarnessError> {
 }
 
 fn test_file(wanted: &str, size: u64, keep: bool) -> Result<(), HarnessError> {
-    let run = ActiveRun::acquire(&paths::data())?;
+    let run = ActiveRun::acquire(&Paths::live().data)?;
     let (place, location) = look_at(wanted)?;
     if size > place.free_bytes / 10 * 9 {
         return Err(HarnessError::NoSpace(size));
     }
 
-    let mut pending = Pending::open(&paths::state(), &run)?;
+    let mut pending = Pending::open(&Paths::live().state, &run)?;
     let folder = RunFolder::create(&mut pending, location, RunId::random()?)?;
     let path = folder.file_path(Folder::Drive);
     let written = write_file(&folder, Folder::Drive, size).map(drop);
@@ -293,7 +294,7 @@ fn write_file(folder: &RunFolder, of: Folder, size: u64) -> Result<File, Harness
 }
 
 fn jobs(wanted: &str, engine: Option<Engine>) -> Result<(), HarnessError> {
-    let run = ActiveRun::acquire(&paths::data())?;
+    let run = ActiveRun::acquire(&Paths::live().data)?;
     let (place, location) = look_at(wanted)?;
     let version = paths::fio().version()?;
     let quick = Quick {
@@ -306,7 +307,7 @@ fn jobs(wanted: &str, engine: Option<Engine>) -> Result<(), HarnessError> {
     };
     let jobs = Schedule::new(test, &place, Some(version))?.jobs(1);
 
-    let mut pending = Pending::open(&paths::state(), &run)?;
+    let mut pending = Pending::open(&Paths::live().state, &run)?;
     let folder = RunFolder::create(&mut pending, location, RunId::random()?)?;
     let done = run_jobs(&folder, &jobs, engine, &run);
     finish(folder, &mut pending, done)
@@ -373,7 +374,7 @@ fn run_test(options: &Options) -> Result<(), HarnessError> {
     let places = read_places()?;
     let drives = drives::read(&root);
     let clock = SystemClock::new();
-    let storage = paths::data();
+    let storage = Paths::live().data;
     let place = options
         .place
         .as_deref()
@@ -384,7 +385,7 @@ fn run_test(options: &Options) -> Result<(), HarnessError> {
         fio: &paths::fio(),
         writer: &runner::fill,
         data: &storage,
-        state: &paths::state(),
+        state: &Paths::live().state,
         version: config::VERSION,
     };
     let request = Request {
@@ -451,7 +452,7 @@ fn warn_of(wanted: &str) -> Result<(), HarnessError> {
 
 /// Prints what the record of the run `id` gives.
 fn replay(id: &str) -> Result<(), HarnessError> {
-    let loaded = load(&paths::data().join("runs").join(id))
+    let loaded = load(&Paths::live().data.join("runs").join(id))
         .map_err(|error| io::Error::other(error.to_string()))?;
     let told = serde_json::json!({
         "ended": loaded.status == Status::Ended,
@@ -466,9 +467,9 @@ fn replay(id: &str) -> Result<(), HarnessError> {
 
 /// Removes the folders that earlier runs left.
 fn clean() -> Result<(), HarnessError> {
-    let run = ActiveRun::acquire(&paths::data())?;
+    let run = ActiveRun::acquire(&Paths::live().data)?;
     let locations: Vec<Location> = read_places()?.iter().filter_map(Location::of).collect();
-    let mut pending = Pending::open(&paths::state(), &run)?;
+    let mut pending = Pending::open(&Paths::live().state, &run)?;
     let recovered = recover(&mut pending, &locations, None);
     for item in &recovered {
         let path = item

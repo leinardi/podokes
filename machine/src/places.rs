@@ -220,6 +220,40 @@ pub fn read(root: &Root, own_storage: &str) -> Reading<Vec<Place>> {
     )
 }
 
+/// The folder `path`, which the user picked, with what is mounted there, as if it were a place. No value
+/// when it is not there or its mount cannot be told.
+#[must_use]
+pub fn read_folder(root: &Root, path: &str) -> Reading<Place> {
+    let path = match root.real_path(path) {
+        Ok(path) => path,
+        Err(failure) => return Reading::NoValue(failure.into()),
+    };
+    let mut failure = Reason::ChangedWhileRead;
+    for _ in 0..ATTEMPTS {
+        let table = match mountinfo::read(root) {
+            Ok(table) => table,
+            Err(failure) => return Reading::NoValue(failure.into()),
+        };
+        let Some(mount) = holder(&visible(&table), &path) else {
+            return Reading::NoValue(Reason::from(Failure::Absent));
+        };
+        let probe = Probe::take(root, &path, mount);
+        if let Err(refused @ Failure::Unreadable { .. }) = probe.mount_id {
+            failure = refused.into();
+            continue;
+        }
+        let is_there = mountinfo::read(root).is_ok_and(|after| after.contains(mount));
+        if is_there && probe.is_of(mount) {
+            return Reading::Value(Place {
+                mount: Reading::Value(probe.describe(mount.clone())),
+                is_own_storage: false,
+                path,
+            });
+        }
+    }
+    Reading::NoValue(failure)
+}
+
 /// `path`, or the closest folder above it that exists: the application creates its storage only when it
 /// needs it.
 fn closest_existing<'path>(root: &Root, path: &'path str) -> &'path str {
@@ -328,17 +362,9 @@ pub(crate) fn listed(table: &[Mount], own_storage: &str, is_flatpak: bool) -> BT
 
 /// The folders that are places in the mount table `table`, each with its mount.
 fn candidates(table: &[Mount], own_storage: &str, is_flatpak: bool) -> Vec<(String, Mount)> {
-    let parents: BTreeMap<u64, u64> = table.iter().map(|mount| (mount.id, mount.parent)).collect();
-    let visible: Vec<&Mount> = table
-        .iter()
-        .filter(|mount| !is_covered(mount, table, &parents))
-        .collect();
-    let holder = visible
-        .iter()
-        .filter(|mount| is_at_or_below(own_storage, &mount.point))
-        .max_by_key(|mount| mount.point.len());
-    let mut places: Vec<(String, Mount)> = holder
-        .map(|mount| (own_storage.to_owned(), (*mount).clone()))
+    let visible = visible(table);
+    let mut places: Vec<(String, Mount)> = holder(&visible, own_storage)
+        .map(|mount| (own_storage.to_owned(), mount.clone()))
         .into_iter()
         .collect();
 
@@ -358,6 +384,24 @@ fn candidates(table: &[Mount], own_storage: &str, is_flatpak: bool) -> Vec<(Stri
         }
     }
     places
+}
+
+/// The mounts of `table` that no other one hides.
+fn visible(table: &[Mount]) -> Vec<&Mount> {
+    let parents: BTreeMap<u64, u64> = table.iter().map(|mount| (mount.id, mount.parent)).collect();
+    table
+        .iter()
+        .filter(|mount| !is_covered(mount, table, &parents))
+        .collect()
+}
+
+/// The mount of `visible` that the folder `path` is on.
+fn holder<'table>(visible: &[&'table Mount], path: &str) -> Option<&'table Mount> {
+    visible
+        .iter()
+        .copied()
+        .filter(|mount| is_at_or_below(path, &mount.point))
+        .max_by_key(|mount| mount.point.len())
 }
 
 /// Whether another mount hides `mount`: one at its mount point or above it that it does not descend

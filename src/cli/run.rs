@@ -50,7 +50,7 @@ use super::{
 use crate::{
     config,
     i18n::gettext_f,
-    paths,
+    paths::{self, Paths},
     words::{cli as words, format, run as run_words, summary},
 };
 
@@ -160,7 +160,7 @@ fn find<'places>(places: &'places [Place], path: Option<&str>) -> Result<&'place
 /// Runs the test and gives the exit status.
 fn start(options: &Options) -> Result<u8, NotBegun> {
     let root = &Root::live("/");
-    let data = &paths::data();
+    let data = &Paths::live().data;
     let places = match places::read(root, &data.to_string_lossy()) {
         Reading::Value(places) => places,
         Reading::NoValue(reason) => return Err(NotBegun::no_places(reason)),
@@ -187,7 +187,7 @@ fn start(options: &Options) -> Result<u8, NotBegun> {
             fio: &paths::fio(),
             writer: &runner::fill,
             data,
-            state: &paths::state(),
+            state: &Paths::live().state,
             version: config::VERSION,
         },
         &Request {

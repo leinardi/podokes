@@ -18,7 +18,7 @@
 
 use std::{env, path::PathBuf};
 
-use bench::{fio::Fio, guard};
+use bench::{fio::Fio, guard, runner::RUNS};
 use gtk::glib;
 
 use crate::config;
@@ -34,14 +34,29 @@ fn directory() -> &'static str {
     }
 }
 
-/// The records, the history and the locks, and the place "the application's own storage".
-pub(crate) fn data() -> PathBuf {
-    glib::user_data_dir().join(directory())
+/// The directories the application keeps its files in. They are handed to whoever uses them, so that the
+/// demo mode and the tests bring their own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Paths {
+    /// The records, the history and the locks, and the place "the application's own storage".
+    pub(crate) data: PathBuf,
+    /// The list of the test folders that are still to remove.
+    pub(crate) state: PathBuf,
 }
 
-/// The list of the test folders that are still to remove.
-pub(crate) fn state() -> PathBuf {
-    glib::user_state_dir().join(directory())
+impl Paths {
+    /// Those of the user.
+    pub(crate) fn live() -> Self {
+        Self {
+            data: glib::user_data_dir().join(directory()),
+            state: glib::user_state_dir().join(directory()),
+        }
+    }
+
+    /// The directory of the records.
+    pub(crate) fn runs(&self) -> PathBuf {
+        self.data.join(RUNS)
+    }
 }
 
 /// The programs that run a job: the fio that `PATH` finds, which is the bundled one in the Flatpak,

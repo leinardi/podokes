@@ -73,9 +73,13 @@ impl Bed {
         }
     }
 
+    fn state(&self) -> PathBuf {
+        self.dir.path().join("state")
+    }
+
     /// The list as a new start of the application reads it.
     fn pending(&self) -> Pending<'_> {
-        Pending::open(&self.dir.path().join("state"), &self.run).unwrap()
+        Pending::open(&self.state(), &self.run).unwrap()
     }
 
     /// Makes a folder with a test file and leaves it, as a crash during a run does.
@@ -298,16 +302,21 @@ fn a_crash_during_a_run_is_cleaned_up_by_the_next_start() {
     let bed = Bed::new();
     for location in [bed.location(), bed.exfat()] {
         let path = bed.abandon(location.clone());
+        let file_bytes = fs::metadata(path.join(TEST_FILE)).unwrap().len();
+        assert_ne!(file_bytes, 0);
+        assert!(Pending::may_have_folders(&bed.state()));
         let mut pending = bed.pending();
         assert_eq!(
             recover(&mut pending, &[location], None),
             [Recovered {
                 run: id(),
                 path: Some(path),
+                file_bytes,
                 outcome: Outcome::Removed
             }]
         );
         assert!(bed.is_empty());
+        assert!(!Pending::may_have_folders(&bed.state()));
     }
 }
 

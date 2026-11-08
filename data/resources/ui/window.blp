@@ -5,9 +5,144 @@ template $PodokesWindow: Adw.ApplicationWindow {
   title: _("Podokes");
   width-request: 360;
   height-request: 294;
+  // Below it the sidebar and the content are two pages. The window decides, because with one place only
+  // there is no sidebar at any width (ui.md, rule 10).
+  Adw.Breakpoint {
+    condition ("max-width: 700sp")
 
-  content: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+    setters {
+      template.narrow: true;
+    }
+  }
+
+  content: Adw.ToastOverlay toasts {
+    child: Stack pages {
+      StackPage {
+        name: "loading";
+
+        child: Adw.ToolbarView {
+          [top]
+          Adw.HeaderBar {}
+
+          content: Adw.StatusPage loading {
+            title: _("Looking for Drives");
+            description: _("Podokes is reading which drives are connected and how.");
+
+            paintable: Adw.SpinnerPaintable {
+              widget: loading;
+            };
+          };
+        };
+      }
+
+      StackPage {
+        name: "main";
+
+        child: Adw.NavigationSplitView split {
+          min-sidebar-width: 230;
+          max-sidebar-width: 290;
+
+          sidebar: Adw.NavigationPage {
+            tag: "sidebar";
+            title: _("Podokes");
+
+            child: Adw.ToolbarView {
+              [top]
+              Adw.HeaderBar {
+                [end]
+                MenuButton sidebar_menu {
+                  primary: true;
+                  icon-name: "open-menu-symbolic";
+                  tooltip-text: _("Main Menu");
+                  menu-model: primary_menu;
+                }
+              }
+
+              content: Adw.Sidebar sidebar {
+                accessibility {
+                  label: _("Drives");
+                }
+              };
+
+              // Where a drive that is plugged in now stays invisible (ui.md, "Sidebar of places").
+
+              [bottom]
+              Label restart_note {
+                label: _("A drive plugged in while Podokes is open appears only after Podokes is started again.");
+                visible: false;
+                wrap: true;
+                xalign: 0;
+                margin-start: 12;
+                margin-end: 12;
+                margin-top: 6;
+                margin-bottom: 12;
+
+                styles [
+                  "caption",
+                  "dimmed",
+                ]
+              }
+            };
+          };
+
+          content: Adw.NavigationPage content_page {
+            tag: "content";
+            title: _("Podokes");
+
+            child: Adw.ToolbarView {
+              [top]
+              Adw.HeaderBar {
+                // Back from the history when there is no sidebar to choose a place in.
+
+                [start]
+                Button leave_history {
+                  icon-name: "go-previous-symbolic";
+                  tooltip-text: _("Back");
+                  action-name: "win.leave-history";
+                  visible: false;
+
+                  accessibility {
+                    label: _("Back");
+                  }
+                }
+
+                [end]
+                MenuButton content_menu {
+                  icon-name: "open-menu-symbolic";
+                  tooltip-text: _("Main Menu");
+                  menu-model: primary_menu;
+                  visible: false;
+                }
+              }
+
+              content: Adw.StatusPage status {
+                child: Button status_button {
+                  halign: center;
+                  visible: false;
+
+                  styles [
+                    "pill",
+                  ]
+                };
+              };
+            };
+          };
+        };
+      }
+    };
   };
+}
+
+menu primary_menu {
+  section {
+    item {
+      label: _("History");
+      action: "win.history";
+    }
+
+    item {
+      label: _("Test Another Folder…");
+      action: "win.another-folder";
+    }
+  }
 }

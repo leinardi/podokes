@@ -96,6 +96,44 @@ pub(crate) fn binary_size(bytes: u64) -> String {
     }
 }
 
+/// The size of a test file, which may have been cut short.
+pub(crate) fn file_size(bytes: u64) -> String {
+    if bytes >= 1 << 20 && bytes.is_multiple_of(1 << 20) {
+        binary_size(bytes)
+    } else {
+        amount(bytes)
+    }
+}
+
+/// The size of a drive or a filesystem, or what is free there: in GB from 100 MB on, in TB from 1 TB on,
+/// with one decimal below 100 unless it is zero.
+pub(crate) fn capacity(bytes: u64) -> String {
+    capacity_by(bytes, |bytes, unit| bytes.saturating_add(unit / 2) / unit)
+}
+
+/// An amount that is needed: as [`capacity`], but never rounded down.
+pub(crate) fn capacity_at_least(bytes: u64) -> String {
+    capacity_by(bytes, u64::div_ceil)
+}
+
+fn capacity_by(bytes: u64, count: fn(u64, u64) -> u64) -> String {
+    const GB: u64 = 1_000_000_000;
+    let (unit, name) = match bytes {
+        0..100_000_000 => return amount(bytes),
+        100_000_000..999_500_000_000 => (GB, "GB"),
+        _ => (1_000 * GB, "TB"),
+    };
+    let in_tenths = count(bytes, unit / 10);
+    let number = if in_tenths >= 1_000 {
+        grouped(count(bytes, unit))
+    } else if in_tenths.is_multiple_of(10) {
+        (in_tenths / 10).to_string()
+    } else {
+        tenths(in_tenths)
+    };
+    format!("{number} {name}")
+}
+
 /// A time in seconds and minutes.
 pub(crate) fn duration(time: Duration) -> String {
     let seconds = (time + Duration::from_millis(500)).as_secs();
@@ -188,6 +226,28 @@ mod tests {
         assert_eq!(binary_size(4 << 10), "4 KiB");
         assert_eq!(binary_size(16 << 20), "16 MiB");
         assert_eq!(binary_size(1 << 30), "1 GiB");
+    }
+
+    #[test]
+    fn a_capacity_is_short_and_what_is_needed_is_not_rounded_down() {
+        for (bytes, text) in [
+            (34_000_000, "34 MB"),
+            (400_000_000, "0.4 GB"),
+            (15_510_000_000, "15.5 GB"),
+            (64_000_000_000, "64 GB"),
+            (99_960_000_000, "100 GB"),
+            (771_200_000_000, "771 GB"),
+            (999_700_000_000, "1 TB"),
+            (2_600_000_000_000, "2.6 TB"),
+            (4_000_787_030_016, "4 TB"),
+        ] {
+            assert_eq!(capacity(bytes), text, "{bytes}");
+        }
+        assert_eq!(capacity(1_310_000_000), "1.3 GB");
+        assert_eq!(capacity_at_least(1_310_000_000), "1.4 GB");
+        assert_eq!(capacity_at_least(99_910_000_000), "100 GB");
+        assert_eq!(file_size(1 << 30), "1 GiB");
+        assert_eq!(file_size(4), "1 kB");
     }
 
     #[test]

@@ -20,10 +20,18 @@
 
 mod application;
 mod cli;
+mod closing;
 mod config;
 mod harness;
+mod history;
 mod i18n;
+mod mount_watch;
 mod paths;
+mod place_entry;
+mod places_worker;
+mod shell;
+#[cfg(test)]
+mod test_machine;
 mod window;
 mod words;
 
@@ -35,7 +43,7 @@ use std::{
 use gtk::{gio, glib, prelude::*};
 use tracing_subscriber::EnvFilter;
 
-use self::application::Application;
+use self::{application::Application, paths::Paths};
 
 /// Sets the locale of the process from the environment (`LANG`, `LC_ALL`, `LC_MESSAGES`...), so that
 /// gettext translates what is said before GTK starts, the words of the commands above all.
@@ -92,7 +100,7 @@ fn main() -> glib::ExitCode {
         }
     }
 
-    Application::new().run()
+    Application::new(Paths::live()).run()
 }
 
 /// Selects the translation domain, in UTF-8 whatever the encoding of the locale: `gettextrs` and GTK

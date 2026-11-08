@@ -1,0 +1,375 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The places as the window lists them: the name, the section, the storage behind each, and why one
+//! cannot be tested (ui.md, "Sidebar of places"). Made of what `machine` read, without GTK.
+
+use bench::{
+    schedule::{OLDEST_FIO, PlaceFacts, Refusal, Schedule},
+    test::{Kind, Quick, Test},
+};
+use machine::{
+    Snapshot,
+    drives::{Behind, Drive, NotOneDrive, Use},
+    places::{MountedAt, Obstacle, Place, PlaceIdentity},
+};
+
+use crate::words::{format::printable, places as words};
+
+/// The filesystem through which the sandbox reaches a folder that the user picked.
+const PORTAL: &str = "fuse.portal";
+
+/// What an entry is known by from one reading of the machine to the next.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PlaceKey {
+    /// The application's own storage.
+    OwnStorage,
+    /// A mount. A clone of a drive has the filesystem of the drive, and one filesystem can be mounted
+    /// twice, so the filesystem alone does not tell one.
+    Mount {
+        /// Its filesystem.
+        identity: PlaceIdentity,
+        /// Where it is mounted.
+        point: String,
+    },
+    /// A mount of which nothing is known but where it is.
+    Path(String),
+    /// A drive of which no filesystem is mounted.
+    Drive(DriveKey),
+    /// The folder that the user picked: there is one at most.
+    Folder,
+}
+
+/// What a drive is known by while it is plugged in.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct DriveKey {
+    name: String,
+    model: Option<String>,
+    size: Option<u64>,
+}
+
+impl DriveKey {
+    pub(crate) fn of(drive: &Drive) -> Self {
+        Self {
+            name: drive.name.clone(),
+            model: drive.model.value().cloned(),
+            size: drive.size.value().copied(),
+        }
+    }
+}
+
+/// The titled sections of the sidebar, in their order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Section {
+    /// Places on the drives inside the computer.
+    ThisComputer,
+    /// Places on USB drives.
+    PluggedIn,
+    /// Storage whose drives cannot be seen, and the folder that was picked.
+    OtherStorage,
+}
+
+impl Section {
+    pub(crate) const ALL: [Self; 3] = [Self::ThisComputer, Self::PluggedIn, Self::OtherStorage];
+}
+
+/// What a place is on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Storage {
+    /// One drive.
+    Drive(Box<Drive>),
+    /// A ZFS pool.
+    Zfs,
+    /// Another computer.
+    Network,
+    /// A file that acts as a drive.
+    Image,
+    /// Several drives.
+    Several,
+    /// Something the kernel makes up.
+    Virtual,
+    /// A drive that cannot be told.
+    Unknown,
+}
+
+impl Storage {
+    fn behind(mount: &MountedAt, drives: &[Drive]) -> Self {
+        match &mount.behind {
+            Behind::Drive { name, .. } => drives
+                .iter()
+                .find(|drive| drive.name == *name)
+                .map_or(Self::Unknown, |drive| Self::Drive(Box::new(drive.clone()))),
+            Behind::NotOneDrive(NotOneDrive::Network) => Self::Network,
+            Behind::NotOneDrive(NotOneDrive::Zfs) => Self::Zfs,
+            Behind::NotOneDrive(NotOneDrive::Loop) => Self::Image,
+            Behind::NotOneDrive(NotOneDrive::Several(_)) => Self::Several,
+            Behind::NotOneDrive(NotOneDrive::Virtual) => Self::Virtual,
+            Behind::Unknown(_) => Self::Unknown,
+        }
+    }
+
+    /// The drive, if it is one.
+    pub(crate) fn drive(&self) -> Option<&Drive> {
+        match self {
+            Self::Drive(drive) => Some(drive),
+            Self::Zfs
+            | Self::Network
+            | Self::Image
+            | Self::Several
+            | Self::Virtual
+            | Self::Unknown => None,
+        }
+    }
+
+    fn section(&self) -> Section {
+        match self.drive() {
+            Some(drive) if drive.is_usb() => Section::PluggedIn,
+            Some(_) => Section::ThisComputer,
+            None => Section::OtherStorage,
+        }
+    }
+
+    /// The icon: it tells a drive inside the computer from one that is plugged in, and never what kind
+    /// of drive it is.
+    const fn icon(&self) -> &'static str {
+        match self {
+            Self::Drive(drive) if drive.is_usb() => "drive-removable-media-symbolic",
+            Self::Zfs | Self::Several => "drive-multidisk-symbolic",
+            Self::Network => "folder-remote-symbolic",
+            Self::Drive(_) | Self::Image | Self::Virtual | Self::Unknown => {
+                "drive-harddisk-symbolic"
+            }
+        }
+    }
+}
+
+/// Why a place cannot be tested.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Blocked {
+    /// Less is free than a quick test needs.
+    Full {
+        /// What is free, in bytes.
+        free: u64,
+        /// What has to be free, in bytes.
+        needed: u64,
+    },
+    /// It is open for reading only.
+    ReadOnly,
+    /// No filesystem of the drive is seen.
+    NotOpened,
+    /// This user cannot write there.
+    NoAccess,
+    /// What is mounted there cannot be told.
+    Unreadable,
+}
+
+/// How a folder that was picked is reached.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reach {
+    /// As any other folder.
+    Direct,
+    /// Through a service of the system, which slows small transfers down.
+    Indirect,
+}
+
+/// An entry of the sidebar.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PlaceEntry {
+    /// What it is known by.
+    pub(crate) key: PlaceKey,
+    /// The name, as it can be shown.
+    pub(crate) name: String,
+    /// The section it is in.
+    pub(crate) section: Section,
+    /// What it is on.
+    pub(crate) storage: Storage,
+    /// The place; `None` for a drive that is not opened.
+    pub(crate) place: Option<Place>,
+    /// Why it cannot be tested, if it cannot.
+    pub(crate) blocked: Option<Blocked>,
+    /// How it is reached, for a folder that was picked.
+    pub(crate) folder: Option<Reach>,
+}
+
+impl PlaceEntry {
+    fn of(place: &Place, drives: &[Drive]) -> Self {
+        let mount = place.mount.value();
+        let storage = mount.map_or(Storage::Unknown, |mount| Storage::behind(mount, drives));
+        let key = if place.is_own_storage {
+            PlaceKey::OwnStorage
+        } else {
+            mount.map_or_else(
+                || PlaceKey::Path(place.path.clone()),
+                |mount| PlaceKey::Mount {
+                    identity: mount.identity.clone(),
+                    point: mount.mount_point.clone(),
+                },
+            )
+        };
+        Self {
+            name: name(place),
+            section: if place.is_own_storage {
+                Section::ThisComputer
+            } else {
+                storage.section()
+            },
+            blocked: blocked(place, drives),
+            place: Some(place.clone()),
+            folder: None,
+            storage,
+            key,
+        }
+    }
+
+    /// The entry of the folder `place`, which the user picked.
+    fn folder(place: &Place, drives: &[Drive]) -> Self {
+        let is_indirect = place
+            .mount
+            .value()
+            .is_some_and(|mount| mount.file_system == PORTAL);
+        Self {
+            key: PlaceKey::Folder,
+            name: last_component(&place.path),
+            section: Section::OtherStorage,
+            folder: Some(if is_indirect {
+                Reach::Indirect
+            } else {
+                Reach::Direct
+            }),
+            ..Self::of(place, drives)
+        }
+    }
+
+    /// The entry of `drive`, of which no filesystem is seen.
+    fn not_opened(drive: &Drive) -> Self {
+        let storage = Storage::Drive(Box::new(drive.clone()));
+        Self {
+            key: PlaceKey::Drive(DriveKey::of(drive)),
+            name: words::model(&storage),
+            section: storage.section(),
+            place: None,
+            blocked: Some(Blocked::NotOpened),
+            folder: None,
+            storage,
+        }
+    }
+
+    /// Whether a quick test can run there.
+    pub(crate) const fn can_be_tested(&self) -> bool {
+        self.blocked.is_none()
+    }
+
+    /// The icon.
+    pub(crate) const fn icon(&self) -> &'static str {
+        if self.folder.is_some() {
+            "folder-symbolic"
+        } else {
+            self.storage.icon()
+        }
+    }
+
+    /// The drive it is on, if it is known.
+    pub(crate) fn drive_key(&self) -> Option<DriveKey> {
+        self.storage.drive().map(DriveKey::of)
+    }
+}
+
+/// The entries of the machine in `snapshot`, with the `folder` that was picked: section by section, and in
+/// each the places in the order of the system before the drives that are not opened.
+pub(crate) fn entries(snapshot: &Snapshot, folder: Option<&Place>) -> Vec<PlaceEntry> {
+    let places = snapshot.places.value().map_or(&[][..], Vec::as_slice);
+    let drives = snapshot.drives.value().map_or(&[][..], Vec::as_slice);
+    let not_opened = drives
+        .iter()
+        // A drive another device is made of is in use, by a volume that is not seen.
+        .filter(|drive| drive.in_use == Use::NotSeen)
+        .map(PlaceEntry::not_opened);
+    // The mount that holds the application's own storage is "Home" already: outside of a sandbox it is
+    // listed itself too.
+    let home = places
+        .iter()
+        .find(|place| place.is_own_storage)
+        .and_then(|place| place.mount.value())
+        .map(|mount| mount.mount_point.as_str());
+    let mut entries: Vec<PlaceEntry> = places
+        .iter()
+        .filter(|place| place.is_own_storage || home != Some(place.path.as_str()))
+        .map(|place| PlaceEntry::of(place, drives))
+        .chain(not_opened)
+        .chain(folder.map(|place| PlaceEntry::folder(place, drives)))
+        .collect();
+    entries.sort_by_key(|entry| entry.section);
+    entries
+}
+
+/// The name of `place`: the label of its volume, else its folder.
+fn name(place: &Place) -> String {
+    if place.is_own_storage {
+        return words::home();
+    }
+    let label = place
+        .mount
+        .value()
+        .and_then(|mount| mount.label.as_deref())
+        .filter(|label| !label.trim().is_empty());
+    match label {
+        Some(label) => printable(label),
+        None if place.path == "/" => words::system(),
+        None => last_component(&place.path),
+    }
+}
+
+/// The name of the folder at `path`.
+pub(crate) fn last_component(path: &str) -> String {
+    printable(
+        path.rsplit('/')
+            .find(|part| !part.is_empty())
+            .unwrap_or("/"),
+    )
+}
+
+/// Why no quick test with its usual settings can run in `place`.
+fn blocked(place: &Place, drives: &[Drive]) -> Option<Blocked> {
+    let Some(facts) = PlaceFacts::of(place, drives) else {
+        return Some(Blocked::Unreadable);
+    };
+    if let Some(obstacle) = facts.obstacle {
+        return Some(match obstacle {
+            Obstacle::ReadOnly => Blocked::ReadOnly,
+            Obstacle::NoAccess => Blocked::NoAccess,
+        });
+    }
+    let test = Test {
+        kind: Kind::Quick(Quick::default()),
+        limit: None,
+    };
+    // Whether fio is there is no property of a place.
+    match Schedule::new(test, &facts, Some(OLDEST_FIO)) {
+        Err(Refusal::NotEnoughSpace { free, needed }) => Some(Blocked::Full { free, needed }),
+        Ok(_)
+        | Err(
+            Refusal::ReadOnly
+            | Refusal::NoAccess
+            | Refusal::FioMissing
+            | Refusal::FioTooOld(_)
+            | Refusal::FileTooLarge { .. }
+            | Refusal::FileFilledWithZeros
+            | Refusal::LimitTooSmall { .. },
+        ) => None,
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -3,9 +3,14 @@ data/com.leinardi.Podokes.desktop.in.in
 data/com.leinardi.Podokes.gschema.xml.in
 data/com.leinardi.Podokes.metainfo.xml.in.in
 data/resources/ui/window.blp
+src/application.rs
 src/cli/run.rs
 src/i18n.rs
+src/window.rs
+src/window/sidebar.rs
 src/words/cli.rs
 src/words/format.rs
+src/words/places.rs
 src/words/run.rs
 src/words/summary.rs
+src/words/window.rs

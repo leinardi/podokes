@@ -13,12 +13,12 @@ work, the tasks of the current milestone and their results; what to build is in
 [`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
 why is in the [research](docs/internal/research/README.md).
 
-**State**: M0, M1 and M2 are complete; M3 (the window and the quick test) is next. In place are the
-tooling, the Cargo workspaces, the Meson build of an empty window, the Flatpak manifests with fio,
-the CI workflows, the `machine` crate with the recorded trees of four computers, and the `bench`
-crate, which `podokes run` drives from the command line, with records of real drives as test data.
-The workflows start by hand only and have not run yet: there is no GitHub repository until the
-maintainer creates it.
+**State**: M0, M1 and M2 are complete; M3 (the window and the quick test) is in progress. In place
+are the tooling, the Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI
+workflows, the `machine` crate with the recorded trees of four computers, the `bench` crate, which
+`podokes run` drives from the command line, with records of real drives as test data, and the window
+with its sidebar of places, which cannot test yet. The workflows start by hand only and have not run
+yet: there is no GitHub repository until the maintainer creates it.
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson

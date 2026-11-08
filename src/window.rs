@@ -16,25 +16,78 @@
 // Adapted from gtk-rs-skills/skills/gtk-rs-new-app/assets/template/src/window.rs at 16b5462ea6e4,
 // originally MIT-licensed, Copyright (c) 2026 Roberto Leinardi
 
-//! `PodokesWindow`: the main window, empty so far, which keeps its size in `GSettings`.
+//! `PodokesWindow`: the main window (ui.md, "The window as a whole"): the places in a sidebar and what is
+//! selected there beside it. It shows the state of the application and keeps its size in `GSettings`.
 
 use adw::{prelude::*, subclass::prelude::*};
-use gtk::{gio, glib};
+use gettextrs::gettext;
+use gtk::{gio, glib, glib::clone};
 
-use crate::{application::Application, config};
+use crate::{
+    application::Application,
+    closing::Answer,
+    config,
+    place_entry::PlaceKey,
+    shell::{Content, Notice},
+    words::{format::NOTHING, places as words, window as window_words},
+};
+
+mod sidebar;
+
+/// The ids of the responses of "Stop the Test?", in their order.
+const KEEP: &str = "keep";
+const STOP: &str = "stop";
 
 mod imp {
-    use std::cell::OnceCell;
+    use std::cell::{Cell, OnceCell, RefCell};
 
-    use adw::subclass::prelude::*;
-    use gtk::{gio, glib, prelude::*};
+    use adw::{prelude::*, subclass::prelude::*};
+    use gtk::{gio, glib};
 
-    use crate::config;
+    use super::sidebar::Rows;
+    use crate::{closing::Close, config};
 
-    #[derive(Debug, Default, gtk::CompositeTemplate)]
+    #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
     #[template(resource = "/com/leinardi/Podokes/ui/window.ui")]
+    #[properties(wrapper_type = super::Window)]
     pub struct Window {
+        #[template_child]
+        pub toasts: TemplateChild<adw::ToastOverlay>,
+        #[template_child]
+        pub pages: TemplateChild<gtk::Stack>,
+        #[template_child]
+        pub loading: TemplateChild<adw::StatusPage>,
+        #[template_child]
+        pub split: TemplateChild<adw::NavigationSplitView>,
+        #[template_child]
+        pub sidebar: TemplateChild<adw::Sidebar>,
+        #[template_child]
+        pub restart_note: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub content_page: TemplateChild<adw::NavigationPage>,
+        #[template_child]
+        pub leave_history: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub content_menu: TemplateChild<gtk::MenuButton>,
+        #[template_child]
+        pub status: TemplateChild<adw::StatusPage>,
+        #[template_child]
+        pub status_button: TemplateChild<gtk::Button>,
+        /// Whether the window is too narrow for the sidebar and the content beside each other.
+        #[property(get, set = Self::set_narrow)]
+        pub narrow: Cell<bool>,
+        /// What the sidebar shows.
+        pub(super) rows: RefCell<Rows>,
+        /// "Stop the Test?" while it is open.
+        pub(super) question: RefCell<Option<adw::AlertDialog>>,
         pub settings: OnceCell<gio::Settings>,
+    }
+
+    impl Window {
+        fn set_narrow(&self, narrow: bool) {
+            self.narrow.set(narrow);
+            self.obj().update_layout();
+        }
     }
 
     #[glib::object_subclass]
@@ -45,6 +98,28 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             klass.bind_template();
+            // A shortcut acts only while no dialog is open (ui.md, rule 6).
+            klass.install_action("win.close", None, |window, _, _| {
+                if !window.has_dialog() {
+                    window.close();
+                }
+            });
+            klass.install_action("win.history", None, |window, _, _| {
+                if !window.has_dialog() {
+                    window.show_history();
+                }
+            });
+            klass.install_action("win.leave-history", None, |window, _, _| {
+                window.leave_history();
+            });
+            klass.install_action_async("win.another-folder", None, |window, _, _| async move {
+                if !window.has_dialog() {
+                    window.pick_folder().await;
+                }
+            });
+            klass.install_action_async("win.open-files", None, |window, _, _| async move {
+                window.open_files().await;
+            });
         }
 
         fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -52,6 +127,7 @@ mod imp {
         }
     }
 
+    #[glib::derived_properties]
     impl ObjectImpl for Window {
         fn constructed(&self) {
             self.parent_constructed();
@@ -60,6 +136,15 @@ mod imp {
                 obj.add_css_class("devel");
             }
             obj.load_window_state();
+            obj.follow_sidebar();
+            // The page of a full drive asks to free space and to come back.
+            obj.connect_is_active_notify(|window| {
+                if window.is_active()
+                    && let Some(app) = window.app()
+                {
+                    app.look_again();
+                }
+            });
         }
     }
 
@@ -73,7 +158,16 @@ mod imp {
 
     impl WindowImpl for Window {
         fn close_request(&self) -> glib::Propagation {
-            if let Err(err) = self.obj().save_window_state() {
+            let obj = self.obj();
+            match obj.app().map(|app| app.request_close()) {
+                Some(Close::Ask) => {
+                    obj.ask_to_stop();
+                    return glib::Propagation::Stop;
+                }
+                Some(Close::Wait) => return glib::Propagation::Stop,
+                Some(Close::Now) | None => {}
+            }
+            if let Err(err) = obj.save_window_state() {
                 tracing::warn!("Failed to save the window state: {err}");
             }
             self.parent_close_request()
@@ -91,9 +185,264 @@ glib::wrapper! {
                     gtk::ConstraintTarget, gtk::Native, gtk::Root, gtk::ShortcutManager;
 }
 
+/// What the status page shows.
+struct Page {
+    title: String,
+    text: words::StatusText,
+    /// The button, with its action.
+    button: Option<(String, &'static str)>,
+}
+
 impl Window {
     pub fn new(app: &Application) -> Self {
-        glib::Object::builder().property("application", app).build()
+        let window: Self = glib::Object::builder().property("application", app).build();
+        window.refresh();
+        window
+    }
+
+    fn app(&self) -> Option<Application> {
+        self.application().and_downcast()
+    }
+
+    /// Whether a dialog is open over the window.
+    pub(crate) fn has_dialog(&self) -> bool {
+        self.visible_dialog().is_some()
+    }
+
+    /// Shows the state of the application.
+    pub(crate) fn refresh(&self) {
+        let Some(app) = self.app() else {
+            return;
+        };
+        let imp = self.imp();
+        if *app.shell().content() == Content::Loading {
+            imp.pages.set_visible_child_name("loading");
+            return;
+        }
+        self.update_sidebar(&app);
+        imp.restart_note
+            .set_visible(app.shell().seen().needs_restart);
+        let page = Self::page(&app);
+        imp.content_page.set_title(&page.title);
+        imp.status.set_icon_name(Some(page.text.icon));
+        imp.status
+            .set_title(&glib::markup_escape_text(&page.text.title));
+        imp.status
+            .set_description(Some(&glib::markup_escape_text(&page.text.description)));
+        imp.status_button.set_visible(page.button.is_some());
+        if let Some((label, action)) = page.button {
+            imp.status_button.set_label(&label);
+            imp.status_button.set_action_name(Some(action));
+        }
+        self.update_layout();
+        imp.pages.set_visible_child_name("main");
+    }
+
+    /// What there is to show, but for the pages of a place and of the history, which only have their names
+    /// so far.
+    fn page(app: &Application) -> Page {
+        let shell = app.shell();
+        let name_only = |title: String, icon, description| Page {
+            text: words::StatusText {
+                icon,
+                title: title.clone(),
+                description,
+            },
+            title,
+            button: None,
+        };
+        match shell.content() {
+            Content::Place(key) => match shell.entry(key) {
+                Some(entry) => match entry.blocked {
+                    Some(why) => Page {
+                        title: entry.name.clone(),
+                        text: words::blocked_page(entry, why, shell.seen().is_flatpak),
+                        button: (entry.place.is_none() && shell.seen().mounts.is_some())
+                            .then(|| (gettext("Open Files"), "win.open-files")),
+                    },
+                    None => name_only(entry.name.clone(), entry.icon(), words::tooltip(entry)),
+                },
+                None => name_only(NOTHING.to_owned(), "drive-harddisk-symbolic", String::new()),
+            },
+            Content::Unplugged(gone) => Page {
+                title: gone.name.clone(),
+                text: words::unplugged(&gone.name, &gone.model),
+                button: None,
+            },
+            Content::History => name_only(
+                gettext("History"),
+                "document-open-recent-symbolic",
+                words::results(app.results()),
+            ),
+            Content::Loading | Content::NoneTestable => Page {
+                title: gettext("Podokes"),
+                text: words::none_testable(),
+                button: Some((gettext("Test Another Folder…"), "win.another-folder")),
+            },
+        }
+    }
+
+    /// Puts the sidebar beside the content, before it, or away.
+    fn update_layout(&self) {
+        let imp = self.imp();
+        let is_narrow = imp.narrow.get();
+        let (has_one_place, is_history) = self.app().map_or((false, false), |app| {
+            let shell = app.shell();
+            (shell.has_one_place(), *shell.content() == Content::History)
+        });
+        if has_one_place {
+            imp.split.set_show_content(true);
+        }
+        imp.split.set_collapsed(is_narrow || has_one_place);
+        // Without the sidebar there is nothing to go back to.
+        imp.content_page.set_can_pop(!has_one_place);
+        imp.leave_history.set_visible(has_one_place && is_history);
+        // F10 opens the menu that is there.
+        imp.content_menu.set_visible(has_one_place);
+        imp.content_menu.set_primary(has_one_place);
+        for page in [&imp.loading, &imp.status] {
+            if is_narrow {
+                page.add_css_class("compact");
+            } else {
+                page.remove_css_class("compact");
+            }
+        }
+    }
+
+    /// Selects the place of `key` and shows its page.
+    fn show_place(&self, key: &PlaceKey) {
+        let Some(app) = self.app() else {
+            return;
+        };
+        if app.shell_mut(|shell| shell.select(key)) {
+            self.refresh();
+            self.imp().split.set_show_content(true);
+        }
+    }
+
+    fn show_history(&self) {
+        if let Some(app) = self.app() {
+            app.shell_mut(crate::shell::Shell::show_history);
+            self.refresh();
+            self.imp().split.set_show_content(true);
+        }
+    }
+
+    fn leave_history(&self) {
+        if let Some(app) = self.app() {
+            app.shell_mut(crate::shell::Shell::leave_history);
+            self.refresh();
+        }
+    }
+
+    /// Lets the user pick a folder to test, with the file chooser of the desktop.
+    async fn pick_folder(&self) {
+        let dialog = gtk::FileDialog::builder()
+            .title(gettext("Test Another Folder"))
+            .accept_label(gettext("Select"))
+            .modal(true)
+            .build();
+        match dialog.select_folder_future(Some(self)).await {
+            Ok(folder) => {
+                if let Some((app, folder)) = self.app().zip(folder.path()) {
+                    app.pick_folder(folder);
+                    self.imp().split.set_show_content(true);
+                }
+            }
+            Err(error) if error.matches(gtk::DialogError::Dismissed) => {}
+            Err(error) => {
+                tracing::warn!("The file chooser cannot be opened: {error}");
+                self.toast(&window_words::no_file_chooser(), None);
+            }
+        }
+    }
+
+    /// Opens the file manager where the desktop mounts drives.
+    async fn open_files(&self) {
+        let mounts = self.app().and_then(|app| app.shell().seen().mounts.clone());
+        let Some(mounts) = mounts else {
+            return;
+        };
+        let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(mounts)));
+        if let Err(error) = launcher.launch_future(Some(self)).await
+            && !error.matches(gtk::DialogError::Dismissed)
+        {
+            tracing::warn!("The file manager cannot be opened: {error}");
+            self.toast(&window_words::no_files(), None);
+        }
+    }
+
+    /// Tells `notice` in a toast.
+    pub(crate) fn tell(&self, notice: Notice) {
+        match notice {
+            Notice::Connected { name, model, show } => {
+                self.toast(&words::connected(&name, &model), show);
+            }
+            Notice::Removed(removed) => {
+                self.toast(&words::removed(removed.bytes, &removed.place), None);
+            }
+            Notice::FolderUnreadable => self.toast(&window_words::folder_unreadable(), None),
+        }
+    }
+
+    /// Shows a toast with `title`, and with "Show" when there is a place to `show`.
+    fn toast(&self, title: &str, show: Option<PlaceKey>) {
+        let toast = adw::Toast::builder().title(title).use_markup(false).build();
+        if let Some(key) = show {
+            toast.set_button_label(Some(&gettext("Show")));
+            toast.connect_button_clicked(clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |_| window.show_place(&key)
+            ));
+        }
+        self.imp().toasts.add_toast(toast);
+    }
+
+    /// "Stop the Test?": closing the window while a test runs or is stopping.
+    fn ask_to_stop(&self) {
+        let alert = adw::AlertDialog::new(
+            Some(&window_words::stop_heading()),
+            Some(&window_words::stop_body()),
+        );
+        alert.add_responses(&[
+            (KEEP, &window_words::keep_testing()),
+            (STOP, &window_words::stop_and_close()),
+        ]);
+        alert.set_response_appearance(STOP, adw::ResponseAppearance::Destructive);
+        alert.set_default_response(Some(KEEP));
+        alert.set_close_response(KEEP);
+        alert.connect_response(
+            None,
+            clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |_, response| {
+                    // Without a question the test has ended, and closed it.
+                    if window.imp().question.take().is_none() {
+                        return;
+                    }
+                    let answer = if response == STOP {
+                        Answer::StopAndClose
+                    } else {
+                        Answer::KeepTesting
+                    };
+                    if let Some(app) = window.app() {
+                        app.answer_close(answer);
+                    }
+                }
+            ),
+        );
+        self.imp().question.replace(Some(alert.clone()));
+        alert.present(Some(self));
+    }
+
+    /// Closes "Stop the Test?" when the test has ended before the answer.
+    pub(crate) fn drop_question(&self) {
+        let question = self.imp().question.take();
+        if let Some(question) = question {
+            question.force_close();
+        }
     }
 
     fn settings(&self) -> &gio::Settings {

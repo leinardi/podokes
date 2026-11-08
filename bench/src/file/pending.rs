@@ -149,6 +149,17 @@ impl<'run> Pending<'run> {
         })
     }
 
+    /// Whether the list in the directory `state` may have a folder to remove. It takes no lock and changes
+    /// nothing: whoever wants to remove one opens the list.
+    #[must_use]
+    pub fn may_have_folders(state: &Path) -> bool {
+        match read_capped(&state.join(FILE), CAP) {
+            Ok(bytes) => parse(&bytes).map_or(true, |entries| !entries.is_empty()),
+            Err(CappedReadError::Io(error)) => error.kind() != io::ErrorKind::NotFound,
+            Err(CappedReadError::TooLarge(_)) => true,
+        }
+    }
+
     /// Whether nothing is left to remove.
     #[must_use]
     pub fn is_empty(&self) -> bool {

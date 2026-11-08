@@ -315,12 +315,22 @@ disappears. (Main 497-509, 1191-1194, 1386-1389)
 | Title | the place's name or label, for example "Home", "Steam", "Dati_ext4", "KINGSTON" | the same; a drive that is not mounted is named by its model, "ST2000DM008-2FR102" | the folder's name, "Projects" |
 | Subtitle | the drive's model, "Samsung SSD 990 PRO 4TB" | the reason: "Full", "Read-only", "Not opened" or "No access" | "Folder, reached indirectly" |
 | Icon | drive-harddisk (internal drive), drive-removable-media (USB drive), drive-multidisk (ZFS pool), folder-remote (network share) | the drive's icon | folder |
-| Tooltip | "{model}, {size}", for example "Samsung SSD 990 PRO 4TB, 4 TB"; only "{model}" when the size is unknown ("Network share") | the reason, as the subtitle | "{model}, {size}" of the drive behind it |
+| Tooltip | "{model}, {size}", for example "Samsung SSD 990 PRO 4TB, 4 TB"; only "{model}" when the size is unknown ("Network share") | "{reason}: {model}, {size}", for example "Not opened: ST2000DM008-2FR102, 2 TB" | "Folder on {model}", or "Folder" when the drive is not known |
 | Suffix | a GtkSpinner of 16 pixels with the accessible label "Testing" while a test runs or stops on this place | none | as a testable place |
 
 The icon tells only an internal drive from a USB drive, as the brief requires; it never says hard
 disk or SSD. Two places on one drive (A's "Home" and "Steam") both show the drive's model. (Main
 443-474, 1622; brief 87-89)
+
+Beyond the prototype:
+
+- Storage that is not one drive has for its model "ZFS pool", "Network share", "Disk image",
+  "Several drives" or "Virtual drive"; "Unknown drive" when it cannot be told, and "Drive without a
+  name" for a drive that does not say its model.
+- A place without a label has the name of its folder; the root of a native system is "System". The
+  filesystem that holds the application's own storage is "Home" and is not listed a second time.
+- A picked folder that is reached directly, as in a native build, has the model of its drive as the
+  subtitle.
 
 Activating a place item selects the place and shows its page (on a narrow window it also shows
 the content pane). The place item is selected while its page, or its test, is shown; nothing is
@@ -347,6 +357,12 @@ name. (Main 58-62, 516-521, 1648)
 | Mounted read-only | "Read-only" | changes-prevent | "This Drive Is Read-Only" | "{place} is open for reading only, so Podokes can’t write its test file there." | none |
 | Not mounted | "Not opened" | drive-harddisk | "Open This Drive in Files First" | "Podokes tests a drive by writing a temporary file into it, so the drive has to be open, and Podokes can’t open drives itself. This {size} drive ({model}) has 4 partitions from Windows: open one of them in Files, then come back." | "Open Files" (pill) |
 | No access | "No access" | action-unavailable | "No Access" | "Podokes isn’t allowed to write to {place}." | none |
+
+Beyond the prototype: a place of which it cannot be read what it is on is "Unknown", with the page
+"Unknown Drive": "Podokes can’t tell what {place} is on, so it can’t test it." The amount to free is
+what the schedule needs, rounded up, and the sentence about a drive that is not opened names Windows
+only when its partitions are of Windows, and says in the Flatpak that a drive opened elsewhere is not
+seen.
 
 Examples from the prototype: "Archive has 0.4 GB free. …"; "Photos is open for reading only, …";
 "This 2 TB drive (ST2000DM008-2FR102) has 4 partitions from Windows: …". "Open Files" opens the
@@ -484,6 +500,7 @@ action button, or when dismissed. (Main 309-313, 1409-1411)
 | "Removed a {size} test file that an interrupted test left on {place}" | none | at the start, a test file left by an interrupted test was found and removed; {size} is the file's size, "1 GB" or "256 MB" | Main 1243 |
 | "{place} ({model}) was connected" | none | a drive was plugged in and selected | Main 1372 |
 | "{place} ({model}) was connected" | "Show" | a drive was plugged in and not selected | Main 1373 |
+| "The folder could not be read" | none | the folder picked in the file chooser cannot be read | not in the prototype |
 | "Result deleted" | "Undo" | one result deleted | Main 1423 |
 | "{n} results deleted" (ngettext) | "Undo" | several results deleted | Main 1423 |
 | "History cleared" | none | "Clear History" in the alert of Preferences | Main 1406 |
