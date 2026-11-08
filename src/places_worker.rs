@@ -222,7 +222,7 @@ impl Eyes {
     }
 
     fn look(&self) -> Seen {
-        let own_storage = self.paths.data.to_string_lossy();
+        let own_storage = self.paths.own_storage.to_string_lossy();
         let mut snapshot = Snapshot::read(&self.root, &own_storage);
         if let Reading::NoValue(reason) = &snapshot.places {
             tracing::warn!("The places cannot be read: {reason}");

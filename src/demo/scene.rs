@@ -1,0 +1,428 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The states of the review controls (ui.md, "The states of the review controls") that the milestones so far
+//! show, and what each is made of. The table of the roadmap says which places each is for.
+
+use bench::event::Failure;
+use gettextrs::gettext;
+
+use super::hardware::{Computer, PlaceId, Usb};
+
+/// A state of the review controls.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum State {
+    /// The window as it opens.
+    Window,
+    Loading,
+    /// No drive can be tested.
+    None,
+    Untestable,
+    /// The selected drive was unplugged.
+    Gone,
+    First,
+    #[default]
+    Ready,
+    ReadyNew,
+    ReadyOther,
+    Warnings,
+    Leftover,
+    WritingFile,
+    Running,
+    Stopping,
+    Closing,
+    Finished,
+    NoBaseline,
+    NotFromDrive,
+    Stopped,
+    FailedUnplugged,
+    FailedFull,
+    FailedRead,
+    FailedWrite,
+    FailedStart,
+    Plugged,
+    HistoryEmpty,
+    History,
+    HistoryDamaged,
+    HistoryResult,
+}
+
+/// What a state is shown on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Target {
+    pub(crate) computer: Computer,
+    /// The selected place; `None` on the computer where none can be tested.
+    pub(crate) place: Option<PlaceId>,
+}
+
+impl Target {
+    pub(crate) const fn computer(computer: Computer) -> Self {
+        Self {
+            computer,
+            place: computer.first_place(),
+        }
+    }
+
+    pub(crate) const fn place(place: PlaceId) -> Self {
+        Self {
+            computer: place.computer(),
+            place: Some(place),
+        }
+    }
+}
+
+impl Default for Target {
+    fn default() -> Self {
+        Self::computer(Computer::default())
+    }
+}
+
+impl State {
+    pub(crate) const ALL: [Self; 29] = [
+        Self::Window,
+        Self::First,
+        Self::Loading,
+        Self::None,
+        Self::Untestable,
+        Self::Ready,
+        Self::ReadyNew,
+        Self::ReadyOther,
+        Self::Warnings,
+        Self::Leftover,
+        Self::WritingFile,
+        Self::Running,
+        Self::Stopping,
+        Self::Finished,
+        Self::NoBaseline,
+        Self::NotFromDrive,
+        Self::Stopped,
+        Self::FailedUnplugged,
+        Self::FailedFull,
+        Self::FailedRead,
+        Self::FailedWrite,
+        Self::FailedStart,
+        Self::Closing,
+        Self::Gone,
+        Self::Plugged,
+        Self::HistoryEmpty,
+        Self::History,
+        Self::HistoryDamaged,
+        Self::HistoryResult,
+    ];
+
+    /// Its name on the command line and in the table of the roadmap.
+    pub(crate) const fn id(self) -> &'static str {
+        match self {
+            Self::Window => "window",
+            Self::Loading => "loading",
+            Self::None => "none",
+            Self::Untestable => "untestable",
+            Self::Gone => "gone",
+            Self::First => "first",
+            Self::Ready => "ready",
+            Self::ReadyNew => "ready-new",
+            Self::ReadyOther => "ready-other",
+            Self::Warnings => "warnings",
+            Self::Leftover => "leftover",
+            Self::WritingFile => "writing-file",
+            Self::Running => "running",
+            Self::Stopping => "stopping",
+            Self::Closing => "closing",
+            Self::Finished => "finished",
+            Self::NoBaseline => "no-baseline",
+            Self::NotFromDrive => "not-from-drive",
+            Self::Stopped => "stopped",
+            Self::FailedUnplugged => "failed-unplugged",
+            Self::FailedFull => "failed-full",
+            Self::FailedRead => "failed-read",
+            Self::FailedWrite => "failed-write",
+            Self::FailedStart => "failed-start",
+            Self::Plugged => "plugged",
+            Self::HistoryEmpty => "history-empty",
+            Self::History => "history",
+            Self::HistoryDamaged => "history-damaged",
+            Self::HistoryResult => "history-result",
+        }
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|state| state.id() == id)
+    }
+
+    /// Its item in the menu.
+    pub(crate) fn title(self) -> String {
+        match self {
+            Self::Window => gettext("Start · The window"),
+            Self::Loading => gettext("Start · Reading the drives"),
+            Self::None => gettext("Start · No drive can be tested"),
+            Self::Untestable => gettext("Start · A place that cannot be tested"),
+            Self::First => gettext("Start · First start, nothing measured yet"),
+            Self::Ready => gettext("Start · Ready, with earlier results"),
+            Self::ReadyNew => gettext("Start · Ready, no earlier results for this drive"),
+            Self::ReadyOther => {
+                gettext("Start · Earlier results only from another place of the drive")
+            }
+            Self::Warnings => gettext("Start · Warnings before the start"),
+            Self::Leftover => gettext("Start · A test file from last time was removed"),
+            Self::WritingFile => gettext("Quick · Writing the test file"),
+            Self::Running => gettext("Quick · Running"),
+            Self::Stopping => gettext("Quick · Stopping"),
+            Self::Finished => gettext("Quick · Finished"),
+            Self::NoBaseline => gettext("Quick · Finished, no baseline yet"),
+            Self::NotFromDrive => gettext("Quick · Values not from the drive"),
+            Self::Stopped => gettext("Quick · Stopped by the user"),
+            Self::FailedUnplugged => gettext("Failure · Drive unplugged"),
+            Self::FailedFull => gettext("Failure · Drive became full"),
+            Self::FailedRead => gettext("Failure · Read error"),
+            Self::FailedWrite => gettext("Failure · Write error"),
+            Self::FailedStart => gettext("Failure · Could not start"),
+            Self::Closing => gettext("Window · Closing during a test"),
+            Self::Gone => gettext("Window · Drive unplugged while selected"),
+            Self::Plugged => gettext("Window · Drive plugged in while a result is shown"),
+            Self::HistoryEmpty => gettext("History · Empty"),
+            Self::History => gettext("History · A few runs"),
+            Self::HistoryDamaged => gettext("History · A damaged run and one that died"),
+            Self::HistoryResult => gettext("History · A result opened"),
+        }
+    }
+
+    /// The state of the start that `target` has.
+    pub(crate) fn fitting(target: Target) -> Self {
+        [Self::Ready, Self::ReadyNew, Self::Untestable]
+            .into_iter()
+            .find(|state| state.target(target) == target)
+            .unwrap_or(Self::None)
+    }
+
+    /// The state in which `target` is shown after this one: this one, if it is for that place too.
+    pub(crate) fn on(self, target: Target) -> Self {
+        if self.target(target) == target {
+            self
+        } else {
+            Self::fitting(target)
+        }
+    }
+
+    /// What it is shown on when `asked` is asked for: another place where it needs one.
+    pub(crate) fn target(self, asked: Target) -> Target {
+        use PlaceId::{
+            FPool, FShare, Folder, GFull, GNoAccess, GNotMounted, GReadOnly, HardDisk, Home,
+            Laptop, SataSsd, Steam, Stick, UsbSsd,
+        };
+        let one_of = |places: &[PlaceId], other: PlaceId| {
+            Target::place(
+                asked
+                    .place
+                    .filter(|place| places.contains(place))
+                    .unwrap_or(other),
+            )
+        };
+        match self {
+            Self::Loading => asked,
+            Self::Window
+            | Self::HistoryEmpty
+            | Self::History
+            | Self::HistoryDamaged
+            | Self::HistoryResult => {
+                if asked.computer == Computer::None {
+                    Target::default()
+                } else {
+                    asked
+                }
+            }
+            Self::None => Target::computer(Computer::None),
+            Self::Untestable => one_of(&[GFull, GReadOnly, GNotMounted, GNoAccess], GFull),
+            Self::Gone | Self::FailedUnplugged => one_of(&[UsbSsd, Stick, HardDisk], Stick),
+            Self::ReadyOther => Target::place(Steam),
+            Self::Plugged => Target::place(Home),
+            Self::Ready => one_of(
+                &[
+                    Home, Steam, SataSsd, UsbSsd, Stick, HardDisk, FPool, Folder, Laptop,
+                ],
+                Home,
+            ),
+            Self::NoBaseline => one_of(&[Steam, SataSsd, UsbSsd, FPool, FShare], SataSsd),
+            // Both need a drive whose counters are known.
+            Self::Warnings | Self::NotFromDrive => one_of(
+                &[Home, Steam, SataSsd, UsbSsd, Stick, HardDisk, Laptop],
+                Home,
+            ),
+            Self::First
+            | Self::ReadyNew
+            | Self::Leftover
+            | Self::WritingFile
+            | Self::Running
+            | Self::Stopping
+            | Self::Closing
+            | Self::Finished
+            | Self::Stopped
+            | Self::FailedFull
+            | Self::FailedRead
+            | Self::FailedWrite
+            | Self::FailedStart => Target::place(
+                asked
+                    .place
+                    .filter(|place| place.is_testable())
+                    .unwrap_or(Home),
+            ),
+        }
+    }
+
+    /// What it is made of on `asked`.
+    pub(crate) fn scene(self, asked: Target) -> Scene {
+        let target = self.target(asked);
+        let base = Scene {
+            target,
+            page: Page::Place,
+            history: History::Seeded,
+            run: None,
+            is_from_memory: false,
+            has_leftover: false,
+            comes_late: None,
+        };
+        // A target of these states has a place.
+        let place = target.place.unwrap_or(PlaceId::Home);
+        let with_run = |run| Scene {
+            run: Some(run),
+            ..base.clone()
+        };
+        match self {
+            Self::Window | Self::None | Self::Untestable | Self::Ready | Self::Warnings => base,
+            Self::Loading => Scene {
+                page: Page::Loading,
+                ..base
+            },
+            Self::Gone => Scene {
+                page: Page::Unplugged,
+                ..base
+            },
+            Self::First => Scene {
+                history: History::Empty,
+                ..base
+            },
+            Self::ReadyNew => Scene {
+                history: History::WithoutDrive(place),
+                ..base
+            },
+            Self::ReadyOther => Scene {
+                history: History::WithoutPlace(place),
+                ..base
+            },
+            Self::Leftover => Scene {
+                has_leftover: true,
+                ..base
+            },
+            Self::WritingFile => with_run(RunScene::WritingFile),
+            Self::Running => with_run(RunScene::Running),
+            Self::Stopping => with_run(RunScene::Stopping),
+            Self::Closing => with_run(RunScene::Closing),
+            Self::Finished => with_run(RunScene::Finished),
+            Self::NoBaseline => Scene {
+                history: History::WithoutPlace(place),
+                ..with_run(RunScene::Finished)
+            },
+            Self::NotFromDrive => Scene {
+                is_from_memory: true,
+                ..with_run(RunScene::Finished)
+            },
+            Self::Stopped => with_run(RunScene::Stopped),
+            Self::FailedUnplugged => with_run(RunScene::Failed(Failure::Unplugged, 32)),
+            Self::FailedFull => with_run(RunScene::Failed(Failure::Full, 62)),
+            Self::FailedRead => with_run(RunScene::Failed(Failure::ReadError, 41)),
+            Self::FailedWrite => with_run(RunScene::Failed(Failure::WriteError, 71)),
+            Self::FailedStart => with_run(RunScene::NotStarted),
+            Self::Plugged => Scene {
+                comes_late: Some(Usb::Ssd),
+                ..with_run(RunScene::Finished)
+            },
+            Self::HistoryEmpty => Scene {
+                page: Page::History,
+                history: History::Empty,
+                ..base
+            },
+            Self::History | Self::HistoryResult => Scene {
+                page: Page::History,
+                ..base
+            },
+            Self::HistoryDamaged => Scene {
+                page: Page::History,
+                history: History::Damaged,
+                ..base
+            },
+        }
+    }
+}
+
+/// What a state is made of.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Scene {
+    pub(crate) target: Target,
+    pub(crate) page: Page,
+    pub(crate) history: History,
+    /// The run that goes on or has ended.
+    pub(crate) run: Option<RunScene>,
+    /// Whether the small reads of the run come from memory.
+    pub(crate) is_from_memory: bool,
+    /// Whether a test file of an interrupted test was removed.
+    pub(crate) has_leftover: bool,
+    /// The drive that is plugged in once the rest is shown.
+    pub(crate) comes_late: Option<Usb>,
+}
+
+/// What the content pane shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Page {
+    /// The page of the place.
+    Place,
+    /// "Looking for Drives".
+    Loading,
+    /// The page of the place, whose drive is then unplugged.
+    Unplugged,
+    History,
+}
+
+/// What the history holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum History {
+    Empty,
+    /// The runs of ui.md, "Seeded history".
+    Seeded,
+    /// Those without the ones of the drive of this place.
+    WithoutDrive(PlaceId),
+    /// Those without the ones of this place.
+    WithoutPlace(PlaceId),
+    /// Those, of which one is damaged and one has no end.
+    Damaged,
+}
+
+/// Where a quick test stands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum RunScene {
+    /// Writing the test file of round 3.
+    WritingFile,
+    /// At 47 % of its time.
+    Running,
+    /// Stopping, at 55 %.
+    Stopping,
+    /// At 40 %, with the question of closing.
+    Closing,
+    Finished,
+    /// Stopped at half its time, at the start of a measurement.
+    Stopped,
+    /// Failed at so many percent of its time.
+    Failed(Failure, u32),
+    /// Refused, because fio is missing.
+    NotStarted,
+}

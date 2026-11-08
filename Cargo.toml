@@ -92,13 +92,14 @@ adw = { package = "libadwaita", version = "0.9", features = ["v1_9", "gtk_v4_22"
 gettextrs = { package = "gettext-rs", version = "0.8", features = ["gettext-system"] }
 # What the commands print with --json.
 serde_json = "1"
+# The files of the demo, which are gone with it.
+tempfile = "3"
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [dev-dependencies]
 machine = { path = "machine", features = ["test-util"] }
-tempfile = "3"
 
 [lints]
 workspace = true

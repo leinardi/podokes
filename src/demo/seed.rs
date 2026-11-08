@@ -1,0 +1,279 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The history of the demo (ui.md, "Seeded history"): records of runs that are made up, written as real ones
+//! are, into the temporary directory of the demo.
+
+use std::{fs, io, path::Path, time::Duration};
+
+use bench::{
+    file::RunId,
+    lock::ActiveRun,
+    record::{DriveInfo, PlaceInfo, Recorder, RunInfo, Timing, Versions, identity_key},
+    schedule::{PlaceFacts, Schedule},
+    test::{FileSize, FileSizeSetting, Kind, Quick, SustainedWrite, Test},
+};
+use machine::{
+    Root, Snapshot,
+    places::{Place, read_folder},
+};
+
+use super::{
+    hardware::{Computer, FOLDER, Hardware, OWN_STORAGE, PlaceId},
+    performance,
+    player::Player,
+    scene::History,
+    script::{AS_USUAL, Evidence, FIO, Script},
+};
+use crate::{
+    config,
+    paths::Paths,
+    place_entry::{PlaceEntry, entries},
+};
+
+/// What the clocks of the demo show: Sunday 20 December 2026, 12:20 UTC.
+pub(crate) const NOW_MS: u64 = 1_797_769_200_000;
+const HOUR_MS: u64 = 3_600_000;
+
+/// The files of a record that the demo damages.
+const JOURNAL: &str = "journal.jsonl";
+const RESULT: &str = "result.json";
+
+/// A run of the history.
+struct Past {
+    place: PlaceId,
+    kind: Kind,
+    days_ago: u64,
+    factors: [[u64; 2]; 4],
+    /// The round in which it was stopped, if it was.
+    stopped_in: Option<u8>,
+}
+
+fn past(place: PlaceId, kind: Kind, days_ago: u64) -> Past {
+    Past {
+        place,
+        kind,
+        days_ago,
+        factors: AS_USUAL,
+        stopped_in: None,
+    }
+}
+
+/// The runs on `computer`.
+fn runs(computer: Computer) -> Vec<Past> {
+    use PlaceId::{FPool, Folder, HardDisk, Home, Laptop, SataSsd, Steam, Stick, UsbSsd};
+    let quick = Kind::Quick(Quick::default());
+    let large_file = Kind::Quick(Quick {
+        file_size: FileSizeSetting::Fixed(FileSize::Gib1),
+        ..Quick::default()
+    });
+    let sustained = Kind::SustainedWrite(SustainedWrite::default());
+    match computer {
+        Computer::None => Vec::new(),
+        Computer::Laptop => vec![
+            past(Laptop, quick, 232),
+            Past {
+                factors: [[1_120, 1_000], [1_000; 2], [1_000, 900], [1_000; 2]],
+                ..past(Laptop, quick, 30)
+            },
+            past(Laptop, sustained, 231),
+            past(Laptop, sustained, 29),
+            past(Laptop, Kind::BlockSizes, 230),
+        ],
+        Computer::Desktop => vec![
+            Past {
+                factors: [[990; 2]; 4],
+                ..past(Home, quick, 281)
+            },
+            Past {
+                factors: [[1_010; 2]; 4],
+                ..past(Home, quick, 413)
+            },
+            past(Home, Kind::BlockSizes, 281),
+            past(Home, Kind::BlockSizes, 413),
+            past(Steam, sustained, 300),
+            past(Steam, quick, 120),
+            past(SataSsd, quick, 173),
+            past(SataSsd, sustained, 170),
+            Past {
+                stopped_in: Some(4),
+                ..past(UsbSsd, quick, 60)
+            },
+            past(Stick, quick, 465),
+            past(Stick, large_file, 470),
+            past(Stick, sustained, 460),
+            past(HardDisk, quick, 334),
+            Past {
+                factors: [[1_000, 1_120], [1_150, 1_000], [940, 1_000], [1_000; 2]],
+                ..past(HardDisk, quick, 300)
+            },
+            Past {
+                factors: [[1_000, 800], [1_000, 850], [1_000; 2], [1_000; 2]],
+                ..past(HardDisk, quick, 250)
+            },
+            past(FPool, quick, 90),
+            past(Folder, quick, 45),
+        ],
+    }
+}
+
+/// The drive of `place`, by its letter.
+const fn drive(place: PlaceId) -> char {
+    match place {
+        PlaceId::Home | PlaceId::Steam | PlaceId::Folder => 'A',
+        PlaceId::SataSsd => 'B',
+        PlaceId::UsbSsd => 'C',
+        PlaceId::Stick => 'D',
+        PlaceId::HardDisk => 'E',
+        PlaceId::FPool => 'F',
+        PlaceId::FShare => 'N',
+        PlaceId::Laptop => 'H',
+        PlaceId::GFull | PlaceId::GReadOnly | PlaceId::GNotMounted | PlaceId::GNoAccess => 'G',
+    }
+}
+
+/// What a test on a place of the demo is made from.
+#[derive(Debug)]
+pub(super) struct Ground {
+    snapshot: Snapshot,
+    folder: Option<Place>,
+}
+
+impl Ground {
+    pub(super) fn of(root: &Root) -> Self {
+        Self {
+            snapshot: Snapshot::read(root, OWN_STORAGE),
+            folder: read_folder(root, FOLDER).value().cloned(),
+        }
+    }
+
+    fn entry(&self, place: PlaceId) -> Option<PlaceEntry> {
+        entries(&self.snapshot, self.folder.as_ref())
+            .into_iter()
+            .find(|entry| place.is(entry))
+    }
+
+    /// The schedule of `test` in `place`; `None` when it cannot run there.
+    fn schedule(&self, place: PlaceId, test: Test) -> Option<Schedule> {
+        let drives = self.snapshot.drives.value().map_or(&[][..], Vec::as_slice);
+        let facts = PlaceFacts::of(self.entry(place)?.place.as_ref()?, drives)?;
+        Schedule::new(test, &facts, Some(FIO)).ok()
+    }
+
+    /// The run of `test` in `place`, at its start.
+    pub(super) fn run(
+        &self,
+        place: PlaceId,
+        test: Test,
+        evidence: Evidence,
+        factors: [[u64; 2]; 4],
+    ) -> Option<Player> {
+        let is_known = !matches!(place, PlaceId::FPool | PlaceId::FShare | PlaceId::Folder);
+        let script = Script {
+            schedule: self.schedule(place, test)?,
+            performance: performance::of(place),
+            evidence: if is_known {
+                evidence
+            } else {
+                Evidence::Unknown
+            },
+            factors,
+        };
+        Some(Player::new(script.events()))
+    }
+}
+
+/// Makes the history of `paths` the one of `history` on `computer`. What was there is removed.
+pub(super) fn seed(paths: &Paths, computer: Computer, history: History) -> io::Result<()> {
+    let directory = paths.runs();
+    match fs::remove_dir_all(&directory) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        Ok(()) | Err(_) => {}
+    }
+    let ground = Ground::of(&Hardware::new(computer).root());
+    let lock = ActiveRun::acquire(&paths.data).map_err(io::Error::other)?;
+    let key = identity_key(&paths.data, &lock)?;
+    let runs = runs(computer);
+    for (number, past) in runs.iter().enumerate() {
+        let is_left_out = match history {
+            History::Empty => true,
+            History::Seeded | History::Damaged => false,
+            History::WithoutDrive(place) => drive(place) == drive(past.place),
+            History::WithoutPlace(place) => place == past.place,
+        };
+        if is_left_out {
+            continue;
+        }
+        let test = Test {
+            kind: past.kind,
+            limit: None,
+        };
+        let refused = || io::Error::other(format!("no test in {}", past.place.id()));
+        let entry = ground.entry(past.place).ok_or_else(refused)?;
+        let place = entry.place.as_ref().ok_or_else(refused)?;
+        let mount = place.mount.value().ok_or_else(refused)?;
+        let mut run = ground
+            .run(past.place, test, Evidence::Counted, past.factors)
+            .ok_or_else(refused)?;
+        if let Some(stopped_in) = past.stopped_in {
+            run.go_to_step(0, |round, _| round == stopped_in);
+            run.stop();
+        }
+        run.finish();
+        let id: RunId = format!("{number:032x}").parse().map_err(io::Error::other)?;
+        let info = RunInfo::new(
+            id,
+            NOW_MS - past.days_ago * 24 * HOUR_MS - past.days_ago % 7 * HOUR_MS,
+            test,
+            PlaceInfo::new(place, mount),
+            entry
+                .storage
+                .drive()
+                .map(|drive| DriveInfo::new(drive, Some(&key))),
+            Versions {
+                podokes: config::VERSION.to_owned(),
+                fio: Some(FIO),
+                kernel: Some("7.0.0".to_owned()),
+            },
+        );
+        let mut recorder = Recorder::create(&directory, &info, Timing::Always)?;
+        for event in run.into_past() {
+            recorder.record(&event)?;
+        }
+        recorder.finish().1?;
+        if history == History::Damaged {
+            damage(&directory.join(info.id.as_str()), number)?;
+        }
+    }
+    Ok(())
+}
+
+/// Cuts the journal of the second run in the middle, and takes the end of the first one away, as when the
+/// application was closed during it.
+fn damage(record: &Path, number: usize) -> io::Result<()> {
+    if number > 1 {
+        return Ok(());
+    }
+    let journal = record.join(JOURNAL);
+    let text = fs::read_to_string(&journal)?;
+    fs::write(&journal, &text[..text.len() / 2])?;
+    if number == 0 {
+        fs::remove_file(record.join(RESULT))?;
+    }
+    Ok(())
+}
+
+/// How long a run of the demo that is shown goes on between two looks.
+pub(super) const TICK: Duration = Duration::from_millis(250);

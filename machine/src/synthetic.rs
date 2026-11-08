@@ -93,7 +93,7 @@ pub struct Volume {
     /// The label.
     pub label: Option<&'static str>,
     /// The UUID, for one that has that of another, as a clone does; `None` for one of its own.
-    pub uuid: Option<&'static str>,
+    pub uuid: Option<String>,
     /// The size, in bytes.
     pub total: u64,
     /// What is free, in bytes.
@@ -267,6 +267,16 @@ impl Machine {
         self.disks.push(placed);
     }
 
+    /// Adds nothing where a disk could be, so that the disks after it have the names they would have with it:
+    /// unplugging one does not change the others.
+    pub fn no_disk(&mut self) {
+        self.disks.push(Placed {
+            name: String::new(),
+            directory: String::new(),
+            minor: 0,
+        });
+    }
+
     fn pcie_end(&mut self, directory: &str, best: PcieLink) {
         let rate = match best.generation {
             PcieGeneration::Gen1 => "2.5",
@@ -300,10 +310,10 @@ impl Machine {
     /// Mounts `volume`. One on a disk that was not added is on a drive that cannot be told.
     pub fn mount(&mut self, volume: &Volume) {
         let id = self.mounts.len() + 1;
-        let uuid = volume.uuid.map_or_else(
-            || format!("00000000-0000-4000-8000-{id:012}"),
-            str::to_owned,
-        );
+        let uuid = volume
+            .uuid
+            .clone()
+            .unwrap_or_else(|| format!("00000000-0000-4000-8000-{id:012}"));
         let (device, source) = match volume.on {
             On::Elsewhere(source) => (format!("0:{}", 100 + id), source.to_owned()),
             On::Partition {

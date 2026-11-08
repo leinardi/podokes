@@ -684,7 +684,8 @@ E, the pool and the share do not slow down. (Main 444-471, 478-494, 699-701)
 | any | "Projects", "Videos" or "Games" | A on the desktop, H on the laptop | Other Storage | ext4 | as the home drive | as the home drive | reached indirectly | /run/user/1000/doc/3f1a2b7c/{folder} |
 
 "Office" is not in the prototype: it is the sample place that rule 14 asks for, and belongs to the
-demo mode.
+demo mode. There "tank" and "media on nas" are mounted below `/mnt`, where the Flatpak sees them (rule
+12), and "Projects" has a quick test of its own in the seeded history.
 
 **Seeded history** (Main 692-732), which the review descriptions refer to: on the desktop, A's
 "Home" has two quick tests ("New drive", the baseline, and "After the firmware update") and two

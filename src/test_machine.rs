@@ -16,9 +16,23 @@
 //! The machines of the tests, made up: a computer with an internal drive, one from Windows that is not
 //! opened, and what is plugged in.
 
-use std::path::Path;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
-use machine::synthetic::{Connection, Disk, Machine, On, Volume};
+use bench::{
+    file::{Location, Pending, RunFolder, RunId},
+    lock::ActiveRun,
+    schedule::Folder,
+};
+use machine::{
+    Root,
+    places::read_folder,
+    synthetic::{Connection, Disk, Machine, On, Volume},
+};
+
+use crate::paths::Paths;
 
 /// Where the stick is mounted.
 pub(crate) const STICK: &str = "/run/media/alex/KINGSTON";
@@ -89,4 +103,19 @@ pub(crate) fn plug_in(machine: &mut Machine, is_mounted: bool) {
             ..volume(STICK, partition(2))
         });
     }
+}
+
+/// Leaves the folder of a test in the application's own storage of `paths`, as a crash does. The folder is
+/// really there, so its mount is the real one.
+pub(crate) fn abandon(paths: &Paths) -> PathBuf {
+    let place = read_folder(&Root::live("/"), &paths.data.to_string_lossy());
+    let mut place = place.value().expect("the temporary directory").clone();
+    place.is_own_storage = true;
+    let location = Location::of(&place).expect("its mount");
+    let run = ActiveRun::acquire(&paths.data).expect("no other run");
+    let mut pending = Pending::open(&paths.state, &run).expect("the list");
+    let id: RunId = "00112233445566778899aabbccddeeff".parse().expect("an ID");
+    let folder = RunFolder::create(&mut pending, location, id).expect("a folder");
+    fs::write(folder.file_path(Folder::Drive), [0; 4096]).expect("a test file");
+    folder.path()
 }

@@ -26,7 +26,7 @@ use gtk::{gio, glib, glib::clone};
 use crate::{
     application::Application,
     closing::Answer,
-    config,
+    config, demo,
     place_entry::PlaceKey,
     shell::{Content, Notice},
     words::{format::NOTHING, places as words, window as window_words},
@@ -69,6 +69,8 @@ mod imp {
         pub leave_history: TemplateChild<gtk::Button>,
         #[template_child]
         pub content_menu: TemplateChild<gtk::MenuButton>,
+        #[template_child]
+        pub primary_menu: TemplateChild<gio::Menu>,
         #[template_child]
         pub status: TemplateChild<adw::StatusPage>,
         #[template_child]
@@ -196,6 +198,13 @@ struct Page {
 impl Window {
     pub fn new(app: &Application) -> Self {
         let window: Self = glib::Object::builder().property("application", app).build();
+        if app.is_demo() {
+            let (title, menu) = demo::menu();
+            window
+                .imp()
+                .primary_menu
+                .prepend_section(Some(&title), &menu);
+        }
         window.refresh();
         window
     }
@@ -318,6 +327,11 @@ impl Window {
             self.refresh();
             self.imp().split.set_show_content(true);
         }
+    }
+
+    /// Shows the content, not the sidebar, where there is room for one only.
+    pub(crate) fn show_content(&self) {
+        self.imp().split.set_show_content(true);
     }
 
     fn show_history(&self) {

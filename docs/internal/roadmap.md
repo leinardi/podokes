@@ -408,10 +408,10 @@ lock, the guard, the record and the harness start from the `engine` and the appl
      within 3 s of a SIGKILL of its parent, with the lease released only after it is reaped.
      **Done** on 2026-11-02: all of it holds, with fio 3.41 of the distribution and the bundled
      3.43. The bundled one accepts the descriptor with io_uring and with libaio, in the Flatpak and
-     outside. Where the system refuses io_uring, tried with a filter of system calls, the jobs run with
-     libaio. A program that ignores SIGTERM is gone 2 s after its parent was killed, and the lease
-     is free only then. For the check in the installed Flatpak there is one more entry point of
-     development builds, `podokes harness jobs --place PATH`, which runs the quick test's jobs
+     outside. Where the system refuses io_uring, tried with a filter of system calls, the jobs run
+     with libaio. A program that ignores SIGTERM is gone 2 s after its parent was killed, and the
+     lease is free only then. For the check in the installed Flatpak there is one more entry point
+     of development builds, `podokes harness jobs --place PATH`, which runs the quick test's jobs
      through the installed guard.
 4. **(code) Verification and analysis**, `bench::verify` and `bench::analysis`, pure functions.
    - Verified, not from the drive, not verified; other activity; limited by the processor; median,
@@ -569,19 +569,31 @@ place list start from GX52 and Cautes, with provenance comments where they are a
      looked up by them, so that the demo mode can bring its own.
    - Done when: DW, plus nothing on the main thread reads `/sys` or starts a process, which a test
      of the worker's channel shows; with a fake mount monitor and a tree of `machine` that changes,
-     a drive plugged in adds its places and an unplugged one loses them (the real drive is in task 9);
-     the window opens at the sizes of ui.md rule 8. **Done** on 2026-11-08: all of it holds. The worker
-     and its channel are tested with a machine made up in memory, through which a USB stick comes and
-     goes; the `main_thread` meta-test finds a read of the machine planted in the window. On a
-     headless compositor the window lists this computer's drives, wide and narrow, and there the
-     filesystem of `/home` was listed a second time beside "Home", which is fixed. The place page and
-     the History view are only named so far, and nothing starts a test, so that closing the window
-     during one is tested as rules without a window until task 6. The primary menu holds what works.
+     a drive plugged in adds its places and an unplugged one loses them (the real drive is in task
+     9); the window opens at the sizes of ui.md rule 8. **Done** on 2026-11-08: all of it holds. The
+     worker and its channel are tested with a machine made up in memory, through which a USB stick
+     comes and goes; the `main_thread` meta-test finds a read of the machine planted in the window.
+     On a headless compositor the window lists this computer's drives, wide and narrow, and there
+     the filesystem of `/home` was listed a second time beside "Home", which is fixed. The place
+     page and the History view are only named so far, and nothing starts a test, so that closing the
+     window during one is tested as rules without a window until task 6. The primary menu holds what
+     works.
 2. **(code) The demo mode.** The drives A to H of the brief and scripted runs behind the real
    interface, in development builds only, with the review controls of the prototype.
    - Done when: DW, plus each drive and each scripted run can be chosen from the command line and
      from the controls; a test fails if a demo string is not translatable; seeding the demo and its
      clean-up leave the data of the installed development build as they were, byte for byte.
+     **Done** on 2026-11-08: all of it holds. The computers are made up in memory, the history is
+     written by the recorder of `bench`, and the runs are made from the real schedules and played
+     through `RunState::apply`; what they show has its page from tasks 5 to 8 on. The history is
+     seeded with every kind of run, without notes and baselines, which are of M6. A test seeds and
+     recovers in a process whose user directories are planted ones, with the folder of an
+     interrupted test that the recovery would remove. Every text of the menu and of the refusals is
+     looked up among the messages of the sources, with a planted one as the negative control. Nine
+     states were looked at on a headless compositor, with data of a development build planted in the
+     home, which stayed as they were. The controls "Other Programs Load the Processor", "Starting
+     Fails" and "Window in Front" come with what they change, in tasks 5 and 6; the state "Failure ·
+     Could not start" is there.
 3. **(code) The demo's capture.** `podokes demo --capture DIR` and `make demo-capture`: a screenshot
    of every pair of the table below that is due, wide (1220 × 856) and narrow (400 × 820), light and
    dark, from the Devel Flatpak on a headless compositor. Each state names what has to be on the
@@ -589,8 +601,8 @@ place list start from GX52 and Cautes, with provenance comments where they are a
    the place and the model of its drive.
    - Done when: DW, plus the manifest of the capture holds the window and the sidebar on each
      machine; two runs give files that are equal byte for byte; `--never-ready` fails and names the
-     picture and its condition; and a test compares the manifest with the table, and fails for a pair
-     that the table gives to another drive and for a missing one that is due.
+     picture and its condition; and a test compares the manifest with the table, and fails for a
+     pair that the table gives to another drive and for a missing one that is due.
 4. **(code) The demo's headless check.** `make demo-check` drives the real application on a headless
    compositor: the section "Demo" leads the primary menu, another machine brings its own places and
    history, one job runs at a time, and the narrow window and the style change.
@@ -612,8 +624,8 @@ place list start from GX52 and Cautes, with provenance comments where they are a
 7. **(code) The answer.** The results table with every cell state of ui.md, trust, remarks, the
    file size and the limit, "fewer repeats" and "not verified" with the reason.
    - Done when: DW, plus each record of `bench/tests/testdata/records` is shown as its result in a
-     test of the view models; every state appears in the demo mode; the capture has the pairs of this
-     task.
+     test of the view models; every state appears in the demo mode; the capture has the pairs of
+     this task.
 8. **(code) History at its simplest.** The list by drive and the result dialog, from the records,
    without comparison or sharing; a damaged record and one that died are shown as such.
    - Done when: DW, plus the history lists the runs of M2's test data and of real runs, those of
@@ -622,11 +634,11 @@ place list start from GX52 and Cautes, with provenance comments where they are a
 9. **(devices) Real quick tests from the window.** A locally built bundle on both laptops, the USB
    stick, the hard disk, a loop image and a network share; screenshots wide and narrow, light and
    dark.
-   - Done when: DW, plus the condition of the milestone below holds; plugging in the USB SSD adds its
-     places within 2 s and unplugging removes them; with the real fio in the Devel Flatpak, a stop,
-     the stick unplugged during a run, and the window closed during a run and during a stop each end
-     as ui.md says; and the network share, open since M2, prints "not verified" with its reason in
-     the window and in `podokes run`.
+   - Done when: DW, plus the condition of the milestone below holds; plugging in the USB SSD adds
+     its places within 2 s and unplugging removes them; with the real fio in the Devel Flatpak, a
+     stop, the stick unplugged during a run, and the window closed during a run and during a stop
+     each end as ui.md says; and the network share, open since M2, prints "not verified" with its
+     reason in the window and in `podokes run`.
 
 **The pairs of state and place that M3 shows.** The states are those of
 [ui.md](ui.md#the-states-of-the-review-controls), with its rules for a state that needs another
@@ -651,7 +663,7 @@ the last column. The task is the one that delivers the pair.
 | Ready, with earlier results (4) | `ready` | `testable` but `f-share` | 5 | `a-home` |
 | Ready, no earlier results for this drive (5) | `ready-new` | `testable` | 5 | `a-home` |
 | Earlier results only from another place (6) | `ready-other` | `a-steam` | 5 | `a-steam` |
-| Warnings before the start (7) | `warnings` | `testable` but `f-pool`, `f-share` | 5 | `a-home` |
+| Warnings before the start (7) | `warnings` | `testable` but `f-pool`, `f-share`, `folder` | 5 | `a-home` |
 | A test file from last time was removed (8) | `leftover` | `testable` | 5 | `a-home` |
 | Writing the test file (9) | `writing-file` | `testable` | 6 | `a-home` |
 | Running (10) | `running` | `testable` | 6 | `a-home` |
@@ -659,7 +671,7 @@ the last column. The task is the one that delivers the pair.
 | Closing during a test (22) | `closing` | `testable` | 6 | `a-home` |
 | Finished (12) | `finished` | `testable` | 7 | `a-home` |
 | Finished, no baseline yet (14) | `no-baseline` | `a-steam`, `b`, `c`, `f-pool`, `f-share` | 7 | `b` |
-| Values not from the drive (15) | `not-from-drive` | `a-home`, `a-steam`, `b`, `c`, `d`, `e`, `folder`, `h` | 7 | `a-home` |
+| Values not from the drive (15) | `not-from-drive` | `a-home`, `a-steam`, `b`, `c`, `d`, `e`, `h` | 7 | `a-home` |
 | Stopped by the user (16) | `stopped` | `testable` | 7 | `a-home` |
 | Failure: drive unplugged (17) | `failed-unplugged` | `c`, `d`, `e` | 7 | `d` |
 | Failure: drive became full (18) | `failed-full` | `testable` | 7 | `a-home` |
@@ -675,8 +687,8 @@ the last column. The task is the one that delivers the pair.
 - `window`, `untestable` and `history-damaged` are no states of the prototype's list: the first two
   are what its base and a drive G show, the third is of task 8.
 - Values not from the drive, and the warning that other programs use it, need a drive whose counters
-  are known, so the pool and the share are never in those states, though the prototype showed them.
-  The share has no earlier results in the seeded history.
+  are known, so the pool, the share and the folder reached indirectly are never in those states,
+  though the prototype showed them. The share has no earlier results in the seeded history.
 - **Deferred to M6**, with baselines and comparison: "Finished, compared with the baseline" (13) and
   the Compare states (40 to 46). Until then a finished test shows no comparison. Also in M6, as its
   tasks: hundreds of runs, a search and selecting in History (36 to 38), Share (47 to 50) and the

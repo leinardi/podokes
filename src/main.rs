@@ -22,6 +22,7 @@ mod application;
 mod cli;
 mod closing;
 mod config;
+mod demo;
 mod harness;
 mod history;
 mod i18n;
@@ -82,6 +83,19 @@ fn main() -> glib::ExitCode {
         return status;
     }
 
+    let args: Vec<String> = env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let backend = env::var_os("GSETTINGS_BACKEND");
+    let session = match demo::session(&args, config::is_devel(), backend.as_deref()).transpose() {
+        Ok(session) => session,
+        Err(refusal) => {
+            tracing::error!("{}", refusal.text());
+            return glib::ExitCode::FAILURE;
+        }
+    };
+
     let path = match resources_path() {
         Ok(path) => path,
         Err(err) => {
@@ -100,7 +114,11 @@ fn main() -> glib::ExitCode {
         }
     }
 
-    Application::new(Paths::live()).run()
+    match session {
+        // GApplication does not know the arguments of the demo.
+        Some(session) => Application::demo(session).run_with_args(&["podokes"]),
+        None => Application::new(Paths::live()).run(),
+    }
 }
 
 /// Selects the translation domain, in UTF-8 whatever the encoding of the locale: `gettextrs` and GTK

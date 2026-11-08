@@ -69,7 +69,7 @@ fn the_home_is_listed_once() {
 fn a_cloned_drive_is_a_place_of_its_own() {
     let mount = |machine: &mut Machine, point: &str, disk: usize| {
         machine.mount(&Volume {
-            uuid: Some("11111111-0000-4000-8000-000000000001"),
+            uuid: Some("11111111-0000-4000-8000-000000000001".to_owned()),
             ..volume(
                 point,
                 On::Partition {

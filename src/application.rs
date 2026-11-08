@@ -27,7 +27,9 @@ use gtk::{gio, glib, glib::clone};
 
 use crate::{
     closing::{Answer, Close},
-    config, history,
+    config,
+    demo::Session,
+    history,
     mount_watch::MountWatch,
     paths::Paths,
     places_worker::PlacesWorker,
@@ -54,15 +56,24 @@ impl fmt::Debug for Testing {
 }
 
 mod imp {
-    use std::cell::{Cell, OnceCell, RefCell};
+    use std::{
+        cell::{Cell, OnceCell, RefCell},
+        rc::Rc,
+    };
 
     use adw::subclass::prelude::*;
     use gtk::{glib, prelude::*};
 
     use super::Testing;
     use crate::{
-        closing::Closing, config, mount_watch::MountWatch, paths::Paths,
-        places_worker::PlacesWorker, shell::Shell, window::Window,
+        closing::Closing,
+        config,
+        demo::{Session, Stage},
+        mount_watch::MountWatch,
+        paths::Paths,
+        places_worker::PlacesWorker,
+        shell::Shell,
+        window::Window,
     };
 
     #[derive(Debug, Default)]
@@ -74,9 +85,15 @@ mod imp {
         /// How many results the history has.
         pub(super) results: Cell<usize>,
         /// The thread that reads the places.
-        pub(super) places: OnceCell<PlacesWorker>,
+        pub(super) places: RefCell<Option<PlacesWorker>>,
+        /// Counts the workers there were, so that what an earlier one still sees is left out.
+        pub(super) workers: Cell<u64>,
         /// What asks it for another look.
         pub(super) mounts: OnceCell<MountWatch>,
+        /// What the demo was asked for, until the application starts.
+        pub(super) session: RefCell<Option<Session>>,
+        /// The demo, if this is one.
+        pub(super) stage: OnceCell<Rc<Stage>>,
         /// The test whose worker has not returned yet.
         pub(super) testing: RefCell<Option<Testing>>,
         /// Where closing the window stands.
@@ -100,8 +117,12 @@ mod imp {
             gtk::Window::set_default_icon_name(config::APP_ID);
             let obj = self.obj();
             obj.setup_actions();
-            obj.follow_places();
-            obj.count_results();
+            if let Some(session) = self.session.take() {
+                self.stage.get_or_init(|| Stage::start(&obj, session));
+            } else {
+                obj.follow_places();
+                obj.count_results();
+            }
         }
 
         // Runs on every launch, including a second launch of the single instance: present the
@@ -137,12 +158,25 @@ impl Application {
         app
     }
 
+    /// The application as a demo, beside one that runs.
+    pub(crate) fn demo(session: Session) -> Self {
+        let app = Self::new(session.paths());
+        app.set_flags(gio::ApplicationFlags::NON_UNIQUE);
+        app.imp().session.replace(Some(session));
+        app
+    }
+
+    /// Whether this is a demo.
+    pub(crate) fn is_demo(&self) -> bool {
+        self.imp().stage.get().is_some()
+    }
+
     fn paths(&self) -> &Paths {
         self.imp().paths.get_or_init(Paths::live)
     }
 
     /// The main window, once there is one.
-    fn window(&self) -> Option<Window> {
+    pub(crate) fn window(&self) -> Option<Window> {
         self.windows()
             .into_iter()
             .find_map(|window| window.downcast::<Window>().ok())
@@ -184,19 +218,43 @@ impl Application {
         self.imp()
             .mounts
             .get_or_init(|| MountWatch::new(move || asker.look()));
-        self.imp().places.get_or_init(|| worker);
+        self.follow(worker, seen);
+    }
+
+    /// Takes in what `worker` sees, until there is another one.
+    pub(crate) fn follow(&self, worker: PlacesWorker, seen: async_channel::Receiver<Seen>) {
+        let number = self.imp().workers.get() + 1;
+        self.imp().workers.set(number);
+        self.imp().places.replace(Some(worker));
         glib::spawn_future_local(clone!(
             #[weak(rename_to = app)]
             self,
             async move {
                 while let Ok(seen) = seen.recv().await {
+                    if app.imp().workers.get() != number {
+                        return;
+                    }
                     app.places_seen(seen);
                 }
             }
         ));
     }
 
-    fn places_seen(&self, seen: Seen) {
+    /// Goes back to before the first reading: no place, no test, and no worker, which ends.
+    pub(crate) fn forget_places(&self) {
+        let imp = self.imp();
+        imp.workers.set(imp.workers.get() + 1);
+        imp.places.take();
+        self.take_test();
+        imp.closing.take();
+        self.shell_mut(Shell::forget);
+        if let Some(window) = self.window() {
+            window.drop_question();
+            window.refresh();
+        }
+    }
+
+    pub(crate) fn places_seen(&self, seen: Seen) {
         let imp = self.imp();
         let window = self.window();
         let busy = Busy {
@@ -213,7 +271,7 @@ impl Application {
     }
 
     /// Counts the results of the history, off the main thread.
-    fn count_results(&self) {
+    pub(crate) fn count_results(&self) {
         let paths = self.paths().clone();
         glib::spawn_future_local(clone!(
             #[weak(rename_to = app)]
@@ -249,16 +307,21 @@ impl Application {
     /// Reads the places again: what is free, and what may be written, changes without a mount. Not while a
     /// test runs, which is not to be disturbed; its end is followed by a look.
     pub(crate) fn look_again(&self) {
-        if let Some(places) = self.imp().places.get()
-            && !self.is_testing()
-        {
+        if !self.is_testing() {
+            self.look_now();
+        }
+    }
+
+    /// Reads the places again, whatever goes on.
+    pub(crate) fn look_now(&self) {
+        if let Some(places) = self.imp().places.borrow().as_ref() {
             places.look();
         }
     }
 
     /// The user picked `folder`: it is shown once it is read.
     pub(crate) fn pick_folder(&self, folder: PathBuf) {
-        if let Some(places) = self.imp().places.get() {
+        if let Some(places) = self.imp().places.borrow().as_ref() {
             places.pick(folder);
         }
     }
@@ -292,10 +355,6 @@ impl Application {
 
     /// The worker of a test was started, and `stop` asks the test to stop. Until it returns the
     /// application stays, also with its window closed.
-    #[expect(
-        dead_code,
-        reason = "the window starts tests from task 6 of M3 on; closing is built with the window"
-    )]
     pub(crate) fn test_started(&self, stop: Box<dyn Fn()>) {
         let inhibited = self.inhibit(
             self.window().as_ref(),
@@ -309,21 +368,23 @@ impl Application {
         }));
     }
 
-    /// The worker of the test has returned: its test file is removed and its record is complete. A window
-    /// that was waiting for that closes, which saves its state.
-    #[expect(
-        dead_code,
-        reason = "the window starts tests from task 6 of M3 on; closing is built with the window"
-    )]
-    pub(crate) fn test_returned(&self) {
-        let imp = self.imp();
-        // Given back at the end, so that the application is still there when the window closes.
-        let testing = imp.testing.take();
+    /// Takes the test, which no longer keeps the computer awake.
+    fn take_test(&self) -> Option<Testing> {
+        let testing = self.imp().testing.take();
         if let Some(testing) = &testing
             && testing.inhibited != 0
         {
             self.uninhibit(testing.inhibited);
         }
+        testing
+    }
+
+    /// The worker of the test has returned: its test file is removed and its record is complete. A window
+    /// that was waiting for that closes, which saves its state.
+    pub(crate) fn test_returned(&self) {
+        let imp = self.imp();
+        // Given back at the end, so that the application is still there when the window closes.
+        let _testing = self.take_test();
         self.look_again();
         let mut closing = imp.closing.get();
         let closes = closing.test_ended();

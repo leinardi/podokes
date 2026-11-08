@@ -50,8 +50,9 @@ Rules the compiler enforces through these boundaries:
 
 - `machine` and `bench` do not depend on GLib or GTK.
 - `machine` starts no process and writes nothing. It only reads, below a root directory it is given.
-  Its `test-util` feature builds synthetic trees in temporary directories, for tests only. The module
-  `synthetic` makes up a whole computer in memory, for the demo mode and for the application's tests.
+  Its `test-util` feature builds synthetic trees in temporary directories, for tests only. The
+  module `synthetic` makes up a whole computer in memory, for the demo mode and for the
+  application's tests.
 - `unsafe_code` is denied for the whole workspace. The expected exceptions, item by item with
   `#[expect(unsafe_code, reason = "...")]`: `set_locale` in `src/main.rs`, as in Cautes, and none
   in `bench`, whose guard ties fio to the application without a `pre_exec` hook (see [Starting and
@@ -483,8 +484,8 @@ in GX52 and Cautes.
   it waits until the changes stop for 250 ms, because one drive makes several, looks, and looks
   once more 1.5 s later for what the kernel settles afterwards. A look that finds nothing new is not
   sent.
-- The main thread reads no file in `/sys` and starts no process. The `main_thread` meta-test lists the
-  sources of the application that may, with the reason of each.
+- The main thread reads no file in `/sys` and starts no process. The `main_thread` meta-test lists
+  the sources of the application that may, with the reason of each.
 - **Where the records, the locks and `pending.json` are** is decided once, in `Paths`, and handed to
   whoever needs it, so that the demo mode brings folders of its own.
 - **The interface must not disturb the measurement**: live values reach the widgets at most four
@@ -496,13 +497,13 @@ in GX52 and Cautes.
 `PodokesApplication` owns the state: the places and their drives, the `RunState` of the current
 run, the history index with notes and baselines, the preferences.
 
-- **The state of the window is no widget**: `Shell` holds the entries of the sidebar, what is selected
-  and what the content shows, and decides what a new reading of the machine changes; `Closing` decides
-  what closing the window does. Both are plain Rust, tested without a display, and the window shows
-  what they say.
-- **Lists are models**: history entries, the rows of a results table and of a comparison are GObjects
-  in `gio::ListStore`s, updated by a minimal splice so that rows keep focus. The sidebar is an
-  `AdwSidebar`, which has items of its own: only those whose text changed are replaced.
+- **The state of the window is no widget**: `Shell` holds the entries of the sidebar, what is
+  selected and what the content shows, and decides what a new reading of the machine changes;
+  `Closing` decides what closing the window does. Both are plain Rust, tested without a display, and
+  the window shows what they say.
+- **Lists are models**: history entries, the rows of a results table and of a comparison are
+  GObjects in `gio::ListStore`s, updated by a minimal splice so that rows keep focus. The sidebar is
+  an `AdwSidebar`, which has items of its own: only those whose text changed are replaced.
 - **Drawn widgets take a value**: the graph, the sparkline, the spread strip and the result card
   each have one setter that takes a plain struct and queues a redraw.
 - **Widgets change state through actions and methods of the application**, never by reaching into
@@ -636,6 +637,24 @@ which runs each job of the quick test once on files of 64 MiB, with the installe
 `podokes harness warnings --place PATH`, which prints what a test there would warn of before its
 start; `podokes harness replay RUN`, which reads the record of a run and prints as JSON what it
 gives; and `podokes harness clean`, which removes what earlier runs left.
+
+### The demo mode
+
+`GSETTINGS_BACKEND=memory podokes demo [--machine ID] [--place ID] [--state ID]`, in development
+builds only, opens the real window on a computer that is made up. The IDs are those of the table in
+the [roadmap](internal/roadmap.md#m3-the-window-and-the-quick-test); a state that needs another
+place goes there. The section "Demo" of the primary menu holds the review controls of the prototype.
+
+- **The computers** (`src/demo/hardware.rs`) are trees of `machine::synthetic`, seen from inside the
+  Flatpak. The places worker reads them as it reads a real one, and plugging a drive in or out
+  changes the tree and asks for a look.
+- **The runs** (`script.rs`, `player.rs`) are the events the runner would tell: the steps are those
+  of the real `Schedule`, the verdicts those of `Check::of`, the speeds the prototype's. Everything
+  is computed in whole numbers, so two runs of a drive are equal.
+- **The files** are in a temporary directory that goes with the demo: the records, which
+  `bench::record::Recorder` writes as those of a real run, the locks and `pending.json`. Without the
+  settings in memory the demo refuses to start, and it runs beside an application that is open.
+- Its words are translated like all others; the IDs are not.
 
 ### The command line
 

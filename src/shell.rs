@@ -159,6 +159,11 @@ impl Shell {
         matches!(self.seen.entries.as_slice(), [only] if only.folder.is_none())
     }
 
+    /// Forgets everything, as before the first reading.
+    pub(crate) fn forget(&mut self) {
+        *self = Self::default();
+    }
+
     /// Shows the page of `key`. Gives whether there is such a place.
     pub(crate) fn select(&mut self, key: &PlaceKey) -> bool {
         let is_there = self.entry(key).is_some();

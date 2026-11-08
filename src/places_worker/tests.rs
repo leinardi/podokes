@@ -21,14 +21,10 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use bench::{
-    file::{RunFolder, RunId},
-    schedule::Folder,
-};
 use tempfile::TempDir;
 
 use super::*;
-use crate::test_machine::{computer, plug_in};
+use crate::test_machine::{abandon, computer, plug_in};
 
 /// Short, so that the tests are.
 const TIMING: Timing = Timing {
@@ -52,6 +48,7 @@ impl Bed {
         Paths {
             data: self.dir.path().join("data"),
             state: self.dir.path().join("state"),
+            own_storage: self.dir.path().join("data"),
         }
     }
 
@@ -122,27 +119,12 @@ fn what_the_kernel_forgets_a_moment_later_is_seen_without_a_change() {
     drop(worker);
 }
 
-/// Leaves the folder of a test in `place`, as a crash does.
-fn abandon(paths: &Paths, location: Location) -> PathBuf {
-    let run = ActiveRun::acquire(&paths.data).expect("no other run");
-    let mut pending = Pending::open(&paths.state, &run).expect("the list");
-    let id: RunId = "00112233445566778899aabbccddeeff".parse().expect("an ID");
-    let folder = RunFolder::create(&mut pending, location, id).expect("a folder");
-    fs::write(folder.file_path(Folder::Drive), [0; 4096]).expect("a test file");
-    folder.path()
-}
-
 #[test]
 fn a_test_file_that_was_left_is_removed_once_no_test_runs() {
     let bed = Bed::new();
     let paths = bed.paths();
     fs::create_dir(&paths.data).expect("the application's own storage");
-    // The folder is really there, so its mount has to be the real one.
-    let place = Root::live("/");
-    let place = places::read_folder(&place, &paths.data.to_string_lossy());
-    let mut place = place.value().expect("the temporary directory").clone();
-    place.is_own_storage = true;
-    let path = abandon(&paths, Location::of(&place).expect("its mount"));
+    let path = abandon(&paths);
 
     let running = ActiveRun::acquire(&paths.data).expect("no other run");
     let root = Root::live("/");

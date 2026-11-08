@@ -5,6 +5,9 @@ data/com.leinardi.Podokes.metainfo.xml.in.in
 data/resources/ui/window.blp
 src/application.rs
 src/cli/run.rs
+src/demo.rs
+src/demo/controls.rs
+src/demo/scene.rs
 src/i18n.rs
 src/window.rs
 src/window/sidebar.rs

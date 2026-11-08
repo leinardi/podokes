@@ -38,17 +38,21 @@ fn directory() -> &'static str {
 /// demo mode and the tests bring their own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Paths {
-    /// The records, the history and the locks, and the place "the application's own storage".
+    /// The records, the history and the locks.
     pub(crate) data: PathBuf,
     /// The list of the test folders that are still to remove.
     pub(crate) state: PathBuf,
+    /// The place "the application's own storage": the directory `data`, but on a computer that is made up.
+    pub(crate) own_storage: PathBuf,
 }
 
 impl Paths {
     /// Those of the user.
     pub(crate) fn live() -> Self {
+        let data = glib::user_data_dir().join(directory());
         Self {
-            data: glib::user_data_dir().join(directory()),
+            own_storage: data.clone(),
+            data,
             state: glib::user_state_dir().join(directory()),
         }
     }
