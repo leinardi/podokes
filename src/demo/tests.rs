@@ -32,7 +32,7 @@ use super::{
     player::Player,
     scene::{History, RunScene},
     script::{AS_USUAL, Evidence},
-    seed::{Ground, seed},
+    seed::{Ground, Seeder, seed},
     stage::{begin, quick_test},
     *,
 };
@@ -41,6 +41,7 @@ use crate::{
     place_entry::{Blocked, PlaceEntry, PlaceKey, entries},
     places_worker::{PlacesWorker, Timing},
     test_machine::abandon,
+    words::places::model,
 };
 
 fn words(line: &str) -> Vec<String> {
@@ -87,12 +88,49 @@ fn a_demo_that_is_not_understood_or_not_allowed_is_refused() {
         ("demo --place 7", true, memory),
         ("demo --machine toaster", true, memory),
         ("demo --speed 9", true, memory),
+        ("demo --capture", true, memory),
+        ("demo --never-ready", true, memory),
+        ("demo --capture /nowhere --place d", true, memory),
+        ("demo --capture /proc/nowhere", true, memory),
+        ("demo --capture /proc/nowhere", true, None),
+        ("demo --list-shots", false, memory),
     ] {
         assert!(
             session(&words(line), is_devel, backend).is_some_and(|session| session.is_err()),
             "{line}"
         );
     }
+}
+
+#[test]
+fn a_capture_makes_its_folder_and_starts_as_no_state_was_asked_for() {
+    let root = tempfile::tempdir().expect("a directory");
+    let folder = root.path().join("some/pictures");
+    let capture = |more: &str| {
+        session(
+            &words(&format!("demo --capture {}{more}", folder.display())),
+            true,
+            Some(OsStr::new("memory")),
+        )
+        .expect("the demo is asked for")
+        .expect("a demo")
+        .capture()
+        .cloned()
+        .expect("a capture")
+    };
+    assert_eq!(
+        capture(""),
+        Capture {
+            directory: folder.clone(),
+            has_never_ready: false
+        }
+    );
+    assert!(folder.is_dir());
+    assert!(capture(" --never-ready").has_never_ready);
+
+    assert!(list_shots(&words("demo --list-shots"), true).is_some());
+    assert!(list_shots(&words("demo --list-shots"), false).is_none());
+    assert!(list_shots(&words("demo"), true).is_none());
 }
 
 fn entries_of(hardware: &Hardware) -> Vec<PlaceEntry> {
@@ -116,6 +154,8 @@ fn every_place_is_one_entry_of_its_computer() {
                 panic!("{} is {} entries", place.id(), found.len());
             };
             assert_eq!(entry.can_be_tested(), place.is_testable(), "{}", place.id());
+            assert_eq!(entry.name, place.name(), "{}", place.id());
+            assert_eq!(model(&entry.storage), place.model(), "{}", place.id());
             count += 1;
         }
         assert_eq!(count, entries.len(), "{}", computer.id());
@@ -382,6 +422,42 @@ fn files(directory: &std::path::Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
     files
 }
 
+/// The states of the demo can be put up faster than their histories are made: the last one is the one there is.
+#[test]
+fn the_history_is_that_of_the_last_state() {
+    let session = session(&words("demo"), true, Some(OsStr::new("memory")))
+        .expect("the demo is asked for")
+        .expect("a demo");
+    let paths = session.paths();
+    let seeder = Seeder::default();
+    let count = || record::list(&paths.runs()).expect("the records").len();
+    std::thread::scope(|scope| {
+        for (number, computer) in [
+            (1, Computer::Laptop),
+            (2, Computer::Desktop),
+            (3, Computer::Laptop),
+            (4, Computer::Desktop),
+        ] {
+            let (seeder, paths) = (&seeder, &paths);
+            scope.spawn(move || seeder.seed(paths, number, computer, History::Seeded));
+        }
+    });
+    assert_eq!(count(), 17);
+    // One that comes too late.
+    seeder
+        .seed(&paths, 3, Computer::Laptop, History::Seeded)
+        .expect("nothing to do");
+    assert_eq!(count(), 17);
+    seeder.end();
+    seeder
+        .seed(&paths, 5, Computer::Laptop, History::Seeded)
+        .expect("nothing to do");
+    assert_eq!(count(), 17);
+
+    session.remove();
+    assert!(!session.directory.exists());
+}
+
 #[test]
 fn the_history_is_seeded_as_it_is_asked_for() {
     let session = session(&words("demo"), true, Some(OsStr::new("memory")))
@@ -425,7 +501,7 @@ fn a_demo_beside_planted_data() {
     let session = session(&words("demo"), true, Some(OsStr::new("memory")))
         .expect("the demo is asked for")
         .expect("a demo");
-    let root = session.root.path().to_owned();
+    let root = session.directory.clone();
     let paths = Paths {
         // The folder that the recovery removes is a real one.
         own_storage: session.paths().data,

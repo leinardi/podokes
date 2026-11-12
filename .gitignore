@@ -34,6 +34,7 @@ __pycache__/
 /meta/target/
 /_build/
 /_flatpak/
+/_demo/
 /.flatpak-builder/
 /build-aux/cargo-sources.json
 *.flatpak

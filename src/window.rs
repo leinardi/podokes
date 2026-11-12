@@ -32,7 +32,10 @@ use crate::{
     words::{format::NOTHING, places as words, window as window_words},
 };
 
+mod shown;
 mod sidebar;
+
+pub(crate) use self::shown::Shown;
 
 /// The ids of the responses of "Stop the Test?", in their order.
 const KEEP: &str = "keep";
@@ -332,6 +335,12 @@ impl Window {
     /// Shows the content, not the sidebar, where there is room for one only.
     pub(crate) fn show_content(&self) {
         self.imp().split.set_show_content(true);
+    }
+
+    /// Shows the sidebar, where there is room for one only and there is a sidebar.
+    pub(crate) fn show_sidebar(&self) {
+        let has_one_place = self.app().is_some_and(|app| app.shell().has_one_place());
+        self.imp().split.set_show_content(has_one_place);
     }
 
     fn show_history(&self) {

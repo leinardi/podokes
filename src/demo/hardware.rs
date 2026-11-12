@@ -24,7 +24,10 @@ use machine::{
     synthetic::{Connection, Disk, Machine, On, Volume},
 };
 
-use crate::place_entry::{PlaceEntry, PlaceKey};
+use crate::{
+    place_entry::{PlaceEntry, PlaceKey, Storage},
+    words::places as words,
+};
 
 /// The application's own storage on every computer of the demo.
 pub(crate) const OWN_STORAGE: &str = "/home/alex/.var/app/com.leinardi.Podokes/data";
@@ -166,6 +169,46 @@ impl PlaceId {
             | Self::GNotMounted
             | Self::GNoAccess => Computer::Desktop,
         }
+    }
+
+    /// What the window calls it.
+    pub(crate) fn name(self) -> String {
+        let name = match self {
+            Self::Home | Self::Laptop => return words::home(),
+            Self::Steam => "Steam",
+            Self::SataSsd => "Dati_ext4",
+            Self::UsbSsd => "Backup",
+            Self::Stick => "KINGSTON",
+            Self::HardDisk => "Passport",
+            Self::FPool => "tank",
+            Self::FShare => "media on nas",
+            Self::Folder => "Projects",
+            Self::GFull => "Archive",
+            Self::GReadOnly => "Photos",
+            Self::GNotMounted => "ST2000DM008-2FR102",
+            Self::GNoAccess => "Office",
+        };
+        name.to_owned()
+    }
+
+    /// The model of its drive, or what stands for it.
+    pub(crate) fn model(self) -> String {
+        let model = match self {
+            Self::Home | Self::Steam => "Samsung SSD 990 PRO 4TB",
+            Self::SataSsd => "SanDisk SDSSDH32000G",
+            Self::UsbSsd => "Extreme SSD",
+            Self::Stick => "DataTraveler 2.0",
+            Self::HardDisk => "My Passport 0748",
+            Self::FPool => return words::model(&Storage::Zfs),
+            Self::FShare => return words::model(&Storage::Network),
+            // What is behind the portal cannot be told.
+            Self::Folder => return words::model(&Storage::Unknown),
+            Self::Laptop => "KIOXIA KBG40ZNS512G",
+            Self::GFull | Self::GNoAccess => "WDC WD20EZAZ-00G",
+            Self::GReadOnly => "SD Card Reader",
+            Self::GNotMounted => "ST2000DM008-2FR102",
+        };
+        model.to_owned()
     }
 
     /// Whether a test can run there.

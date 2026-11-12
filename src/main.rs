@@ -37,7 +37,8 @@ mod window;
 mod words;
 
 use std::{
-    env, io,
+    env,
+    io::{self, Write as _},
     path::{Path, PathBuf},
 };
 
@@ -87,6 +88,15 @@ fn main() -> glib::ExitCode {
         .skip(1)
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
+    if let Some(shots) = demo::list_shots(&args, config::is_devel()) {
+        return match io::stdout().write_all(shots.as_bytes()) {
+            Ok(()) => glib::ExitCode::SUCCESS,
+            Err(err) => {
+                tracing::error!("Unable to list the shots: {err}");
+                glib::ExitCode::FAILURE
+            }
+        };
+    }
     let backend = env::var_os("GSETTINGS_BACKEND");
     let session = match demo::session(&args, config::is_devel(), backend.as_deref()).transpose() {
         Ok(session) => session,
@@ -116,7 +126,15 @@ fn main() -> glib::ExitCode {
 
     match session {
         // GApplication does not know the arguments of the demo.
-        Some(session) => Application::demo(session).run_with_args(&["podokes"]),
+        Some(session) => {
+            let app = Application::demo(session);
+            let status = app.run_with_args(&["podokes"]);
+            if app.has_failed_capture() {
+                glib::ExitCode::FAILURE
+            } else {
+                status
+            }
+        }
         None => Application::new(Paths::live()).run(),
     }
 }

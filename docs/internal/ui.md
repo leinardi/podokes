@@ -334,7 +334,8 @@ Beyond the prototype:
 
 Activating a place item selects the place and shows its page (on a narrow window it also shows
 the content pane). The place item is selected while its page, or its test, is shown; nothing is
-selected on the page "The Drive Was Unplugged". (Main 1377, 1384, 1621, 1627)
+selected on the page "The Drive Was Unplugged". (Main 1377, 1384, 1621, 1627) That holds, too, when
+the focus moves into the sidebar, which selects a row in GTK.
 
 **"Another Folder…"**: the last item of "Other Storage", icon folder-open, no subtitle, tooltip
 "Test a folder you choose". Activating it opens the folder chooser and selects nothing.
@@ -399,8 +400,8 @@ Window" ("360 px wide: the adaptive layout"). What changes at the window level: 
   place, "History" (in the sidebar, the primary menu or by Ctrl+H), a picked folder, a started test
   or the banner's "Show" shows the content page; its header bar has the back button to the sidebar.
   A toast's "Show" changes the content without showing the content page (gap W30). States set by the
-  review controls open on the content page. (Main 1224, 1341, 1377-1383, 1395, 1414, 1446, 1609,
-  1724)
+  review controls open on the content page. `window`, which the prototype does not have, opens on
+  the sidebar. (Main 1224, 1341, 1377-1383, 1395, 1414, 1446, 1609, 1724)
 - Every status page is compact. (Main 29, 49, 55, 59, 129)
 - Views, and the result and comparison dialogs, get smaller margins and gaps (the class
   pk-narrow); the other dialogs keep theirs. (podokes.css 33; Main 185, 226, 1726, 1734)

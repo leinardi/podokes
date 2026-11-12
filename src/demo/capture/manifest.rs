@@ -1,0 +1,188 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! What the capture takes: the pairs of state and place of the roadmap ("The pairs of state and place that M3
+//! shows") that are due, each wide and narrow, light and dark. A test compares it with the table there.
+
+use super::super::{
+    hardware::{Computer, PlaceId},
+    scene::{State, Target},
+};
+
+/// The last task of the roadmap whose pairs are due. The task that delivers the next ones raises it.
+#[cfg(test)]
+pub(super) const CURRENT_TASK: u8 = 3;
+
+/// What a state is taken on: a place, or the computer where it has none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum On {
+    Computer(Computer),
+    Place(PlaceId),
+}
+
+impl On {
+    /// Its name in the table and in the file of the shot.
+    pub(super) const fn id(self) -> &'static str {
+        match self {
+            Self::Computer(computer) => computer.id(),
+            Self::Place(place) => place.id(),
+        }
+    }
+
+    pub(super) const fn target(self) -> Target {
+        match self {
+            Self::Computer(computer) => Target::computer(computer),
+            Self::Place(place) => Target::place(place),
+        }
+    }
+}
+
+/// The places or computers that a state is taken on.
+#[derive(Debug)]
+pub(super) struct Entry {
+    pub(super) state: State,
+    pub(super) on: &'static [On],
+}
+
+pub(super) const MANIFEST: &[Entry] = &[
+    Entry {
+        state: State::Window,
+        on: &[
+            On::Computer(Computer::Desktop),
+            On::Computer(Computer::Laptop),
+        ],
+    },
+    Entry {
+        state: State::Loading,
+        on: &[
+            On::Computer(Computer::Desktop),
+            On::Computer(Computer::Laptop),
+            On::Computer(Computer::None),
+        ],
+    },
+    Entry {
+        state: State::None,
+        on: &[On::Computer(Computer::None)],
+    },
+    Entry {
+        state: State::Untestable,
+        on: &[
+            On::Place(PlaceId::GFull),
+            On::Place(PlaceId::GReadOnly),
+            On::Place(PlaceId::GNotMounted),
+            On::Place(PlaceId::GNoAccess),
+        ],
+    },
+    Entry {
+        state: State::Gone,
+        on: &[
+            On::Place(PlaceId::UsbSsd),
+            On::Place(PlaceId::Stick),
+            On::Place(PlaceId::HardDisk),
+        ],
+    },
+];
+
+/// The size of the window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::demo) enum Width {
+    Wide,
+    Narrow,
+}
+
+impl Width {
+    const ALL: [Self; 2] = [Self::Wide, Self::Narrow];
+
+    const fn id(self) -> &'static str {
+        match self {
+            Self::Wide => "wide",
+            Self::Narrow => "narrow",
+        }
+    }
+
+    /// The width and the height (ui.md, "Review controls").
+    pub(in crate::demo) const fn size(self) -> (i32, i32) {
+        match self {
+            Self::Wide => (1220, 856),
+            Self::Narrow => (400, 820),
+        }
+    }
+}
+
+/// The style of the window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::demo) enum Style {
+    Light,
+    Dark,
+}
+
+impl Style {
+    const ALL: [Self; 2] = [Self::Light, Self::Dark];
+
+    /// Its name, also that of the review control.
+    pub(in crate::demo) const fn id(self) -> &'static str {
+        match self {
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+}
+
+/// A picture to take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::demo) struct Shot {
+    pub(in crate::demo) state: State,
+    pub(super) on: On,
+    pub(in crate::demo) width: Width,
+    pub(in crate::demo) style: Style,
+}
+
+impl Shot {
+    /// The name of its file, without the extension.
+    pub(super) fn name(self) -> String {
+        format!(
+            "{}-{}-{}-{}",
+            self.state.id(),
+            self.on.id(),
+            self.width.id(),
+            self.style.id()
+        )
+    }
+
+    pub(in crate::demo) const fn target(self) -> Target {
+        self.on.target()
+    }
+}
+
+/// The shots of `manifest`, in their order.
+pub(super) fn shots(manifest: &[Entry]) -> Vec<Shot> {
+    let mut shots = Vec::new();
+    for entry in manifest {
+        for on in entry.on {
+            for width in Width::ALL {
+                shots.extend(Style::ALL.map(|style| Shot {
+                    state: entry.state,
+                    on: *on,
+                    width,
+                    style,
+                }));
+            }
+        }
+    }
+    shots
+}
+
+#[cfg(test)]
+mod tests;

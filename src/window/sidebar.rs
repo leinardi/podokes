@@ -201,6 +201,16 @@ fn replace(group: &mut Group, rows: Vec<Row>) {
 impl Window {
     /// Acts on the rows that are activated.
     pub(super) fn follow_sidebar(&self) {
+        // GTK moves the focus to the first row when the row that had it goes away, and selects it with that.
+        self.imp().sidebar.connect_selected_notify(clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |sidebar| {
+                if sidebar.selected() != gtk::INVALID_LIST_POSITION && window.has_no_selection() {
+                    sidebar.set_selected(gtk::INVALID_LIST_POSITION);
+                }
+            }
+        ));
         self.imp().sidebar.connect_activated(clone!(
             #[weak(rename_to = window)]
             self,
@@ -222,6 +232,14 @@ impl Window {
                 }
             }
         ));
+    }
+
+    /// Whether the page that is shown is of no row.
+    fn has_no_selection(&self) -> bool {
+        self.app().is_some_and(|app| match app.shell().content() {
+            Content::Unplugged(_) | Content::NoneTestable => true,
+            Content::Loading | Content::Place(_) | Content::History => false,
+        })
     }
 
     /// Shows the places of `app` in the sidebar, and which row is selected.

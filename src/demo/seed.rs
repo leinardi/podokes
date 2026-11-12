@@ -16,7 +16,12 @@
 //! The history of the demo (ui.md, "Seeded history"): records of runs that are made up, written as real ones
 //! are, into the temporary directory of the demo.
 
-use std::{fs, io, path::Path, time::Duration};
+use std::{
+    fs, io,
+    path::Path,
+    sync::{Mutex, PoisonError},
+    time::Duration,
+};
 
 use bench::{
     file::RunId,
@@ -192,6 +197,53 @@ impl Ground {
             factors,
         };
         Some(Player::new(script.events()))
+    }
+}
+
+/// Makes the histories one after the other, however fast the states follow each other.
+#[derive(Debug, Default)]
+pub(super) struct Seeder {
+    last: Mutex<Last>,
+}
+
+/// The history that was made last.
+#[derive(Debug, Default)]
+struct Last {
+    /// The state it was for, counted from the first.
+    number: u64,
+    /// None when it was not finished.
+    history: Option<(Computer, History)>,
+}
+
+impl Seeder {
+    /// Makes the history of the state `number`, unless it is there or a later state has its own.
+    pub(super) fn seed(
+        &self,
+        paths: &Paths,
+        number: u64,
+        computer: Computer,
+        history: History,
+    ) -> io::Result<()> {
+        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        if number < last.number {
+            return Ok(());
+        }
+        last.number = number;
+        if last.history == Some((computer, history)) {
+            return Ok(());
+        }
+        last.history = None;
+        seed(paths, computer, history)?;
+        last.history = Some((computer, history));
+        Ok(())
+    }
+
+    /// Waits for the history that is being made; there is no other after it.
+    pub(super) fn end(&self) {
+        self.last
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .number = u64::MAX;
     }
 }
 

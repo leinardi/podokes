@@ -6,6 +6,7 @@ data/resources/ui/window.blp
 src/application.rs
 src/cli/run.rs
 src/demo.rs
+src/demo/capture.rs
 src/demo/controls.rs
 src/demo/scene.rs
 src/i18n.rs

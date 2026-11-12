@@ -602,7 +602,14 @@ place list start from GX52 and Cautes, with provenance comments where they are a
    - Done when: DW, plus the manifest of the capture holds the window and the sidebar on each
      machine; two runs give files that are equal byte for byte; `--never-ready` fails and names the
      picture and its condition; and a test compares the manifest with the table, and fails for a
-     pair that the table gives to another drive and for a missing one that is due.
+     pair that the table gives to another drive and for a missing one that is due. **Done** on
+     2026-11-12: 52 pictures of 13 pairs; three captures in a row were equal byte for byte. The
+     pictures were looked at, and showed three mistakes that are corrected: "History" was highlighted
+     beside "The Drive Was Unplugged" and "No Drive Can Be Tested", because GTK selects the row that
+     the focus falls on; two states put up right after each other wrote their histories into one
+     directory at once; and what the demo writes was not always removed. The capture checks the first
+     two from now on. The narrow picture of `window` shows the sidebar, and that of the laptop its
+     only page, since a computer with one place has no sidebar.
 4. **(code) The demo's headless check.** `make demo-check` drives the real application on a headless
    compositor: the section "Demo" leads the primary menu, another machine brings its own places and
    history, one job runs at a time, and the narrow window and the style change.

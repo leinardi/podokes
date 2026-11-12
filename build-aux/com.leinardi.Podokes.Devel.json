@@ -55,6 +55,7 @@
                         ".idea",
                         ".serena",
                         "_build",
+                        "_demo",
                         "_flatpak",
                         "art",
                         "meta/target",

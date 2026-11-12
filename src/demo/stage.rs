@@ -17,7 +17,7 @@
 //! seeds the history and plays the run, and the window follows as it follows a real one.
 
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     rc::Rc,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
@@ -34,17 +34,22 @@ use machine::Root;
 
 use super::{
     Session,
+    capture::{
+        self, Runner,
+        manifest::{Shot, Style, Width},
+    },
     controls::{Controls, plugged},
     hardware::{Computer, FOLDER, Hardware, PlaceId, Usb},
     player::Player,
-    scene::{History, Page, RunScene, Scene, State},
+    scene::{Page, RunScene, Scene, State, Target},
     script::{AS_USUAL, Evidence},
-    seed::{self, Ground, TICK},
+    seed::{Ground, Seeder, TICK},
 };
 use crate::{
     application::Application,
     places_worker::{PlacesWorker, Timing},
     shell::{Notice, Pick, Removed},
+    window::Window,
 };
 
 /// How long "Looking for Drives" is shown.
@@ -54,9 +59,6 @@ const TIMING: Timing = Timing {
     quiet: Duration::from_millis(20),
     settle: Duration::from_millis(100),
 };
-/// The size of the window, wide and narrow (ui.md, "Review controls").
-const WIDE: (i32, i32) = (1220, 856);
-const NARROW: (i32, i32) = (400, 820);
 /// GNOME's size of the text, in 1024ths of a dot per inch, and that of "Large Text".
 const TEXT: i32 = 96 * 1024;
 const LARGE_TEXT: i32 = 120 * 1024;
@@ -75,8 +77,11 @@ pub(crate) struct Stage {
     generation: Cell<u64>,
     /// Whether the controls are changed by the state that is put up, and not by the user.
     is_putting_up: Cell<bool>,
-    /// What the history was seeded with last.
-    seeded: Cell<Option<(Computer, History)>>,
+    seeder: Arc<Seeder>,
+    /// The state that is up, with what it is shown on; none while it is being put up.
+    shown: Cell<Option<(State, Target)>>,
+    /// The capture, if the demo is for one.
+    runner: OnceCell<Rc<Runner>>,
 }
 
 impl Stage {
@@ -91,8 +96,13 @@ impl Stage {
             player: RefCell::default(),
             generation: Cell::default(),
             is_putting_up: Cell::default(),
-            seeded: Cell::default(),
+            seeder: Arc::default(),
+            shown: Cell::default(),
+            runner: OnceCell::new(),
         });
+        if stage.session.capture().is_some() {
+            capture::pin_look();
+        }
         stage.add_actions(app);
         stage.follow_controls();
         let ticking = Rc::downgrade(&stage);
@@ -185,6 +195,7 @@ impl Stage {
     fn put_up(self: &Rc<Self>) {
         let generation = self.generation.get() + 1;
         self.generation.set(generation);
+        self.shown.set(None);
         let Some(app) = self.app.upgrade() else {
             return;
         };
@@ -221,13 +232,21 @@ impl Stage {
 
     /// Goes through `scene`, until another state is put up.
     async fn play(self: Rc<Self>, app: &Application, scene: Scene, generation: u64) {
-        let run = self.prepare(&scene).await;
+        let run = self.prepare(&scene, generation).await;
         if !self.is_current(generation) {
             return;
         }
-        app.count_results();
+        app.count_results().await;
+        if !self.is_current(generation) {
+            return;
+        }
         self.dress();
         if scene.page == Page::Loading {
+            self.has_shown(&scene);
+            if self.session.capture().is_some() {
+                // The picture is taken of it, so it stays.
+                return;
+            }
             glib::timeout_future(LOOKING).await;
             if !self.is_current(generation) {
                 return;
@@ -265,22 +284,18 @@ impl Stage {
         }
         app.follow(worker, seen);
         self.show(app, &scene, run);
+        self.has_shown(&scene);
     }
 
     /// Seeds the history and makes the run, off the main thread.
-    async fn prepare(&self, scene: &Scene) -> Option<Player> {
+    async fn prepare(&self, scene: &Scene, generation: u64) -> Option<Player> {
         let paths = self.session.paths();
         let (computer, history) = (scene.target.computer, scene.history);
-        let is_seeded = self.seeded.get() == Some((computer, history));
-        self.seeded.set(None);
+        let maker = Arc::clone(&self.seeder);
         let place = scene.target.place.filter(|_| scene.run.is_some());
         let evidence = self.evidence();
         let made = gio::spawn_blocking(move || {
-            let seeded = if is_seeded {
-                Ok(())
-            } else {
-                seed::seed(&paths, computer, history)
-            };
+            let seeded = maker.seed(&paths, generation, computer, history);
             let run = place.and_then(|place| quick_test(place, evidence));
             (seeded, run)
         })
@@ -289,9 +304,8 @@ impl Stage {
             tracing::error!("Making the state of the demo panicked");
             return None;
         };
-        match seeded {
-            Ok(()) => self.seeded.set(Some((computer, history))),
-            Err(error) => tracing::error!("The history of the demo cannot be written: {error}"),
+        if let Err(error) = seeded {
+            tracing::error!("The history of the demo cannot be written: {error}");
         }
         run
     }
@@ -352,7 +366,11 @@ impl Stage {
             return;
         };
         window.refresh();
-        window.show_content();
+        if self.controls.state_value() == State::Window {
+            window.show_sidebar();
+        } else {
+            window.show_content();
+        }
         if scene.has_leftover
             && let Some((_, name)) = entry
         {
@@ -425,7 +443,7 @@ impl Stage {
 
     /// Gives the window its size, its style, its direction and its text.
     fn dress(&self) {
-        let is_dark = self.controls.style() == "dark";
+        let is_dark = self.controls.style() == Style::Dark.id();
         adw::StyleManager::default().set_color_scheme(if is_dark {
             adw::ColorScheme::ForceDark
         } else {
@@ -444,8 +462,59 @@ impl Stage {
             });
         }
         if let Some(window) = self.app.upgrade().and_then(|app| app.window()) {
-            let (width, height) = if self.controls.narrow() { NARROW } else { WIDE };
+            let size = if self.controls.narrow() {
+                Width::Narrow
+            } else {
+                Width::Wide
+            };
+            let (width, height) = size.size();
             window.set_default_size(width, height);
+        }
+    }
+
+    /// The state that is up, and what it is shown on.
+    pub(super) const fn shown(&self) -> Option<(State, Target)> {
+        self.shown.get()
+    }
+
+    /// `scene` of the state of the controls is up.
+    fn has_shown(&self, scene: &Scene) {
+        self.shown
+            .set(Some((self.controls.state_value(), scene.target)));
+    }
+
+    /// The window is on the screen: a capture can start.
+    pub(crate) fn window_is_up(self: &Rc<Self>, app: &Application, window: &Window) {
+        if let Some(capture) = self.session.capture() {
+            self.runner
+                .get_or_init(|| Runner::start(capture, self, app, window));
+        }
+    }
+
+    /// The application ends, and the files of the demo go with it.
+    pub(crate) fn end(&self) {
+        self.seeder.end();
+        self.session.remove();
+    }
+
+    /// Whether there are pictures to take, and not every one was.
+    pub(crate) fn has_failed_capture(&self) -> bool {
+        self.session.capture().is_some()
+            && !self.runner.get().is_some_and(|runner| runner.is_done())
+    }
+
+    /// Puts up what `shot` is a picture of, as the controls would.
+    pub(super) fn put_up_shot(self: &Rc<Self>, shot: Shot) {
+        self.is_putting_up.set(true);
+        self.controls.set_style(shot.style.id());
+        self.controls.set_narrow(shot.width == Width::Narrow);
+        self.controls.set_target(shot.target());
+        self.controls.set_state(shot.state.id());
+        self.is_putting_up.set(false);
+        if self.shown() == Some((shot.state, shot.target())) {
+            self.dress();
+        } else {
+            self.put_up();
         }
     }
 

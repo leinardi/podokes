@@ -121,8 +121,20 @@ mod imp {
                 self.stage.get_or_init(|| Stage::start(&obj, session));
             } else {
                 obj.follow_places();
-                obj.count_results();
+                glib::spawn_future_local(glib::clone!(
+                    #[weak]
+                    obj,
+                    async move { obj.count_results().await }
+                ));
             }
+        }
+
+        fn shutdown(&self) {
+            if let Some(stage) = self.stage.get() {
+                self.obj().forget_places();
+                stage.end();
+            }
+            self.parent_shutdown();
         }
 
         // Runs on every launch, including a second launch of the single instance: present the
@@ -132,6 +144,9 @@ mod imp {
             let app = self.obj();
             let window = app.window().unwrap_or_else(|| Window::new(&app));
             window.present();
+            if let Some(stage) = self.stage.get() {
+                stage.window_is_up(&app, &window);
+            }
         }
     }
 
@@ -169,6 +184,14 @@ impl Application {
     /// Whether this is a demo.
     pub(crate) fn is_demo(&self) -> bool {
         self.imp().stage.get().is_some()
+    }
+
+    /// Whether this is a capture of the demo that has not saved every picture.
+    pub(crate) fn has_failed_capture(&self) -> bool {
+        self.imp()
+            .stage
+            .get()
+            .is_some_and(|stage| stage.has_failed_capture())
     }
 
     fn paths(&self) -> &Paths {
@@ -271,22 +294,16 @@ impl Application {
     }
 
     /// Counts the results of the history, off the main thread.
-    pub(crate) fn count_results(&self) {
+    pub(crate) async fn count_results(&self) {
         let paths = self.paths().clone();
-        glib::spawn_future_local(clone!(
-            #[weak(rename_to = app)]
-            self,
-            async move {
-                let Ok(count) = gio::spawn_blocking(move || history::count(&paths)).await else {
-                    tracing::error!("Counting the results panicked");
-                    return;
-                };
-                app.imp().results.set(count);
-                if let Some(window) = app.window() {
-                    window.refresh();
-                }
-            }
-        ));
+        let Ok(count) = gio::spawn_blocking(move || history::count(&paths)).await else {
+            tracing::error!("Counting the results panicked");
+            return;
+        };
+        self.imp().results.set(count);
+        if let Some(window) = self.window() {
+            window.refresh();
+        }
     }
 
     /// The state that the window shows. No signal is emitted while it is borrowed.
