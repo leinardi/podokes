@@ -227,7 +227,15 @@ fn parse(options: &[String]) -> Result<(Args, Option<Capture>), Refusal> {
                 })?;
                 args.state = Some(state);
             }
-            "--capture" => directory = Some(value().into()),
+            // Another option is no folder.
+            "--capture" => {
+                directory = Some(value())
+                    .filter(|value| !value.starts_with("--"))
+                    .map(PathBuf::from);
+                if directory.is_none() {
+                    return Err(Refusal::Capture);
+                }
+            }
             "--never-ready" => has_never_ready = true,
             _ => return Err(Refusal::Option(option.clone())),
         }

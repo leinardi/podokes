@@ -90,6 +90,7 @@ fn a_demo_that_is_not_understood_or_not_allowed_is_refused() {
         ("demo --speed 9", true, memory),
         ("demo --capture", true, memory),
         ("demo --never-ready", true, memory),
+        ("demo --capture --never-ready", true, memory),
         ("demo --capture /nowhere --place d", true, memory),
         ("demo --capture /proc/nowhere", true, memory),
         ("demo --capture /proc/nowhere", true, None),

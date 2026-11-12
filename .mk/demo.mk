@@ -18,7 +18,8 @@
 ifndef MK_LOCAL_DEMO_INCLUDED
 MK_LOCAL_DEMO_INCLUDED := 1
 
-# Local snippet (NOT part of make-common): the pictures of the demo, from the Devel Flatpak.
+# Local snippet (NOT part of make-common): the pictures of the demo, from the Devel Flatpak, and
+# its check on the Meson build.
 
 # Where the pictures go.
 DEMO_CAPTURES ?= _demo/captures
@@ -26,5 +27,10 @@ DEMO_CAPTURES ?= _demo/captures
 .PHONY: demo-capture
 demo-capture: flatpak-install ## Take a picture of every state of the demo that is due (DEMO_CAPTURES=folder)
 	scripts/demo-capture.sh $(DEMO_CAPTURES)
+
+.PHONY: demo-check
+demo-check: meson-compile ## Check the demo on the real window, and that a wrong page fails the check
+	scripts/demo-check.sh $(MESON_BUILD_DIR)
+	scripts/demo-check.sh --planted $(MESON_BUILD_DIR)
 
 endif  # MK_LOCAL_DEMO_INCLUDED

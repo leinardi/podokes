@@ -672,6 +672,14 @@ table of the roadmap.
 D-Bus session, a runtime directory and an environment of its own, with the fonts, the scale and the
 renderer fixed, so two captures of the same build are equal byte for byte.
 
+`make demo-check` (`src/demo/stage/check.rs`) starts the application of the Meson build in a test,
+on a headless compositor, and works the controls by the actions of the menu: another computer brings
+its places and its history, the last of several quick choices counts, the window gets narrow and
+dark, a test that starts takes the place of the one before, and a run follows the switches for other
+programs and for the memory and ends when its drive is unplugged. It looks with the rules of the
+capture. The target runs it a second time with another page planted over that of a state, which has
+to fail.
+
 ### The command line
 
 `podokes <command>` is taken before the harness, the demo and GTK, in every build, as in Cautes.

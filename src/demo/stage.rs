@@ -75,6 +75,8 @@ pub(crate) struct Stage {
     player: RefCell<Option<Player>>,
     /// Counts the states that were put up, so that what an earlier one still does ends.
     generation: Cell<u64>,
+    /// The state that was put up last, also while it is not up yet.
+    chosen: Cell<State>,
     /// Whether the controls are changed by the state that is put up, and not by the user.
     is_putting_up: Cell<bool>,
     seeder: Arc<Seeder>,
@@ -82,6 +84,20 @@ pub(crate) struct Stage {
     shown: Cell<Option<(State, Target)>>,
     /// The capture, if the demo is for one.
     runner: OnceCell<Rc<Runner>>,
+}
+
+/// What a control was changed to.
+#[derive(Clone, Copy, Debug)]
+enum Choice {
+    State(State),
+    /// The item of "Drive".
+    Target(Target),
+    /// What the computer has.
+    Computer,
+    /// What other programs and the memory do.
+    Conditions,
+    /// The window's own look.
+    Look,
 }
 
 impl Stage {
@@ -95,6 +111,7 @@ impl Stage {
             controls,
             player: RefCell::default(),
             generation: Cell::default(),
+            chosen: Cell::default(),
             is_putting_up: Cell::default(),
             seeder: Arc::default(),
             shown: Cell::default(),
@@ -147,30 +164,31 @@ impl Stage {
         app.add_action(&close);
     }
 
-    /// Does what a control that was changed says.
+    /// Does what a control that was changed says. That is after the change was told and not while it is: what
+    /// is changed then is told only at the end, when nobody knows any more who changed it.
     fn follow_controls(self: &Rc<Self>) {
-        let on = |properties: &[&str], act: fn(&Rc<Self>)| {
+        let on = |properties: &[&str], choice: fn(&Controls) -> Choice| {
             for property in properties {
                 let stage = Rc::downgrade(self);
                 self.controls
-                    .connect_notify_local(Some(property), move |_, _| {
-                        if let Some(stage) =
+                    .connect_notify_local(Some(property), move |controls, _| {
+                        let choice = choice(controls);
+                        let Some(stage) =
                             stage.upgrade().filter(|stage| !stage.is_putting_up.get())
-                        {
-                            act(&stage);
-                        }
+                        else {
+                            return;
+                        };
+                        let stage = Rc::downgrade(&stage);
+                        glib::spawn_future_local(async move {
+                            if let Some(stage) = stage.upgrade() {
+                                stage.follow(choice);
+                            }
+                        });
                     });
             }
         };
-        on(&["state"], Self::put_up);
-        on(&["place"], |stage| {
-            // A state that is of another drive goes back to one of the start.
-            let state = stage.controls.state_value().on(stage.controls.target());
-            stage.is_putting_up.set(true);
-            stage.controls.set_state(state.id());
-            stage.is_putting_up.set(false);
-            stage.put_up();
-        });
+        on(&["state"], |controls| Choice::State(controls.state_value()));
+        on(&["place"], |controls| Choice::Target(controls.target()));
         on(
             &[
                 "plugged-c",
@@ -180,15 +198,35 @@ impl Stage {
                 "needs-restart",
                 "battery",
             ],
-            |stage| stage.change_computer(),
+            |_| Choice::Computer,
         );
-        on(&["shared", "memory"], Self::change_conditions);
-        on(
-            &["narrow", "right-to-left", "large-text", "style"],
-            |stage| {
-                stage.dress();
-            },
-        );
+        on(&["shared", "memory"], |_| Choice::Conditions);
+        on(&["narrow", "right-to-left", "large-text", "style"], |_| {
+            Choice::Look
+        });
+    }
+
+    /// Does what was chosen.
+    fn follow(self: &Rc<Self>, choice: Choice) {
+        match choice {
+            Choice::State(state) => {
+                self.choose(state, self.controls.target());
+            }
+            // A state that is of another drive goes back to one of the start.
+            Choice::Target(target) => self.choose(self.chosen.get().on(target), target),
+            Choice::Computer => self.change_computer(),
+            Choice::Conditions => self.change_conditions(),
+            Choice::Look => self.dress(),
+        }
+    }
+
+    /// Puts `state` up on `target`, or on the place it needs.
+    fn choose(self: &Rc<Self>, state: State, target: Target) {
+        self.is_putting_up.set(true);
+        self.controls.set_target(target);
+        self.controls.set_state(state.id());
+        self.is_putting_up.set(false);
+        self.put_up();
     }
 
     /// Puts the application into the state of the controls.
@@ -203,6 +241,7 @@ impl Stage {
         app.forget_places();
 
         let chosen = self.controls.state_value();
+        self.chosen.set(chosen);
         let scene = chosen.scene(self.controls.target());
         self.is_putting_up.set(true);
         self.controls.set_target(scene.target);
@@ -366,7 +405,7 @@ impl Stage {
             return;
         };
         window.refresh();
-        if self.controls.state_value() == State::Window {
+        if self.chosen.get() == State::Window {
             window.show_sidebar();
         } else {
             window.show_content();
@@ -477,10 +516,9 @@ impl Stage {
         self.shown.get()
     }
 
-    /// `scene` of the state of the controls is up.
+    /// `scene` of the state that was chosen is up.
     fn has_shown(&self, scene: &Scene) {
-        self.shown
-            .set(Some((self.controls.state_value(), scene.target)));
+        self.shown.set(Some((self.chosen.get(), scene.target)));
     }
 
     /// The window is on the screen: a capture can start.
@@ -508,13 +546,11 @@ impl Stage {
         self.is_putting_up.set(true);
         self.controls.set_style(shot.style.id());
         self.controls.set_narrow(shot.width == Width::Narrow);
-        self.controls.set_target(shot.target());
-        self.controls.set_state(shot.state.id());
         self.is_putting_up.set(false);
         if self.shown() == Some((shot.state, shot.target())) {
             self.dress();
         } else {
-            self.put_up();
+            self.choose(shot.state, shot.target());
         }
     }
 
@@ -595,3 +631,6 @@ pub(super) fn begin(run: &RunScene, player: &mut Player) {
         RunScene::NotStarted => {}
     }
 }
+
+#[cfg(test)]
+mod check;

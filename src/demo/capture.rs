@@ -76,7 +76,7 @@ pub(super) struct Capture {
 }
 
 /// Whether what a shot needs is there, or the first thing that is not.
-type Readiness = Result<(), &'static str>;
+pub(super) type Readiness = Result<(), &'static str>;
 
 fn check(holds: bool, condition: &'static str) -> Readiness {
     if holds { Ok(()) } else { Err(condition) }
@@ -168,7 +168,7 @@ const fn results(computer: Computer) -> usize {
 }
 
 /// Whether `shown` is what `shot` is a picture of.
-fn shows(shot: Shot, shown: &Shown) -> Readiness {
+pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     let target = shot.target();
     let places = places(target.computer);
     // With one place there is no sidebar (ui.md, "One place only").

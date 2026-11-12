@@ -613,7 +613,13 @@ place list start from GX52 and Cautes, with provenance comments where they are a
 4. **(code) The demo's headless check.** `make demo-check` drives the real application on a headless
    compositor: the section "Demo" leads the primary menu, another machine brings its own places and
    history, one job runs at a time, and the narrow window and the style change.
-   - Done when: DW, plus `make demo-check` passes, and a wrong state planted in it fails.
+   - Done when: DW, plus `make demo-check` passes, and a wrong state planted in it fails. **Done** on
+     2026-11-12: it passes in 2 s, and with the wrong state it fails and names the picture it did
+     not find. It showed that a drive chosen in the menu "Drive" stopped the application for good,
+     since the controls were changed while a change of them was being told; they are changed after
+     it now. It also covers what the tests without a window could not: the switches "Other Programs
+     Use the Drive" and that of the memory change the run that is played, and unplugging its drive
+     ends it.
 5. **(code) The place page.** The drive and its facts, the warnings before a start from two readings
    5 s apart, the estimate, the earlier results, the settings of the quick test and Start. The rows
    of the earlier results open a result from task 8 on.

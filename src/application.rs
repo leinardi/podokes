@@ -194,6 +194,12 @@ impl Application {
             .is_some_and(|stage| stage.has_failed_capture())
     }
 
+    /// The demo, if this is one.
+    #[cfg(test)]
+    pub(crate) fn stage(&self) -> Option<&std::rc::Rc<crate::demo::Stage>> {
+        self.imp().stage.get()
+    }
+
     fn paths(&self) -> &Paths {
         self.imp().paths.get_or_init(Paths::live)
     }
@@ -366,7 +372,7 @@ impl Application {
         }
     }
 
-    fn is_testing(&self) -> bool {
+    pub(crate) fn is_testing(&self) -> bool {
         self.imp().testing.borrow().is_some()
     }
 

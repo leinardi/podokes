@@ -165,4 +165,9 @@ done
 for shot in "${shots[@]}"; do
 	mv -f "$capture/$shot" "$out/$shot"
 done
+# A picture of another day would pass for one of today.
+for old in "$out"/*.png; do
+	name=${old##*/}
+	[[ " ${shots[*]} " == *" $name "* ]] || printf 'demo-capture: %s is not of this capture\n' "$old"
+done
 printf 'demo-capture: saved %d pictures into %s\n' "${#shots[@]}" "$out"

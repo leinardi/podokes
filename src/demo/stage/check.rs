@@ -1,0 +1,343 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//
+// From src/demo/check.rs of Cautes at f5f54ab, adapted.
+
+//! The check of the demo on the real application and window, by the actions of its menu. It needs a display,
+//! the compiled schema and the resource bundle: `scripts/demo-check.sh` (`make demo-check`) runs it on a
+//! private headless weston, and `cargo test` leaves it out.
+
+use std::{cell::Cell, env, ffi::OsStr, rc::Rc, time::Duration};
+
+use adw::prelude::*;
+use bench::{
+    event::{Failure, How},
+    record,
+    state::{RunState, Value},
+    verify::Trust,
+};
+use gtk::{gio, glib};
+
+use super::{
+    super::{
+        capture::{
+            manifest::{On, Shot, Style, Width},
+            pin_look, shows,
+        },
+        session,
+    },
+    Computer, PlaceId, Player, Stage, State, Target,
+};
+use crate::{application::Application, window::Window};
+
+/// Names the resource bundle of the build.
+const RESOURCES: &str = "PODOKES_TEST_RESOURCES";
+/// When it is set, the check opens another page than the one it looks for, and has to fail.
+const PLANTED: &str = "PODOKES_DEMO_CHECK_PLANTED";
+/// How long the application gets for what it is asked.
+const PATIENCE: Duration = Duration::from_secs(10);
+
+/// Lets the application run until `condition` holds, and fails with what it says is missing.
+fn until(what: &str, condition: impl Fn() -> Result<(), String>) {
+    let context = glib::MainContext::default();
+    let is_late = Rc::new(Cell::new(false));
+    let late = Rc::clone(&is_late);
+    let patience = glib::timeout_add_local_once(PATIENCE, move || late.set(true));
+    // Wakes the loop, whatever else happens in it.
+    let pulse = glib::timeout_add_local(Duration::from_millis(10), || glib::ControlFlow::Continue);
+    while let Err(missing) = condition() {
+        assert!(!is_late.get(), "{what}: not met: {missing}");
+        context.iteration(true);
+    }
+    pulse.remove();
+    if !is_late.get() {
+        patience.remove();
+    }
+}
+
+fn check(holds: bool, condition: &str) -> Result<(), String> {
+    if holds {
+        Ok(())
+    } else {
+        Err(condition.to_owned())
+    }
+}
+
+/// The application, its window and its demo.
+struct Demo {
+    app: Application,
+    window: Window,
+    stage: Rc<Stage>,
+}
+
+impl Demo {
+    fn act(&self, control: &str, value: Option<&str>) {
+        let value = value.map(ToVariant::to_variant);
+        self.app
+            .activate_action(&format!("demo-{control}"), value.as_ref());
+    }
+
+    fn wait_for(&self, state: State, on: On, width: Width, style: Style) {
+        let shot = Shot {
+            state,
+            on,
+            width,
+            style,
+        };
+        until(&shot.name(), || {
+            check(
+                self.stage.shown() == Some((state, shot.target())),
+                "the demo has put up the state on its place",
+            )?;
+            check(
+                self.window.width() == width.size().0,
+                "the window has the width",
+            )?;
+            check(
+                adw::StyleManager::default().is_dark() == (style == Style::Dark),
+                "the window has the style",
+            )?;
+            shows(shot, &self.window.shown()).map_err(str::to_owned)
+        });
+    }
+
+    fn wait_for_wide(&self, state: State, on: On) {
+        self.wait_for(state, on, Width::Wide, Style::Light);
+    }
+
+    fn records(&self) -> usize {
+        record::list(&self.stage.session.paths().runs())
+            .expect("the records are listed")
+            .len()
+    }
+
+    /// The run that is played, as it would end if nothing else happened.
+    fn end_of_run(&self) -> Option<RunState> {
+        let mut player: Player = self.stage.player.borrow().clone()?;
+        player.finish();
+        Some(player.state().clone())
+    }
+
+    /// Waits for the run of `state` on `place`.
+    fn wait_for_run(&self, state: State, place: PlaceId) {
+        until(&format!("{} on {}", state.id(), place.id()), || {
+            check(
+                self.stage
+                    .shown()
+                    .is_some_and(|(shown, target)| shown == state && target.place == Some(place)),
+                "the demo has put up the state on its place",
+            )?;
+            check(self.app.is_testing(), "the application tests")?;
+            check(self.stage.player.borrow().is_some(), "a run is played")
+        });
+    }
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_demo_shows_what_its_menu_says() {
+    let resources = env::var_os(RESOURCES).expect("the resource bundle is named");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let backend = env::var_os("GSETTINGS_BACKEND");
+    let args = ["demo", "--state", "window"].map(str::to_owned);
+    let session = session(&args, true, backend.as_deref())
+        .expect("the demo is asked for")
+        .expect("a demo");
+    let directory = session.directory.clone();
+    let app = Application::demo(session);
+    // Runs its start: GTK, the actions and the demo.
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    pin_look();
+    let window = Window::new(&app);
+    window.present();
+    let stage = Rc::clone(app.stage().expect("the demo"));
+    let demo = Demo { app, window, stage };
+    demo.wait_for_wide(State::Window, On::Computer(Computer::Desktop));
+
+    the_menu_begins_with_the_demo(&demo.window);
+    a_wrong_page_is_found_out(&demo);
+    a_computer_has_its_own_places_and_history(&demo);
+    the_window_gets_narrow_and_dark(&demo);
+    one_test_runs_at_a_time(&demo);
+    a_run_follows_the_controls(&demo);
+
+    demo.window.destroy();
+    demo.stage.end();
+    assert!(!directory.exists(), "the files of the demo are removed");
+}
+
+/// The menu buttons below `widget`.
+fn menu_buttons(widget: &gtk::Widget, found: &mut Vec<gtk::MenuButton>) {
+    if let Some(button) = widget.downcast_ref::<gtk::MenuButton>() {
+        found.push(button.clone());
+        return;
+    }
+    let mut child = widget.first_child();
+    while let Some(widget) = child {
+        menu_buttons(&widget, found);
+        child = widget.next_sibling();
+    }
+}
+
+fn the_menu_begins_with_the_demo(window: &Window) {
+    let mut buttons = Vec::new();
+    menu_buttons(window.upcast_ref(), &mut buttons);
+    assert!(!buttons.is_empty(), "there is a menu");
+    for button in buttons {
+        let menu = button.menu_model().expect("the button has a menu");
+        let title: Option<String> = menu
+            .item_attribute_value(0, gio::MENU_ATTRIBUTE_LABEL, None)
+            .and_then(|label| label.get());
+        assert_eq!(title.as_deref(), Some("Demo"));
+        let section = menu
+            .item_link(0, gio::MENU_LINK_SECTION)
+            .expect("it is a section");
+        assert!(section.n_items() > 0);
+    }
+}
+
+/// The control of this check: with another page planted over the one of the state, it ends here.
+fn a_wrong_page_is_found_out(demo: &Demo) {
+    let on = On::Place(PlaceId::Stick);
+    demo.act("place", Some(PlaceId::Stick.id()));
+    demo.act("state", Some(State::Gone.id()));
+    demo.wait_for_wide(State::Gone, on);
+    if env::var_os(PLANTED).as_deref() == Some(OsStr::new("1")) {
+        WidgetExt::activate_action(&demo.window, "win.history", None).expect("the history");
+    }
+    demo.wait_for_wide(State::Gone, on);
+}
+
+fn a_computer_has_its_own_places_and_history(demo: &Demo) {
+    demo.act("place", Some(PlaceId::Laptop.id()));
+    demo.act("state", Some(State::Window.id()));
+    demo.wait_for_wide(State::Window, On::Computer(Computer::Laptop));
+    assert_eq!(demo.records(), 5);
+    demo.act("state", Some(State::None.id()));
+    demo.wait_for_wide(State::None, On::Computer(Computer::None));
+    assert_eq!(demo.records(), 0);
+    // Faster than any of them is there: the last one counts.
+    for place in [PlaceId::Home, PlaceId::Laptop, PlaceId::Home] {
+        demo.act("place", Some(place.id()));
+    }
+    demo.act("state", Some(State::Window.id()));
+    demo.wait_for_wide(State::Window, On::Computer(Computer::Desktop));
+    assert_eq!(demo.records(), 17);
+}
+
+fn the_window_gets_narrow_and_dark(demo: &Demo) {
+    let on = On::Place(PlaceId::GFull);
+    demo.act("state", Some(State::Untestable.id()));
+    demo.wait_for_wide(State::Untestable, on);
+    demo.act("narrow", None);
+    demo.wait_for(State::Untestable, on, Width::Narrow, Style::Light);
+    demo.act("style", Some(Style::Dark.id()));
+    demo.wait_for(State::Untestable, on, Width::Narrow, Style::Dark);
+    demo.act("narrow", None);
+    demo.act("style", Some(Style::Light.id()));
+    demo.wait_for_wide(State::Untestable, on);
+}
+
+fn one_test_runs_at_a_time(demo: &Demo) {
+    demo.act("place", Some(PlaceId::Home.id()));
+    demo.act("state", Some(State::Running.id()));
+    demo.wait_for_run(State::Running, PlaceId::Home);
+    // Another test takes its place, after the one before was given back with what it held.
+    demo.stage
+        .choose(State::WritingFile, Target::place(PlaceId::SataSsd));
+    assert!(!demo.app.is_testing(), "the test before is over");
+    assert!(demo.stage.player.borrow().is_none(), "and its run");
+    demo.wait_for_run(State::WritingFile, PlaceId::SataSsd);
+    demo.act("state", Some(State::Stopping.id()));
+    demo.wait_for_run(State::Stopping, PlaceId::SataSsd);
+    demo.stage.controls.set_speed(60);
+    until("the test that is stopped", || {
+        check(!demo.app.is_testing(), "the application tests no more")
+    });
+    let how = demo.end_of_run().and_then(|run| run.end).map(|end| end.how);
+    assert_eq!(how, Some(How::Stopped));
+    demo.stage.controls.set_speed(1);
+
+    // Closing asks first, and another state takes the question away with its test.
+    demo.act("state", Some(State::Closing.id()));
+    demo.wait_for_run(State::Closing, PlaceId::SataSsd);
+    until("the question of closing", || {
+        check(demo.window.has_dialog(), "a dialog is open")
+    });
+    demo.act("state", Some(State::None.id()));
+    demo.wait_for_wide(State::None, On::Computer(Computer::None));
+    until("the state after the question", || {
+        check(!demo.window.has_dialog(), "no dialog is open")?;
+        check(!demo.app.is_testing(), "the application does not test")
+    });
+}
+
+/// The switches "Shared" and "Memory" and the plug change the run that is played.
+fn a_run_follows_the_controls(demo: &Demo) {
+    let is_from_memory = |value: &Value| {
+        value
+            .repeats
+            .iter()
+            .any(|repeat| repeat.check.trust == Trust::NotFromDrive)
+    };
+    let ends_with = |what: &str, is_it: &dyn Fn(&RunState) -> bool| {
+        until(what, || {
+            check(
+                demo.end_of_run().is_some_and(|run| is_it(&run)),
+                "the run follows the control",
+            )
+        });
+    };
+    demo.act("place", Some(PlaceId::Stick.id()));
+    demo.act("state", Some(State::Running.id()));
+    demo.wait_for_run(State::Running, PlaceId::Stick);
+    ends_with("a run as usual", &|run| {
+        !run.values
+            .iter()
+            .any(|value| value.has_other_activity() || is_from_memory(value))
+    });
+    demo.act("shared", None);
+    ends_with("a drive that others use", &|run| {
+        run.values.iter().any(Value::has_other_activity)
+    });
+    demo.act("shared", None);
+    demo.act("memory", None);
+    ends_with("reads from memory", &|run| {
+        run.values.iter().any(is_from_memory)
+    });
+
+    demo.act("plugged-d", None);
+    until("the test of a drive that is unplugged", || {
+        check(!demo.app.is_testing(), "the application tests no more")
+    });
+    let how = demo.end_of_run().and_then(|run| run.end).map(|end| end.how);
+    assert_eq!(how, Some(How::Failed(Failure::Unplugged)));
+
+    // The state in which the memory answered from the start.
+    demo.act("state", Some(State::NotFromDrive.id()));
+    until("values not from the drive", || {
+        check(
+            demo.stage
+                .shown()
+                .is_some_and(|(state, _)| state == State::NotFromDrive),
+            "the demo has put up the state",
+        )
+    });
+    ends_with("values not from the drive", &|run| {
+        run.values.iter().any(is_from_memory)
+    });
+}

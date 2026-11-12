@@ -27,7 +27,7 @@ pub(super) const CURRENT_TASK: u8 = 3;
 
 /// What a state is taken on: a place, or the computer where it has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum On {
+pub(in crate::demo) enum On {
     Computer(Computer),
     Place(PlaceId),
 }
@@ -144,14 +144,14 @@ impl Style {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::demo) struct Shot {
     pub(in crate::demo) state: State,
-    pub(super) on: On,
+    pub(in crate::demo) on: On,
     pub(in crate::demo) width: Width,
     pub(in crate::demo) style: Style,
 }
 
 impl Shot {
     /// The name of its file, without the extension.
-    pub(super) fn name(self) -> String {
+    pub(in crate::demo) fn name(self) -> String {
         format!(
             "{}-{}-{}-{}",
             self.state.id(),
