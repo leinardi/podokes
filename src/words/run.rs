@@ -118,7 +118,7 @@ pub(crate) fn failure(failure: &Failure, is_flatpak: bool) -> String {
     }
 }
 
-fn fio_missing(is_flatpak: bool) -> String {
+pub(crate) fn fio_missing(is_flatpak: bool) -> String {
     if is_flatpak {
         gettext(
             "Podokes could not find fio, the program it measures with. fio comes with Podokes, so this installation is incomplete; reinstalling Podokes should fix it.",

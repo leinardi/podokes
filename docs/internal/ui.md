@@ -1003,6 +1003,35 @@ While a test runs on another place, an AdwBanner at the top of the page reads "{
 on {place}", for example "Quick Test running on KINGSTON", with the button "Show", which selects the
 running place (Main 1650). The test names are given under "Run header card".
 
+In the application, by the decisions above and what a real computer tells (M3, task 5):
+
+- The tag of a place whose drives are unknown reads "Not verified" (rule 23). Storage behind several
+  drives, a disk image or a virtual drive has a hint of its own: "Podokes can’t see which one drive
+  holds this place, so it can’t check where the data came from. Its values are marked “Not
+  verified”: they may be right."
+- The generation of PCI Express is what the drive and its slot can do together, not that of the
+  moment, which an idle drive lowers. A slot with fewer lanes than the drive has the hint "This drive
+  uses 4 PCIe lanes, but its slot only has 2. That limits it to about 2,000 MB/s."
+- The path of a folder is shown only when it is reached directly: that of the system service says
+  nothing. Its filesystem is left out for the same reason.
+- The battery and the power-saver mode are two warnings, each with its own sentence (rule 24): "This
+  computer runs on battery, which can slow the drive and the processor down." and "This computer is
+  in power-saver mode, which can slow the drive and the processor down."
+- The estimate of a drive without a finished quick test ends with "from its connection" only when
+  the rate of the connection is known, so never for a network share or a pool: "Estimated 1–4 min".
+  Its two ends are the schedule at the speed of the connection and at that of a drive that writes
+  1 GiB in 15 s, *provisional* until M3's task 9. The amount begins with "writes up to" (rule 19).
+- When the settings ask for more than the place can take, or the runner refused the last start, the
+  reason stands below the caption, in the sentence of the command line. The menu "More Ways to Test"
+  stays open to the settings then, and a refusal that was about the place ends when it is read again.
+- While a test runs the caption of its own place reads "The quick test is running here." until the run
+  view is there (task 6).
+- Results of a place whose drive is unknown, or has no serial number that tells it from another of
+  its model, are those of the place alone: "In this place" and "All {n} Results in This Place". A
+  test of one workload is listed with the name of the workload, unless it is the first one.
+- "More Tests" comes with its tests in M4 and M5, "no baseline for {place} yet" with the baselines in
+  M6. Until M6 "All {n} Results of This Drive" opens the whole History.
+
 #### Place card
 
 A card (a `.card` box; accessible label: the place's name) with three or four parts (Main 66-103;
@@ -2722,6 +2751,10 @@ Verified with the drive’s own counters.
 An AdwPreferencesDialog with two pages, opened from the primary menu, with Ctrl+, and from the place
 page's "Quick Test Settings…" (Main 262-284, 1442, 1473, 1608). Every change applies at once to the
 next test and to the estimates on the place page (Main 1742-1752).
+
+The application has the groups of the tests that are there: "Quick Test" since M3, with sizes in binary
+units (rule 3) and "Up to {amount} on a fast drive, shown before every start", computed from the
+schedule. "Sustained Write" comes in M5, the page "History" in M6.
 
 #### Page "Tests" (icon `preferences-system`)
 

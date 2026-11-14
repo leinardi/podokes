@@ -13,5 +13,25 @@
       <default>false</default>
       <summary>Window maximized state</summary>
     </key>
+    <key name="test-file-size" type="s">
+      <choices>
+        <choice value="automatic"/>
+        <choice value="64-mib"/>
+        <choice value="256-mib"/>
+        <choice value="1-gib"/>
+        <choice value="4-gib"/>
+      </choices>
+      <default>'automatic'</default>
+      <summary>Size of the test file of a quick test</summary>
+    </key>
+    <key name="repeats" type="i">
+      <range min="1" max="9"/>
+      <default>5</default>
+      <summary>How often a quick test measures every value</summary>
+    </key>
+    <key name="reading-only" type="b">
+      <default>false</default>
+      <summary>Whether a quick test measures reading only</summary>
+    </key>
   </schema>
 </schemalist>

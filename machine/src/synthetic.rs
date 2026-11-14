@@ -249,6 +249,13 @@ impl Machine {
             &format!("{directory}/device/serial"),
             format!("{}\n", disk.serial),
         );
+        if let (Connection::Sata, Ok(length)) = (disk.connection, u8::try_from(disk.serial.len())) {
+            // The kernel gives the serial number of a SATA drive in a page of SCSI: its type, its
+            // number, its length and the text.
+            let mut page = vec![0, 0x80, 0, length];
+            page.extend_from_slice(disk.serial.as_bytes());
+            self.file(&format!("{directory}/device/vpd_pg80"), page);
+        }
         self.folder(&format!("{directory}/slaves"));
         self.folder(&format!("{directory}/holders"));
         for number in 1..=disk.partitions {
@@ -265,6 +272,27 @@ impl Machine {
             }
         }
         self.disks.push(placed);
+    }
+
+    /// Sets what the disk of the number `disk` has read and written since the start, in bytes.
+    pub fn moved(&mut self, disk: usize, read: u64, written: u64) {
+        let Some(directory) = self.disks.get(disk).map(|disk| disk.directory.clone()) else {
+            return;
+        };
+        // The unit of the kernel, whatever the sectors of the drive are.
+        let (read, written) = (read / 512, written / 512);
+        self.file(
+            &format!("{directory}/stat"),
+            format!("1 0 {read} 0 1 0 {written} 0 0 0 0 0 0 0 0 0 0\n"),
+        );
+    }
+
+    /// Sets how long the processor was busy and idle since the start, in the ticks of the kernel.
+    pub fn processor(&mut self, busy: u64, idle: u64) {
+        self.file(
+            "/proc/stat",
+            format!("cpu  {busy} 0 0 {idle} 0 0 0 0 0 0\n"),
+        );
     }
 
     /// Adds nothing where a disk could be, so that the disks after it have the names they would have with it:

@@ -1,0 +1,51 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesPreferences: Adw.PreferencesDialog {
+  Adw.PreferencesPage {
+    title: _("Tests");
+    icon-name: "preferences-system-symbolic";
+
+    Adw.PreferencesGroup {
+      title: _("Quick Test");
+      description: _("The defaults suit nearly everybody.");
+
+      Adw.ComboRow file_size {
+        title: _("Test File Size");
+      }
+
+      Adw.SpinRow repeats {
+        title: _("Repeats");
+        subtitle: _("Each value is the median of its repeats. Results are compared only with the same number");
+
+        adjustment: Adjustment {
+          lower: 1;
+          upper: 9;
+          step-increment: 1;
+          page-increment: 2;
+          value: 5;
+        };
+      }
+
+      Adw.SwitchRow reading_only {
+        title: _("Reading Only");
+        subtitle: _("Every round still writes a test file to read back");
+      }
+
+      Adw.ActionRow written {
+        title: _("Written by a quick test");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ButtonRow reset {
+        title: _("Reset to Defaults");
+      }
+    }
+  }
+}

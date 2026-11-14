@@ -41,6 +41,12 @@ pub(crate) fn printable(text: &str) -> String {
     )
 }
 
+/// `text` whose units are not torn apart at their slash when a line ends there.
+pub(crate) fn unbroken(text: &str) -> String {
+    text.replace("B/s", "B/\u{2060}s")
+        .replace("b/s", "b/\u{2060}s")
+}
+
 /// Whether `character` controls a terminal, a line or the direction of the text.
 fn is_disruptive(character: char) -> bool {
     character.is_control()
@@ -178,6 +184,15 @@ fn grouped(number: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_unit_stays_in_one_line() {
+        assert_eq!(
+            unbroken("5 Gb/s, 40 MB/s"),
+            "5 Gb/\u{2060}s, 40 MB/\u{2060}s"
+        );
+        assert_eq!(unbroken("and/so"), "and/so");
+    }
 
     #[test]
     fn a_name_cannot_change_the_text_around_it() {

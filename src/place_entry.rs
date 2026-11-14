@@ -29,7 +29,7 @@ use machine::{
 use crate::words::{format::printable, places as words};
 
 /// The filesystem through which the sandbox reaches a folder that the user picked.
-const PORTAL: &str = "fuse.portal";
+pub(crate) const PORTAL: &str = "fuse.portal";
 
 /// What an entry is known by from one reading of the machine to the next.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,6 +50,13 @@ pub(crate) enum PlaceKey {
     Drive(DriveKey),
     /// The folder that the user picked: there is one at most.
     Folder,
+}
+
+/// A place that something happened in. The key of a folder that was picked is that of every other one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Spot {
+    key: PlaceKey,
+    path: Option<String>,
 }
 
 /// What a drive is known by while it is plugged in.
@@ -266,6 +273,14 @@ impl PlaceEntry {
         }
     }
 
+    /// Where it is.
+    pub(crate) fn spot(&self) -> Spot {
+        Spot {
+            key: self.key.clone(),
+            path: self.place.as_ref().map(|place| place.path.clone()),
+        }
+    }
+
     /// Whether a quick test can run there.
     pub(crate) const fn can_be_tested(&self) -> bool {
         self.blocked.is_none()
@@ -314,20 +329,20 @@ pub(crate) fn entries(snapshot: &Snapshot, folder: Option<&Place>) -> Vec<PlaceE
     entries
 }
 
-/// The name of `place`: the label of its volume, else its folder.
 fn name(place: &Place) -> String {
-    if place.is_own_storage {
+    let label = place.mount.value().and_then(|mount| mount.label.as_deref());
+    name_of(place.is_own_storage, label, &place.path)
+}
+
+/// The name of a place, now or in the history: the label of its volume, else its folder at `path`.
+pub(crate) fn name_of(is_own_storage: bool, label: Option<&str>, path: &str) -> String {
+    if is_own_storage {
         return words::home();
     }
-    let label = place
-        .mount
-        .value()
-        .and_then(|mount| mount.label.as_deref())
-        .filter(|label| !label.trim().is_empty());
-    match label {
+    match label.filter(|label| !label.trim().is_empty()) {
         Some(label) => printable(label),
-        None if place.path == "/" => words::system(),
-        None => last_component(&place.path),
+        None if path == "/" => words::system(),
+        None => last_component(path),
     }
 }
 

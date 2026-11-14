@@ -24,9 +24,11 @@ use std::{cell::Cell, env, ffi::OsStr, rc::Rc, time::Duration};
 
 use adw::prelude::*;
 use bench::{
+    analysis::Warning,
     event::{Failure, How},
     record,
     state::{RunState, Value},
+    test::Workloads,
     verify::Trust,
 };
 use gtk::{gio, glib};
@@ -41,7 +43,9 @@ use super::{
     },
     Computer, PlaceId, Player, Stage, State, Target,
 };
-use crate::{application::Application, window::Window};
+use crate::{
+    application::Application, settings::READING_ONLY, window::Window, words::place as sentences,
+};
 
 /// Names the resource bundle of the build.
 const RESOURCES: &str = "PODOKES_TEST_RESOURCES";
@@ -174,6 +178,8 @@ fn the_demo_shows_what_its_menu_says() {
     the_window_gets_narrow_and_dark(&demo);
     one_test_runs_at_a_time(&demo);
     a_run_follows_the_controls(&demo);
+    a_test_is_started_from_the_page(&demo);
+    the_page_follows_the_settings_and_the_computer(&demo);
 
     demo.window.destroy();
     demo.stage.end();
@@ -196,6 +202,8 @@ fn menu_buttons(widget: &gtk::Widget, found: &mut Vec<gtk::MenuButton>) {
 fn the_menu_begins_with_the_demo(window: &Window) {
     let mut buttons = Vec::new();
     menu_buttons(window.upcast_ref(), &mut buttons);
+    // The page of a place has a menu of its own.
+    buttons.retain(|button| button.icon_name().as_deref() == Some("open-menu-symbolic"));
     assert!(!buttons.is_empty(), "there is a menu");
     for button in buttons {
         let menu = button.menu_model().expect("the button has a menu");
@@ -339,5 +347,106 @@ fn a_run_follows_the_controls(demo: &Demo) {
     });
     ends_with("values not from the drive", &|run| {
         run.values.iter().any(is_from_memory)
+    });
+}
+
+/// Whether the page says `text`.
+fn says(demo: &Demo, text: &str) -> Result<(), String> {
+    check(
+        demo.window
+            .shown()
+            .content
+            .iter()
+            .any(|label| label.contains(text)),
+        &format!("the page says “{text}”"),
+    )
+}
+
+fn window_action(demo: &Demo, name: &str, target: Option<&str>) {
+    let target = target.map(ToVariant::to_variant);
+    WidgetExt::activate_action(&demo.window, name, target.as_ref()).expect("the action");
+}
+
+/// The button, the menu beside it and the pages of the other places while a test runs.
+fn a_test_is_started_from_the_page(demo: &Demo) {
+    demo.act("place", Some(PlaceId::Stick.id()));
+    demo.act("state", Some(State::Ready.id()));
+    let on = On::Place(PlaceId::Stick);
+    demo.wait_for_wide(State::Ready, on);
+    window_action(demo, "win.run-only", Some("small-one"));
+    until("the test of one workload", || {
+        check(demo.app.is_testing(), "the application tests")?;
+        check(demo.stage.player.borrow().is_some(), "a run is played")?;
+        says(demo, "The quick test is running here.")
+    });
+    let run = demo.end_of_run().expect("the run");
+    assert_eq!(run.values.len(), 2, "one workload, read and written");
+    let stick = demo.app.shell().content().clone();
+    let home = demo
+        .app
+        .shell()
+        .seen()
+        .entries
+        .iter()
+        .find(|entry| PlaceId::Home.is(entry))
+        .map(|entry| entry.key.clone())
+        .expect("the home");
+    demo.app.shell_mut(|shell| shell.select(&home));
+    demo.window.refresh();
+    until("the page of another place", || {
+        says(demo, "Another test is running, on KINGSTON.")
+    });
+    // Nothing starts beside it.
+    demo.app.start_test(Workloads::All);
+    assert_ne!(*demo.app.shell().content(), stick);
+    demo.stage.controls.set_speed(60);
+    until("the end of the test", || {
+        check(!demo.app.is_testing(), "the application tests no more")?;
+        says(demo, "The quick test measures four ways of working")
+    });
+    demo.stage.controls.set_speed(1);
+}
+
+/// A setting changes the page at once, and so does what other programs do.
+fn the_page_follows_the_settings_and_the_computer(demo: &Demo) {
+    demo.act("state", Some(State::Ready.id()));
+    demo.act("place", Some(PlaceId::Laptop.id()));
+    demo.wait_for_wide(State::Ready, On::Place(PlaceId::Laptop));
+    let settings = demo.app.settings();
+    settings
+        .set_boolean(READING_ONLY, true)
+        .expect("the setting");
+    until("reading only", || says(demo, "times each, reading only."));
+    window_action(demo, "win.preferences", None);
+    until("the preferences", || {
+        check(demo.window.has_dialog(), "a dialog is open")
+    });
+    demo.window
+        .visible_dialog()
+        .expect("the preferences")
+        .force_close();
+    settings.reset(READING_ONLY);
+    until("reading and writing", || says(demo, "5 times each."));
+
+    demo.act("processor", None);
+    demo.act("battery", None);
+    until("the warnings", || {
+        for warning in [
+            Warning::BusyProcessor,
+            Warning::OnBattery,
+            Warning::PowerSaver,
+        ] {
+            says(demo, &sentences::warning(warning))?;
+        }
+        Ok(())
+    });
+    demo.act("processor", None);
+    demo.act("battery", None);
+    until("no warning", || {
+        check(
+            says(demo, &sentences::warning(Warning::BusyProcessor)).is_err()
+                && says(demo, &sentences::warning(Warning::OnBattery)).is_err(),
+            "the warnings are gone",
+        )
     });
 }

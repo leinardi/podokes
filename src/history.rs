@@ -13,28 +13,221 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The records of the tests, read for the window. Every function here reads files, so it is called off the
-//! main thread.
+//! The tests of the past, read for the window. [`History::read`] reads files, so it is called off the main
+//! thread; the rest is what the pages ask of it.
 
-use bench::record::{self, Status};
+use bench::{
+    estimate::Speeds,
+    event::{Failure, How},
+    record::{self, Loaded, PlaceInfo, Status, known_identity_key},
+    speed::Speed,
+    state::{Direction, Results},
+    test::{FileSize, FileSizeSetting, Kind, Test},
+    verify::Trust,
+};
+use machine::{
+    drives::{Drive, DriveId, IdentityKey},
+    places::Place,
+};
 
-use crate::paths::Paths;
+use crate::{
+    paths::Paths,
+    place_entry::{PORTAL, PlaceEntry, name_of},
+};
 
-/// How many tests have ended: those that were stopped, that failed or that died count too.
-pub(crate) fn count(paths: &Paths) -> usize {
-    match record::list(&paths.runs()) {
-        Ok(entries) => entries
+/// How a test of the past ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Ending {
+    Finished,
+    Stopped,
+    /// It ended at the limit that was set for it.
+    AtLimit,
+    Failed(Failure),
+}
+
+/// A test of the past.
+#[derive(Clone, Debug)]
+pub(crate) struct PastRun {
+    /// When it started, in milliseconds since 1970.
+    pub(crate) started_ms: u64,
+    pub(crate) test: Test,
+    pub(crate) place: PlaceInfo,
+    /// The drive, if it was known.
+    drive: Option<DriveId>,
+    pub(crate) ending: Ending,
+    pub(crate) results: Results,
+    /// The size of its test file, if it was an automatic one.
+    pub(crate) file_size: Option<FileSize>,
+    /// How fast the drive was written, for the estimate of the next test.
+    speeds: Option<(Speed, Speeds)>,
+}
+
+impl PastRun {
+    /// The run of a record, unless it still goes on.
+    fn of(loaded: Loaded) -> Option<Self> {
+        let ending = match (loaded.status, loaded.state.end.as_ref().map(|end| &end.how)) {
+            (Status::Live, _) => return None,
+            (Status::Died, _) | (Status::Ended, None) => Ending::Failed(Failure::Closed),
+            (Status::Ended, Some(How::Finished)) => Ending::Finished,
+            (Status::Ended, Some(How::Stopped)) => Ending::Stopped,
+            (Status::Ended, Some(How::LimitReached)) => Ending::AtLimit,
+            (Status::Ended, Some(How::Failed(failure))) => Ending::Failed(failure.clone()),
+        };
+        let speeds = loaded.state.writing.map(|writing| {
+            let mut speeds = Speeds::new(writing);
+            for value in &loaded.state.values {
+                if value.id.direction == Direction::Writing
+                    && let Some(repeat) = value.repeats.first()
+                    && let Some(speed) = value
+                        .summary()
+                        .and_then(|summary| Speed::new(summary.median))
+                {
+                    speeds.saw(&repeat.job, speed);
+                }
+            }
+            (writing, speeds)
+        });
+        Some(Self {
+            started_ms: loaded.info.started_unix_ms,
+            test: loaded.info.test,
+            place: loaded.info.place,
+            drive: loaded.info.drive.map(|drive| drive.id),
+            ending,
+            results: loaded.results,
+            file_size: loaded.state.file_size,
+            speeds,
+        })
+    }
+
+    /// Whether it was in `place` itself.
+    pub(crate) fn was_in(&self, place: &Place) -> bool {
+        place.mount.value().is_some_and(|mount| {
+            self.place.identity == mount.identity
+                && self.place.is_own_storage == place.is_own_storage
+                // Every folder that the portal shows is on one mount.
+                && (self.place.path == place.path || !self.is_through_portal())
+        })
+    }
+
+    /// The name of its place.
+    pub(crate) fn place_name(&self) -> String {
+        name_of(
+            self.place.is_own_storage,
+            self.place.label.as_deref(),
+            &self.place.path,
+        )
+    }
+
+    /// Whether it was in a folder that is reached through a service of the system.
+    pub(crate) fn is_through_portal(&self) -> bool {
+        self.place.file_system == PORTAL
+    }
+
+    /// Whether values of it did not come from the drive.
+    pub(crate) fn has_values_from_memory(&self) -> bool {
+        self.results
+            .values
             .iter()
-            .filter(|entry| {
-                entry
-                    .loaded
-                    .as_ref()
-                    .is_ok_and(|loaded| loaded.status != Status::Live)
-            })
-            .count(),
-        Err(error) => {
+            .any(|value| value.trust == Trust::NotFromDrive)
+    }
+
+    /// The size of its test files, once it was settled.
+    pub(crate) fn test_file(&self) -> Option<FileSize> {
+        self.file_size.or(match self.test.kind {
+            Kind::Quick(quick) => match quick.file_size {
+                FileSizeSetting::Fixed(size) => Some(size),
+                FileSizeSetting::Automatic => None,
+            },
+            Kind::BlockSizes | Kind::SustainedWrite(_) => None,
+        })
+    }
+}
+
+/// By what the tests of the past are those of a place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum By {
+    /// The drive, in all its places.
+    Drive,
+    /// The place alone.
+    Place,
+}
+
+/// The tests of the past that count for a place, the newest first.
+#[derive(Clone, Debug)]
+pub(crate) struct Matching<'history> {
+    pub(crate) runs: Vec<&'history PastRun>,
+    pub(crate) by: By,
+}
+
+/// The tests of the past, the newest first.
+#[derive(Debug, Default)]
+pub(crate) struct History {
+    runs: Vec<PastRun>,
+    /// What the records know the drives by.
+    key: Option<IdentityKey>,
+}
+
+impl History {
+    /// Reads the records of `paths`. What cannot be read is left out.
+    pub(crate) fn read(paths: &Paths) -> Self {
+        let entries = record::list(&paths.runs()).unwrap_or_else(|error| {
             tracing::warn!("The history cannot be read: {error}");
-            0
+            Vec::new()
+        });
+        let key = known_identity_key(&paths.data).unwrap_or_else(|error| {
+            tracing::warn!("The drives of the history cannot be told: {error}");
+            None
+        });
+        let mut runs: Vec<PastRun> = entries
+            .into_iter()
+            .filter_map(|entry| entry.loaded.ok())
+            .filter_map(PastRun::of)
+            .collect();
+        runs.sort_by_key(|run| std::cmp::Reverse(run.started_ms));
+        Self { runs, key }
+    }
+
+    /// How many tests have ended: those that were stopped, that failed or that died count too.
+    pub(crate) const fn count(&self) -> usize {
+        self.runs.len()
+    }
+
+    /// The tests on the drive of `entry`, in any of its places. Where the drive is not known, or does not
+    /// tell itself from another of its model, those in this place.
+    pub(crate) fn of(&self, entry: &PlaceEntry) -> Matching<'_> {
+        let drive = entry.storage.drive().and_then(|drive| self.id(drive));
+        let runs = self
+            .runs
+            .iter()
+            .filter(|run| {
+                drive.is_some() && run.drive == drive
+                    || entry.place.as_ref().is_some_and(|place| run.was_in(place))
+            })
+            .collect();
+        Matching {
+            runs,
+            by: if drive.is_some() {
+                By::Drive
+            } else {
+                By::Place
+            },
         }
     }
+
+    /// What the records call `drive`, if that is it alone.
+    fn id(&self, drive: &Drive) -> Option<DriveId> {
+        let id = drive.id(self.key.as_ref()?);
+        id.serial_hash.is_some().then_some(id)
+    }
+}
+
+/// How fast the drive was written in the newest of `runs` that is finished and of the kind of `test`: a
+/// test file, and everything.
+pub(crate) fn speeds<'run>(runs: &[&'run PastRun], test: Test) -> Option<&'run (Speed, Speeds)> {
+    runs.iter()
+        .find(|run| {
+            run.ending == Ending::Finished
+                && std::mem::discriminant(&run.test.kind) == std::mem::discriminant(&test.kind)
+        })
+        .and_then(|run| run.speeds.as_ref())
 }

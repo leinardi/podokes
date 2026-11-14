@@ -471,7 +471,8 @@ in GX52 and Cautes.
 | --- | --- | --- |
 | Main | always | GTK, the application state, all decisions about windows, dialogs and notifications |
 | `places` | always | Reads the places, their drives and the picked folder; removes the test files that interrupted tests left, holding the lock of a run |
-| `run` | during a run | The runner: fio, the counters four times a second, the record |
+| `conditions` | always | Reads the counters of the drive on the page, the processor and the power supply every 5 s, for the warnings before a start; nothing while a test runs or another page is shown |
+| `run` | during a run | The runner: fio, the counters four times a second, the record. It reads the places again first, so that a test runs on what is mounted then |
 | blocking pool | on demand | `gio::spawn_blocking` for the history, export and the support report |
 
 - Workers send to the main thread over one `async_channel`, read in a `glib::spawn_future_local`
@@ -484,6 +485,9 @@ in GX52 and Cautes.
   it waits until the changes stop for 250 ms, because one drive makes several, looks, and looks
   once more 1.5 s later for what the kernel settles afterwards. A look that finds nothing new is not
   sent.
+- **The warnings before a start** come from two looks of `conditions` that are 5 s apart. What it saw
+  carries the drive it is of, so that a page never warns of another drive. Whether the computer saves
+  power is the desktop's to say, and the main thread hears it from `GPowerProfileMonitor`.
 - The main thread reads no file in `/sys` and starts no process. The `main_thread` meta-test lists
   the sources of the application that may, with the reason of each.
 - **Where the records, the locks and `pending.json` are** is decided once, in `Paths`, and handed to
@@ -501,6 +505,11 @@ run, the history index with notes and baselines, the preferences.
   selected and what the content shows, and decides what a new reading of the machine changes;
   `Closing` decides what closing the window does. Both are plain Rust, tested without a display, and
   the window shows what they say.
+- **The page of a place is a value**: `PlaceView` holds its facts, hints, warnings, estimate and
+  earlier results as they are said, made from the entry, the history and the settings by one pure
+  function. The widgets show it and decide nothing. The estimate and the amount are those of
+  `bench::schedule`: of the speed in the last finished test of the same kind on the drive, else of
+  what the connection can carry.
 - **Lists are models**: history entries, the rows of a results table and of a comparison are
   GObjects in `gio::ListStore`s, updated by a minimal splice so that rows keep focus. The sidebar is
   an `AdwSidebar`, which has items of its own: only those whose text changed are replaced.
@@ -676,9 +685,12 @@ renderer fixed, so two captures of the same build are equal byte for byte.
 on a headless compositor, and works the controls by the actions of the menu: another computer brings
 its places and its history, the last of several quick choices counts, the window gets narrow and
 dark, a test that starts takes the place of the one before, and a run follows the switches for other
-programs and for the memory and ends when its drive is unplugged. It looks with the rules of the
-capture. The target runs it a second time with another page planted over that of a state, which has
-to fail.
+programs and for the memory and ends when its drive is unplugged. A test is started from the page of
+a place, which then says so, as do the pages of the others; and the page follows the settings and
+the conditions. It looks with the rules of the capture. A second test (`src/window/check.rs`) opens
+the application itself on the computer it runs on and starts a test without a fio, which writes
+nothing and is refused on the page. The target runs the first one again with another page planted over
+that of a state, which has to fail.
 
 ### The command line
 

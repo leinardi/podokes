@@ -27,6 +27,8 @@ pub(crate) struct Shown {
     pub(crate) content: Vec<String>,
     /// Those of the sidebar: none while it is not shown.
     pub(crate) sidebar: Vec<String>,
+    /// Those of the toasts.
+    pub(crate) toasts: Vec<String>,
     /// The title of the row that is drawn as the selected one, if one is.
     pub(crate) highlighted: Vec<String>,
     /// The tooltip of the selected place, which names its drive, also while the sidebar is not shown.
@@ -70,6 +72,10 @@ impl Window {
         Shown {
             content,
             sidebar: texts(imp.sidebar.upcast_ref()),
+            toasts: children(imp.toasts.upcast_ref())
+                .filter(|child| child != imp.pages.upcast_ref::<gtk::Widget>())
+                .flat_map(|child| texts(&child))
+                .collect(),
             highlighted: highlighted(imp.sidebar.upcast_ref()),
             selected: imp
                 .sidebar

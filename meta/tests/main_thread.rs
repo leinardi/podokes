@@ -22,8 +22,12 @@ use meta::repo;
 use repo_meta::pattern;
 
 /// The sources that do not run on the main thread of the window, each with why.
-const ELSEWHERE: [(&str, &str); 9] = [
+const ELSEWHERE: [(&str, &str); 12] = [
     ("src/cli/", "the command line, which has no window"),
+    (
+        "src/conditions.rs",
+        "the thread that watches what may disturb a test",
+    ),
     ("src/demo.rs", "before there is a window"),
     (
         "src/demo/hardware.rs",
@@ -43,6 +47,11 @@ const ELSEWHERE: [(&str, &str); 9] = [
     ),
     ("src/history.rs", "called through gio::spawn_blocking only"),
     ("src/main.rs", "before there is a window"),
+    (
+        "src/window/check.rs",
+        "a check of the window, which is part of the tests only",
+    ),
+    ("src/run_worker.rs", "the thread that runs a test"),
     ("src/places_worker.rs", "the thread that reads the machine"),
 ];
 
@@ -67,6 +76,7 @@ fn problems(sources: &[(String, String)]) -> Vec<String> {
         .iter()
         .filter(|(path, _)| {
             !path.ends_with("/tests.rs")
+                && !path.contains("/tests/")
                 && path != "src/test_machine.rs"
                 && ELSEWHERE
                     .iter()

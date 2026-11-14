@@ -39,7 +39,7 @@ use super::{
         manifest::{Shot, Style, Width},
     },
     controls::{Controls, plugged},
-    hardware::{Computer, FOLDER, Hardware, PlaceId, Usb},
+    hardware::{Computer, FOLDER, Hardware, Load, PlaceId, Usb},
     player::Player,
     scene::{Page, RunScene, Scene, State, Target},
     script::{AS_USUAL, Evidence},
@@ -47,6 +47,8 @@ use super::{
 };
 use crate::{
     application::Application,
+    conditions::ConditionsWorker,
+    place_entry::Spot,
     places_worker::{PlacesWorker, Timing},
     shell::{Notice, Pick, Removed},
     window::Window,
@@ -59,6 +61,8 @@ const TIMING: Timing = Timing {
     quiet: Duration::from_millis(20),
     settle: Duration::from_millis(100),
 };
+/// How long the computer is watched between two looks: what other programs do shows at once.
+const WATCHED: Duration = Duration::from_millis(200);
 /// GNOME's size of the text, in 1024ths of a dot per inch, and that of "Large Text".
 const TEXT: i32 = 96 * 1024;
 const LARGE_TEXT: i32 = 120 * 1024;
@@ -71,8 +75,13 @@ pub(crate) struct Stage {
     controls: Controls,
     /// The computer that the places are read from.
     root: Arc<Mutex<Root>>,
+    /// The same computer, for what other programs do to it.
+    hardware: Arc<Mutex<Hardware>>,
     /// The run that is played.
     player: RefCell<Option<Player>>,
+    /// The test of that run, and whether it was asked to stop before it was made.
+    test: Cell<Test>,
+    is_stopping: Cell<bool>,
     /// Counts the states that were put up, so that what an earlier one still does ends.
     generation: Cell<u64>,
     /// The state that was put up last, also while it is not up yet.
@@ -107,9 +116,12 @@ impl Stage {
         let stage = Rc::new(Self {
             app: app.downgrade(),
             root: Arc::new(Mutex::new(Hardware::new(Computer::default()).root())),
+            hardware: Arc::new(Mutex::new(Hardware::new(Computer::default()))),
             session,
             controls,
             player: RefCell::default(),
+            test: Cell::new(usual_test()),
+            is_stopping: Cell::default(),
             generation: Cell::default(),
             chosen: Cell::default(),
             is_putting_up: Cell::default(),
@@ -200,7 +212,7 @@ impl Stage {
             ],
             |_| Choice::Computer,
         );
-        on(&["shared", "memory"], |_| Choice::Conditions);
+        on(&["shared", "processor", "memory"], |_| Choice::Conditions);
         on(&["narrow", "right-to-left", "large-text", "style"], |_| {
             Choice::Look
         });
@@ -238,6 +250,7 @@ impl Stage {
             return;
         };
         self.player.take();
+        self.test.set(usual_test());
         app.forget_places();
 
         let chosen = self.controls.state_value();
@@ -251,6 +264,7 @@ impl Stage {
         }
         let has_warnings = chosen == State::Warnings;
         self.controls.set_shared(has_warnings);
+        self.controls.set_processor(false);
         self.controls
             .set_battery(has_warnings && scene.target.computer == Computer::Laptop);
         self.controls.set_memory(scene.is_from_memory);
@@ -275,7 +289,7 @@ impl Stage {
         if !self.is_current(generation) {
             return;
         }
-        app.count_results().await;
+        app.load_history().await;
         if !self.is_current(generation) {
             return;
         }
@@ -322,8 +336,90 @@ impl Stage {
             }
         }
         app.follow(worker, seen);
+        self.watch(app);
         self.show(app, &scene, run);
         self.has_shown(&scene);
+    }
+
+    /// Lets `app` watch what other programs do on the computer of the demo.
+    fn watch(&self, app: &Application) {
+        let hardware = Arc::clone(&self.hardware);
+        let machine = Box::new(move || {
+            let mut hardware = hardware.lock().unwrap_or_else(PoisonError::into_inner);
+            hardware.load.looks += 1;
+            hardware.root()
+        });
+        match ConditionsWorker::start(machine, WATCHED) {
+            Ok((worker, seen)) => app.follow_conditions(worker, seen),
+            Err(error) => tracing::error!("The computer of the demo cannot be watched: {error}"),
+        }
+    }
+
+    pub(crate) fn is_on_battery(&self) -> bool {
+        self.controls.battery()
+    }
+
+    /// Plays `test` in `place`, the one that is selected.
+    pub(crate) fn start_test(
+        self: &Rc<Self>,
+        app: &Application,
+        place: (Spot, String),
+        test: Test,
+    ) {
+        let Some(id) = PlaceId::ALL.into_iter().find(|id| {
+            app.shell()
+                .seen()
+                .entries
+                .iter()
+                .any(|entry| entry.spot() == place.0 && id.is(entry) && self.has(*id))
+        }) else {
+            return;
+        };
+        self.test.set(test);
+        self.play_test(app, place);
+        let evidence = self.evidence();
+        let generation = self.generation.get();
+        let stage = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let run = gio::spawn_blocking(move || quick_test(id, test, evidence)).await;
+            let Some(stage) = stage.upgrade().filter(|stage| stage.is_current(generation)) else {
+                return;
+            };
+            if let Ok(Some(mut player)) = run {
+                if stage.is_stopping.get() {
+                    player.stop();
+                }
+                stage.player.replace(Some(player));
+            } else {
+                tracing::error!("The run of the demo cannot be made");
+                if let Some(app) = stage.app.upgrade() {
+                    app.test_returned();
+                }
+            }
+        });
+    }
+
+    /// Whether `place` is on the computer that is shown. A folder can be picked on every one.
+    fn has(&self, place: PlaceId) -> bool {
+        place == PlaceId::Folder || place.computer() == self.controls.target().computer
+    }
+
+    /// Tells `app` that a test runs in `place`, which stops the run that is played when it is asked to.
+    fn play_test(self: &Rc<Self>, app: &Application, place: (Spot, String)) {
+        self.is_stopping.set(false);
+        let stage = Rc::downgrade(self);
+        app.test_started(
+            place,
+            Box::new(move || {
+                let Some(stage) = stage.upgrade() else {
+                    return;
+                };
+                stage.is_stopping.set(true);
+                if let Some(player) = stage.player.borrow_mut().as_mut() {
+                    player.stop();
+                }
+            }),
+        );
     }
 
     /// Seeds the history and makes the run, off the main thread.
@@ -335,7 +431,7 @@ impl Stage {
         let evidence = self.evidence();
         let made = gio::spawn_blocking(move || {
             let seeded = maker.seed(&paths, generation, computer, history);
-            let run = place.and_then(|place| quick_test(place, evidence));
+            let run = place.and_then(|place| quick_test(place, usual_test(), evidence));
             (seeded, run)
         })
         .await;
@@ -369,9 +465,9 @@ impl Stage {
             .entries
             .iter()
             .find(|entry| place.is_some_and(|place| place.is(entry)))
-            .map(|entry| (entry.key.clone(), entry.name.clone()));
-        if let Some((key, _)) = &entry {
-            app.shell_mut(|shell| shell.select(key));
+            .cloned();
+        if let Some(entry) = &entry {
+            app.shell_mut(|shell| shell.select(&entry.key));
         }
         if scene.page == Page::History {
             app.shell_mut(crate::shell::Shell::show_history);
@@ -381,15 +477,11 @@ impl Stage {
             let is_over = player.is_over();
             self.player
                 .replace((*run != RunScene::NotStarted).then_some(player));
-            if !is_over && *run != RunScene::NotStarted {
-                let stage = Rc::downgrade(self);
-                app.test_started(Box::new(move || {
-                    if let Some(stage) = stage.upgrade()
-                        && let Some(player) = stage.player.borrow_mut().as_mut()
-                    {
-                        player.stop();
-                    }
-                }));
+            if !is_over
+                && *run != RunScene::NotStarted
+                && let Some(entry) = &entry
+            {
+                self.play_test(app, (entry.spot(), entry.name.clone()));
             }
         }
         self.dress();
@@ -411,7 +503,7 @@ impl Stage {
             window.show_content();
         }
         if scene.has_leftover
-            && let Some((_, name)) = entry
+            && let Some(entry) = entry
         {
             window.tell(Notice::Removed(Removed {
                 bytes: if place == Some(PlaceId::Stick) {
@@ -419,7 +511,7 @@ impl Stage {
                 } else {
                     1_024 * MIB
                 },
-                place: name,
+                place: entry.name,
             }));
         }
         if scene.run == Some(RunScene::Closing) {
@@ -437,8 +529,14 @@ impl Stage {
                 .collect(),
             needs_restart: self.controls.needs_restart(),
             on_battery: self.controls.battery(),
+            load: Load {
+                drives: self.controls.shared(),
+                processor: self.controls.processor(),
+                looks: 0,
+            },
         };
         *self.root.lock().unwrap_or_else(PoisonError::into_inner) = hardware.root();
+        *self.hardware.lock().unwrap_or_else(PoisonError::into_inner) = hardware.clone();
         hardware
     }
 
@@ -458,15 +556,17 @@ impl Stage {
 
     /// The run goes on in the conditions of the controls.
     fn change_conditions(self: &Rc<Self>) {
+        self.set_root();
         let goes_on = self.player.borrow().as_ref().is_some_and(Player::goes_on);
         let (Some(place), true) = (self.controls.target().place, goes_on) else {
             return;
         };
         let generation = self.generation.get();
-        let evidence = self.evidence();
+        let (test, evidence) = (self.test.get(), self.evidence());
         let stage = Rc::downgrade(self);
         glib::spawn_future_local(async move {
-            let Ok(run) = gio::spawn_blocking(move || quick_test(place, evidence)).await else {
+            let Ok(run) = gio::spawn_blocking(move || quick_test(place, test, evidence)).await
+            else {
                 tracing::error!("Making the run of the demo panicked");
                 return;
             };
@@ -547,7 +647,9 @@ impl Stage {
         self.controls.set_style(shot.style.id());
         self.controls.set_narrow(shot.width == Width::Narrow);
         self.is_putting_up.set(false);
-        if self.shown() == Some((shot.state, shot.target())) {
+        // Its toast would be gone before the last picture.
+        let stays = shot.state != State::Leftover;
+        if stays && self.shown() == Some((shot.state, shot.target())) {
             self.dress();
         } else {
             self.choose(shot.state, shot.target());
@@ -593,13 +695,17 @@ impl Stage {
     }
 }
 
-/// The run of a quick test in `place`, at its start. It reads the computer that is made up, and is slow
-/// enough for a thread of its own.
-pub(super) fn quick_test(place: PlaceId, evidence: Evidence) -> Option<Player> {
-    let test = Test {
+/// The quick test with its usual settings.
+pub(super) fn usual_test() -> Test {
+    Test {
         kind: Kind::Quick(Quick::default()),
         limit: None,
-    };
+    }
+}
+
+/// The run of `test` in `place`, at its start. It reads the computer that is made up, and is slow
+/// enough for a thread of its own.
+pub(super) fn quick_test(place: PlaceId, test: Test, evidence: Evidence) -> Option<Player> {
     Ground::of(&Hardware::new(place.computer()).root()).run(place, test, evidence, AS_USUAL)
 }
 

@@ -32,6 +32,7 @@ use bench::{
 };
 use machine::{
     Root, Snapshot,
+    drives::IdentityKey,
     places::{Place, read_folder},
 };
 
@@ -274,8 +275,6 @@ pub(super) fn seed(paths: &Paths, computer: Computer, history: History) -> io::R
         };
         let refused = || io::Error::other(format!("no test in {}", past.place.id()));
         let entry = ground.entry(past.place).ok_or_else(refused)?;
-        let place = entry.place.as_ref().ok_or_else(refused)?;
-        let mount = place.mount.value().ok_or_else(refused)?;
         let mut run = ground
             .run(past.place, test, Evidence::Counted, past.factors)
             .ok_or_else(refused)?;
@@ -284,32 +283,52 @@ pub(super) fn seed(paths: &Paths, computer: Computer, history: History) -> io::R
             run.stop();
         }
         run.finish();
-        let id: RunId = format!("{number:032x}").parse().map_err(io::Error::other)?;
-        let info = RunInfo::new(
-            id,
-            NOW_MS - past.days_ago * 24 * HOUR_MS - past.days_ago % 7 * HOUR_MS,
-            test,
-            PlaceInfo::new(place, mount),
-            entry
-                .storage
-                .drive()
-                .map(|drive| DriveInfo::new(drive, Some(&key))),
-            Versions {
-                podokes: config::VERSION.to_owned(),
-                fio: Some(FIO),
-                kernel: Some("7.0.0".to_owned()),
-            },
-        );
-        let mut recorder = Recorder::create(&directory, &info, Timing::Always)?;
-        for event in run.into_past() {
-            recorder.record(&event)?;
-        }
-        recorder.finish().1?;
+        let started = NOW_MS - past.days_ago * 24 * HOUR_MS - past.days_ago % 7 * HOUR_MS;
+        let info = info_of(&entry, &key, number, started, test)?;
+        record(&directory, &info, run)?;
         if history == History::Damaged {
             damage(&directory.join(info.id.as_str()), number)?;
         }
     }
     Ok(())
+}
+
+/// What the record of the run `number` in `entry` begins with.
+pub(super) fn info_of(
+    entry: &PlaceEntry,
+    key: &IdentityKey,
+    number: usize,
+    started_ms: u64,
+    test: Test,
+) -> io::Result<RunInfo> {
+    let unreadable = || io::Error::other("nothing is known of the place");
+    let place = entry.place.as_ref().ok_or_else(unreadable)?;
+    let mount = place.mount.value().ok_or_else(unreadable)?;
+    let id: RunId = format!("{number:032x}").parse().map_err(io::Error::other)?;
+    Ok(RunInfo::new(
+        id,
+        started_ms,
+        test,
+        PlaceInfo::new(place, mount),
+        entry
+            .storage
+            .drive()
+            .map(|drive| DriveInfo::new(drive, Some(key))),
+        Versions {
+            podokes: config::VERSION.to_owned(),
+            fio: Some(FIO),
+            kernel: Some("7.0.0".to_owned()),
+        },
+    ))
+}
+
+/// Writes the record of `run`, which is over, into `directory`.
+pub(super) fn record(directory: &Path, info: &RunInfo, run: Player) -> io::Result<()> {
+    let mut recorder = Recorder::create(directory, info, Timing::Always)?;
+    for event in run.into_past() {
+        recorder.record(&event)?;
+    }
+    recorder.finish().1.map(|_| ())
 }
 
 /// Cuts the journal of the second run in the middle, and takes the end of the first one away, as when the

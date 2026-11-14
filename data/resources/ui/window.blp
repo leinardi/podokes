@@ -115,15 +115,27 @@ template $PodokesWindow: Adw.ApplicationWindow {
                 }
               }
 
-              content: Adw.StatusPage status {
-                child: Button status_button {
-                  halign: center;
-                  visible: false;
+              content: Stack content_pages {
+                StackPage {
+                  name: "status";
 
-                  styles [
-                    "pill",
-                  ]
-                };
+                  child: Adw.StatusPage status {
+                    child: Button status_button {
+                      halign: center;
+                      visible: false;
+
+                      styles [
+                        "pill",
+                      ]
+                    };
+                  };
+                }
+
+                StackPage {
+                  name: "place";
+
+                  child: $PodokesPlacePage place {};
+                }
               };
             };
           };
@@ -143,6 +155,13 @@ menu primary_menu {
     item {
       label: _("Test Another Folder…");
       action: "win.another-folder";
+    }
+  }
+
+  section {
+    item {
+      label: _("Preferences");
+      action: "win.preferences";
     }
   }
 }

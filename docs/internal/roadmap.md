@@ -625,7 +625,17 @@ place list start from GX52 and Cautes, with provenance comments where they are a
    of the earlier results open a result from task 8 on.
    - Done when: DW, plus every warning of ui.md rule 24 and every refusal of the runner has its
      sentence on the page, in the demo mode and on a real place; the estimate comes from
-     `bench::schedule`; the capture has the pairs of this task.
+     `bench::schedule`; the capture has the pairs of this task. **Done** on 2026-11-14: all of it
+     holds. The page is a value made by one function and tested on every place of the demo, and
+     each refusal of the runner is tested to stand on it with its sentence; those of the system share
+     one that ends with the reason. On this
+     computer `make demo-check` starts a test without a fio from the button and finds the reason on
+     the page; the runs that write are in task 9. Start runs the real runner already, on a thread
+     of its own, and the result is listed when it ends; what is shown meanwhile is task 6. The
+     preferences have the settings of the quick test. The review control "Other Programs Load the
+     Processor" is there. The drives of the demo had serial numbers too short to count as such, so
+     that the results of one place were missing on the other places of the drive; they are longer
+     now. The estimate for a drive that was not measured is provisional until task 9.
 6. **(code) The quick test while it runs.** The runner on a worker, the live values at most four
    times a second, the steps, Stop, the failures, closing during a test, the notifications.
    - Done when: DW, plus nothing animates and nothing is written to the drive under test while a

@@ -112,11 +112,17 @@ pub(crate) fn tooltip(entry: &PlaceEntry) -> String {
             "{reason}: {drive}",
             &[("reason", &blocked(why)), ("drive", &drive)],
         ),
-        (None, Some(_)) if entry.storage.drive().is_some() => {
-            gettext_f("Folder on {model}", &[("model", &model(&entry.storage))])
-        }
-        (None, Some(_)) => gettext("Folder"),
+        (None, Some(_)) => folder(&entry.storage),
         (None, None) => drive,
+    }
+}
+
+/// What stands for the model of a folder that was picked.
+pub(crate) fn folder(storage: &Storage) -> String {
+    if storage.drive().is_some() {
+        gettext_f("Folder on {model}", &[("model", &model(storage))])
+    } else {
+        gettext("Folder")
     }
 }
 

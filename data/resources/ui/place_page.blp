@@ -1,0 +1,250 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesPlacePage: Adw.Bin {
+  child: ScrolledWindow scroller {
+    hscrollbar-policy: never;
+
+    child: Adw.Clamp {
+      maximum-size: 880;
+      tightening-threshold: 600;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 24;
+        margin-start: 12;
+        margin-end: 12;
+        margin-top: 24;
+        margin-bottom: 24;
+
+        Box card {
+          orientation: vertical;
+          accessible-role: group;
+
+          styles [
+            "card",
+            "place-card",
+          ]
+
+          Box {
+            spacing: 18;
+
+            styles [
+              "place-top",
+            ]
+
+            Image icon {
+              pixel-size: 32;
+              valign: start;
+              accessible-role: presentation;
+
+              styles [
+                "place-tile",
+              ]
+            }
+
+            Box {
+              orientation: vertical;
+              spacing: 3;
+              hexpand: true;
+
+              Adw.WrapBox {
+                child-spacing: 9;
+                line-spacing: 3;
+
+                Label name {
+                  wrap: true;
+                  wrap-mode: word_char;
+                  xalign: 0;
+
+                  styles [
+                    "title-2",
+                  ]
+                }
+
+                Label tag {
+                  valign: center;
+                  visible: false;
+
+                  styles [
+                    "tag",
+                  ]
+                }
+              }
+
+              Label model {
+                wrap: true;
+                wrap-mode: word_char;
+                xalign: 0;
+              }
+
+              Label facts {
+                wrap: true;
+                wrap-mode: word_char;
+                xalign: 0;
+
+                styles [
+                  "dimmed",
+                  "caption",
+                  "numeric",
+                ]
+              }
+
+              Box hints {
+                orientation: vertical;
+                spacing: 6;
+                margin-top: 9;
+                visible: false;
+              }
+            }
+          }
+
+          Box warnings {
+            orientation: vertical;
+            spacing: 6;
+            visible: false;
+            accessible-role: group;
+
+            accessibility {
+              label: _("Before you start");
+            }
+
+            styles [
+              "place-warnings",
+            ]
+          }
+
+          Box band {
+            spacing: 18;
+
+            styles [
+              "place-band",
+            ]
+
+            Box {
+              orientation: vertical;
+              spacing: 6;
+              hexpand: true;
+
+              Label {
+                label: _("How Fast Is This Drive?");
+                wrap: true;
+                xalign: 0;
+                accessible-role: heading;
+
+                styles [
+                  "title-3",
+                ]
+              }
+
+              Label body {
+                wrap: true;
+                xalign: 0;
+              }
+
+              Label caption {
+                wrap: true;
+                xalign: 0;
+
+                styles [
+                  "caption",
+                  "dimmed",
+                  "numeric",
+                ]
+              }
+
+              Label refusal {
+                wrap: true;
+                xalign: 0;
+                visible: false;
+                accessible-role: alert;
+
+                styles [
+                  "error",
+                ]
+              }
+            }
+
+            Box {
+              spacing: 6;
+              halign: center;
+              valign: center;
+
+              Button start {
+                label: _("Start Quick Test");
+                action-name: "win.start-test";
+
+                styles [
+                  "pill",
+                  "suggested-action",
+                ]
+              }
+
+              MenuButton more {
+                icon-name: "view-more-symbolic";
+                tooltip-text: _("More Ways to Test");
+                menu-model: more_menu;
+                valign: center;
+
+                styles [
+                  "circular",
+                ]
+
+                accessibility {
+                  label: _("More Ways to Test");
+                }
+              }
+            }
+          }
+        }
+
+        Adw.PreferencesGroup earlier {
+          title: _("Earlier Results");
+          visible: false;
+        }
+      };
+    };
+  };
+}
+
+menu more_menu {
+  section {
+    label: _("Run Only");
+
+    item {
+      label: _("Large files, many at once");
+      action: "win.run-only";
+      target: "large-many";
+    }
+
+    item {
+      label: _("Large files, one at a time");
+      action: "win.run-only";
+      target: "large-one";
+    }
+
+    item {
+      label: _("Small pieces, many at once");
+      action: "win.run-only";
+      target: "small-many";
+    }
+
+    item {
+      label: _("Small pieces, one at a time");
+      action: "win.run-only";
+      target: "small-one";
+    }
+  }
+
+  section {
+    item {
+      label: _("Quick Test Settings…");
+      action: "win.preferences";
+    }
+
+    item {
+      label: _("Test Another Folder…");
+      action: "win.another-folder";
+    }
+  }
+}

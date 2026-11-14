@@ -19,27 +19,39 @@
 //! `PodokesApplication`: the single-instance application object, its actions, and the state that the window
 //! shows.
 
-use std::{cell::Ref, fmt, path::PathBuf};
+use std::{cell::Ref, fmt, path::PathBuf, rc::Rc};
 
 use adw::{prelude::*, subclass::prelude::*};
+use bench::{
+    runner::StartError,
+    test::Workloads,
+    time::{Clock as _, SystemClock},
+};
 use gettextrs::gettext;
 use gtk::{gio, glib, glib::clone};
 
 use crate::{
     closing::{Answer, Close},
+    conditions::{ConditionsWorker, Observed, Watched},
     config,
     demo::Session,
-    history,
+    history::History,
     mount_watch::MountWatch,
     paths::Paths,
+    place_entry::{PlaceKey, Spot},
+    place_view::{Ground, NotStarted, PlaceView, Running},
     places_worker::PlacesWorker,
-    shell::{Busy, Seen, Shell},
+    run_worker::{self, Ended, Site},
+    settings::{TEST_KEYS, TestSettings},
+    shell::{Busy, Content, Seen, Shell},
     window::Window,
 };
 
 /// What is kept while the worker of a test has not returned: the application stays, and the computer does
 /// not go to sleep.
 pub(crate) struct Testing {
+    /// Where it runs, and the name of that.
+    place: (Spot, String),
     _hold: gio::ApplicationHoldGuard,
     inhibited: u32,
     /// Asks the test to stop.
@@ -62,15 +74,18 @@ mod imp {
     };
 
     use adw::subclass::prelude::*;
-    use gtk::{glib, prelude::*};
+    use gtk::{gio, glib, prelude::*};
 
     use super::Testing;
     use crate::{
         closing::Closing,
+        conditions::{ConditionsWorker, Observed, Watched},
         config,
         demo::{Session, Stage},
+        history::History,
         mount_watch::MountWatch,
         paths::Paths,
+        place_view::NotStarted,
         places_worker::PlacesWorker,
         shell::Shell,
         window::Window,
@@ -82,8 +97,19 @@ mod imp {
         pub(super) paths: OnceCell<Paths>,
         /// The places and what the window shows of them.
         pub(super) shell: RefCell<Shell>,
-        /// How many results the history has.
-        pub(super) results: Cell<usize>,
+        /// The tests of the past.
+        pub(super) history: RefCell<Rc<History>>,
+        /// Counts how often it was read.
+        pub(super) history_reads: Cell<u64>,
+        pub(super) settings: OnceCell<gio::Settings>,
+        /// The thread that watches what may disturb a test, what it watches, and what it saw of that.
+        pub(super) conditions: RefCell<Option<ConditionsWorker>>,
+        pub(super) watched: RefCell<Option<Watched>>,
+        pub(super) observed: RefCell<Option<Observed>>,
+        /// Says whether the computer saves power.
+        pub(super) profiles: OnceCell<gio::PowerProfileMonitor>,
+        /// The start that was last refused.
+        pub(super) not_started: RefCell<Option<NotStarted>>,
         /// The thread that reads the places.
         pub(super) places: RefCell<Option<PlacesWorker>>,
         /// Counts the workers there were, so that what an earlier one still sees is left out.
@@ -117,14 +143,16 @@ mod imp {
             gtk::Window::set_default_icon_name(config::APP_ID);
             let obj = self.obj();
             obj.setup_actions();
+            obj.follow_settings();
             if let Some(session) = self.session.take() {
                 self.stage.get_or_init(|| Stage::start(&obj, session));
             } else {
                 obj.follow_places();
+                obj.watch_computer();
                 glib::spawn_future_local(glib::clone!(
                     #[weak]
                     obj,
-                    async move { obj.count_results().await }
+                    async move { obj.load_history().await }
                 ));
             }
         }
@@ -232,6 +260,225 @@ impl Application {
         self.set_accels_for_action("win.close", &["<Control>w"]);
         self.set_accels_for_action("win.history", &["<Control>h", "<Control>f"]);
         self.set_accels_for_action("win.another-folder", &["<Control>o"]);
+        self.set_accels_for_action("win.preferences", &["<Control>comma"]);
+        self.set_accels_for_action("win.start-test", &["<Control>Return", "<Control>KP_Enter"]);
+    }
+
+    pub(crate) fn settings(&self) -> &gio::Settings {
+        self.imp()
+            .settings
+            .get_or_init(|| gio::Settings::new(config::APP_ID))
+    }
+
+    /// Shows what the settings of the tests change on the page.
+    fn follow_settings(&self) {
+        for key in TEST_KEYS {
+            self.settings().connect_changed(
+                Some(key),
+                clone!(
+                    #[weak(rename_to = app)]
+                    self,
+                    move |_, _| app.refresh_window()
+                ),
+            );
+        }
+    }
+
+    fn refresh_window(&self) {
+        if let Some(window) = self.window() {
+            window.refresh();
+        }
+    }
+
+    /// Starts the thread that watches what may disturb a test, on this computer.
+    fn watch_computer(&self) {
+        match ConditionsWorker::live() {
+            Ok((worker, seen)) => self.follow_conditions(worker, seen),
+            Err(error) => tracing::error!("The computer cannot be watched: {error}"),
+        }
+        self.imp()
+            .profiles
+            .get_or_init(gio::PowerProfileMonitor::get_default)
+            .connect_power_saver_enabled_notify(clone!(
+                #[weak(rename_to = app)]
+                self,
+                move |_| app.refresh_window()
+            ));
+    }
+
+    /// Takes in what `worker` sees, which ends with the next one.
+    pub(crate) fn follow_conditions(
+        &self,
+        worker: ConditionsWorker,
+        seen: async_channel::Receiver<Observed>,
+    ) {
+        let imp = self.imp();
+        imp.conditions.replace(Some(worker));
+        imp.watched.take();
+        imp.observed.take();
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = app)]
+            self,
+            async move {
+                while let Ok(observed) = seen.recv().await {
+                    let is_wanted = app
+                        .imp()
+                        .watched
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|watched| observed.is_of(watched));
+                    if is_wanted {
+                        app.imp().observed.replace(Some(observed));
+                        app.refresh_window();
+                    }
+                }
+            }
+        ));
+        self.refresh_window();
+    }
+
+    /// Watches the drive of the page that is shown, and nothing while a test runs or on another page.
+    pub(crate) fn update_watch(&self) {
+        let imp = self.imp();
+        let watched = {
+            let shell = imp.shell.borrow();
+            match shell.content() {
+                Content::Place(key) if !self.is_testing() => shell
+                    .entry(key)
+                    .filter(|entry| entry.can_be_tested())
+                    .map(|entry| Watched {
+                        drive: entry.storage.drive().map(|drive| drive.name.clone()),
+                    }),
+                Content::Place(_)
+                | Content::Loading
+                | Content::Unplugged(_)
+                | Content::NoneTestable
+                | Content::History => None,
+            }
+        };
+        let conditions = imp.conditions.borrow();
+        let Some(worker) = conditions.as_ref() else {
+            return;
+        };
+        if *imp.watched.borrow() != watched {
+            // What was seen of another drive says nothing of this one.
+            imp.observed.take();
+            imp.watched.replace(watched.clone());
+            worker.watch(watched);
+        }
+    }
+
+    fn is_saving_power(&self) -> bool {
+        let imp = self.imp();
+        match imp.stage.get() {
+            Some(stage) => stage.is_on_battery(),
+            None => imp
+                .profiles
+                .get()
+                .is_some_and(PowerProfileMonitorExt::is_power_saver_enabled),
+        }
+    }
+
+    /// The time, in milliseconds since 1970.
+    fn now_ms(&self) -> u64 {
+        self.imp()
+            .stage
+            .get()
+            .map_or_else(|| SystemClock::new().unix_ms(), |_| crate::demo::NOW_MS)
+    }
+
+    /// The page of the place that is selected, if it can be tested.
+    pub(crate) fn place_view(&self) -> Option<PlaceView> {
+        let imp = self.imp();
+        let shell = imp.shell.borrow();
+        let Content::Place(key) = shell.content() else {
+            return None;
+        };
+        let entry = shell.entry(key).filter(|entry| entry.can_be_tested())?;
+        let running = imp.testing.borrow().as_ref().map(|testing| {
+            let (spot, name) = &testing.place;
+            Running::seen_from(entry, spot, name)
+        });
+        let warnings = imp
+            .observed
+            .borrow()
+            .as_ref()
+            .map_or_else(Vec::new, |observed| {
+                observed.warnings(self.is_saving_power())
+            });
+        let not_started = imp.not_started.borrow();
+        let history = imp.history.borrow();
+        Some(PlaceView::of(Ground {
+            entry,
+            entries: &shell.seen().entries,
+            history: &history,
+            settings: TestSettings::read(self.settings()),
+            warnings: &warnings,
+            running: running.as_ref(),
+            not_started: not_started
+                .as_ref()
+                .and_then(|refused| refused.in_entry(entry)),
+            is_flatpak: shell.seen().is_flatpak,
+            now_ms: self.now_ms(),
+        }))
+    }
+
+    /// Starts the quick test of `workloads` in the place that is selected, when it can.
+    pub(crate) fn start_test(&self, workloads: Workloads) {
+        if !self.place_view().is_some_and(|view| view.can_start) {
+            return;
+        }
+        let imp = self.imp();
+        let started = {
+            let shell = imp.shell.borrow();
+            let Content::Place(key) = shell.content() else {
+                return;
+            };
+            shell.entry(key).and_then(|entry| {
+                let site = Site {
+                    path: entry.place.as_ref()?.path.clone(),
+                    is_folder: *key == PlaceKey::Folder,
+                };
+                Some(((entry.spot(), entry.name.clone()), site))
+            })
+        };
+        let Some((place, site)) = started else {
+            return;
+        };
+        imp.not_started.take();
+        let test = TestSettings::read(self.settings()).quick_test(workloads);
+        if let Some(stage) = imp.stage.get() {
+            stage.start_test(self, place, test);
+            return;
+        }
+        match run_worker::start(self.paths().clone(), test, site) {
+            Ok((stop, ended)) => {
+                self.test_started(place.clone(), Box::new(move || stop.ask()));
+                glib::spawn_future_local(clone!(
+                    #[weak(rename_to = app)]
+                    self,
+                    async move {
+                        let ended = ended.recv().await.unwrap_or_else(|_| {
+                            Err(StartError::Files(std::io::Error::other(
+                                "the thread of the test ended by itself",
+                            )))
+                        });
+                        app.test_ended(place.0, ended);
+                    }
+                ));
+            }
+            Err(error) => self.test_ended(place.0, Err(StartError::Files(error))),
+        }
+    }
+
+    /// The worker of the test at `spot` has returned.
+    fn test_ended(&self, spot: Spot, ended: Ended) {
+        if let Err(error) = ended {
+            tracing::warn!("The test did not begin: {error}");
+            let refused = NotStarted::new(spot, &error, self.shell().seen().is_flatpak);
+            self.imp().not_started.replace(Some(refused));
+        }
+        self.test_returned();
     }
 
     /// Starts the thread that reads the places, and takes in what it sees.
@@ -276,9 +523,14 @@ impl Application {
         imp.places.take();
         self.take_test();
         imp.closing.take();
+        imp.conditions.take();
+        imp.watched.take();
+        imp.observed.take();
+        imp.not_started.take();
         self.shell_mut(Shell::forget);
         if let Some(window) = self.window() {
             window.drop_question();
+            window.drop_toasts();
             window.refresh();
         }
     }
@@ -290,6 +542,10 @@ impl Application {
             test: self.is_testing(),
             dialog: window.as_ref().is_some_and(Window::has_dialog),
         };
+        // The page says from what was read now whether a test can start.
+        imp.not_started
+            .borrow_mut()
+            .take_if(|refused| !refused.outlives_reading());
         let notices = imp.shell.borrow_mut().update(seen, busy);
         if let Some(window) = window {
             window.refresh();
@@ -299,17 +555,21 @@ impl Application {
         }
     }
 
-    /// Counts the results of the history, off the main thread.
-    pub(crate) async fn count_results(&self) {
+    /// Reads the history again, off the main thread.
+    pub(crate) async fn load_history(&self) {
+        let number = self.imp().history_reads.get() + 1;
+        self.imp().history_reads.set(number);
         let paths = self.paths().clone();
-        let Ok(count) = gio::spawn_blocking(move || history::count(&paths)).await else {
-            tracing::error!("Counting the results panicked");
+        let Ok(history) = gio::spawn_blocking(move || History::read(&paths)).await else {
+            tracing::error!("Reading the history panicked");
             return;
         };
-        self.imp().results.set(count);
-        if let Some(window) = self.window() {
-            window.refresh();
+        // One that was asked for later has the newer history.
+        if self.imp().history_reads.get() != number {
+            return;
         }
+        self.imp().history.replace(Rc::new(history));
+        self.refresh_window();
     }
 
     /// The state that the window shows. No signal is emitted while it is borrowed.
@@ -324,7 +584,7 @@ impl Application {
 
     /// How many results the history has.
     pub(crate) fn results(&self) -> usize {
-        self.imp().results.get()
+        self.imp().history.borrow().count()
     }
 
     /// Reads the places again: what is free, and what may be written, changes without a mount. Not while a
@@ -376,19 +636,21 @@ impl Application {
         self.imp().testing.borrow().is_some()
     }
 
-    /// The worker of a test was started, and `stop` asks the test to stop. Until it returns the
+    /// The worker of a test in `place`, where it is and its name, was started, and `stop` asks the test to stop. Until it returns the
     /// application stays, also with its window closed.
-    pub(crate) fn test_started(&self, stop: Box<dyn Fn()>) {
+    pub(crate) fn test_started(&self, place: (Spot, String), stop: Box<dyn Fn()>) {
         let inhibited = self.inhibit(
             self.window().as_ref(),
             gtk::ApplicationInhibitFlags::SUSPEND | gtk::ApplicationInhibitFlags::IDLE,
             Some(&gettext("A test is running")),
         );
         self.imp().testing.replace(Some(Testing {
+            place,
             _hold: self.hold(),
             inhibited,
             stop,
         }));
+        self.refresh_window();
     }
 
     /// Takes the test, which no longer keeps the computer awake.
@@ -416,7 +678,14 @@ impl Application {
             window.drop_question();
             if closes {
                 window.close();
+            } else {
+                window.refresh();
             }
         }
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = app)]
+            self,
+            async move { app.load_history().await }
+        ));
     }
 }

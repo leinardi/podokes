@@ -54,6 +54,23 @@ pub fn identity_key(data: &Path, _run: &ActiveRun) -> io::Result<IdentityKey> {
     }
 }
 
+/// The key that [`identity_key`] made in `data`, if a run made one. It is only read, so this asks for no
+/// proof that no run goes on.
+///
+/// # Errors
+///
+/// The key cannot be read, or the file has something else in it.
+pub fn known_identity_key(data: &Path) -> io::Result<Option<IdentityKey>> {
+    match read_capped(&data.join(FILE), BYTES as u64) {
+        Ok(bytes) => <[u8; BYTES]>::try_from(bytes)
+            .map(|bytes| Some(IdentityKey::new(bytes)))
+            .map_err(|_| not_a_key()),
+        Err(CappedReadError::TooLarge(_)) => Err(not_a_key()),
+        Err(CappedReadError::Io(error)) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(CappedReadError::Io(error)) => Err(error),
+    }
+}
+
 fn not_a_key() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidData,
@@ -71,8 +88,10 @@ mod tests {
     fn the_key_is_made_once_and_never_replaced() {
         let dir = tempfile::tempdir().unwrap();
         let data = dir.path().join("podokes");
+        assert!(known_identity_key(&data).unwrap().is_none());
         let run = ActiveRun::acquire(&data).unwrap();
         identity_key(&data, &run).unwrap();
+        assert!(known_identity_key(&data).unwrap().is_some());
         let first = fs::read(data.join(FILE)).unwrap();
         assert_eq!(first.len(), BYTES);
         assert_ne!(first, [0; BYTES]);
@@ -81,6 +100,7 @@ mod tests {
         for damaged in [vec![1; 31], vec![1; 33], Vec::new()] {
             fs::write(data.join(FILE), &damaged).unwrap();
             identity_key(&data, &run).unwrap_err();
+            known_identity_key(&data).unwrap_err();
             assert_eq!(fs::read(data.join(FILE)).unwrap(), damaged);
         }
     }

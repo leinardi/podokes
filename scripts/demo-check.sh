@@ -28,6 +28,8 @@
 set -euo pipefail
 
 readonly TEST=demo::stage::check::the_demo_shows_what_its_menu_says
+# The check of the application itself (src/window/check.rs), with a fio that is not there.
+readonly START_TEST=window::check::a_test_that_cannot_begin_says_why
 # How long the check may take, in seconds.
 readonly LIMIT=60
 
@@ -104,15 +106,19 @@ done
 [[ -S $XDG_RUNTIME_DIR/$SOCKET ]] || { cat "$weston_log" >&2; die "weston did not create its socket"; }
 
 log=$XDG_RUNTIME_DIR/check.log
-# The files of a demo that fails stay where they are: below the directory that the outer part removes.
+# Runs the test $1. The files of a demo that fails stay where they are: below the directory that the outer part
+# removes.
+run_test() {
+	env -i "${base_env[@]}" WAYLAND_DISPLAY="$SOCKET" GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
+		TMPDIR="$XDG_RUNTIME_DIR" \
+		LC_ALL=C.UTF-8 GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
+		PODOKES_TEST_RESOURCES="$build/data/resources/resources.gresource" \
+		PODOKES_DEMO_CHECK_PLANTED="${planted:+1}" PODOKES_FIO=/nowhere/fio \
+		timeout --kill-after=10 "$LIMIT" "$DEMO_CHECK_BINARY" --ignored --exact --nocapture "$1" 2>&1 |
+		tee "$log"
+}
 status=0
-env -i "${base_env[@]}" WAYLAND_DISPLAY="$SOCKET" GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
-	TMPDIR="$XDG_RUNTIME_DIR" \
-	LC_ALL=C.UTF-8 GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
-	PODOKES_TEST_RESOURCES="$build/data/resources/resources.gresource" \
-	PODOKES_DEMO_CHECK_PLANTED="${planted:+1}" \
-	timeout --kill-after=10 "$LIMIT" "$DEMO_CHECK_BINARY" --ignored --exact --nocapture "$TEST" 2>&1 |
-	tee "$log" || status=$?
+run_test "$TEST" || status=$?
 if [[ -n $planted ]]; then
 	[[ $status -ne 0 ]] || die "the check passed with a wrong page planted"
 	grep -q 'gone-d-wide-light: not met: the page of the unplugged drive is shown' "$log" ||
@@ -120,9 +126,16 @@ if [[ -n $planted ]]; then
 	echo "demo-check: the check failed for the wrong page that was planted, as it has to"
 	exit
 fi
-[[ $status -eq 0 ]] || die "the check failed: see the log above"
-grep -q '^test result: ok. 1 passed' "$log" || die "the check did not run: $TEST"
-if grep -E '(Gtk|Gdk|GLib|GLib-GObject|Adwaita)-(CRITICAL|WARNING)' "$log"; then
-	die "GTK complains: see the log above"
-fi
+# Whether the test $1, which ended with $status, passed without a complaint of GTK.
+passed() {
+	[[ $status -eq 0 ]] || die "the check failed: see the log above"
+	grep -q '^test result: ok. 1 passed' "$log" || die "the check did not run: $1"
+	if grep -E '(Gtk|Gdk|GLib|GLib-GObject|Adwaita)-(CRITICAL|WARNING)' "$log"; then
+		die "GTK complains: see the log above"
+	fi
+}
+passed "$TEST"
+run_test "$START_TEST" || status=$?
+passed "$START_TEST"
+echo "demo-check: a test that cannot begin says why on the page of a real place"
 echo "demo-check: the menu, the places, the history, the window and the runs follow the demo's controls"

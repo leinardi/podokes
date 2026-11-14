@@ -69,6 +69,9 @@ mod imp {
         /// Whether other programs use the drive.
         #[property(get, set)]
         shared: Cell<bool>,
+        /// Whether other programs keep the processor busy.
+        #[property(get, set)]
+        processor: Cell<bool>,
         /// Whether the laptop runs on its battery.
         #[property(get, set)]
         battery: Cell<bool>,
@@ -94,6 +97,7 @@ mod imp {
                 plugged_g: Cell::new(true),
                 needs_restart: Cell::default(),
                 shared: Cell::default(),
+                processor: Cell::default(),
                 battery: Cell::default(),
                 memory: Cell::default(),
                 speed: Cell::new(1),
@@ -127,7 +131,7 @@ pub(super) const fn plugged(usb: Usb) -> &'static str {
 }
 
 /// The properties that are switches, with the ones of the USB drives.
-const SWITCHES: [&str; 11] = [
+const SWITCHES: [&str; 12] = [
     "narrow",
     "right-to-left",
     "large-text",
@@ -137,6 +141,7 @@ const SWITCHES: [&str; 11] = [
     "plugged-g",
     "needs-restart",
     "shared",
+    "processor",
     "battery",
     "memory",
 ];
@@ -290,6 +295,7 @@ pub(super) fn menu() -> gio::Menu {
             gettext("Before and During a Test"),
             switches(vec![
                 (gettext("Other Programs Use the Drive"), "shared"),
+                (gettext("Other Programs Load the Processor"), "processor"),
                 (gettext("On Battery (Laptop H Only)"), "battery"),
                 (gettext("Memory Answers Small Reads"), "memory"),
             ]),

@@ -37,12 +37,12 @@ use gettextrs::gettext;
 use gtk::gio;
 use tempfile::TempDir;
 
-pub(crate) use self::stage::Stage;
 use self::{
     capture::Capture,
     hardware::{Computer, OWN_STORAGE, PlaceId},
     scene::{State, Target},
 };
+pub(crate) use self::{seed::NOW_MS, stage::Stage};
 use crate::{i18n::gettext_f, paths::Paths};
 
 /// The first argument that asks for the demo.

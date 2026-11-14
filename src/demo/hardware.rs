@@ -35,6 +35,8 @@ pub(crate) const OWN_STORAGE: &str = "/home/alex/.var/app/com.leinardi.Podokes/d
 pub(crate) const FOLDER: &str = "/run/user/1000/doc/3f1a2b7c/Projects";
 const PORTAL: &str = "/run/user/1000/doc";
 
+/// No computer has more.
+const MOST_DISKS: usize = 9;
 const GB: u64 = 1_000_000_000;
 const TB: u64 = 1_000 * GB;
 
@@ -289,6 +291,18 @@ pub(crate) struct Hardware {
     pub(crate) needs_restart: bool,
     /// Whether the laptop runs on its battery.
     pub(crate) on_battery: bool,
+    pub(crate) load: Load,
+}
+
+/// What other programs do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Load {
+    /// Whether they use the drives.
+    pub(crate) drives: bool,
+    /// Whether they keep the processor busy.
+    pub(crate) processor: bool,
+    /// How often the computer was looked at: they did more each time.
+    pub(crate) looks: u64,
 }
 
 impl Hardware {
@@ -299,6 +313,7 @@ impl Hardware {
             plugged_in: Usb::ALL.into(),
             needs_restart: false,
             on_battery: false,
+            load: Load::default(),
         }
     }
 
@@ -340,6 +355,15 @@ impl Hardware {
             ..volume(PORTAL, On::Elsewhere("portal"), 771 * GB, 115 * GB, 90)
         });
         machine.folder_on(FOLDER, PORTAL);
+        let looks = self.load.looks;
+        if self.load.drives {
+            for disk in 0..MOST_DISKS {
+                machine.moved(disk, looks * GB, 0);
+            }
+        }
+        // A tenth of the time, or nine.
+        let busy = if self.load.processor { 90 } else { 10 };
+        machine.processor(looks * busy, looks * (100 - busy));
         machine.root()
     }
 
@@ -348,15 +372,27 @@ impl Hardware {
             drive: pcie(PcieGeneration::Gen4),
             slot: pcie(PcieGeneration::Gen3),
         };
-        machine.disk(&disk("Samsung SSD 990 PRO 4TB", "A", 4 * TB, nvme, 3));
+        machine.disk(&disk(
+            "Samsung SSD 990 PRO 4TB",
+            "MADE-UP-A",
+            4 * TB,
+            nvme,
+            3,
+        ));
         machine.disk(&disk(
             "SanDisk SDSSDH32000G",
-            "B",
+            "MADE-UP-B",
             2 * TB,
             Connection::Sata,
             1,
         ));
-        machine.disk(&disk("WDC WD20EZAZ-00G", "G1", 2 * TB, Connection::Sata, 2));
+        machine.disk(&disk(
+            "WDC WD20EZAZ-00G",
+            "MADE-UP-G1",
+            2 * TB,
+            Connection::Sata,
+            2,
+        ));
         machine.disk(&windows_drive());
         let partition = |disk, number, is_encrypted| On::Partition {
             disk,
@@ -428,19 +464,37 @@ impl Hardware {
         let connected = |speed, port| Connection::Usb { speed, port };
         let (drive, mounted) = match usb {
             Usb::Ssd => (
-                disk("Extreme SSD", "C", TB, connected(5_000, 10_000), 1),
+                disk("Extreme SSD", "MADE-UP-C", TB, connected(5_000, 10_000), 1),
                 ("Backup", "btrfs", TB, 612 * GB),
             ),
             Usb::Stick => (
-                disk("DataTraveler 2.0", "D", 16 * GB, connected(480, 480), 1),
+                disk(
+                    "DataTraveler 2.0",
+                    "MADE-UP-D",
+                    16 * GB,
+                    connected(480, 480),
+                    1,
+                ),
                 ("KINGSTON", "exfat", 15_500_000_000, 9_800_000_000),
             ),
             Usb::HardDisk => (
-                disk("My Passport 0748", "E", TB, connected(5_000, 5_000), 1),
+                disk(
+                    "My Passport 0748",
+                    "MADE-UP-E",
+                    TB,
+                    connected(5_000, 5_000),
+                    1,
+                ),
                 ("Passport", "ext4", TB, 480 * GB),
             ),
             Usb::Card => (
-                disk("SD Card Reader", "G2", 64 * GB, connected(480, 480), 1),
+                disk(
+                    "SD Card Reader",
+                    "MADE-UP-G2",
+                    64 * GB,
+                    connected(480, 480),
+                    1,
+                ),
                 ("Photos", "exfat", 64 * GB, 22 * GB),
             ),
         };
@@ -470,7 +524,7 @@ fn laptop_drive(machine: &mut Machine, free: u64) {
         drive: pcie(PcieGeneration::Gen3),
         slot: pcie(PcieGeneration::Gen3),
     };
-    machine.disk(&disk("KIOXIA KBG40ZNS512G", "H", 512 * GB, nvme, 2));
+    machine.disk(&disk("KIOXIA KBG40ZNS512G", "MADE-UP-H", 512 * GB, nvme, 2));
     let on = On::Partition {
         disk: 0,
         number: 2,
@@ -483,7 +537,13 @@ fn laptop_drive(machine: &mut Machine, free: u64) {
 const fn windows_drive() -> Disk {
     Disk {
         from_windows: true,
-        ..disk("ST2000DM008-2FR102", "G3", 2 * TB, Connection::Sata, 4)
+        ..disk(
+            "ST2000DM008-2FR102",
+            "MADE-UP-G3",
+            2 * TB,
+            Connection::Sata,
+            4,
+        )
     }
 }
 

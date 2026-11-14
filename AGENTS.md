@@ -17,8 +17,9 @@ why is in the [research](docs/internal/research/README.md).
 are the tooling, the Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI
 workflows, the `machine` crate with the recorded trees of four computers, the `bench` crate, which
 `podokes run` drives from the command line, with records of real drives as test data, and the window
-with its sidebar of places, which cannot test yet, and a demo mode. The workflows start by hand only
-and have not run yet: there is no GitHub repository until the maintainer creates it.
+with its sidebar of places and the page of a place, which starts a quick test but does not show it
+running yet, and a demo mode. The workflows start by hand only and have not run yet: there is no
+GitHub repository until the maintainer creates it.
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson
@@ -59,7 +60,7 @@ make meson-test    # meson test
 make meson-run     # meson devenv -C _build ./src/podokes: run uninstalled
 # The demo: made-up drives, history and runs behind the real window (docs/architecture.md)
 GSETTINGS_BACKEND=memory meson devenv -C _build ./src/podokes demo --place d --state running
-make demo-check    # meson-compile, then the demo's controls on the real window, headless; a planted error fails
+make demo-check    # meson-compile, then the demo's controls and a refused start on the real window, headless; a planted error fails
 make demo-capture  # flatpak-install, then a picture of every state that is due, in _demo/captures
 
 make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (runs meson test)

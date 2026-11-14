@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <!-- The prefix is the base app path (no .Devel). It must match `resource-base-path` so libadwaita
-       loads style.css, icons/ and shortcuts-dialog.ui from it once they exist. -->
+       loads style.css and icons/ from it, and shortcuts-dialog.ui once it exists. -->
   <gresource prefix="/com/leinardi/Podokes">
+    <file compressed="true">style.css</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/place_page.ui">place_page.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/preferences.ui">preferences.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
     <!-- Icons under <resource-base-path>/icons join the icon theme, so the symbolic icon resolves
          by its base name in every profile and uninstalled under `meson devenv`. -->

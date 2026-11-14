@@ -39,6 +39,7 @@ fn full() -> Shown {
     Shown {
         content: texts(&["Archive", "Not Enough Free Space"]),
         sidebar: sidebar(),
+        toasts: Vec::new(),
         highlighted: texts(&["Archive"]),
         selected: Some("Full: WDC WD20EZAZ-00G, 2 TB".to_owned()),
     }
@@ -130,6 +131,7 @@ fn an_unplugged_drive_is_off_the_sidebar_and_named_on_the_page() {
     let mut shown = Shown {
         content: vec![page.title, page.description],
         sidebar: sidebar(),
+        toasts: Vec::new(),
         highlighted: Vec::new(),
         selected: None,
     };
@@ -149,6 +151,70 @@ fn an_unplugged_drive_is_off_the_sidebar_and_named_on_the_page() {
         shows(other, &shown),
         Err("the page of the unplugged drive is shown, with its place and its model")
     );
+}
+
+/// The page of the stick as it is before a test, with 17 results in the history.
+fn stick(state: State) -> Shown {
+    let settings = TestSettings::default();
+    let is_new = matches!(state, State::First | State::ReadyNew);
+    let mut content = texts(&["KINGSTON", "DataTraveler 2.0", "Start Quick Test"]);
+    content.push(sentences::body(settings, is_new));
+    if !is_new {
+        content.push("Earlier Results".to_owned());
+    }
+    if state == State::Warnings {
+        content.push(sentences::warning(Warning::BusyDrive));
+    }
+    let mut sidebar = sidebar();
+    let results = results(state, Target::place(PlaceId::Stick));
+    sidebar[1] = format!("{results} results");
+    Shown {
+        content,
+        sidebar,
+        toasts: if state == State::Leftover {
+            vec![words::removed(256 * MIB, "KINGSTON")]
+        } else {
+            Vec::new()
+        },
+        highlighted: texts(&["KINGSTON"]),
+        selected: Some("DataTraveler 2.0, 16 GB".to_owned()),
+    }
+}
+
+/// Every state of the page of a place is told from every other one but itself.
+#[test]
+fn the_states_before_a_test_are_told_apart() {
+    let states = [
+        State::First,
+        State::Ready,
+        State::ReadyNew,
+        State::Warnings,
+        State::Leftover,
+    ];
+    for state in states {
+        let shot = shot(state, On::Place(PlaceId::Stick), Width::Wide);
+        for shown in states {
+            assert_eq!(
+                shows(shot, &stick(shown)).is_ok(),
+                shown == state,
+                "{} while {} is shown",
+                state.id(),
+                shown.id()
+            );
+        }
+        let without_button = Shown {
+            content: stick(state)
+                .content
+                .into_iter()
+                .filter(|text| text != "Start Quick Test")
+                .collect(),
+            ..stick(state)
+        };
+        assert_eq!(
+            shows(shot, &without_button),
+            Err("the page has the button of the quick test")
+        );
+    }
 }
 
 /// A picture of a page that is not there yet would be one of something else.

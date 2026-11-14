@@ -33,7 +33,7 @@ use super::{
     scene::{History, RunScene},
     script::{AS_USUAL, Evidence},
     seed::{Ground, Seeder, seed},
-    stage::{begin, quick_test},
+    stage::{begin, quick_test, usual_test},
     *,
 };
 use crate::{
@@ -631,11 +631,11 @@ fn every_computer_and_place_has_a_state_of_its_own() {
 
 #[test]
 fn a_run_goes_on_in_other_conditions_or_fails_with_its_drive() {
-    let mut player = quick_test(PlaceId::Stick, Evidence::Counted).expect("a run");
+    let mut player = quick_test(PlaceId::Stick, usual_test(), Evidence::Counted).expect("a run");
     player.go_to(50);
     let before = player.state().clone();
     let mut unplugged = player.clone();
-    let other = quick_test(PlaceId::Stick, Evidence::Shared).expect("a run");
+    let other = quick_test(PlaceId::Stick, usual_test(), Evidence::Shared).expect("a run");
     player.go_on_as(other);
     assert_eq!(*player.state(), before);
     player.finish();
@@ -745,3 +745,5 @@ fn every_text_of_the_demo_can_be_translated() {
     let planted = "Fake Drive".to_owned();
     assert_eq!(untranslatable(std::slice::from_ref(&planted)), [&planted]);
 }
+
+mod page;

@@ -31,7 +31,7 @@ mod write;
 
 pub use self::{
     info::{DriveInfo, PlaceInfo, RunInfo, Versions},
-    key::identity_key,
+    key::{identity_key, known_identity_key},
     read::{DeleteError, Entry, LoadError, Loaded, Status, delete, list, load, prune},
     write::{Recorder, Timing},
 };

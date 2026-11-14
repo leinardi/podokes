@@ -1,0 +1,38 @@
+/* The page of a place (docs/internal/ui.md, "Place card"). */
+
+.place-top {
+  padding: 18px;
+}
+
+.place-tile {
+  padding: 12px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.place-warnings {
+  padding: 0 18px 18px 18px;
+}
+
+.place-band {
+  padding: 18px;
+  border-top: 1px solid var(--border-color);
+  border-radius: 0 0 12px 12px;
+  background-color: color-mix(in srgb, var(--accent-bg-color) 8%, transparent);
+}
+
+.tag {
+  padding: 1px 9px;
+  border-radius: 99px;
+  font-size: 0.82em;
+  font-weight: 600;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.tag.warning {
+  background-color: color-mix(in srgb, var(--warning-bg-color) 25%, transparent);
+}
+
+.tag.error {
+  background-color: color-mix(in srgb, var(--error-bg-color) 20%, transparent);
+}

@@ -133,7 +133,7 @@ done
 run_app() {
 	env -i "${base_env[@]}" WAYLAND_DISPLAY="$SOCKET" \
 		timeout --kill-after=10 "$LIMIT" flatpak run --die-with-parent --no-documents-portal \
-		--env=LC_ALL=C.UTF-8 --env=LANG=C.UTF-8 --unset-env=LANGUAGE \
+		--env=LC_ALL=C.UTF-8 --env=LANG=C.UTF-8 --unset-env=LANGUAGE --env=TZ=UTC \
 		--env=GSETTINGS_BACKEND=memory --env=GDK_BACKEND=wayland --env=GSK_RENDERER=cairo \
 		--unset-env=GTK_THEME --unset-env=GDK_SCALE --unset-env=GDK_DPI_SCALE \
 		--unset-env=GTK_DEBUG --env=ADW_DEBUG_HIGH_CONTRAST=0 --env=ADW_DEBUG_ACCENT_COLOR=blue \

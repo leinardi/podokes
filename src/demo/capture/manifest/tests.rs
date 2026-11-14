@@ -152,7 +152,7 @@ fn a_manifest_that_is_wrong_is_found_out() {
                 On::Place(PlaceId::HardDisk),
                 On::Place(PlaceId::Home),
             ],
-            3
+            CURRENT_TASK
         ),
         [
             "gone on a-home goes to d",
@@ -164,13 +164,13 @@ fn a_manifest_that_is_wrong_is_found_out() {
         found(
             State::Gone,
             &[On::Place(PlaceId::UsbSsd), On::Place(PlaceId::HardDisk)],
-            3
+            CURRENT_TASK
         ),
         ["gone on d is missing"]
     );
     // One of a later task, whose page is not there yet.
     assert_eq!(
-        found(State::Plugged, &[On::Place(PlaceId::Home)], 3),
+        found(State::Plugged, &[On::Place(PlaceId::Home)], CURRENT_TASK),
         ["plugged on a-home is not due"]
     );
     // One that is there twice.
@@ -178,14 +178,14 @@ fn a_manifest_that_is_wrong_is_found_out() {
         found(
             State::None,
             &[On::Computer(Computer::None), On::Computer(Computer::None)],
-            3
+            CURRENT_TASK
         ),
         ["none on none is taken twice"]
     );
-    // The next task makes its pairs due.
+    // A later task makes its pairs due.
     assert!(
-        problems(MANIFEST, &table, 5).contains(&"ready on a-home is missing".to_owned()),
-        "the pairs of task 5"
+        problems(MANIFEST, &table, u8::MAX).contains(&"plugged on a-home is missing".to_owned()),
+        "the pairs of all tasks"
     );
 }
 
@@ -233,7 +233,7 @@ fn every_shot_has_a_name_of_its_own() {
     let shots = shots(MANIFEST);
     let names: BTreeSet<String> = shots.iter().map(|shot| shot.name()).collect();
     assert_eq!(names.len(), shots.len());
-    assert_eq!(shots.len(), 13 * 4);
+    assert_eq!(shots.len(), 60 * 4);
     assert!(names.contains("window-desktop-wide-light"));
     assert!(names.contains("untestable-g-full-narrow-dark"));
 }

@@ -20,6 +20,7 @@
 //! selected there beside it. It shows the state of the application and keeps its size in `GSettings`.
 
 use adw::{prelude::*, subclass::prelude::*};
+use bench::test::{Workload, Workloads};
 use gettextrs::gettext;
 use gtk::{gio, glib, glib::clone};
 
@@ -32,6 +33,10 @@ use crate::{
     words::{format::NOTHING, places as words, window as window_words},
 };
 
+#[cfg(test)]
+mod check;
+mod place_page;
+mod preferences;
 mod shown;
 mod sidebar;
 
@@ -45,10 +50,11 @@ mod imp {
     use std::cell::{Cell, OnceCell, RefCell};
 
     use adw::{prelude::*, subclass::prelude::*};
+    use bench::test::Workloads;
     use gtk::{gio, glib};
 
-    use super::sidebar::Rows;
-    use crate::{closing::Close, config};
+    use super::{place_page::PlacePage, run_only, sidebar::Rows};
+    use crate::{closing::Close, config, place_entry::PlaceKey};
 
     #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
     #[template(resource = "/com/leinardi/Podokes/ui/window.ui")]
@@ -75,6 +81,10 @@ mod imp {
         #[template_child]
         pub primary_menu: TemplateChild<gio::Menu>,
         #[template_child]
+        pub content_pages: TemplateChild<gtk::Stack>,
+        #[template_child]
+        pub place: TemplateChild<PlacePage>,
+        #[template_child]
         pub status: TemplateChild<adw::StatusPage>,
         #[template_child]
         pub status_button: TemplateChild<gtk::Button>,
@@ -85,6 +95,8 @@ mod imp {
         pub(super) rows: RefCell<Rows>,
         /// "Stop the Test?" while it is open.
         pub(super) question: RefCell<Option<adw::AlertDialog>>,
+        /// The place whose page was shown last.
+        pub(super) shown_place: RefCell<Option<PlaceKey>>,
         pub settings: OnceCell<gio::Settings>,
     }
 
@@ -102,6 +114,7 @@ mod imp {
         type ParentType = adw::ApplicationWindow;
 
         fn class_init(klass: &mut Self::Class) {
+            PlacePage::ensure_type();
             klass.bind_template();
             // A shortcut acts only while no dialog is open (ui.md, rule 6).
             klass.install_action("win.close", None, |window, _, _| {
@@ -122,6 +135,23 @@ mod imp {
                     window.pick_folder().await;
                 }
             });
+            klass.install_action("win.preferences", None, |window, _, _| {
+                if !window.has_dialog() {
+                    window.show_preferences();
+                }
+            });
+            klass.install_action("win.start-test", None, |window, _, _| {
+                window.start_test(Workloads::All);
+            });
+            klass.install_action(
+                "win.run-only",
+                Some(glib::VariantTy::STRING),
+                |window, _, target| {
+                    if let Some(workload) = target.and_then(glib::Variant::str).and_then(run_only) {
+                        window.start_test(Workloads::One(workload));
+                    }
+                },
+            );
             klass.install_action_async("win.open-files", None, |window, _, _| async move {
                 window.open_files().await;
             });
@@ -190,6 +220,17 @@ glib::wrapper! {
                     gtk::ConstraintTarget, gtk::Native, gtk::Root, gtk::ShortcutManager;
 }
 
+/// The workload of `target` in the menu "More Ways to Test".
+fn run_only(target: &str) -> Option<Workload> {
+    match target {
+        "large-many" => Some(Workload::LargeMany),
+        "large-one" => Some(Workload::LargeOne),
+        "small-many" => Some(Workload::SmallMany),
+        "small-one" => Some(Workload::SmallOne),
+        _ => None,
+    }
+}
+
 /// What the status page shows.
 struct Page {
     title: String,
@@ -234,8 +275,19 @@ impl Window {
         self.update_sidebar(&app);
         imp.restart_note
             .set_visible(app.shell().seen().needs_restart);
+        app.update_watch();
+        let was_loading = imp.pages.visible_child_name().as_deref() == Some("loading");
+        self.update_layout();
+        imp.pages.set_visible_child_name("main");
+        if self.show_place_page(&app) {
+            if was_loading {
+                imp.place.focus_start();
+            }
+            return;
+        }
         let page = Self::page(&app);
         imp.content_page.set_title(&page.title);
+        imp.content_pages.set_visible_child_name("status");
         imp.status.set_icon_name(Some(page.text.icon));
         imp.status
             .set_title(&glib::markup_escape_text(&page.text.title));
@@ -246,8 +298,48 @@ impl Window {
             imp.status_button.set_label(&label);
             imp.status_button.set_action_name(Some(action));
         }
-        self.update_layout();
-        imp.pages.set_visible_child_name("main");
+    }
+
+    /// Shows the page of the place that is selected, if it can be tested. Gives whether it is.
+    fn show_place_page(&self, app: &Application) -> bool {
+        let imp = self.imp();
+        let view = app.place_view();
+        let can_start = view.as_ref().is_some_and(|view| view.can_start);
+        self.action_set_enabled("win.start-test", can_start);
+        self.action_set_enabled("win.run-only", can_start);
+        let Some(view) = view else {
+            imp.shown_place.take();
+            return false;
+        };
+        imp.content_page.set_title(&view.name);
+        imp.place.show(view);
+        imp.content_pages.set_visible_child_name("place");
+        let key = match app.shell().content() {
+            Content::Place(key) => Some(key.clone()),
+            Content::Loading | Content::Unplugged(_) | Content::NoneTestable | Content::History => {
+                None
+            }
+        };
+        if *imp.shown_place.borrow() != key {
+            imp.place.scroll_to_top();
+            imp.shown_place.replace(key);
+        }
+        true
+    }
+
+    /// Starts the quick test of `workloads` in the place whose page is shown.
+    fn start_test(&self, workloads: Workloads) {
+        // A shortcut acts only while no dialog is open (ui.md, rule 6).
+        if !self.has_dialog()
+            && let Some(app) = self.app()
+        {
+            app.start_test(workloads);
+        }
+    }
+
+    fn show_preferences(&self) {
+        // The dialog gets settings of its own, whose handlers end with it.
+        preferences::Preferences::new(gio::Settings::new(config::APP_ID)).present(Some(self));
     }
 
     /// What there is to show, but for the pages of a place and of the history, which only have their names
@@ -272,6 +364,7 @@ impl Window {
                         button: (entry.place.is_none() && shell.seen().mounts.is_some())
                             .then(|| (gettext("Open Files"), "win.open-files")),
                     },
+                    // It has a page of its own.
                     None => name_only(entry.name.clone(), entry.icon(), words::tooltip(entry)),
                 },
                 None => name_only(NOTHING.to_owned(), "drive-harddisk-symbolic", String::new()),
@@ -312,6 +405,7 @@ impl Window {
         // F10 opens the menu that is there.
         imp.content_menu.set_visible(has_one_place);
         imp.content_menu.set_primary(has_one_place);
+        imp.place.set_narrow(is_narrow);
         for page in [&imp.loading, &imp.status] {
             if is_narrow {
                 page.add_css_class("compact");
@@ -393,6 +487,11 @@ impl Window {
             tracing::warn!("The file manager cannot be opened: {error}");
             self.toast(&window_words::no_files(), None);
         }
+    }
+
+    /// Takes the toasts away.
+    pub(crate) fn drop_toasts(&self) {
+        self.imp().toasts.dismiss_all();
     }
 
     /// Tells `notice` in a toast.

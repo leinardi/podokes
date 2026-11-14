@@ -32,6 +32,10 @@ use std::{
 };
 
 use adw::prelude::*;
+use bench::{
+    analysis::Warning,
+    test::{GIB, MIB},
+};
 use gettextrs::gettext;
 use gtk::{gdk, glib, graphene, gsk};
 
@@ -41,13 +45,15 @@ use self::{
 };
 use super::{
     hardware::{Computer, PlaceId},
-    scene::State,
+    scene::{State, Target},
     stage::Stage,
 };
 use crate::{
     application::Application,
+    place_entry::Storage,
+    settings::TestSettings,
     window::{Shown, Window},
-    words::places as words,
+    words::{place as sentences, places as words},
 };
 
 /// How long a shot may take to be ready.
@@ -158,13 +164,100 @@ fn title_of_untestable(place: PlaceId) -> Option<String> {
     }
 }
 
-/// How many results the history of `computer` has.
-const fn results(computer: Computer) -> usize {
-    match computer {
+/// How many results the history has when `state` is shown on `target`.
+fn results(state: State, target: Target) -> usize {
+    let all = match target.computer {
         Computer::Desktop => 17,
         Computer::Laptop => 5,
         Computer::None => 0,
+    };
+    match state {
+        State::First => 0,
+        State::ReadyNew => all - target.place.map_or(0, on_drive_of),
+        // The two of "Steam" itself.
+        State::ReadyOther => all - 2,
+        State::Window
+        | State::Loading
+        | State::None
+        | State::Untestable
+        | State::Gone
+        | State::Ready
+        | State::Warnings
+        | State::Leftover
+        | State::WritingFile
+        | State::Running
+        | State::Stopping
+        | State::Closing
+        | State::Finished
+        | State::NoBaseline
+        | State::NotFromDrive
+        | State::Stopped
+        | State::FailedUnplugged
+        | State::FailedFull
+        | State::FailedRead
+        | State::FailedWrite
+        | State::FailedStart
+        | State::Plugged
+        | State::HistoryEmpty
+        | State::History
+        | State::HistoryDamaged
+        | State::HistoryResult => all,
     }
+}
+
+/// How many results the drive of `place` has, in all its places.
+const fn on_drive_of(place: PlaceId) -> usize {
+    match place {
+        PlaceId::Home | PlaceId::Steam | PlaceId::Folder => 7,
+        PlaceId::SataSsd => 2,
+        PlaceId::Stick | PlaceId::HardDisk => 3,
+        PlaceId::UsbSsd | PlaceId::FPool => 1,
+        PlaceId::Laptop => 5,
+        PlaceId::FShare
+        | PlaceId::GFull
+        | PlaceId::GReadOnly
+        | PlaceId::GNotMounted
+        | PlaceId::GNoAccess => 0,
+    }
+}
+
+/// Whether `shown` is the page of `place` as it is in `state`, one of those before a test.
+fn page_of_place(state: State, place: PlaceId, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    let starts = |text: &str| shown.content.iter().any(|label| label.starts_with(text));
+    selected(shown, place)?;
+    check(
+        has_text(&place.name()) && has_text(&model(place)),
+        "the page has the name and the model of the place",
+    )?;
+    check(
+        has_text(&gettext("Start Quick Test")),
+        "the page has the button of the quick test",
+    )?;
+    let settings = TestSettings::default();
+    let is_new = matches!(state, State::First | State::ReadyNew)
+        // It was never tested.
+        || place == PlaceId::FShare;
+    check(
+        has_text(&sentences::body(settings, is_new)),
+        "the page introduces a drive without results, and no other",
+    )?;
+    check(
+        has_text(&gettext("Earlier Results")) != is_new,
+        "the page lists the earlier results of the drive, if there are any",
+    )?;
+    let has_other_place = starts("Measured in ");
+    check(
+        has_other_place == (state == State::ReadyOther),
+        "the page says when the results are of another place",
+    )?;
+    let is_warned = |warning| has_text(&sentences::warning(warning));
+    check(
+        is_warned(Warning::BusyDrive) == (state == State::Warnings)
+            && is_warned(Warning::OnBattery)
+                == (state == State::Warnings && place == PlaceId::Laptop),
+        "the page warns of what is simulated, and of nothing else",
+    )
 }
 
 /// Whether `shown` is what `shot` is a picture of.
@@ -175,8 +268,51 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     let has_sidebar = shot.state != State::Loading && places.len() > 1;
     let is_sidebar_alone =
         has_sidebar && shot.state == State::Window && shot.width == Width::Narrow;
-    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    page_shown(shot, shown, is_sidebar_alone)?;
+    let has_toast = shot.state == State::Leftover;
+    let toast = target.place.filter(|_| has_toast).map(|place| {
+        let bytes = if place == PlaceId::Stick {
+            256 * MIB
+        } else {
+            GIB
+        };
+        words::removed(bytes, &place.name())
+    });
+    check(
+        shown.toasts == toast.into_iter().collect::<Vec<_>>(),
+        "the toast of the test file that was removed is shown, or none",
+    )?;
 
+    if !(has_sidebar && (shot.width == Width::Wide || is_sidebar_alone)) {
+        return check(shown.sidebar.is_empty(), "the sidebar is away");
+    }
+    let is_listed = |place: PlaceId| shown.sidebar.contains(&place.name());
+    let gone = target.place.filter(|_| shot.state == State::Gone);
+    check(
+        places
+            .into_iter()
+            .all(|place| is_listed(place) == (gone != Some(place))),
+        "the sidebar lists the places of the computer",
+    )?;
+    check(
+        shown
+            .sidebar
+            .contains(&words::results(results(shot.state, target))),
+        "the sidebar counts the results of the history",
+    )?;
+    // Nothing is selected on a page that is of no place.
+    let selected = target.place.filter(|_| gone.is_none());
+    let highlighted: Vec<String> = selected.map(PlaceId::name).into_iter().collect();
+    check(
+        shown.highlighted == highlighted,
+        "the place of the shot is selected in the sidebar, or nothing where it has none",
+    )
+}
+
+/// Whether the page of `shot` is shown, or only the sidebar.
+fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
+    let target = shot.target();
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
     match (shot.state, target.place) {
         (State::Loading, _) => check(
             has_text(&gettext("Looking for Drives")),
@@ -212,6 +348,15 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
             )?;
         }
         (
+            State::First
+            | State::Ready
+            | State::ReadyNew
+            | State::ReadyOther
+            | State::Warnings
+            | State::Leftover,
+            Some(place),
+        ) => page_of_place(shot.state, place, shown)?,
+        (
             State::Window
             | State::Untestable
             | State::Gone
@@ -242,31 +387,16 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
             _,
         ) => return Err("the capture knows what the state shows"),
     }
+    Ok(())
+}
 
-    if !(has_sidebar && (shot.width == Width::Wide || is_sidebar_alone)) {
-        return check(shown.sidebar.is_empty(), "the sidebar is away");
+/// What stands for the model of the drive of `place`: a folder tells none.
+fn model(place: PlaceId) -> String {
+    if place == PlaceId::Folder {
+        words::folder(&Storage::Unknown)
+    } else {
+        place.model()
     }
-    let is_listed = |place: PlaceId| shown.sidebar.contains(&place.name());
-    let gone = target.place.filter(|_| shot.state == State::Gone);
-    check(
-        places
-            .into_iter()
-            .all(|place| is_listed(place) == (gone != Some(place))),
-        "the sidebar lists the places of the computer",
-    )?;
-    check(
-        shown
-            .sidebar
-            .contains(&words::results(results(target.computer))),
-        "the sidebar counts the results of the history",
-    )?;
-    // Nothing is selected on a page that is of no place.
-    let selected = target.place.filter(|_| gone.is_none());
-    let highlighted: Vec<String> = selected.map(PlaceId::name).into_iter().collect();
-    check(
-        shown.highlighted == highlighted,
-        "the place of the shot is selected in the sidebar, or nothing where it has none",
-    )
 }
 
 /// Whether `place` is selected in the sidebar, which knows its drive.
@@ -275,7 +405,7 @@ fn selected(shown: &Shown, place: PlaceId) -> Readiness {
         shown
             .selected
             .as_ref()
-            .is_some_and(|drive| drive.contains(&place.model())),
+            .is_some_and(|drive| drive.contains(&model(place))),
         "the place that is selected is on the drive of the shot",
     )
 }

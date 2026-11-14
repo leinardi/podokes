@@ -21,6 +21,7 @@
 mod application;
 mod cli;
 mod closing;
+mod conditions;
 mod config;
 mod demo;
 mod harness;
@@ -29,7 +30,10 @@ mod i18n;
 mod mount_watch;
 mod paths;
 mod place_entry;
+mod place_view;
 mod places_worker;
+mod run_worker;
+mod settings;
 mod shell;
 #[cfg(test)]
 mod test_machine;
