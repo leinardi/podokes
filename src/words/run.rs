@@ -47,8 +47,13 @@ pub(crate) fn title(kind: Kind, how: &How) -> String {
         How::Finished => gettext_f("{test} Finished", &name),
         How::Stopped => gettext_f("{test} Stopped", &name),
         How::LimitReached => gettext_f("{test} Ended at Its Limit", &name),
-        How::Failed(_) => gettext_f("{test} Failed", &name),
+        How::Failed(_) => failed_title(kind),
     }
+}
+
+/// The title of a run that failed, or that did not begin.
+pub(crate) fn failed_title(kind: Kind) -> String {
+    gettext_f("{test} Failed", &[("test", &test(kind))])
 }
 
 /// The short name of a workload.

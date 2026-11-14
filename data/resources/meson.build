@@ -3,6 +3,7 @@
 blueprint_files = [
     'ui/place_page.blp',
     'ui/preferences.blp',
+    'ui/run_page.blp',
     'ui/window.blp',
 ]
 

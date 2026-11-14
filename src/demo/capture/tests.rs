@@ -37,6 +37,7 @@ fn sidebar() -> Vec<String> {
 
 fn full() -> Shown {
     Shown {
+        dialog: Vec::new(),
         content: texts(&["Archive", "Not Enough Free Space"]),
         sidebar: sidebar(),
         toasts: Vec::new(),
@@ -129,6 +130,7 @@ fn an_unplugged_drive_is_off_the_sidebar_and_named_on_the_page() {
     let gone = shot(State::Gone, On::Place(PlaceId::Stick), Width::Wide);
     let page = words::unplugged("KINGSTON", "DataTraveler 2.0");
     let mut shown = Shown {
+        dialog: Vec::new(),
         content: vec![page.title, page.description],
         sidebar: sidebar(),
         toasts: Vec::new(),
@@ -169,6 +171,7 @@ fn stick(state: State) -> Shown {
     let results = results(state, Target::place(PlaceId::Stick));
     sidebar[1] = format!("{results} results");
     Shown {
+        dialog: Vec::new(),
         content,
         sidebar,
         toasts: if state == State::Leftover {
@@ -217,12 +220,79 @@ fn the_states_before_a_test_are_told_apart() {
     }
 }
 
+/// The page of a test on the stick.
+fn tested(state: State) -> Shown {
+    let (doing, button, sentence) = if state == State::WritingFile {
+        (
+            "Writing test file",
+            "Stop",
+            live::writing_sentence(3, 5, 256 * MIB),
+        )
+    } else if state == State::Stopping {
+        ("Stopping", "Stopping…", live::stopping_sentence())
+    } else {
+        let sentence = "Round 3 of 5: small pieces, many at once, writing.";
+        ("Measuring", "Stop", sentence.to_owned())
+    };
+    let mut content = texts(&["KINGSTON", "Quick Test", doing, button]);
+    content.push("KINGSTON · DataTraveler 2.0 · 5 rounds, 256 MiB test file".to_owned());
+    content.push(sentence);
+    content.push(
+        if state == State::Stopping {
+            "—"
+        } else {
+            "7.5"
+        }
+        .to_owned(),
+    );
+    Shown {
+        content,
+        dialog: if state == State::Closing {
+            texts(&["Stop the Test?", "Keep Testing"])
+        } else {
+            Vec::new()
+        },
+        ..stick(State::Ready)
+    }
+}
+
+#[test]
+fn the_states_of_a_test_are_told_apart() {
+    let states = [
+        State::WritingFile,
+        State::Running,
+        State::Stopping,
+        State::Closing,
+    ];
+    for state in states {
+        let shot = shot(state, On::Place(PlaceId::Stick), Width::Wide);
+        for shown in states {
+            assert_eq!(
+                shows(shot, &tested(shown)).is_ok(),
+                shown == state,
+                "{} while {} is shown",
+                state.id(),
+                shown.id()
+            );
+        }
+        assert!(shows(shot, &stick(State::Ready)).is_err());
+        let elsewhere = Shown {
+            selected: Some("Home: Samsung SSD 990 PRO 4TB, 4 TB".to_owned()),
+            ..tested(state)
+        };
+        assert_eq!(
+            shows(shot, &elsewhere),
+            Err("the place that is selected is on the drive of the shot")
+        );
+    }
+}
+
 /// A picture of a page that is not there yet would be one of something else.
 #[test]
 fn a_state_without_a_page_is_never_ready() {
-    let running = shot(State::Running, On::Place(PlaceId::Home), Width::Wide);
+    let finished = shot(State::Finished, On::Place(PlaceId::Home), Width::Wide);
     assert_eq!(
-        shows(running, &full()),
+        shows(finished, &full()),
         Err("the capture knows what the state shows")
     );
 }

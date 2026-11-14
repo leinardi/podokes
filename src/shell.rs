@@ -72,6 +72,8 @@ pub(crate) enum Content {
     Unplugged(Gone),
     /// No place can be tested.
     NoneTestable,
+    /// The test that runs, or that has ended and is still shown.
+    Test,
     /// The history.
     History,
 }
@@ -128,6 +130,8 @@ pub(crate) struct Shell {
     last: Option<PlaceKey>,
     /// The drives that were plugged in since the start and of which no place was seen yet.
     plugged_in: BTreeSet<DriveKey>,
+    /// The place of the test that runs, or that has ended and is still shown, as it was at the start.
+    tested: Option<PlaceEntry>,
 }
 
 impl Shell {
@@ -185,14 +189,63 @@ impl Shell {
         if self.content == Content::History {
             match self.last.clone() {
                 Some(key) if self.entry(&key).is_some() => self.show_place(key),
+                // Its drive may be gone.
+                Some(key) if self.tested.as_ref().is_some_and(|test| test.key == key) => {
+                    self.content = Content::Test;
+                }
                 _ => self.show_start(),
             }
         }
     }
 
+    /// The place of the test that runs, or that has ended and is still shown.
+    pub(crate) const fn tested(&self) -> Option<&PlaceEntry> {
+        self.tested.as_ref()
+    }
+
+    /// Where that place is now, if it is still there: a drive can be gone, and another folder picked.
+    pub(crate) fn tested_now(&self) -> Option<&PlaceEntry> {
+        let spot = self.tested.as_ref()?.spot();
+        self.seen.entries.iter().find(|entry| entry.spot() == spot)
+    }
+
+    /// A test starts in `entry`: it is shown instead of the page of that place.
+    pub(crate) fn start_test(&mut self, entry: PlaceEntry) {
+        self.tested = Some(entry);
+        self.show_test();
+    }
+
+    /// Shows the test, if there is one.
+    pub(crate) fn show_test(&mut self) {
+        if let Some(test) = &self.tested {
+            self.last = Some(test.key.clone());
+            self.content = Content::Test;
+        }
+    }
+
+    /// The test is not to be shown any more: its place is, or what became of it.
+    pub(crate) fn end_test(&mut self) {
+        let place = self.tested_now().map(|entry| entry.key.clone());
+        let Some(test) = self.tested.take() else {
+            return;
+        };
+        if self.content != Content::Test {
+            return;
+        }
+        match place {
+            Some(key) => self.show_place(key),
+            None => self.show_remains(&test),
+        }
+    }
+
+    /// Shows the page of the place `key`, or its test.
     fn show_place(&mut self, key: PlaceKey) {
         self.last = Some(key.clone());
-        self.content = Content::Place(key);
+        self.content = if self.tested_now().is_some_and(|entry| entry.key == key) {
+            Content::Test
+        } else {
+            Content::Place(key)
+        };
     }
 
     /// Shows the page of the start: the first place of this computer that can be tested, else the first
@@ -240,32 +293,9 @@ impl Shell {
     fn follow_selection(&mut self, old: &[PlaceEntry], busy: Busy) {
         match &self.content {
             Content::Place(key) if self.entry(key).is_none() => {
-                let Some(gone) = old.iter().find(|entry| entry.key == *key) else {
-                    return self.show_start();
-                };
-                // The drive may still be there: it was opened, or closed, since.
-                let drive = gone.drive_key();
-                let is_unplugged = drive
-                    .as_ref()
-                    .is_some_and(|drive| !self.seen.drives.contains(drive));
-                if *key == PlaceKey::Folder && !is_unplugged {
-                    // The folder was removed or renamed, which is nothing about a drive.
-                    return self.show_start();
-                }
-                let same_drive = self
-                    .seen
-                    .entries
-                    .iter()
-                    .find(|entry| drive.is_some() && entry.drive_key() == drive);
-                if let Some(entry) = same_drive {
-                    let key = entry.key.clone();
-                    self.show_place(key);
-                } else {
-                    self.content = Content::Unplugged(Gone {
-                        key: gone.key.clone(),
-                        name: gone.name.clone(),
-                        model: words::model(&gone.storage),
-                    });
+                match old.iter().find(|entry| entry.key == *key) {
+                    Some(gone) => self.show_remains(gone),
+                    None => self.show_start(),
                 }
             }
             Content::Unplugged(gone) if !busy.is_busy() && self.entry(&gone.key).is_some() => {
@@ -277,7 +307,39 @@ impl Shell {
                 self.show_place(key);
             }
             Content::NoneTestable => self.show_start(),
-            Content::Loading | Content::Place(_) | Content::Unplugged(_) | Content::History => {}
+            Content::Loading
+            | Content::Place(_)
+            | Content::Unplugged(_)
+            | Content::Test
+            | Content::History => {}
+        }
+    }
+
+    /// Shows what became of `gone`, a place that was there before.
+    fn show_remains(&mut self, gone: &PlaceEntry) {
+        // The drive may still be there: it was opened, or closed, since.
+        let drive = gone.drive_key();
+        let is_unplugged = drive
+            .as_ref()
+            .is_some_and(|drive| !self.seen.drives.contains(drive));
+        if gone.key == PlaceKey::Folder && !is_unplugged {
+            // The folder was removed or renamed, which is nothing about a drive.
+            return self.show_start();
+        }
+        let same_drive = self
+            .seen
+            .entries
+            .iter()
+            .find(|entry| drive.is_some() && entry.drive_key() == drive);
+        if let Some(entry) = same_drive {
+            let key = entry.key.clone();
+            self.show_place(key);
+        } else {
+            self.content = Content::Unplugged(Gone {
+                key: gone.key.clone(),
+                name: gone.name.clone(),
+                model: words::model(&gone.storage),
+            });
         }
     }
 
@@ -299,6 +361,7 @@ impl Shell {
                 Content::Loading
                 | Content::Unplugged(_)
                 | Content::NoneTestable
+                | Content::Test
                 | Content::History => false,
             };
             if is_selected {

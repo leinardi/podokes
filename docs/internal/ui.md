@@ -1024,8 +1024,6 @@ In the application, by the decisions above and what a real computer tells (M3, t
 - When the settings ask for more than the place can take, or the runner refused the last start, the
   reason stands below the caption, in the sentence of the command line. The menu "More Ways to Test"
   stays open to the settings then, and a refusal that was about the place ends when it is read again.
-- While a test runs the caption of its own place reads "The quick test is running here." until the run
-  view is there (task 6).
 - Results of a place whose drive is unknown, or has no serial number that tells it from another of
   its model, are those of the place alone: "In this place" and "All {n} Results in This Place". A
   test of one workload is listed with the name of the workload, unless it is the first one.
@@ -1302,6 +1300,42 @@ prototype (gap Q12).
 - In the prototype stopping lasts about 2.2 s of real time (6 s in the state "Quick · Stopping"),
   then the test ends as stopped (Main 1246, 1306). The application stops fio with SIGTERM and
   SIGKILL after 5 s (research README, "fio").
+
+#### In the application (M3, task 6)
+
+- The answer card and the results table come with task 7. Until then the page has the run header
+  card, and when the test has ended a card with how it ended, one sentence and "Done".
+- Two more pills say what the runner does outside of the rounds: "Preparing" with "Preparing the
+  test." before the first test file, and "Finishing" with "Removing the test file." after the last
+  measurement. Both are neutral.
+- Nothing on the page moves by itself, so there is no spinner while stopping: the pill has its still
+  square and the button reads "Stopping…" and is disabled. The line of the speed is drawn anew with
+  each value, four times a second at most, and the bar with it.
+- Where no single drive is known (a network share, a pool, a disk image, a folder reached through
+  the system service) nothing counts what is moved, so the live speed is "—" and there is no line.
+  The time and the bar go on.
+- The length is corrected during the test: when the size of the test file is chosen, after the first
+  file, and after each round. "Estimate: " stands before the time left until the first file is
+  written, on a drive without a finished quick test.
+- The size in the caption and in the sentence is that of the test file in use, in the units of the
+  file: "5 rounds, 1 GiB test file". Before it is known the caption has the rounds alone.
+- The note on a slow drive gives the length as it is estimated: "This drive writes slowly, so
+  Podokes uses a 256 MiB test file. The test then takes about 6 min." It is shown only when Podokes
+  chose the size, not when the settings ask for it.
+- The place is marked in the sidebar by a still glyph with the accessible label "Testing" (rule 7).
+  The banner on the other pages reads "Quick Test running on {place}" with "Show".
+- A test that is refused before it begins leaves no page behind: the page of the place is back with
+  the reason below the caption of the button.
+- The place page has no caption "The quick test is running here.", which task 5 had for the time
+  without a run view: the run view stands there now.
+- The titles of a failure are "The Drive Was Unplugged", "The Drive Became Full", "The Drive Became
+  Read-Only", "The Drive Reported a Read Error", "The Drive Reported a Write Error" and, for what is
+  not the drive's fault, "The Test Could Not Go On". Below it stands whether the temporary file was
+  removed or is still there.
+- A notification of a test of one workload names it: "small pieces (one at a time)". It ends with
+  "Not verified." or "Not from the drive." when that is so of a value it tells, and with "Stopped
+  early." after a stop. Its title is "Quick Test Finished", "Quick Test Stopped" or "Quick Test
+  Failed" for such a test too, as in rule 26, also when it could not start.
 
 ### The results table
 

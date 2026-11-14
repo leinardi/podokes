@@ -15,7 +15,8 @@
 
 //! A machine that is made up: disks and mounted filesystems from which the files the kernel would show are
 //! written in memory, as a [`Recording`] that is replayed. The demo mode of the application shows such
-//! machines, and its tests plug drives in and out of them. No file is made.
+//! machines, and its tests plug drives in and out of them. Only `Machine::build_in` makes files, for a test that needs
+//! real ones.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -115,6 +116,8 @@ pub struct Machine {
     space: BTreeMap<String, Space>,
     writable: BTreeMap<String, bool>,
     mount_ids: BTreeMap<String, u64>,
+    /// What the ID of a mount is more than its number.
+    ids_from: u64,
 }
 
 /// A disk with its place in the tree.
@@ -158,6 +161,12 @@ impl Machine {
     pub fn in_flatpak(mut self) -> Self {
         self.file("/.flatpak-info", "");
         self
+    }
+
+    /// Gives the mounts IDs from `before` + 1 on: a mount that stands for a real folder needs the ID of that
+    /// one's. Before the first mount.
+    pub const fn number_mounts_after(&mut self, before: u64) {
+        self.ids_from = before;
     }
 
     /// Adds the folder `path`.
@@ -361,9 +370,10 @@ impl Machine {
         }
         let options = if volume.is_read_only { "ro" } else { "rw" };
         let point = mountinfo::escape(&volume.point);
+        let number = self.ids_from + u64::try_from(id).unwrap_or(u64::MAX);
         self.mounts.push(format!(
-            "{id} {parent} {device} / {point} {options},relatime - {file_system} {source} {options}\n",
-            parent = usize::from(id > 1),
+            "{number} {parent} {device} / {point} {options},relatime - {file_system} {source} {options}\n",
+            parent = if id > 1 { self.ids_from + 1 } else { 0 },
             file_system = volume.file_system,
         ));
         self.folder(&volume.point);
@@ -380,8 +390,7 @@ impl Machine {
             volume.point.clone(),
             volume.is_writable && !volume.is_read_only,
         );
-        self.mount_ids
-            .insert(volume.point.clone(), u64::try_from(id).unwrap_or(u64::MAX));
+        self.mount_ids.insert(volume.point.clone(), number);
     }
 
     /// Adds the folder `path` on the filesystem mounted at `point`, to be looked at like a place: the
@@ -459,6 +468,50 @@ impl Machine {
                 volume.file_system
             ),
         );
+    }
+
+    /// What the kernel lists as mounted.
+    #[must_use]
+    pub fn mount_table(&self) -> String {
+        self.mounts.concat()
+    }
+
+    /// Makes the files of the machine below the empty directory `base`, for a test in which something changes
+    /// them, and gives that as a root.
+    ///
+    /// # Errors
+    ///
+    /// A file cannot be made.
+    #[cfg(feature = "test-util")]
+    pub fn build_in(&self, base: &std::path::Path) -> std::io::Result<Root> {
+        use std::{fs, os::unix::fs::symlink};
+
+        let host = |path: &str| base.join(path.trim_start_matches('/'));
+        for folder in &self.folders {
+            fs::create_dir_all(host(folder))?;
+        }
+        for (path, contents) in &self.files {
+            fs::write(host(path), contents)?;
+        }
+        for (path, target) in &self.links {
+            symlink(target, host(path))?;
+        }
+        let table = host(mountinfo::PATH);
+        if let Some(above) = table.parent() {
+            fs::create_dir_all(above)?;
+        }
+        fs::write(table, self.mount_table())?;
+        let mut fakes = crate::Fakes::new();
+        for (path, space) in &self.space {
+            fakes = fakes.space(path, [Ok(*space)]);
+        }
+        for (path, is_writable) in &self.writable {
+            fakes = fakes.writable(path, [Ok(*is_writable)]);
+        }
+        for (path, id) in &self.mount_ids {
+            fakes = fakes.mount_ids(path, [Ok(*id)]);
+        }
+        Ok(Root::live_with(base, fakes))
     }
 
     /// The machine as a root that is read like any other.

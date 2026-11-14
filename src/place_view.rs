@@ -21,16 +21,17 @@ use bench::{
     runner::StartError,
     schedule::{OLDEST_FIO, PlaceFacts, Refusal, Schedule},
     speed::Speed,
-    test::{GIB, Workloads},
+    test::{Test, Workloads},
 };
 use machine::drives::{Behind, Layer};
 
 use crate::{
-    history::{By, Ending, History, Matching, PastRun, speeds},
+    expected::{Expected, middle},
+    history::{By, Ending, History, Matching, PastRun},
     place_entry::{PlaceEntry, Reach, Spot, Storage},
     settings::TestSettings,
     words::{
-        format::{capacity, printable},
+        format::{capacity, half_minutes, printable},
         place::{self as words, Length, Tag},
         places, run,
     },
@@ -38,11 +39,6 @@ use crate::{
 
 /// How many of the earlier results are listed.
 const LISTED: usize = 4;
-/// The fastest and the slowest drive that a test is estimated for when the connection does not say what
-/// it carries (*provisional*): the slowest one writes the largest automatic file in the time it may take.
-const FAST: u64 = 7_000_000_000;
-const SLOW: u64 = GIB / 15;
-const HALF_MINUTE: u128 = 30_000;
 
 /// The shape beside a hint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,25 +104,6 @@ pub(crate) struct Earlier {
     pub(crate) more: Option<String>,
 }
 
-/// The test that runs, seen from a place.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Running {
-    Here,
-    /// In the place of this name.
-    Elsewhere(String),
-}
-
-impl Running {
-    /// The test that runs at `spot`, a place of this `name`, seen from `entry`.
-    pub(crate) fn seen_from(entry: &PlaceEntry, spot: &Spot, name: &str) -> Self {
-        if entry.spot() == *spot {
-            Self::Here
-        } else {
-            Self::Elsewhere(name.to_owned())
-        }
-    }
-}
-
 /// A test that did not begin.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct NotStarted {
@@ -180,7 +157,8 @@ pub(crate) struct Ground<'seen> {
     pub(crate) settings: TestSettings,
     /// What may disturb a test that is started now.
     pub(crate) warnings: &'seen [Warning],
-    pub(crate) running: Option<&'seen Running>,
+    /// The place of the test that runs, which is another one: the page of its own shows the test.
+    pub(crate) running: Option<&'seen str>,
     /// Why the last start here was refused.
     pub(crate) not_started: Option<&'seen str>,
     pub(crate) is_flatpak: bool,
@@ -205,7 +183,7 @@ pub(crate) struct PlaceView {
     /// Why it cannot start, or did not.
     pub(crate) refusal: Option<String>,
     pub(crate) can_start: bool,
-    /// Whether a test runs, here or elsewhere.
+    /// Whether a test runs elsewhere.
     pub(crate) is_testing: bool,
     pub(crate) earlier: Option<Earlier>,
 }
@@ -219,14 +197,13 @@ impl PlaceView {
             ..
         } = ground;
         let past = ground.history.of(entry);
-        let schedule = schedule(entry, settings);
+        let schedule = schedule(entry, settings.quick_test(Workloads::All));
         let refusal = match &schedule {
             Err(refusal) => Some(run::refusal(refusal, ground.is_flatpak)),
             Ok(_) => ground.not_started.map(str::to_owned),
         };
         let caption = match (running, &schedule) {
-            (Some(Running::Here), _) => words::runs_here(),
-            (Some(Running::Elsewhere(place)), _) => words::runs_elsewhere(place),
+            (Some(place), _) => words::runs_elsewhere(place),
             (None, Ok(schedule)) => caption(schedule, entry, &past.runs),
             (None, Err(_)) => String::new(),
         };
@@ -261,64 +238,46 @@ impl PlaceView {
     }
 }
 
-/// The schedule of the quick test in `entry`. That there is a fio is seen at the start.
-fn schedule(entry: &PlaceEntry, settings: TestSettings) -> Result<Schedule, Refusal> {
+/// The schedule of `test` in `entry`. That there is a fio is seen at the start.
+pub(crate) fn schedule(entry: &PlaceEntry, test: Test) -> Result<Schedule, Refusal> {
     let drives = entry.storage.drive().map_or(&[][..], std::slice::from_ref);
     let facts = entry
         .place
         .as_ref()
         .and_then(|place| PlaceFacts::of(place, drives))
         .ok_or(Refusal::NoAccess)?;
-    Schedule::new(
-        settings.quick_test(Workloads::All),
-        &facts,
-        Some(OLDEST_FIO),
-    )
+    Schedule::new(test, &facts, Some(OLDEST_FIO))
 }
 
 /// How long `schedule` takes and what it writes.
 fn caption(schedule: &Schedule, entry: &PlaceEntry, past: &[&PastRun]) -> String {
-    if let Some((writing, speeds)) = speeds(past, schedule.test()) {
-        let estimate = schedule.clone().settle(*writing).estimate(speeds);
-        let middle = (estimate.shortest + estimate.longest) / 2;
-        let halves = (middle.as_millis() + HALF_MINUTE / 2) / HALF_MINUTE;
-        // A drive that is a little faster this time gets the next larger file.
-        let faster = Speed::new(writing.bytes_per_second().saturating_mul(5) / 4);
-        let bytes = schedule
-            .clone()
-            .settle(faster.unwrap_or(*writing))
-            .writes_at_most();
-        return words::caption(
-            Length::About(u64::try_from(halves).unwrap_or(u64::MAX)),
-            bytes,
-        );
-    }
-    let link = entry
-        .storage
-        .drive()
-        .and_then(|drive| drive.link.value())
-        .and_then(machine::links::Link::megabytes)
-        .map(|megabytes| u64::from(megabytes) * 1_000_000);
-    let fast = link.unwrap_or(FAST);
-    let minutes = |speed: u64| {
-        Speed::new(speed).map(|speed| {
-            schedule
+    let Some(expected) = Expected::of(entry, past, schedule) else {
+        return String::new();
+    };
+    let length = expected.length(schedule);
+    match expected {
+        Expected::Measured(writing, _) => {
+            // A drive that is a little faster this time gets the next larger file.
+            let faster = Speed::new(writing.bytes_per_second().saturating_mul(5) / 4);
+            let bytes = schedule
                 .clone()
-                .settle(speed)
-                .estimate(&bench::estimate::Speeds::new(speed))
-        })
-    };
-    let shortest = minutes(fast).map_or(1, |estimate| estimate.shortest.as_secs() / 60);
-    let longest =
-        minutes(fast.min(SLOW)).map_or(1, |estimate| estimate.longest.as_secs().div_ceil(60));
-    let shortest = shortest.max(1);
-    let longest = longest.max(shortest + 1);
-    let length = if link.is_some() {
-        Length::FromConnection(shortest, longest)
-    } else {
-        Length::Between(shortest, longest)
-    };
-    words::caption(length, schedule.writes_at_most())
+                .settle(faster.unwrap_or(writing))
+                .writes_at_most();
+            words::caption(Length::About(half_minutes(middle(length))), bytes)
+        }
+        Expected::Between {
+            is_from_connection, ..
+        } => {
+            let shortest = (length.0.as_secs() / 60).max(1);
+            let longest = length.1.as_secs().div_ceil(60).max(shortest + 1);
+            let length = if is_from_connection {
+                Length::FromConnection(shortest, longest)
+            } else {
+                Length::Between(shortest, longest)
+            };
+            words::caption(length, schedule.writes_at_most())
+        }
+    }
 }
 
 fn tag(entry: &PlaceEntry) -> Option<PlaceTag> {

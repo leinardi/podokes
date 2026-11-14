@@ -23,7 +23,7 @@ use super::super::{
 
 /// The last task of the roadmap whose pairs are due. The task that delivers the next ones raises it.
 #[cfg(test)]
-pub(super) const CURRENT_TASK: u8 = 5;
+pub(super) const CURRENT_TASK: u8 = 6;
 
 /// What a state is taken on: a place, or the computer where it has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,6 +155,66 @@ pub(super) const MANIFEST: &[Entry] = &[
     },
     Entry {
         state: State::Leftover,
+        on: &[
+            On::Place(PlaceId::Home),
+            On::Place(PlaceId::Steam),
+            On::Place(PlaceId::SataSsd),
+            On::Place(PlaceId::UsbSsd),
+            On::Place(PlaceId::Stick),
+            On::Place(PlaceId::HardDisk),
+            On::Place(PlaceId::FPool),
+            On::Place(PlaceId::FShare),
+            On::Place(PlaceId::Folder),
+            On::Place(PlaceId::Laptop),
+        ],
+    },
+    Entry {
+        state: State::WritingFile,
+        on: &[
+            On::Place(PlaceId::Home),
+            On::Place(PlaceId::Steam),
+            On::Place(PlaceId::SataSsd),
+            On::Place(PlaceId::UsbSsd),
+            On::Place(PlaceId::Stick),
+            On::Place(PlaceId::HardDisk),
+            On::Place(PlaceId::FPool),
+            On::Place(PlaceId::FShare),
+            On::Place(PlaceId::Folder),
+            On::Place(PlaceId::Laptop),
+        ],
+    },
+    Entry {
+        state: State::Running,
+        on: &[
+            On::Place(PlaceId::Home),
+            On::Place(PlaceId::Steam),
+            On::Place(PlaceId::SataSsd),
+            On::Place(PlaceId::UsbSsd),
+            On::Place(PlaceId::Stick),
+            On::Place(PlaceId::HardDisk),
+            On::Place(PlaceId::FPool),
+            On::Place(PlaceId::FShare),
+            On::Place(PlaceId::Folder),
+            On::Place(PlaceId::Laptop),
+        ],
+    },
+    Entry {
+        state: State::Stopping,
+        on: &[
+            On::Place(PlaceId::Home),
+            On::Place(PlaceId::Steam),
+            On::Place(PlaceId::SataSsd),
+            On::Place(PlaceId::UsbSsd),
+            On::Place(PlaceId::Stick),
+            On::Place(PlaceId::HardDisk),
+            On::Place(PlaceId::FPool),
+            On::Place(PlaceId::FShare),
+            On::Place(PlaceId::Folder),
+            On::Place(PlaceId::Laptop),
+        ],
+    },
+    Entry {
+        state: State::Closing,
         on: &[
             On::Place(PlaceId::Home),
             On::Place(PlaceId::Steam),

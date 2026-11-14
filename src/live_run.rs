@@ -1,0 +1,263 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! A test from its start until it is no longer shown, as the window knows it: what `bench` makes of the events
+//! so far, the speeds of the measurement that goes on, and how long the whole takes, which is corrected as the
+//! test shows how fast the drive is.
+
+use std::time::Duration;
+
+use bench::{
+    estimate::{Speeds, estimate},
+    event::{EventKind, RunEvent},
+    schedule::{Action, Schedule, ScheduledSize, Step, Work},
+    speed::Speed,
+    state::{Phase, RunState},
+    test::{FileSize, Test},
+};
+
+use crate::{
+    expected::{Expected, middle},
+    history::PastRun,
+    pacer::INTERVAL,
+    place_entry::PlaceEntry,
+    place_view::schedule,
+    words::places,
+};
+
+/// How many speeds of a measurement are drawn: those of 20 s.
+pub(crate) const DRAWN: usize = 80;
+
+/// Where a test runs, as it is said.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Subject {
+    /// The name of the place.
+    pub(crate) place: String,
+    /// The model of its drive, if it is on one.
+    pub(crate) drive: Option<String>,
+    /// The model, or what stands for it.
+    pub(crate) model: String,
+}
+
+impl Subject {
+    fn of(entry: &PlaceEntry) -> Self {
+        Self {
+            place: entry.name.clone(),
+            drive: entry.storage.drive().map(|_| places::model(&entry.storage)),
+            model: if entry.folder.is_some() {
+                places::folder(&entry.storage)
+            } else {
+                places::model(&entry.storage)
+            },
+        }
+    }
+}
+
+/// The test.
+#[derive(Clone, Debug)]
+pub(crate) struct LiveRun {
+    pub(crate) subject: Subject,
+    schedule: Schedule,
+    speeds: Speeds,
+    /// How long it takes from the start to the end.
+    length: Duration,
+    /// Whether nothing was measured on the drive that says how long it takes.
+    is_guess: bool,
+    state: RunState,
+    /// The time of the test.
+    now: Duration,
+    /// The round it is in, from 1.
+    round: u8,
+    /// How fast the drive was since what runs began.
+    speeds_now: Vec<u64>,
+    is_stopping: bool,
+}
+
+impl LiveRun {
+    /// `test` in `entry`, before it begins. `past` are the tests that count there. None where it cannot run.
+    pub(crate) fn new(entry: &PlaceEntry, test: Test, past: &[&PastRun]) -> Option<Self> {
+        let schedule = schedule(entry, test).ok()?;
+        let expected = Expected::of(entry, past, &schedule)?;
+        Some(Self {
+            subject: Subject::of(entry),
+            speeds: expected.speeds(),
+            length: middle(expected.length(&schedule)),
+            is_guess: matches!(expected, Expected::Between { .. }),
+            schedule,
+            state: RunState::default(),
+            now: Duration::ZERO,
+            round: 1,
+            speeds_now: Vec::new(),
+            is_stopping: false,
+        })
+    }
+
+    /// Takes in what has happened.
+    pub(crate) fn apply(&mut self, events: &[RunEvent]) {
+        for event in events {
+            self.now = event.at;
+            self.state.apply(event);
+            match &event.kind {
+                EventKind::Step { number, step } => {
+                    self.speeds_now.clear();
+                    if step.round > self.round {
+                        self.round = step.round;
+                        self.correct(*number, event.at);
+                    }
+                }
+                EventKind::Live(speed) => self.speeds_now.extend(speed),
+                // The drive may have no counters, so this is what the writer of the file has seen.
+                EventKind::Settling(speed) => {
+                    if let Some(speed) = Speed::new(*speed) {
+                        self.speeds.set_writing(speed);
+                    }
+                }
+                EventKind::SizeSettled(size) => self.settle(*size),
+                EventKind::FileWritten { .. } => {
+                    if let Some(speed) = self.state.writing {
+                        self.speeds.set_writing(speed);
+                    }
+                    if self.round == 1
+                        && let Some(step) = self.state.step
+                    {
+                        self.is_guess = false;
+                        self.correct(step.number + 1, event.at);
+                    }
+                }
+                EventKind::Measured(measurement) => {
+                    if let (Work::Write { .. }, Some(speed)) = (
+                        measurement.job.work,
+                        Speed::new(measurement.report.bytes_per_second),
+                    ) {
+                        self.speeds.saw(&measurement.job, speed);
+                    }
+                }
+                EventKind::Stopping => self.is_stopping = true,
+                EventKind::Second(_)
+                | EventKind::CleaningUp
+                | EventKind::CleanedUp(_)
+                | EventKind::Ended(_) => {}
+            }
+        }
+    }
+
+    /// The size of the test files is final.
+    fn settle(&mut self, size: FileSize) {
+        self.schedule = self.schedule.clone().with_size(size);
+        if let Some(step) = self.state.step {
+            self.correct(step.number, step.since);
+        }
+    }
+
+    /// Corrects the length, when the step `number` begins at `from`.
+    fn correct(&mut self, number: usize, from: Duration) {
+        let left = self.schedule.steps().get(number..).unwrap_or_default();
+        self.length = from + self.length_of(left);
+    }
+
+    fn length_of(&self, steps: &[Step]) -> Duration {
+        let estimate = estimate(steps, &self.speeds, None, Duration::ZERO);
+        middle((estimate.shortest, estimate.longest))
+    }
+
+    /// The user asked it to stop, which its events tell a moment later.
+    pub(crate) const fn ask_to_stop(&mut self) {
+        self.is_stopping = true;
+    }
+
+    pub(crate) const fn test(&self) -> Test {
+        self.schedule.test()
+    }
+
+    /// What its events say.
+    pub(crate) const fn state(&self) -> &RunState {
+        &self.state
+    }
+
+    pub(crate) const fn now(&self) -> Duration {
+        self.now
+    }
+
+    /// How long it takes from the start to the end, as far as is known.
+    pub(crate) const fn length(&self) -> Duration {
+        self.length
+    }
+
+    /// Whether that is known from the connection of the drive at best.
+    pub(crate) const fn is_guess(&self) -> bool {
+        self.is_guess
+    }
+
+    pub(crate) const fn round(&self) -> u8 {
+        self.round
+    }
+
+    /// Whether it was asked to stop.
+    pub(crate) const fn is_stopping(&self) -> bool {
+        self.is_stopping
+    }
+
+    /// Whether it can still be stopped.
+    pub(crate) const fn can_stop(&self) -> bool {
+        !self.is_stopping && matches!(self.state.phase, Phase::Starting | Phase::Working)
+    }
+
+    /// The size of the test files, as a new one is begun with, and whether it is final.
+    pub(crate) const fn file_size(&self) -> Option<ScheduledSize> {
+        self.schedule.file_size()
+    }
+
+    /// Whether the first test file is being written.
+    pub(crate) const fn is_first_file(&self) -> bool {
+        matches!(self.state.phase, Phase::Working)
+            && matches!(&self.state.step, Some(step)
+                if step.step.round == 1 && matches!(step.step.action, Action::WriteFile { .. }))
+            && self.state.writing.is_none()
+    }
+
+    /// How fast the drive was since what runs began, the last one last.
+    pub(crate) fn speeds_now(&self) -> &[u64] {
+        &self.speeds_now
+    }
+
+    /// How many speeds what runs gives until it ends.
+    pub(crate) fn speeds_expected(&self) -> usize {
+        let Some(step) = self.state.step else {
+            return 0;
+        };
+        let time = match step.step.action {
+            // By what it does now: at the first file nothing better is known.
+            Action::WriteFile { bytes, .. } => mean(&self.speeds_now)
+                .map_or(Duration::ZERO, |speed| speed.time_for(self.bytes(bytes))),
+            Action::ReserveFile { .. } | Action::Run(_) => self.length_of(&[step.step]),
+        };
+        usize::try_from(time.as_millis().div_ceil(INTERVAL.as_millis())).unwrap_or(usize::MAX)
+    }
+
+    /// The bytes of a test file that was begun with `begun`.
+    fn bytes(&self, begun: u64) -> u64 {
+        match self.file_size() {
+            Some(ScheduledSize::Settled(size)) => size.bytes().min(begun),
+            Some(ScheduledSize::Provisional(_)) | None => begun,
+        }
+    }
+}
+
+fn mean(speeds: &[u64]) -> Option<Speed> {
+    let count = u64::try_from(speeds.len())
+        .ok()
+        .filter(|count| *count > 0)?;
+    Speed::new(speeds.iter().sum::<u64>() / count)
+}

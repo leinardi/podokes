@@ -4,8 +4,9 @@ data/com.leinardi.Podokes.gschema.xml.in
 data/com.leinardi.Podokes.metainfo.xml.in.in
 data/resources/ui/place_page.blp
 data/resources/ui/preferences.blp
+data/resources/ui/run_page.blp
 data/resources/ui/window.blp
-src/application.rs
+src/application/testing.rs
 src/cli/run.rs
 src/demo.rs
 src/demo/capture.rs
@@ -17,6 +18,7 @@ src/window/preferences.rs
 src/window/sidebar.rs
 src/words/cli.rs
 src/words/format.rs
+src/words/live.rs
 src/words/place.rs
 src/words/places.rs
 src/words/preferences.rs

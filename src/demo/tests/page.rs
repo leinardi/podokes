@@ -33,7 +33,7 @@ use crate::{
     demo::NOW_MS,
     demo::seed::{info_of, record},
     history::History as Past,
-    place_view::{Glyph, Ground, NotStarted, PlaceTag, PlaceView, Running},
+    place_view::{Glyph, Ground, NotStarted, PlaceTag, PlaceView},
     settings::TestSettings,
     test_machine::volume,
     words::{place::Tag, run},
@@ -254,14 +254,6 @@ fn a_folder_is_not_taken_for_the_one_before() {
     let first = with_folder(hardware::FOLDER);
     let second = with_folder("/run/media/alex/KINGSTON");
     assert_eq!(first.key, second.key);
-    assert_eq!(
-        Running::seen_from(&first, &first.spot(), &first.name),
-        Running::Here
-    );
-    assert_eq!(
-        Running::seen_from(&second, &first.spot(), &first.name),
-        Running::Elsewhere("Projects".to_owned())
-    );
     let refused = NotStarted::new(first.spot(), &StartError::PlaceUnknown, true);
     assert!(refused.in_entry(&first).is_some());
     assert_eq!(refused.in_entry(&second), None);
@@ -363,7 +355,7 @@ fn the_menu_of_the_page_is_there_until_a_test_runs() {
     let page = full.page(PlaceId::Laptop);
     assert!(!page.can_start && !page.is_testing);
     let page = PlaceView::of(Ground {
-        running: Some(&Running::Here),
+        running: Some("Home"),
         ..full.ground(PlaceId::Laptop)
     });
     assert!(page.is_testing);
@@ -436,21 +428,16 @@ fn every_warning_has_its_sentence_until_a_test_runs() {
     assert_eq!(sentences.len(), warnings.len());
     assert!(page.can_start, "a warning blocks nothing");
 
-    for (running, caption) in [
-        (Running::Here, "The quick test is running here."),
-        (
-            Running::Elsewhere("KINGSTON".to_owned()),
-            "Another test is running, on KINGSTON. One test runs at a time.",
-        ),
-    ] {
-        let page = PlaceView::of(Ground {
-            running: Some(&running),
-            ..ground
-        });
-        assert_eq!(page.caption, caption);
-        assert_eq!(page.warnings, Vec::<String>::new());
-        assert!(!page.can_start);
-    }
+    let page = PlaceView::of(Ground {
+        running: Some("KINGSTON"),
+        ..ground
+    });
+    assert_eq!(
+        page.caption,
+        "Another test is running, on KINGSTON. One test runs at a time."
+    );
+    assert_eq!(page.warnings, Vec::<String>::new());
+    assert!(!page.can_start);
 }
 
 #[test]

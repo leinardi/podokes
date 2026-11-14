@@ -49,8 +49,10 @@ pub enum EventKind {
         /// The step. A limit can have made its job smaller.
         step: Step,
     },
-    /// How fast the drive is at the moment, by its counters, in bytes per second.
-    Live(u64),
+    /// How fast the drive is at the moment, by its counters, in bytes per second. It comes four times
+    /// a second while a step runs, also where the drive has no counters that can be read: then it only
+    /// says that the time goes on. It is not kept in the journal.
+    Live(Option<u64>),
     /// Another second of a sustained write is over, in which the drive counted this many bytes.
     Second(u64),
     /// The application has written a test file.
@@ -62,6 +64,9 @@ pub enum EventKind {
         /// How long it took.
         time: Duration,
     },
+    /// How fast the first test file was written so far, in bytes per second, by which its size is
+    /// settled next. It is not kept in the journal.
+    Settling(u64),
     /// The automatic size of the test file is settled.
     SizeSettled(FileSize),
     /// A job has its result.

@@ -747,3 +747,4 @@ fn every_text_of_the_demo_can_be_translated() {
 }
 
 mod page;
+mod run;

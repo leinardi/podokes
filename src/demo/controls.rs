@@ -78,6 +78,12 @@ mod imp {
         /// Whether memory answers small reads.
         #[property(get, set)]
         memory: Cell<bool>,
+        /// Whether the program that measures is missing.
+        #[property(get, set)]
+        start_fails: Cell<bool>,
+        /// Whether the user has the window before them.
+        #[property(get, set)]
+        front: Cell<bool>,
         #[property(get, set)]
         speed: Cell<u32>,
     }
@@ -100,6 +106,8 @@ mod imp {
                 processor: Cell::default(),
                 battery: Cell::default(),
                 memory: Cell::default(),
+                start_fails: Cell::default(),
+                front: Cell::new(true),
                 speed: Cell::new(1),
             }
         }
@@ -131,7 +139,7 @@ pub(super) const fn plugged(usb: Usb) -> &'static str {
 }
 
 /// The properties that are switches, with the ones of the USB drives.
-const SWITCHES: [&str; 12] = [
+const SWITCHES: [&str; 14] = [
     "narrow",
     "right-to-left",
     "large-text",
@@ -144,6 +152,8 @@ const SWITCHES: [&str; 12] = [
     "processor",
     "battery",
     "memory",
+    "start-fails",
+    "front",
 ];
 /// The properties with several values.
 const CHOICES: [&str; 4] = ["place", "state", "style", "speed"];
@@ -261,6 +271,7 @@ pub(super) fn menu() -> gio::Menu {
         (gettext("Narrow Window"), "narrow"),
         (gettext("Right-to-Left"), "right-to-left"),
         (gettext("Large Text"), "large-text"),
+        (gettext("Window in Front"), "front"),
         (gettext("Close the Window"), "close-window"),
     ]);
     window.prepend_submenu(
@@ -275,6 +286,18 @@ pub(super) fn menu() -> gio::Menu {
     );
     let simulation = switches(vec![(gettext("Start Podokes Again"), "start-again")]);
     simulation.prepend_submenu(Some(&gettext("Speed")), &choices("app.demo-speed", speeds));
+
+    let failures = choices(
+        "app.demo-fail",
+        FAILURES
+            .into_iter()
+            .map(|id| (failure(id), id.to_variant()))
+            .collect(),
+    );
+    failures.prepend(
+        Some(&gettext("Starting Fails")),
+        Some("app.demo-start-fails"),
+    );
 
     let demo = gio::Menu::new();
     for (label, submenu) in [
@@ -300,16 +323,7 @@ pub(super) fn menu() -> gio::Menu {
                 (gettext("Memory Answers Small Reads"), "memory"),
             ]),
         ),
-        (
-            gettext("Failures"),
-            choices(
-                "app.demo-fail",
-                FAILURES
-                    .into_iter()
-                    .map(|id| (failure(id), id.to_variant()))
-                    .collect(),
-            ),
-        ),
+        (gettext("Failures"), failures),
         (gettext("Simulation"), simulation),
     ] {
         demo.append_submenu(Some(&label), &submenu);

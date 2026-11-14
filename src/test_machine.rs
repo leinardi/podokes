@@ -72,9 +72,13 @@ pub(crate) fn volume(point: &str, on: On) -> Volume {
     }
 }
 
-/// The internal drives, with the application's own storage at `own_storage` on the first.
+/// The computer with nothing plugged in.
 pub(crate) fn computer(own_storage: &Path) -> Machine {
-    let mut machine = Machine::new();
+    computer_on(Machine::new(), own_storage)
+}
+
+/// `machine` with the internal drives, and with the application's own storage at `own_storage` on the first.
+pub(crate) fn computer_on(mut machine: Machine, own_storage: &Path) -> Machine {
     machine.disk(&sata("Internal", 500 * GB));
     machine.disk(&Disk {
         partitions: 4,
@@ -84,6 +88,17 @@ pub(crate) fn computer(own_storage: &Path) -> Machine {
     machine.mount(&volume("/", partition(0)));
     machine.folder_on(&own_storage.to_string_lossy(), "/");
     machine
+}
+
+/// Plugs a USB stick into `machine`, the computer with nothing else, and mounts it at `point`.
+pub(crate) fn plug_in_at(machine: &mut Machine, point: &str) {
+    plug_in(machine, false);
+    machine.mount(&Volume {
+        file_system: "exfat",
+        total: 15 * GB,
+        free: 10 * GB,
+        ..volume(point, partition(2))
+    });
 }
 
 /// Plugs a USB stick into `machine`, the computer with nothing else. Not mounted yet, it is not opened.

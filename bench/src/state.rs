@@ -182,13 +182,14 @@ impl RunState {
                     since: event.at,
                 });
             }
-            EventKind::Live(speed) => self.live = Some(*speed),
+            EventKind::Live(speed) => self.live = *speed,
             EventKind::Second(bytes) => self.seconds.push(*bytes),
             EventKind::FileWritten { bytes, time, .. } => {
                 self.live = None;
                 self.written = self.written.saturating_add(*bytes);
                 self.writing = Speed::of(*bytes, *time);
             }
+            EventKind::Settling(_) => {}
             EventKind::SizeSettled(size) => self.file_size = Some(*size),
             EventKind::Measured(measurement) => {
                 self.live = None;

@@ -20,10 +20,7 @@ use std::{fs::File, io, thread, time::Duration};
 use machine::{counters::Counters, drives::Behind};
 use rustix::io::Errno;
 
-use super::{
-    Environment, Log, Stop, counters, drive_name, of_the_place,
-    watch::{Point, Watch},
-};
+use super::{Environment, Log, Stop, counters, drive_name, of_the_place, watch::Watch};
 use crate::{
     analysis::{Course, course},
     event::{EventKind, Failure, How, LimitKept, Measurement, Written},
@@ -258,21 +255,24 @@ impl<'run, 'log> Steps<'run, 'log> {
             .wait(left.map_or(TICK, |left| left.min(TICK)));
     }
 
-    /// Tells what the drive's counter for `direction` shows, when it is time.
-    fn follow(&mut self, watch: Option<&mut Watch>, direction: Direction) {
+    /// What the drive's counter for `direction` has, if the drive is known and has one.
+    fn counted(&self, direction: Direction) -> Option<u64> {
+        self.counters().map(|counters| moved(counters, direction))
+    }
+
+    /// Tells what the drive's counter for `direction` shows, when it is time. Without a counter it
+    /// tells that alone, because the time of the run is that of its events.
+    fn follow(&mut self, watch: &mut Watch, direction: Direction) {
         let now = self.now();
-        let Some(watch) = watch.filter(|watch| watch.is_due(now)) else {
+        if !watch.is_due(now) {
             return;
-        };
-        let Some(counters) = self.counters() else {
-            return;
-        };
-        let seen = watch.see(point(now, counters, direction));
+        }
+        let seen = watch.see(now, self.counted(direction));
         for second in seen.seconds {
             self.log.say(EventKind::Second(second));
         }
-        if let Some(speed) = seen.live {
-            self.log.say(EventKind::Live(speed));
+        if seen.is_due {
+            self.log.say(EventKind::Live(seen.live));
         }
     }
 
@@ -289,9 +289,7 @@ impl<'run, 'log> Steps<'run, 'log> {
         }
         let file = self.new_file(folder)?;
         self.log.say(EventKind::Step { number, step });
-        let mut watch = self
-            .counters()
-            .map(|counters| Watch::live(point(started, counters, Direction::Writing)));
+        let mut watch = Watch::live(started, self.counted(Direction::Writing));
         let progress = Progress::new(bytes);
         let writer = self.environment.writer;
         let mut cause = None;
@@ -302,7 +300,7 @@ impl<'run, 'log> Steps<'run, 'log> {
                 .spawn_scoped(scope, || writer(&file, &progress))?;
             while !writer.is_finished() {
                 self.wait();
-                self.follow(watch.as_mut(), Direction::Writing);
+                self.follow(&mut watch, Direction::Writing);
                 let now = self.now();
                 if cause.is_none() {
                     cause = self.cause(now);
@@ -356,6 +354,7 @@ impl<'run, 'log> Steps<'run, 'log> {
         self.schedule = self.schedule.clone().settle(speed);
         if let Some(size) = self.schedule.file_size().map(ScheduledSize::size) {
             progress.shrink_to(size.bytes());
+            self.log.say(EventKind::Settling(speed.bytes_per_second()));
             self.log.say(EventKind::SizeSettled(size));
         }
     }
@@ -434,14 +433,12 @@ impl<'run, 'log> Steps<'run, 'log> {
                 StartError::Io(_) => fio_failed(&error),
             })?;
         let is_sustained = self.is_sustained();
-        let mut watch = before.map(|counters| {
-            let first = point(started, counters, direction);
-            if is_sustained {
-                Watch::with_seconds(first)
-            } else {
-                Watch::live(first)
-            }
-        });
+        let first = before.map(|counters| moved(counters, direction));
+        let mut watch = if is_sustained {
+            Watch::with_seconds(started, first)
+        } else {
+            Watch::live(started, first)
+        };
         let too_late = started
             .saturating_add(longest(job))
             .saturating_add(OVERTIME);
@@ -449,7 +446,7 @@ impl<'run, 'log> Steps<'run, 'log> {
         // An error here is the one `wait` gives below.
         while !guarded.has_ended().unwrap_or(true) {
             self.wait();
-            self.follow(watch.as_mut(), direction);
+            self.follow(&mut watch, direction);
             if cause.is_some() {
                 continue;
             }
@@ -622,13 +619,10 @@ fn longest(job: &Job) -> Duration {
     }
 }
 
-const fn point(at: Duration, counters: Counters, direction: Direction) -> Point {
-    Point {
-        at,
-        bytes: match direction {
-            Direction::Reading => counters.read_bytes,
-            Direction::Writing => counters.written_bytes,
-        },
+const fn moved(counters: Counters, direction: Direction) -> u64 {
+    match direction {
+        Direction::Reading => counters.read_bytes,
+        Direction::Writing => counters.written_bytes,
     }
 }
 

@@ -27,6 +27,8 @@ pub(crate) struct Shown {
     pub(crate) content: Vec<String>,
     /// Those of the sidebar: none while it is not shown.
     pub(crate) sidebar: Vec<String>,
+    /// Those of the dialog that is open.
+    pub(crate) dialog: Vec<String>,
     /// Those of the toasts.
     pub(crate) toasts: Vec<String>,
     /// The title of the row that is drawn as the selected one, if one is.
@@ -72,6 +74,9 @@ impl Window {
         Shown {
             content,
             sidebar: texts(imp.sidebar.upcast_ref()),
+            dialog: self
+                .visible_dialog()
+                .map_or_else(Vec::new, |dialog| texts(dialog.upcast_ref())),
             toasts: children(imp.toasts.upcast_ref())
                 .filter(|child| child != imp.pages.upcast_ref::<gtk::Widget>())
                 .flat_map(|child| texts(&child))

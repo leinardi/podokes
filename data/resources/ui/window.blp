@@ -115,6 +115,15 @@ template $PodokesWindow: Adw.ApplicationWindow {
                 }
               }
 
+              // On the other pages while a test runs.
+
+              [top]
+              Adw.Banner banner {
+                button-label: _("Show");
+                action-name: "win.show-test";
+                use-markup: false;
+              }
+
               content: Stack content_pages {
                 StackPage {
                   name: "status";
@@ -135,6 +144,12 @@ template $PodokesWindow: Adw.ApplicationWindow {
                   name: "place";
 
                   child: $PodokesPlacePage place {};
+                }
+
+                StackPage {
+                  name: "run";
+
+                  child: $PodokesRunPage run {};
                 }
               };
             };

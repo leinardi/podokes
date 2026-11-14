@@ -26,7 +26,8 @@ use std::{
 use adw::prelude::*;
 use bench::{
     event::Failure,
-    schedule::Action,
+    runner::StartError,
+    schedule::{Action, Refusal},
     test::{Kind, MIB, Quick, Test},
 };
 use gtk::{gio, glib};
@@ -48,7 +49,7 @@ use super::{
 use crate::{
     application::Application,
     conditions::ConditionsWorker,
-    place_entry::Spot,
+    place_entry::PlaceEntry,
     places_worker::{PlacesWorker, Timing},
     shell::{Notice, Pick, Removed},
     window::Window,
@@ -268,6 +269,7 @@ impl Stage {
         self.controls
             .set_battery(has_warnings && scene.target.computer == Computer::Laptop);
         self.controls.set_memory(scene.is_from_memory);
+        self.controls.set_start_fails(false);
         self.is_putting_up.set(false);
         self.set_root();
 
@@ -359,24 +361,25 @@ impl Stage {
         self.controls.battery()
     }
 
-    /// Plays `test` in `place`, the one that is selected.
-    pub(crate) fn start_test(
-        self: &Rc<Self>,
-        app: &Application,
-        place: (Spot, String),
-        test: Test,
-    ) {
-        let Some(id) = PlaceId::ALL.into_iter().find(|id| {
-            app.shell()
-                .seen()
-                .entries
-                .iter()
-                .any(|entry| entry.spot() == place.0 && id.is(entry) && self.has(*id))
-        }) else {
+    /// Whether the user has the window before them.
+    pub(crate) fn is_in_front(&self) -> bool {
+        self.controls.front()
+    }
+
+    /// Plays `test` in `entry`, the place that is selected.
+    pub(crate) fn start_test(self: &Rc<Self>, app: &Application, entry: PlaceEntry, test: Test) {
+        let Some(id) = PlaceId::ALL
+            .into_iter()
+            .find(|id| id.is(&entry) && self.has(*id))
+        else {
             return;
         };
         self.test.set(test);
-        self.play_test(app, place);
+        self.play_test(app, entry, test);
+        if self.controls.start_fails() {
+            app.test_ended(Err(StartError::Refused(Refusal::FioMissing)));
+            return;
+        }
         let evidence = self.evidence();
         let generation = self.generation.get();
         let stage = Rc::downgrade(self);
@@ -393,7 +396,7 @@ impl Stage {
             } else {
                 tracing::error!("The run of the demo cannot be made");
                 if let Some(app) = stage.app.upgrade() {
-                    app.test_returned();
+                    app.test_ended(Err(StartError::PlaceUnknown));
                 }
             }
         });
@@ -404,12 +407,13 @@ impl Stage {
         place == PlaceId::Folder || place.computer() == self.controls.target().computer
     }
 
-    /// Tells `app` that a test runs in `place`, which stops the run that is played when it is asked to.
-    fn play_test(self: &Rc<Self>, app: &Application, place: (Spot, String)) {
+    /// Tells `app` that `test` runs in `entry`. The run that is played stops when it is asked to.
+    fn play_test(self: &Rc<Self>, app: &Application, entry: PlaceEntry, test: Test) {
         self.is_stopping.set(false);
         let stage = Rc::downgrade(self);
         app.test_started(
-            place,
+            entry,
+            test,
             Box::new(move || {
                 let Some(stage) = stage.upgrade() else {
                     return;
@@ -472,17 +476,8 @@ impl Stage {
         if scene.page == Page::History {
             app.shell_mut(crate::shell::Shell::show_history);
         }
-        if let (Some(run), Some(mut player)) = (&scene.run, run) {
-            begin(run, &mut player);
-            let is_over = player.is_over();
-            self.player
-                .replace((*run != RunScene::NotStarted).then_some(player));
-            if !is_over
-                && *run != RunScene::NotStarted
-                && let Some(entry) = &entry
-            {
-                self.play_test(app, (entry.spot(), entry.name.clone()));
-            }
+        if let (Some(run), Some(player), Some(entry)) = (&scene.run, run, &entry) {
+            self.show_run(app, run, player, entry.clone());
         }
         self.dress();
         let is_unplugged = scene.page == Page::Unplugged
@@ -516,6 +511,28 @@ impl Stage {
         }
         if scene.run == Some(RunScene::Closing) {
             window.close();
+        }
+    }
+
+    /// Puts `player`, a run in `entry`, up as far as `run` says.
+    fn show_run(
+        self: &Rc<Self>,
+        app: &Application,
+        run: &RunScene,
+        mut player: Player,
+        entry: PlaceEntry,
+    ) {
+        self.play_test(app, entry, self.test.get());
+        if *run == RunScene::NotStarted {
+            app.test_ended(Err(StartError::Refused(Refusal::FioMissing)));
+            return;
+        }
+        begin(run, &mut player);
+        app.test_told(&player.news());
+        let is_over = player.is_over();
+        self.player.replace(Some(player));
+        if is_over {
+            app.test_returned();
         }
     }
 
@@ -656,17 +673,26 @@ impl Stage {
         }
     }
 
-    /// Lets the time of the run go on.
+    /// Lets the time of the run go on, but for a capture, whose pictures are of one moment.
     fn tick(&self) {
+        if self.session.capture().is_some() {
+            return;
+        }
         let speed = self.controls.speed();
-        let has_ended = self.player.borrow_mut().as_mut().is_some_and(|player| {
-            let was_over = player.is_over();
-            if !was_over {
-                player.advance(TICK * speed);
+        let played = self.player.borrow_mut().as_mut().and_then(|player| {
+            if player.is_over() {
+                return None;
             }
-            !was_over && player.is_over()
+            player.advance(TICK * speed);
+            Some((player.news(), player.is_over()))
         });
-        if has_ended && let Some(app) = self.app.upgrade() {
+        let (Some((news, has_ended)), Some(app)) = (played, self.app.upgrade()) else {
+            return;
+        };
+        if !news.is_empty() {
+            app.test_told(&news);
+        }
+        if has_ended {
             app.test_returned();
         }
     }
@@ -717,12 +743,18 @@ pub(super) fn begin(run: &RunScene, player: &mut Player) {
                 round == 3 && matches!(action, Action::WriteFile { .. })
             });
         }
-        RunScene::Running => player.go_to(47),
+        RunScene::Running => {
+            player.go_to(47);
+            player.go_to_live();
+        }
         RunScene::Stopping => {
             player.go_to(55);
             player.stop();
         }
-        RunScene::Closing => player.go_to(40),
+        RunScene::Closing => {
+            player.go_to(40);
+            player.go_to_live();
+        }
         RunScene::Finished => player.finish(),
         RunScene::Stopped => {
             player.go_to_step(50, |_, action| matches!(action, Action::Run(_)));

@@ -160,6 +160,11 @@ pub(crate) fn duration(time: Duration) -> String {
     }
 }
 
+/// The half minutes that are nearest to `time`.
+pub(crate) const fn half_minutes(time: Duration) -> u64 {
+    (time.as_secs() + 15) / 30
+}
+
 /// The mean speed of `bytes` in `time`, without the unit.
 pub(crate) fn mean_speed(bytes: u64, time: Duration) -> String {
     Speed::of(bytes, time).map_or_else(|| NOTHING.to_owned(), |mean| speed(mean.bytes_per_second()))

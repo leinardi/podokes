@@ -28,8 +28,16 @@
 set -euo pipefail
 
 readonly TEST=demo::stage::check::the_demo_shows_what_its_menu_says
-# The check of the application itself (src/window/check.rs), with a fio that is not there.
-readonly START_TEST=window::check::a_test_that_cannot_begin_says_why
+# The checks of the application itself (src/window/check.rs): with a fio that is not there, and with one that
+# follows a script.
+readonly WINDOW_TESTS=(
+	a_test_that_cannot_begin_says_why
+	a_stop_ends_the_test_and_can_be_followed_by_the_question_of_closing
+	a_test_ends_with_its_drive
+	the_window_closes_after_the_test_and_its_values_are_kept
+	the_window_closes_after_a_test_that_was_stopping_already
+	the_window_closes_after_a_test_without_a_value_and_nothing_is_kept
+)
 # How long the check may take, in seconds.
 readonly LIMIT=60
 
@@ -54,14 +62,21 @@ cd "$(dirname "$self")/.."
 
 # The outer part builds the test, with the user's environment, and starts the private session.
 if [[ ${DEMO_CHECK_INNER:-0} != 1 ]]; then
-	binary=$(cargo test --locked -p podokes --no-run --message-format=json | python3 -c '
+	# The executable of the target $1, among the messages of cargo. A test if $2 is true.
+	built() {
+		python3 -c '
 import json, sys
+name, is_test = sys.argv[1], sys.argv[2] == "true"
 for line in sys.stdin:
     message = json.loads(line)
-    if message.get("executable") and message["target"]["name"] == "podokes" and message["profile"]["test"]:
+    if message.get("executable") and message["target"]["name"] == name and message["profile"]["test"] == is_test:
         print(message["executable"])
-')
+' "$1" "$2"
+	}
+	binary=$(cargo test --locked -p podokes --no-run --message-format=json | built podokes true)
 	[[ -x $binary ]] || die "the tests of podokes were not built"
+	guard=$(cargo build --locked -p bench --bin podokes-fio-guard --message-format=json | built podokes-fio-guard false)
+	[[ -x $guard ]] || die "the guard of fio was not built"
 	work=$(mktemp -d)
 	trap 'rm -rf "$work"' EXIT
 	mkdir -m 700 "$work/runtime"
@@ -80,7 +95,7 @@ for line in sys.stdin:
   </policy>
 </busconfig>
 EOF
-	DEMO_CHECK_INNER=1 DEMO_CHECK_BINARY=$binary HOME=$work/home XDG_RUNTIME_DIR=$work/runtime \
+	DEMO_CHECK_INNER=1 DEMO_CHECK_BINARY=$binary DEMO_CHECK_GUARD=$guard HOME=$work/home XDG_RUNTIME_DIR=$work/runtime \
 		dbus-run-session --config-file="$work/session.conf" -- "$self" ${planted:+"$planted"} "$build"
 	exit
 fi
@@ -113,7 +128,7 @@ run_test() {
 		TMPDIR="$XDG_RUNTIME_DIR" \
 		LC_ALL=C.UTF-8 GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
 		PODOKES_TEST_RESOURCES="$build/data/resources/resources.gresource" \
-		PODOKES_DEMO_CHECK_PLANTED="${planted:+1}" PODOKES_FIO=/nowhere/fio \
+		PODOKES_DEMO_CHECK_PLANTED="${planted:+1}" PODOKES_TEST_GUARD="$DEMO_CHECK_GUARD" \
 		timeout --kill-after=10 "$LIMIT" "$DEMO_CHECK_BINARY" --ignored --exact --nocapture "$1" 2>&1 |
 		tee "$log"
 }
@@ -135,7 +150,9 @@ passed() {
 	fi
 }
 passed "$TEST"
-run_test "$START_TEST" || status=$?
-passed "$START_TEST"
-echo "demo-check: a test that cannot begin says why on the page of a real place"
+for name in "${WINDOW_TESTS[@]}"; do
+	run_test "window::check::$name" || status=$?
+	passed "$name"
+done
+echo "demo-check: a test that cannot begin, is stopped, loses its drive or its window ends as it has to"
 echo "demo-check: the menu, the places, the history, the window and the runs follow the demo's controls"

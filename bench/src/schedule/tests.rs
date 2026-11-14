@@ -440,6 +440,11 @@ fn the_first_file_settles_the_size_of_every_round() {
     for number in 1..=5 {
         assert_eq!(round(&settled, number)[0], "file 256M");
     }
+    // Whoever is told the size instead of the speed gets the same schedule.
+    assert_eq!(
+        schedule(quick(), &place("exfat")).with_size(FileSize::Mib256),
+        settled
+    );
     // What is settled stays, whatever is seen later.
     assert_eq!(settled.clone().settle(mb_per_second(1)), settled);
 }

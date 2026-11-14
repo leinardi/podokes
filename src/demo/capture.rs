@@ -34,7 +34,7 @@ use std::{
 use adw::prelude::*;
 use bench::{
     analysis::Warning,
-    test::{GIB, MIB},
+    test::{FileSize, GIB, MIB},
 };
 use gettextrs::gettext;
 use gtk::{gdk, glib, graphene, gsk};
@@ -46,14 +46,14 @@ use self::{
 use super::{
     hardware::{Computer, PlaceId},
     scene::{State, Target},
-    stage::Stage,
+    stage::{Stage, usual_test},
 };
 use crate::{
     application::Application,
     place_entry::Storage,
     settings::TestSettings,
     window::{Shown, Window},
-    words::{place as sentences, places as words},
+    words::{format::NOTHING, live, place as sentences, places as words, run, window as questions},
 };
 
 /// How long a shot may take to be ready.
@@ -260,6 +260,61 @@ fn page_of_place(state: State, place: PlaceId, shown: &Shown) -> Readiness {
     )
 }
 
+/// Whether `shown` is the page of the test in `place` as it is in `state`, one of those of a test that runs.
+fn page_of_test(state: State, place: PlaceId, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    selected(shown, place)?;
+    check(
+        has_text(&place.name()) && has_text(&run::test(usual_test().kind)),
+        "the page has the name of the place and of the test",
+    )?;
+    let subject = sentences::line(&[place.name(), model(place)]);
+    check(
+        shown
+            .content
+            .iter()
+            .any(|label| label.starts_with(&subject)),
+        "the caption has the place and the model of the drive",
+    )?;
+    // A window that closes does so at 40 %, where some drives write a file: the sentence has to fit then.
+    let is_writing =
+        state == State::WritingFile || (state == State::Closing && has_text(&live::writing_file()));
+    let is_stopping = state == State::Stopping;
+    let doing = if is_stopping {
+        live::stopping()
+    } else if is_writing {
+        live::writing_file()
+    } else {
+        live::measuring()
+    };
+    let button = if is_stopping {
+        live::is_stopping()
+    } else {
+        live::stop()
+    };
+    check(
+        has_text(&doing) && has_text(&button),
+        "the page says what the test does, and its button fits that",
+    )?;
+    let is_said = if is_stopping {
+        has_text(&live::stopping_sentence())
+    } else if is_writing {
+        FileSize::AUTOMATIC
+            .iter()
+            .any(|size| has_text(&live::writing_sentence(3, 5, size.bytes())))
+    } else {
+        (1..=5).any(|round| {
+            let prefix = format!("Round {round} of 5: ");
+            shown.content.iter().any(|label| label.starts_with(&prefix))
+        })
+    };
+    check(is_said, "the page says where the test is")?;
+    check(
+        has_text(NOTHING) == (is_stopping || !place.is_on_known_drive()),
+        "the page has the speed of the moment, unless the test stops or no drive is known",
+    )
+}
+
 /// Whether `shown` is what `shot` is a picture of.
 pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     let target = shot.target();
@@ -269,6 +324,15 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     let is_sidebar_alone =
         has_sidebar && shot.state == State::Window && shot.width == Width::Narrow;
     page_shown(shot, shown, is_sidebar_alone)?;
+    let is_asked = shown.dialog.contains(&questions::stop_heading());
+    check(
+        if shot.state == State::Closing {
+            is_asked
+        } else {
+            shown.dialog.is_empty()
+        },
+        "the question of closing is open, or no dialog",
+    )?;
     let has_toast = shot.state == State::Leftover;
     let toast = target.place.filter(|_| has_toast).map(|place| {
         let bytes = if place == PlaceId::Stick {
@@ -356,6 +420,9 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::Leftover,
             Some(place),
         ) => page_of_place(shot.state, place, shown)?,
+        (State::WritingFile | State::Running | State::Stopping | State::Closing, Some(place)) => {
+            page_of_test(shot.state, place, shown)?;
+        }
         (
             State::Window
             | State::Untestable
@@ -431,7 +498,6 @@ fn ready(shot: Shot, stage: &Stage, window: &Window) -> Readiness {
         adw::StyleManager::default().is_dark() == (shot.style == manifest::Style::Dark),
         "the window has the style of the shot",
     )?;
-    check(!window.has_dialog(), "no dialog is open")?;
     shows(shot, &window.shown())
 }
 

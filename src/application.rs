@@ -22,36 +22,30 @@
 use std::{cell::Ref, fmt, path::PathBuf, rc::Rc};
 
 use adw::{prelude::*, subclass::prelude::*};
-use bench::{
-    runner::StartError,
-    test::Workloads,
-    time::{Clock as _, SystemClock},
-};
-use gettextrs::gettext;
+use bench::time::{Clock as _, SystemClock};
 use gtk::{gio, glib, glib::clone};
 
 use crate::{
-    closing::{Answer, Close},
+    closing::Close,
     conditions::{ConditionsWorker, Observed, Watched},
     config,
     demo::Session,
     history::History,
     mount_watch::MountWatch,
     paths::Paths,
-    place_entry::{PlaceKey, Spot},
-    place_view::{Ground, NotStarted, PlaceView, Running},
+    place_view::{Ground, PlaceView},
     places_worker::PlacesWorker,
-    run_worker::{self, Ended, Site},
+    run_worker::Bench,
     settings::{TEST_KEYS, TestSettings},
     shell::{Busy, Content, Seen, Shell},
     window::Window,
 };
 
+mod testing;
+
 /// What is kept while the worker of a test has not returned: the application stays, and the computer does
 /// not go to sleep.
 pub(crate) struct Testing {
-    /// Where it runs, and the name of that.
-    place: (Spot, String),
     _hold: gio::ApplicationHoldGuard,
     inhibited: u32,
     /// Asks the test to stop.
@@ -83,10 +77,13 @@ mod imp {
         config,
         demo::{Session, Stage},
         history::History,
+        live_run::LiveRun,
         mount_watch::MountWatch,
         paths::Paths,
         place_view::NotStarted,
         places_worker::PlacesWorker,
+        run_view::Notification,
+        run_worker::Bench,
         shell::Shell,
         window::Window,
     };
@@ -120,8 +117,14 @@ mod imp {
         pub(super) session: RefCell<Option<Session>>,
         /// The demo, if this is one.
         pub(super) stage: OnceCell<Rc<Stage>>,
-        /// The test whose worker has not returned yet.
+        /// What the tests run with.
+        pub(super) bench: OnceCell<Bench>,
+        /// The test that runs, or that has ended and is still shown.
+        pub(super) run: RefCell<Option<LiveRun>>,
+        /// What is held for the test whose worker has not returned yet.
         pub(super) testing: RefCell<Option<Testing>>,
+        /// What the desktop was told of the last test.
+        pub(super) notified: RefCell<Option<Notification>>,
         /// Where closing the window stands.
         pub(super) closing: Cell<Closing>,
     }
@@ -201,6 +204,20 @@ impl Application {
         app
     }
 
+    /// The application on the computer and with the fio of `bench`.
+    #[cfg(test)]
+    pub(crate) fn with_bench(paths: Paths, bench: Bench) -> Self {
+        let app = Self::new(paths);
+        app.set_flags(gio::ApplicationFlags::NON_UNIQUE);
+        app.imp().bench.get_or_init(|| bench);
+        app
+    }
+
+    /// What the tests run on and with.
+    fn bench(&self) -> &Bench {
+        self.imp().bench.get_or_init(Bench::live)
+    }
+
     /// The application as a demo, beside one that runs.
     pub(crate) fn demo(session: Session) -> Self {
         let app = Self::new(session.paths());
@@ -254,7 +271,10 @@ impl Application {
                 }
             })
             .build();
-        self.add_action_entries([quit]);
+        let show_test = gio::ActionEntry::builder("show-test")
+            .activate(|app: &Self, _, _| app.show_test())
+            .build();
+        self.add_action_entries([quit, show_test]);
 
         self.set_accels_for_action("app.quit", &["<Control>q"]);
         self.set_accels_for_action("win.close", &["<Control>w"]);
@@ -262,6 +282,7 @@ impl Application {
         self.set_accels_for_action("win.another-folder", &["<Control>o"]);
         self.set_accels_for_action("win.preferences", &["<Control>comma"]);
         self.set_accels_for_action("win.start-test", &["<Control>Return", "<Control>KP_Enter"]);
+        self.set_accels_for_action("win.stop-test", &["<Control>period"]);
     }
 
     pub(crate) fn settings(&self) -> &gio::Settings {
@@ -353,6 +374,7 @@ impl Application {
                 | Content::Loading
                 | Content::Unplugged(_)
                 | Content::NoneTestable
+                | Content::Test
                 | Content::History => None,
             }
         };
@@ -395,10 +417,10 @@ impl Application {
             return None;
         };
         let entry = shell.entry(key).filter(|entry| entry.can_be_tested())?;
-        let running = imp.testing.borrow().as_ref().map(|testing| {
-            let (spot, name) = &testing.place;
-            Running::seen_from(entry, spot, name)
-        });
+        let running = shell
+            .tested()
+            .filter(|_| self.is_testing())
+            .map(|tested| tested.name.as_str());
         let warnings = imp
             .observed
             .borrow()
@@ -414,7 +436,7 @@ impl Application {
             history: &history,
             settings: TestSettings::read(self.settings()),
             warnings: &warnings,
-            running: running.as_ref(),
+            running,
             not_started: not_started
                 .as_ref()
                 .and_then(|refused| refused.in_entry(entry)),
@@ -423,73 +445,16 @@ impl Application {
         }))
     }
 
-    /// Starts the quick test of `workloads` in the place that is selected, when it can.
-    pub(crate) fn start_test(&self, workloads: Workloads) {
-        if !self.place_view().is_some_and(|view| view.can_start) {
-            return;
-        }
-        let imp = self.imp();
-        let started = {
-            let shell = imp.shell.borrow();
-            let Content::Place(key) = shell.content() else {
-                return;
-            };
-            shell.entry(key).and_then(|entry| {
-                let site = Site {
-                    path: entry.place.as_ref()?.path.clone(),
-                    is_folder: *key == PlaceKey::Folder,
-                };
-                Some(((entry.spot(), entry.name.clone()), site))
-            })
-        };
-        let Some((place, site)) = started else {
-            return;
-        };
-        imp.not_started.take();
-        let test = TestSettings::read(self.settings()).quick_test(workloads);
-        if let Some(stage) = imp.stage.get() {
-            stage.start_test(self, place, test);
-            return;
-        }
-        match run_worker::start(self.paths().clone(), test, site) {
-            Ok((stop, ended)) => {
-                self.test_started(place.clone(), Box::new(move || stop.ask()));
-                glib::spawn_future_local(clone!(
-                    #[weak(rename_to = app)]
-                    self,
-                    async move {
-                        let ended = ended.recv().await.unwrap_or_else(|_| {
-                            Err(StartError::Files(std::io::Error::other(
-                                "the thread of the test ended by itself",
-                            )))
-                        });
-                        app.test_ended(place.0, ended);
-                    }
-                ));
-            }
-            Err(error) => self.test_ended(place.0, Err(StartError::Files(error))),
-        }
-    }
-
-    /// The worker of the test at `spot` has returned.
-    fn test_ended(&self, spot: Spot, ended: Ended) {
-        if let Err(error) = ended {
-            tracing::warn!("The test did not begin: {error}");
-            let refused = NotStarted::new(spot, &error, self.shell().seen().is_flatpak);
-            self.imp().not_started.replace(Some(refused));
-        }
-        self.test_returned();
-    }
-
     /// Starts the thread that reads the places, and takes in what it sees.
     fn follow_places(&self) {
-        let (worker, seen) = match PlacesWorker::live(self.paths().clone()) {
-            Ok(started) => started,
-            Err(error) => {
-                tracing::error!("The places cannot be read: {error}");
-                return;
-            }
-        };
+        let (worker, seen) =
+            match PlacesWorker::live(self.bench().root.clone(), self.paths().clone()) {
+                Ok(started) => started,
+                Err(error) => {
+                    tracing::error!("The places cannot be read: {error}");
+                    return;
+                }
+            };
         let asker = worker.clone();
         self.imp()
             .mounts
@@ -522,6 +487,8 @@ impl Application {
         imp.workers.set(imp.workers.get() + 1);
         imp.places.take();
         self.take_test();
+        imp.run.take();
+        self.forget_notification();
         imp.closing.take();
         imp.conditions.take();
         imp.watched.take();
@@ -616,76 +583,5 @@ impl Application {
         let close = closing.request(self.is_testing());
         imp.closing.set(closing);
         close
-    }
-
-    /// The question of closing during a test was answered.
-    pub(crate) fn answer_close(&self, answer: Answer) {
-        let imp = self.imp();
-        let mut closing = imp.closing.get();
-        let has_to_stop = closing.answer(answer);
-        imp.closing.set(closing);
-        if !has_to_stop {
-            return;
-        }
-        if let Some(testing) = imp.testing.borrow().as_ref() {
-            (testing.stop)();
-        }
-    }
-
-    pub(crate) fn is_testing(&self) -> bool {
-        self.imp().testing.borrow().is_some()
-    }
-
-    /// The worker of a test in `place`, where it is and its name, was started, and `stop` asks the test to stop. Until it returns the
-    /// application stays, also with its window closed.
-    pub(crate) fn test_started(&self, place: (Spot, String), stop: Box<dyn Fn()>) {
-        let inhibited = self.inhibit(
-            self.window().as_ref(),
-            gtk::ApplicationInhibitFlags::SUSPEND | gtk::ApplicationInhibitFlags::IDLE,
-            Some(&gettext("A test is running")),
-        );
-        self.imp().testing.replace(Some(Testing {
-            place,
-            _hold: self.hold(),
-            inhibited,
-            stop,
-        }));
-        self.refresh_window();
-    }
-
-    /// Takes the test, which no longer keeps the computer awake.
-    fn take_test(&self) -> Option<Testing> {
-        let testing = self.imp().testing.take();
-        if let Some(testing) = &testing
-            && testing.inhibited != 0
-        {
-            self.uninhibit(testing.inhibited);
-        }
-        testing
-    }
-
-    /// The worker of the test has returned: its test file is removed and its record is complete. A window
-    /// that was waiting for that closes, which saves its state.
-    pub(crate) fn test_returned(&self) {
-        let imp = self.imp();
-        // Given back at the end, so that the application is still there when the window closes.
-        let _testing = self.take_test();
-        self.look_again();
-        let mut closing = imp.closing.get();
-        let closes = closing.test_ended();
-        imp.closing.set(closing);
-        if let Some(window) = self.window() {
-            window.drop_question();
-            if closes {
-                window.close();
-            } else {
-                window.refresh();
-            }
-        }
-        glib::spawn_future_local(clone!(
-            #[weak(rename_to = app)]
-            self,
-            async move { app.load_history().await }
-        ));
     }
 }

@@ -112,7 +112,7 @@ impl Recorder {
                 self.step = Some(*number);
                 true
             }
-            EventKind::Live(speed) => {
+            EventKind::Live(Some(speed)) => {
                 let step = self.step.map_or_default(|step| step.to_string());
                 writeln!(
                     self.waiting_trace,
@@ -121,14 +121,18 @@ impl Recorder {
                 )?;
                 true
             }
-            EventKind::Second(_) | EventKind::SizeSettled(_) | EventKind::Stopping => true,
+            EventKind::Live(None)
+            | EventKind::Second(_)
+            | EventKind::Settling(_)
+            | EventKind::SizeSettled(_)
+            | EventKind::Stopping => true,
             EventKind::FileWritten { .. }
             | EventKind::Measured(_)
             | EventKind::CleaningUp
             | EventKind::CleanedUp(_)
             | EventKind::Ended(_) => false,
         };
-        if !matches!(event.kind, EventKind::Live(_)) {
+        if !matches!(event.kind, EventKind::Live(_) | EventKind::Settling(_)) {
             let mut line = serde_json::to_vec(event)?;
             line.push(b'\n');
             self.waiting_journal.append(&mut line);

@@ -392,15 +392,21 @@ impl Schedule {
     /// already settled does not change.
     #[must_use]
     pub fn settle(self, speed: Speed) -> Self {
-        let settled = |size: ScheduledSize| match size {
-            ScheduledSize::Settled(_) => size,
-            ScheduledSize::Provisional(first) => {
-                ScheduledSize::Settled(first.min(FileSize::for_speed(speed)))
+        match self.file_size() {
+            Some(ScheduledSize::Provisional(first)) => {
+                self.with_size(first.min(FileSize::for_speed(speed)))
             }
-        };
+            Some(ScheduledSize::Settled(_)) | None => self,
+        }
+    }
+
+    /// The same schedule with test files of `size`, once that is known.
+    #[must_use]
+    pub fn with_size(self, size: FileSize) -> Self {
+        let size = ScheduledSize::Settled(size);
         let plan = match self.plan {
-            Plan::Quick(quick, size) => Plan::Quick(quick, settled(size)),
-            Plan::BlockSizes(size) => Plan::BlockSizes(settled(size)),
+            Plan::Quick(quick, _) => Plan::Quick(quick, size),
+            Plan::BlockSizes(_) => Plan::BlockSizes(size),
             Plan::SustainedWrite(_) => self.plan,
         };
         Self {

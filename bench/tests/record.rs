@@ -201,7 +201,7 @@ fn events(how: How) -> Vec<RunEvent> {
     };
     [
         step(0, write),
-        EventKind::Live(1_500_000_000),
+        EventKind::Live(Some(1_500_000_000)),
         EventKind::SizeSettled(bench::test::FileSize::Mib64),
         EventKind::FileWritten {
             folder: Folder::Drive,
@@ -209,8 +209,8 @@ fn events(how: How) -> Vec<RunEvent> {
             time: Duration::from_nanos(43_210_987),
         },
         step(1, Action::Run(job)),
-        EventKind::Live(280_000_000),
-        EventKind::Live(281_000_000),
+        EventKind::Live(Some(280_000_000)),
+        EventKind::Live(Some(281_000_000)),
         first,
         step(2, Action::Run(job)),
         EventKind::Second(270_000_001),
@@ -296,7 +296,7 @@ fn a_journal_cut_anywhere_is_a_failed_run_with_what_is_whole() {
     cuts.extend(ends);
     let written: Vec<&RunEvent> = events
         .iter()
-        .filter(|event| !matches!(event.kind, EventKind::Live(_)))
+        .filter(|event| !matches!(event.kind, EventKind::Live(_) | EventKind::Settling(_)))
         .collect();
     for cut in cuts {
         fs::write(directory.join("journal.jsonl"), &journal[..cut]).unwrap();
@@ -473,6 +473,11 @@ fn a_record_on_the_drive_under_test_waits_for_the_end_of_a_step() {
     let mut recorder = Recorder::create(&runs, &info, Timing::BetweenSteps).unwrap();
     let mut before = sizes();
     for event in events(How::Finished) {
+        // What is only of use at the moment leaves nothing behind.
+        for kind in [EventKind::Live(None), EventKind::Settling(1_490_000_000)] {
+            recorder.record(&RunEvent { at: event.at, kind }).unwrap();
+        }
+        assert_eq!(sizes(), before);
         recorder.record(&event).unwrap();
         let after = sizes();
         let ends_step = matches!(
@@ -494,6 +499,8 @@ fn a_record_on_the_drive_under_test_waits_for_the_end_of_a_step() {
         trace,
         "ms,step,bytes_per_second\n333,0,1500000000\n1666,1,280000000\n1999,1,281000000\n"
     );
+    let journal = fs::read_to_string(directory.join("journal.jsonl")).unwrap();
+    assert!(!journal.contains("live") && !journal.contains("settling"));
 }
 
 #[test]

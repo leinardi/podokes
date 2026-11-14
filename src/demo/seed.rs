@@ -186,11 +186,10 @@ impl Ground {
         evidence: Evidence,
         factors: [[u64; 2]; 4],
     ) -> Option<Player> {
-        let is_known = !matches!(place, PlaceId::FPool | PlaceId::FShare | PlaceId::Folder);
         let script = Script {
             schedule: self.schedule(place, test)?,
             performance: performance::of(place),
-            evidence: if is_known {
+            evidence: if place.is_on_known_drive() {
                 evidence
             } else {
                 Evidence::Unknown

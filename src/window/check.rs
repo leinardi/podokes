@@ -13,18 +13,39 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! A check of the application itself, not of the demo, on the computer it runs on: its home is a place, and a
-//! test that cannot begin says why on the page. fio is a program that is not there, so nothing is written but
-//! the locks of the application in a directory of the check. `scripts/demo-check.sh` (`make demo-check`) runs
-//! it, and `cargo test` leaves it out.
+//! The check of the application itself on its window. First with a fio that is not there, on this computer:
+//! a test that cannot begin says why on the page. Then with one that follows a script
+//! (`bench/tests/testdata/fake-fio.sh`), on a computer that is made up but for a real folder that stands for
+//! its USB stick: a test that is stopped, whose drive is unplugged, and whose window is closed. Nothing is
+//! written but the files of the application in a directory of the check, and test files without contents.
+//! `scripts/demo-check.sh` (`make demo-check`) runs each of them on its own, and `cargo test` leaves them out.
 
-use std::{env, time::Duration};
+use std::{
+    env,
+    fs::{self, File},
+    os::unix::fs::symlink,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use adw::prelude::*;
+use bench::{
+    file::{Progress, WriteError, Written},
+    fio::Fio,
+    record,
+    state::Value,
+};
 use gtk::{gio, glib};
+use machine::{Root, synthetic::Machine};
 
-use super::Window;
-use crate::{application::Application, paths::Paths, words::run::fio_missing};
+use super::{KEEP, STOP, Window};
+use crate::{
+    application::Application,
+    paths::Paths,
+    run_worker::Bench,
+    test_machine::{computer_on, plug_in_at},
+    words::run::fio_missing,
+};
 
 const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -41,50 +62,353 @@ fn until(what: &str, condition: impl Fn() -> bool) {
     pulse.remove();
 }
 
+fn register_resources() {
+    let resources = env::var_os("PODOKES_TEST_RESOURCES").expect("the resource bundle is named");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+}
+
+fn open(app: &Application) -> Window {
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(app);
+    window.present();
+    window
+}
+
+fn says(window: &Window, text: &str) -> bool {
+    let shown = window.shown();
+    shown.content.iter().any(|label| label.contains(text))
+}
+
+fn act(window: &Window, action: &str) {
+    WidgetExt::activate_action(window, action, None).expect("the action");
+}
+
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn a_test_that_cannot_begin_says_why() {
-    assert_eq!(
-        env::var("PODOKES_FIO").as_deref(),
-        Ok("/nowhere/fio"),
-        "no test may begin here"
-    );
-    let resources = env::var_os("PODOKES_TEST_RESOURCES").expect("the resource bundle is named");
-    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    register_resources();
     // The home of the check may be in memory, which is no place for a test.
     let directory =
         tempfile::tempdir_in(concat!(env!("CARGO_MANIFEST_DIR"), "/target")).expect("a directory");
     let data = directory.path().join("data");
-    std::fs::create_dir(&data).expect("the directory of the data");
-    let app = Application::new(Paths {
+    fs::create_dir(&data).expect("the directory of the data");
+    let paths = Paths {
         own_storage: data.clone(),
         data,
         state: directory.path().join("state"),
-    });
-    app.set_flags(gio::ApplicationFlags::NON_UNIQUE);
-    app.register(None::<&gio::Cancellable>)
-        .expect("the application registers");
-    let window = Window::new(&app);
-    window.present();
-    let says = |text: &str| {
-        window
-            .shown()
-            .content
-            .iter()
-            .any(|label| label.contains(text))
     };
+    let bench = Bench {
+        fio: Fio {
+            program: "/nowhere/fio".into(),
+            guard: "/nowhere/guard".into(),
+        },
+        ..Bench::live()
+    };
+    let app = Application::with_bench(paths, bench);
+    let window = open(&app);
     until("a place that can be tested", || {
-        says("The quick test measures four ways of working")
+        says(&window, "The quick test measures four ways of working")
     });
 
-    WidgetExt::activate_action(&window, "win.start-test", None).expect("the action");
+    act(&window, "win.start-test");
     assert!(app.is_testing(), "the test is started");
-    assert!(says("The quick test is running here."));
+    assert!(says(&window, "Preparing the test."));
     until("the end of the test", || !app.is_testing());
     let is_flatpak = app.shell().seen().is_flatpak;
-    assert!(says(&fio_missing(is_flatpak)), "{:?}", window.shown());
+    assert!(
+        says(&window, &fio_missing(is_flatpak)),
+        "{:?}",
+        window.shown()
+    );
     // It can be tried again, and the results are what they were.
     assert!(app.place_view().is_some_and(|view| view.can_start));
     assert_eq!(app.results(), 0);
     window.destroy();
+}
+
+/// How a job of the made-up fio goes: it moves 300 MiB in 3 s, and the drive counts it.
+const WORK: &str = "work 314572800 3000; exit";
+
+/// The computer that is made up, with the application on it and the page of its stick open.
+struct Bed {
+    app: Application,
+    window: Window,
+    paths: Paths,
+    directory: tempfile::TempDir,
+}
+
+/// Makes the file as long as it has to be: what is in it does not matter here.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it stands for a writer that can fail"
+)]
+fn whole_file(file: &File, progress: &Progress) -> Result<Written, WriteError> {
+    file.set_len(progress.size()).expect("a file");
+    progress.add(progress.size());
+    Ok(Written {
+        bytes: progress.written(),
+        is_complete: true,
+    })
+}
+
+impl Bed {
+    /// With a fio that runs `script` for each job. There it can wait until the file `release` is made.
+    fn new(script: &str) -> Self {
+        register_resources();
+        let directory = tempfile::tempdir().expect("a directory");
+        let path = |name: &str| directory.path().join(name);
+        for name in ["computer", "KINGSTON", "fio", "data"] {
+            fs::create_dir(path(name)).expect("a folder");
+        }
+        let paths = Paths {
+            data: path("data"),
+            state: path("state"),
+            own_storage: "/home/alex/podokes".into(),
+        };
+        let stick = path("KINGSTON");
+        let stick = stick.to_str().expect("a path");
+        let id = Root::live("/").mount_id_of(stick).expect("its mount");
+        // It is the second one.
+        let mut machine = Machine::new();
+        machine.number_mounts_after(id - 2);
+        let mut machine = computer_on(machine, &paths.own_storage);
+        let without = machine.mount_table();
+        plug_in_at(&mut machine, stick);
+        machine.moved(2, 0, 0);
+        let base = path("computer");
+        let root = machine.build_in(&base).expect("the computer");
+
+        let fio = path("fio");
+        let fake = Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/tests/testdata/fake-fio.sh");
+        symlink(fake, fio.join("fio")).expect("fio");
+        symlink(base.join("sys/block/sdc/stat"), fio.join("stat")).expect("the counters");
+        fs::write(fio.join("version"), "fio-3.43\n").expect("the version");
+        // What the kernel says once the stick is gone, for a script that unplugs it.
+        fs::write(fio.join("without"), without).expect("the mounts");
+        symlink(base.join("proc/self/mountinfo"), fio.join("mounts")).expect("the mounts");
+        symlink(base.join("sys/block"), fio.join("block")).expect("the drives");
+        fs::write(fio.join("script"), script).expect("the script");
+
+        let bench = Bench {
+            root,
+            fio: Fio {
+                program: fio.join("fio"),
+                guard: env::var_os("PODOKES_TEST_GUARD")
+                    .expect("the guard of fio is named")
+                    .into(),
+            },
+            writer: whole_file,
+        };
+        let app = Application::with_bench(paths.clone(), bench);
+        let window = open(&app);
+        let bed = Self {
+            app,
+            window,
+            paths,
+            directory,
+        };
+        until("the places", || bed.key("KINGSTON").is_some());
+        let stick = bed.key("KINGSTON").expect("the stick");
+        assert!(bed.app.shell_mut(|shell| shell.select(&stick)));
+        bed.window.refresh();
+        assert!(says(&bed.window, "Start Quick Test"));
+        bed
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.directory.path().join(name)
+    }
+
+    fn key(&self, name: &str) -> Option<crate::place_entry::PlaceKey> {
+        let shell = self.app.shell();
+        let mut entries = shell.seen().entries.iter();
+        entries
+            .find(|entry| entry.name == name)
+            .map(|entry| entry.key.clone())
+    }
+
+    /// The jobs that were started.
+    fn jobs(&self) -> usize {
+        fs::read_to_string(self.path("fio/calls")).map_or(0, |calls| calls.lines().count())
+    }
+
+    /// Lets the scripts that wait go on.
+    fn release(&self) {
+        fs::write(self.path("fio/release"), "").expect("the file");
+    }
+
+    /// Whether nothing of a test is in the place.
+    fn is_clean(&self) -> bool {
+        let mut left = fs::read_dir(self.path("KINGSTON")).expect("the place");
+        left.next().is_none()
+    }
+
+    /// The answers of the question of closing, while it is open.
+    fn answer(&self, response: &str) {
+        let dialog = self.window.visible_dialog().expect("the question");
+        let alert: adw::AlertDialog = dialog.downcast().expect("an alert");
+        alert.emit_by_name::<()>("response", &[&response]);
+        alert.force_close();
+    }
+
+    fn dialogs(&self) -> usize {
+        usize::from(self.window.has_dialog())
+    }
+
+    /// The values that the page has now.
+    fn values(&self) -> Vec<Value> {
+        self.app.test_state().expect("a test").values
+    }
+
+    /// What is kept in the history.
+    fn records(&self) -> Vec<Vec<Value>> {
+        let entries = record::list(&self.paths.runs()).expect("the records");
+        entries
+            .into_iter()
+            .map(|entry| entry.loaded.expect("a whole record").state.values)
+            .collect()
+    }
+
+    /// Whether the window has left its size to the settings, as it does when it closes.
+    fn has_saved(&self) -> bool {
+        self.window.settings().int("window-width") == NEW_WIDTH
+    }
+}
+
+/// A width that no setting has.
+const NEW_WIDTH: i32 = 933;
+
+/// Runs one job of the fio until it is asked to stop, and holds the stop up until it is released. The jobs before
+/// are `done`.
+fn held_after(done: usize) -> String {
+    format!(
+        "[[ $(wc -l <\"$here/calls\") -le {done} ]] && {{ {WORK}; }}
+trap 'until [[ -e $here/release ]]; do sleep 0.01; done; exit 128' TERM
+: >\"$here/ready\"
+hang"
+    )
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn a_stop_ends_the_test_and_can_be_followed_by_the_question_of_closing() {
+    let bed = Bed::new(&held_after(2));
+    act(&bed.window, "win.start-test");
+    until("a job that goes on", || bed.path("fio/ready").exists());
+    until("two values", || bed.values().len() == 2);
+    act(&bed.window, "win.stop-test");
+    assert!(says(
+        &bed.window,
+        "Stopping. The values measured so far are kept."
+    ));
+    // Closing while it stops asks as while it runs, and an answer that keeps testing keeps the window.
+    bed.window.close();
+    until("the question", || bed.window.has_dialog());
+    bed.answer(KEEP);
+    until("the answer", || !bed.window.has_dialog());
+    assert!(bed.app.is_testing(), "the worker is held");
+    bed.release();
+    until("the end of the test", || !bed.app.is_testing());
+    assert!(bed.window.is_visible(), "the window stays open");
+    assert!(says(&bed.window, "Stopped in Round 1 of 5"));
+    assert!(bed.is_clean());
+    until("the result in the history", || bed.app.results() == 1);
+    assert_eq!(bed.records(), [bed.values()]);
+    act(&bed.window, "win.leave-test");
+    assert!(says(&bed.window, "Start Quick Test"));
+    // The next close is one without a question.
+    bed.window.close();
+    until("the window closed", || bed.app.window().is_none());
+}
+
+/// The drive goes while a job runs: fio reports an error of the drive, and the drive is gone from the computer.
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn a_test_ends_with_its_drive() {
+    let bed = Bed::new(&format!(
+        "[[ $(wc -l <\"$here/calls\") -le 3 ]] && {{ {WORK}; }}
+cat \"$here/without\" >\"$here/mounts\"
+rm \"$here/block/sdc\"
+answer 0 0 5
+exit 1"
+    ));
+    act(&bed.window, "win.start-test");
+    until("the end of the test", || !bed.app.is_testing());
+    assert_eq!(bed.jobs(), 4);
+    assert!(says(&bed.window, "The Drive Was Unplugged"));
+    assert!(says(&bed.window, "is removed when it is back"));
+    until("the place off the sidebar", || {
+        bed.key("KINGSTON").is_none()
+    });
+    assert!(
+        says(&bed.window, "The Drive Was Unplugged"),
+        "the test is still shown"
+    );
+    until("the result in the history", || bed.app.results() == 1);
+    assert_eq!(bed.records(), [bed.values()]);
+    assert_eq!(bed.values().len(), 3);
+    act(&bed.window, "win.leave-test");
+    assert!(says(&bed.window, "is no longer connected."));
+    bed.window.destroy();
+}
+
+/// "Stop and Close" while a job runs, or while it is stopping already, with the worker held up: the window stays until
+/// it has returned.
+fn stop_and_close(done: usize, is_stopping: bool) -> Bed {
+    let bed = Bed::new(&held_after(done));
+    bed.window.set_default_size(NEW_WIDTH, 700);
+    act(&bed.window, "win.start-test");
+    until("a job that goes on", || bed.path("fio/ready").exists());
+    until("the values before it", || bed.values().len() == done);
+    if is_stopping {
+        act(&bed.window, "win.stop-test");
+        assert!(says(&bed.window, "Stopping. The values"));
+    }
+    bed.window.close();
+    until("the question", || bed.window.has_dialog());
+    bed.answer(STOP);
+    until("the answer", || !bed.window.has_dialog());
+    assert!(says(&bed.window, "Stopping"));
+    // Once more, by the button and by the shortcut: the question was answered.
+    bed.window.close();
+    act(&bed.window, "win.close");
+    let start = glib::monotonic_time();
+    until("half a second", || {
+        assert_eq!(bed.dialogs(), 0, "the question is asked once");
+        assert!(bed.app.is_testing() && bed.window.is_visible(), "it waits");
+        assert!(!bed.has_saved(), "the size is saved at the end");
+        glib::monotonic_time() - start > 500_000
+    });
+    assert!(!bed.is_clean(), "the test file is still there");
+    bed.release();
+    until("the window closed", || bed.app.window().is_none());
+    assert!(!bed.app.is_testing());
+    assert!(bed.has_saved() && bed.is_clean());
+    bed
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_window_closes_after_the_test_and_its_values_are_kept() {
+    let bed = stop_and_close(3, false);
+    let kept = bed.records();
+    assert_eq!(kept, [bed.values()]);
+    assert_eq!(kept[0].len(), 3);
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_window_closes_after_a_test_that_was_stopping_already() {
+    let bed = stop_and_close(2, true);
+    let kept = bed.records();
+    assert_eq!(kept, [bed.values()]);
+    assert_eq!(kept[0].len(), 2);
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_window_closes_after_a_test_without_a_value_and_nothing_is_kept() {
+    let bed = stop_and_close(0, false);
+    assert_eq!(bed.records(), Vec::<Vec<Value>>::new());
 }

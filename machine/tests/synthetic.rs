@@ -172,3 +172,45 @@ fn a_folder_that_was_picked_has_the_facts_of_its_mount() {
     // What is not there has no facts of the mount above it.
     assert_eq!(places::read_folder(&root, "/tank/gone").value(), None);
 }
+
+/// What is built on disk is read as what is in memory, but for the IDs of the mounts that were asked for.
+#[test]
+fn a_machine_on_disk_is_the_one_in_memory() {
+    let machine = |before| {
+        let mut machine = Machine::new();
+        machine.number_mounts_after(before);
+        machine.disk(&disk(Connection::Usb {
+            speed: 480,
+            port: 5_000,
+        }));
+        machine.moved(0, 4_096, 8_192);
+        for (number, point) in [(1, "/"), (2, "/media/stick")] {
+            let on = On::Partition {
+                disk: 0,
+                number,
+                is_encrypted: false,
+            };
+            machine.mount(&volume(point, on));
+        }
+        machine.folder_on(OWN_STORAGE, "/");
+        machine
+    };
+    let base = tempfile::tempdir().unwrap();
+    let on_disk = machine(700).build_in(base.path()).unwrap();
+    let ids = |snapshot: &Snapshot| -> Vec<u64> {
+        let places = snapshot.places.value().unwrap();
+        places
+            .iter()
+            .map(|place| place.mount.value().unwrap().mount_id)
+            .collect()
+    };
+    let (built, kept) = (
+        Snapshot::read(&on_disk, OWN_STORAGE),
+        Snapshot::read(&machine(700).root(), OWN_STORAGE),
+    );
+    assert_eq!(built.places, kept.places);
+    assert_eq!(built.drives, kept.drives);
+    assert_eq!(ids(&built).iter().max(), Some(&702));
+    let moved = |root| *machine::counters::read(root, "sda").value().unwrap();
+    assert_eq!(moved(&on_disk).written_bytes, 8_192);
+}

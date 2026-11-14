@@ -1,0 +1,210 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! `PodokesRunPage`: the page of a test, while it runs and when it has ended (ui.md, "The run view while a quick
+//! test runs"). It shows a [`RunView`] and knows nothing of where that comes from. Nothing on it moves by itself:
+//! a test is not to be disturbed (ui.md, rule 7).
+
+use adw::{prelude::*, subclass::prelude::*};
+use gtk::glib;
+
+use super::set_class;
+use crate::{
+    run_view::{EndGlyph, Ending, Progress, RunView},
+    words::format::{NOTHING, unbroken},
+};
+
+mod imp {
+    use std::cell::{Cell, RefCell};
+
+    use adw::subclass::prelude::*;
+    use gtk::{glib, prelude::*};
+
+    use super::super::sparkline::Sparkline;
+    use crate::run_view::RunView;
+
+    #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
+    #[template(resource = "/com/leinardi/Podokes/ui/run_page.ui")]
+    #[properties(wrapper_type = super::RunPage)]
+    pub struct RunPage {
+        #[template_child]
+        pub running: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub header: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub title: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub pill: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub pill_icon: TemplateChild<gtk::Image>,
+        #[template_child]
+        pub pill_text: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub caption: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub sentence: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub stop: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub elapsed: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub left: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub progress: TemplateChild<gtk::ProgressBar>,
+        #[template_child]
+        pub live: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub now: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub speed: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub unit: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub spark: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub spark_caption: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub sparkline: TemplateChild<Sparkline>,
+        #[template_child]
+        pub note: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub note_text: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub over: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub badge: TemplateChild<gtk::Image>,
+        #[template_child]
+        pub over_caption: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub over_title: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub over_body: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub done: TemplateChild<gtk::Button>,
+        /// Whether what is beside each other goes below each other.
+        #[property(get, set = Self::set_narrow)]
+        pub narrow: Cell<bool>,
+        /// What is shown.
+        pub(super) view: RefCell<Option<RunView>>,
+    }
+
+    impl RunPage {
+        fn set_narrow(&self, narrow: bool) {
+            self.narrow.set(narrow);
+            for group in [&self.header, &self.live] {
+                group.set_orientation(if narrow {
+                    gtk::Orientation::Vertical
+                } else {
+                    gtk::Orientation::Horizontal
+                });
+            }
+        }
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for RunPage {
+        const NAME: &'static str = "PodokesRunPage";
+        type Type = super::RunPage;
+        type ParentType = adw::Bin;
+
+        fn class_init(klass: &mut Self::Class) {
+            Sparkline::ensure_type();
+            klass.bind_template();
+        }
+
+        fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
+            obj.init_template();
+        }
+    }
+
+    #[glib::derived_properties]
+    impl ObjectImpl for RunPage {}
+    impl WidgetImpl for RunPage {}
+    impl BinImpl for RunPage {}
+}
+
+glib::wrapper! {
+    /// The page of a test.
+    pub struct RunPage(ObjectSubclass<imp::RunPage>)
+        @extends adw::Bin, gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+impl RunPage {
+    /// Shows `view`. The widgets stay, so the button that has the focus keeps it.
+    pub(super) fn show(&self, view: RunView) {
+        let imp = self.imp();
+        if imp.view.borrow().as_ref() == Some(&view) {
+            return;
+        }
+        let is_running = matches!(view, RunView::Running(_));
+        imp.running.set_visible(is_running);
+        imp.over.set_visible(!is_running);
+        match &view {
+            RunView::Running(progress) => self.show_progress(progress),
+            RunView::Over(ending) => self.show_ending(ending),
+        }
+        imp.view.replace(Some(view));
+    }
+
+    fn show_progress(&self, progress: &Progress) {
+        let imp = self.imp();
+        imp.title.set_label(&progress.title);
+        imp.pill_icon.set_icon_name(Some(progress.doing.icon()));
+        imp.pill_text.set_label(&progress.doing.text());
+        set_class(&*imp.pill, "accent", progress.doing.is_accented());
+        imp.caption.set_label(&progress.caption);
+        imp.sentence.set_label(&progress.sentence);
+        imp.stop.set_label(&progress.stop);
+        imp.elapsed.set_label(&progress.elapsed);
+        imp.left.set_label(&progress.left);
+        imp.progress.set_fraction(progress.fraction);
+        imp.now.set_label(&progress.now);
+        imp.speed
+            .set_label(progress.speed.as_deref().unwrap_or(NOTHING));
+        imp.unit.set_visible(progress.speed.is_some());
+        // It keeps its room, so that nothing jumps from one measurement to the next.
+        imp.spark
+            .set_opacity(if progress.spark.is_some() { 1.0 } else { 0.0 });
+        if let Some(spark) = &progress.spark {
+            imp.spark_caption.set_label(&unbroken(&spark.caption));
+            imp.sparkline.draw(&spark.heights, spark.most);
+        }
+        imp.note.set_visible(progress.note.is_some());
+        if let Some(note) = &progress.note {
+            imp.note_text.set_label(note);
+        }
+    }
+
+    fn show_ending(&self, ending: &Ending) {
+        let imp = self.imp();
+        imp.badge.set_icon_name(Some(ending.glyph.icon()));
+        set_class(&*imp.badge, "error", ending.glyph == EndGlyph::Failed);
+        imp.over_caption.set_label(&ending.caption);
+        imp.over_title.set_label(&ending.title);
+        imp.over_body.set_label(&unbroken(&ending.body));
+        imp.over_body.set_visible(!ending.body.is_empty());
+    }
+
+    /// Gives the focus to the button there is: "Stop", or "Done".
+    pub(super) fn focus_button(&self) {
+        let imp = self.imp();
+        if imp.over.is_visible() {
+            imp.done.grab_focus();
+        } else {
+            imp.stop.grab_focus();
+        }
+    }
+}

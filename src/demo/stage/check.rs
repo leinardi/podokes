@@ -44,7 +44,8 @@ use super::{
     Computer, PlaceId, Player, Stage, State, Target,
 };
 use crate::{
-    application::Application, settings::READING_ONLY, window::Window, words::place as sentences,
+    application::Application, settings::READING_ONLY, shell::Content, window::Window,
+    words::place as sentences,
 };
 
 /// Names the resource bundle of the build.
@@ -179,6 +180,9 @@ fn the_demo_shows_what_its_menu_says() {
     one_test_runs_at_a_time(&demo);
     a_run_follows_the_controls(&demo);
     a_test_is_started_from_the_page(&demo);
+    a_test_that_does_not_start_says_why(&demo);
+    the_desktop_is_told_of_an_end_that_nobody_sees(&demo);
+    nothing_moves_by_itself_during_a_test(&demo);
     the_page_follows_the_settings_and_the_computer(&demo);
 
     demo.window.destroy();
@@ -377,11 +381,11 @@ fn a_test_is_started_from_the_page(demo: &Demo) {
     until("the test of one workload", || {
         check(demo.app.is_testing(), "the application tests")?;
         check(demo.stage.player.borrow().is_some(), "a run is played")?;
-        says(demo, "The quick test is running here.")
+        says(demo, "Quick Test, One Workload")?;
+        says(demo, "Round 1 of 5: ")
     });
     let run = demo.end_of_run().expect("the run");
     assert_eq!(run.values.len(), 2, "one workload, read and written");
-    let stick = demo.app.shell().content().clone();
     let home = demo
         .app
         .shell()
@@ -394,17 +398,123 @@ fn a_test_is_started_from_the_page(demo: &Demo) {
     demo.app.shell_mut(|shell| shell.select(&home));
     demo.window.refresh();
     until("the page of another place", || {
-        says(demo, "Another test is running, on KINGSTON.")
+        says(demo, "Another test is running, on KINGSTON.")?;
+        says(demo, "Quick Test, One Workload running on KINGSTON")
     });
     // Nothing starts beside it.
     demo.app.start_test(Workloads::All);
-    assert_ne!(*demo.app.shell().content(), stick);
+    assert_ne!(*demo.app.shell().content(), Content::Test);
+    window_action(demo, "win.show-test", None);
+    until("the test again", || {
+        says(demo, "Round ")?;
+        check(
+            says(demo, "running on KINGSTON").is_err(),
+            "there is no banner beside the test itself",
+        )
+    });
     demo.stage.controls.set_speed(60);
     until("the end of the test", || {
         check(!demo.app.is_testing(), "the application tests no more")?;
-        says(demo, "The quick test measures four ways of working")
+        says(demo, "Quick Test Finished")?;
+        says(demo, "small pieces (one at a time) read at ")
     });
     demo.stage.controls.set_speed(1);
+    window_action(demo, "win.leave-test", None);
+    until("the page of the place", || {
+        says(demo, "The quick test measures four ways of working")
+    });
+}
+
+fn a_test_that_does_not_start_says_why(demo: &Demo) {
+    demo.act("start-fails", None);
+    window_action(demo, "win.start-test", None);
+    until("the reason", || {
+        check(!demo.app.is_testing(), "the application does not test")?;
+        says(demo, "Podokes could not find fio")
+    });
+    demo.act("start-fails", None);
+    window_action(demo, "win.start-test", None);
+    until("a test after it", || {
+        check(demo.app.is_testing(), "the application tests")?;
+        check(demo.stage.player.borrow().is_some(), "a run is played")?;
+        check(
+            says(demo, "Podokes could not find fio").is_err(),
+            "the reason is gone",
+        )
+    });
+}
+
+/// The test that runs ends once with the window in front, and once without.
+fn the_desktop_is_told_of_an_end_that_nobody_sees(demo: &Demo) {
+    let end = || {
+        demo.stage.controls.set_speed(60);
+        until("the end of the test", || {
+            check(!demo.app.is_testing(), "the application tests no more")
+        });
+        demo.stage.controls.set_speed(1);
+    };
+    end();
+    assert_eq!(demo.app.notification(), None);
+    window_action(demo, "win.leave-test", None);
+    demo.act("front", None);
+    window_action(demo, "win.start-test", None);
+    until("a run", || {
+        check(demo.stage.player.borrow().is_some(), "a run is played")
+    });
+    window_action(demo, "win.history", None);
+    end();
+    let told = demo.app.notification().expect("a notification");
+    assert_eq!(told.title, "Quick Test Finished");
+    assert!(
+        told.body.starts_with("KINGSTON on DataTraveler 2.0: "),
+        "{}",
+        told.body
+    );
+    // A click on it shows the result.
+    demo.app.activate_action("show-test", None);
+    until("the result", || says(demo, "Quick Test Finished"));
+    demo.act("front", None);
+    window_action(demo, "win.leave-test", None);
+}
+
+/// How often the window is drawn in `time`.
+fn frames(demo: &Demo, time: Duration) -> u32 {
+    let clock = demo.window.frame_clock().expect("the window is drawn");
+    let count = Rc::new(Cell::new(0));
+    let counted = Rc::clone(&count);
+    let handler = clock.connect_after_paint(move |_| counted.set(counted.get() + 1));
+    let is_over = Rc::new(Cell::new(false));
+    let over = Rc::clone(&is_over);
+    glib::timeout_add_local_once(time, move || over.set(true));
+    while !is_over.get() {
+        glib::MainContext::default().iteration(true);
+    }
+    clock.disconnect(handler);
+    count.get()
+}
+
+/// The window is drawn when the test tells something, four times a second, and never between: with the
+/// animations of the desktop on, as users have them. The spinner of "Looking for Drives" is the control.
+fn nothing_moves_by_itself_during_a_test(demo: &Demo) {
+    let settings = gtk::Settings::default().expect("the settings of GTK");
+    settings.set_gtk_enable_animations(true);
+    let time = Duration::from_secs(2);
+    demo.act("place", Some(PlaceId::Home.id()));
+    demo.act("state", Some(State::Loading.id()));
+    until("the spinner", || says(demo, "Looking for Drives"));
+    let moving = frames(demo, time);
+    assert!(moving > 30, "a spinner is drawn {moving} times in 2 s");
+
+    demo.act("state", Some(State::Running.id()));
+    demo.wait_for_run(State::Running, PlaceId::Home);
+    // What the change of the page has started ends.
+    frames(demo, time);
+    let during = frames(demo, time);
+    assert!(
+        (2..=9).contains(&during),
+        "the page of a test is drawn {during} times in 2 s"
+    );
+    settings.set_gtk_enable_animations(false);
 }
 
 /// A setting changes the page at once, and so does what other programs do.

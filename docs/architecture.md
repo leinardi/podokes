@@ -473,6 +473,7 @@ in GX52 and Cautes.
 | `places` | always | Reads the places, their drives and the picked folder; removes the test files that interrupted tests left, holding the lock of a run |
 | `conditions` | always | Reads the counters of the drive on the page, the processor and the power supply every 5 s, for the warnings before a start; nothing while a test runs or another page is shown |
 | `run` | during a run | The runner: fio, the counters four times a second, the record. It reads the places again first, so that a test runs on what is mounted then |
+| `run-events` | during a run | Takes what the runner tells and passes it on in batches, at least 250 ms apart |
 | blocking pool | on demand | `gio::spawn_blocking` for the history, export and the support report |
 
 - Workers send to the main thread over one `async_channel`, read in a `glib::spawn_future_local`
@@ -492,6 +493,14 @@ in GX52 and Cautes.
   the sources of the application that may, with the reason of each.
 - **Where the records, the locks and `pending.json` are** is decided once, in `Paths`, and handed to
   whoever needs it, so that the demo mode brings folders of its own.
+- **What a run tells** goes from the runner through `Pacer` (`src/pacer.rs`) to the main thread: the
+  first event at once, then what gathered in 250 ms as one batch, in order and complete. The end
+  follows when the worker has returned, with the test files gone and the record on the disk; until
+  then the application holds itself, also with its window closed.
+- **Two events are of the moment** and not in the journal. `Live` comes four times a second while a
+  step runs. It has the speed the drive's counters give, or none where no drive is known: then it
+  only carries the time on. `Settling` has the speed of the first test file so far, which corrects
+  the estimate where there is no live speed.
 - **The interface must not disturb the measurement**: live values reach the widgets at most four
   times a second, nothing animates during a test, and the window does nothing that writes to the
   drive under test while a job runs.
@@ -510,6 +519,9 @@ run, the history index with notes and baselines, the preferences.
   function. The widgets show it and decide nothing. The estimate and the amount are those of
   `bench::schedule`: of the speed in the last finished test of the same kind on the drive, else of
   what the connection can carry.
+- **The page of a test is a value too**: `LiveRun` follows the events, with the same `RunState` that
+  replays a record, and keeps how long the test takes; `RunView` says what the page shows of it,
+  running or ended, and `Notification` what the desktop is told. Neither uses GTK.
 - **Lists are models**: history entries, the rows of a results table and of a comparison are
   GObjects in `gio::ListStore`s, updated by a minimal splice so that rows keep focus. The sidebar is
   an `AdwSidebar`, which has items of its own: only those whose text changed are replaced.
@@ -686,11 +698,15 @@ on a headless compositor, and works the controls by the actions of the menu: ano
 its places and its history, the last of several quick choices counts, the window gets narrow and
 dark, a test that starts takes the place of the one before, and a run follows the switches for other
 programs and for the memory and ends when its drive is unplugged. A test is started from the page of
-a place, which then says so, as do the pages of the others; and the page follows the settings and
-the conditions. It looks with the rules of the capture. A second test (`src/window/check.rs`) opens
-the application itself on the computer it runs on and starts a test without a fio, which writes
-nothing and is refused on the page. The target runs the first one again with another page planted over
-that of a state, which has to fail.
+a place, which gives way to that of the test, and the others offer it in a banner; and the page
+follows the settings and the conditions. It looks with the rules of the capture. While a test runs
+it counts the frames the window draws: only a new value may cause one.
+
+The tests of `src/window/check.rs` open the application itself. One starts a test without a fio,
+which writes nothing and is refused on the page. The others work on a made-up computer whose files
+are in a temporary directory, with the real runner and guard and a fio that follows a script: they
+stop a test, take its drive away, and close the window with a value measured and without one. The
+target runs the first check again with another page planted over that of a state, which has to fail.
 
 ### The command line
 
@@ -726,7 +742,7 @@ Sizes are whole MiB or GiB, times whole seconds, minutes or hours.
 - **Ctrl+C** stops the test and keeps what was measured, as SIGINT and SIGTERM do. On a terminal it
   is read as a key (`bench::terminal`): under `flatpak run` a signal would end the wrapper of the
   sandbox too, and the shell would have the terminal back before the test has ended.
-- **JSON**: a line `{"format": 1, "event": …}` for each `RunEvent` but the live speed, then
+- **JSON**: a line `{"format": 1, "event": …}` for each `RunEvent` but those of the moment, then
   `{"format": 1, "end": …}` with the description of the run, the directory of its record, how it
   ended, the results, and how many lines were left out. A test that does not begin gives one line
   with `refused` or `error`; a command line that is wrong gives text only.

@@ -19,6 +19,7 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::glib;
 
+use super::set_class;
 use crate::{
     place_view::{Earlier, EarlierRow, PlaceTag, PlaceView},
     words::{
@@ -199,14 +200,6 @@ impl PlacePage {
         if let Some(scroller) = self.child().and_downcast::<gtk::ScrolledWindow>() {
             scroller.vadjustment().set_value(0.0);
         }
-    }
-}
-
-fn set_class(widget: &impl IsA<gtk::Widget>, class: &str, is_set: bool) {
-    if is_set {
-        widget.add_css_class(class);
-    } else {
-        widget.remove_css_class(class);
     }
 }
 

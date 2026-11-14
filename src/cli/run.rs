@@ -276,9 +276,15 @@ struct Progress<'run> {
 impl Progress<'_> {
     /// Hands `event` on: it only queues what is told of it, and never waits for standard output.
     fn event(&mut self, event: &RunEvent, printer: &Printer) {
+        if let EventKind::Settling(_) = event.kind {
+            return;
+        }
         if let EventKind::Live(speed) = event.kind {
             // It is of no use afterwards.
-            if self.output == Output::Text && self.is_terminal {
+            if let Some(speed) = speed
+                && self.output == Output::Text
+                && self.is_terminal
+            {
                 printer.status(status_line(event.at, speed));
             }
             return;
@@ -341,6 +347,7 @@ impl Progress<'_> {
             }
             EventKind::Stopping => lines.push(gettext_f("Stopping…", &[])),
             EventKind::Live(_)
+            | EventKind::Settling(_)
             | EventKind::Second(_)
             | EventKind::CleaningUp
             | EventKind::CleanedUp(_)

@@ -45,8 +45,11 @@ fn a_test_that_cannot_begin_says_why() {
         is_folder,
     };
     let end = |site| {
-        let (_stop, ended) = start(paths.clone(), quick(), site).unwrap();
-        ended.recv_blocking().unwrap()
+        let (_stop, told) = start(Bench::live(), paths.clone(), quick(), site).unwrap();
+        match told.recv_blocking().unwrap() {
+            Told::Ended(ended) => ended,
+            Told::Events(events) => panic!("it began: {events:?}"),
+        }
     };
     assert!(matches!(
         end(site("/nowhere/at/all", false)),

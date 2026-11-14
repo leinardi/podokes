@@ -37,8 +37,10 @@ use crate::{
 mod check;
 mod place_page;
 mod preferences;
+mod run_page;
 mod shown;
 mod sidebar;
+mod sparkline;
 
 pub(crate) use self::shown::Shown;
 
@@ -53,7 +55,7 @@ mod imp {
     use bench::test::Workloads;
     use gtk::{gio, glib};
 
-    use super::{place_page::PlacePage, run_only, sidebar::Rows};
+    use super::{place_page::PlacePage, run_only, run_page::RunPage, sidebar::Rows};
     use crate::{closing::Close, config, place_entry::PlaceKey};
 
     #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
@@ -81,9 +83,13 @@ mod imp {
         #[template_child]
         pub primary_menu: TemplateChild<gio::Menu>,
         #[template_child]
+        pub banner: TemplateChild<adw::Banner>,
+        #[template_child]
         pub content_pages: TemplateChild<gtk::Stack>,
         #[template_child]
         pub place: TemplateChild<PlacePage>,
+        #[template_child]
+        pub run: TemplateChild<RunPage>,
         #[template_child]
         pub status: TemplateChild<adw::StatusPage>,
         #[template_child]
@@ -115,6 +121,7 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             PlacePage::ensure_type();
+            RunPage::ensure_type();
             klass.bind_template();
             // A shortcut acts only while no dialog is open (ui.md, rule 6).
             klass.install_action("win.close", None, |window, _, _| {
@@ -152,6 +159,24 @@ mod imp {
                     }
                 },
             );
+            klass.install_action("win.stop-test", None, |window, _, _| {
+                // A shortcut acts only while no dialog is open (ui.md, rule 6).
+                if !window.has_dialog()
+                    && let Some(app) = window.app()
+                {
+                    app.stop_test();
+                }
+            });
+            klass.install_action("win.show-test", None, |window, _, _| {
+                if let Some(app) = window.app() {
+                    app.show_test();
+                }
+            });
+            klass.install_action("win.leave-test", None, |window, _, _| {
+                if let Some(app) = window.app() {
+                    app.leave_test();
+                }
+            });
             klass.install_action_async("win.open-files", None, |window, _, _| async move {
                 window.open_files().await;
             });
@@ -177,6 +202,7 @@ mod imp {
                 if window.is_active()
                     && let Some(app) = window.app()
                 {
+                    app.forget_notification();
                     app.look_again();
                 }
             });
@@ -231,6 +257,15 @@ fn run_only(target: &str) -> Option<Workload> {
     }
 }
 
+/// Gives `widget` the `class`, or takes it.
+fn set_class(widget: &impl IsA<gtk::Widget>, class: &str, is_set: bool) {
+    if is_set {
+        widget.add_css_class(class);
+    } else {
+        widget.remove_css_class(class);
+    }
+}
+
 /// What the status page shows.
 struct Page {
     title: String,
@@ -279,7 +314,19 @@ impl Window {
         let was_loading = imp.pages.visible_child_name().as_deref() == Some("loading");
         self.update_layout();
         imp.pages.set_visible_child_name("main");
-        if self.show_place_page(&app) {
+        let elsewhere = app.test_elsewhere();
+        imp.banner.set_revealed(elsewhere.is_some());
+        if let Some(title) = elsewhere {
+            imp.banner.set_title(&title);
+        }
+        self.action_set_enabled("win.stop-test", app.can_stop_test());
+        let has_place_page = self.show_place_page(&app);
+        if *app.shell().content() == Content::Test {
+            self.show_run();
+            imp.content_pages.set_visible_child_name("run");
+            return;
+        }
+        if has_place_page {
             if was_loading {
                 imp.place.focus_start();
             }
@@ -316,15 +363,54 @@ impl Window {
         imp.content_pages.set_visible_child_name("place");
         let key = match app.shell().content() {
             Content::Place(key) => Some(key.clone()),
-            Content::Loading | Content::Unplugged(_) | Content::NoneTestable | Content::History => {
-                None
-            }
+            Content::Loading
+            | Content::Unplugged(_)
+            | Content::NoneTestable
+            | Content::Test
+            | Content::History => None,
         };
         if *imp.shown_place.borrow() != key {
             imp.place.scroll_to_top();
             imp.shown_place.replace(key);
         }
         true
+    }
+
+    /// Shows how far the test is, while its page is shown.
+    pub(crate) fn show_run(&self) {
+        let Some(app) = self.app() else {
+            return;
+        };
+        self.action_set_enabled("win.stop-test", app.can_stop_test());
+        let name = {
+            let shell = app.shell();
+            match (shell.content(), shell.tested()) {
+                (Content::Test, Some(tested)) => tested.name.clone(),
+                (_, _) => return,
+            }
+        };
+        if let Some(view) = app.run_view() {
+            self.imp().content_page.set_title(&name);
+            self.imp().run.show(view);
+        }
+    }
+
+    /// Gives the focus to the button of the test, while its page is shown and nothing is over it.
+    pub(crate) fn focus_test(&self) {
+        let is_shown = self
+            .app()
+            .is_some_and(|app| *app.shell().content() == Content::Test);
+        if is_shown && !self.has_dialog() {
+            self.imp().run.focus_button();
+        }
+    }
+
+    /// Gives the focus to "Start Quick Test", while there is one and nothing is over it.
+    pub(crate) fn focus_start(&self) {
+        let is_shown = self.app().is_some_and(|app| app.place_view().is_some());
+        if is_shown && !self.has_dialog() {
+            self.imp().place.focus_start();
+        }
     }
 
     /// Starts the quick test of `workloads` in the place whose page is shown.
@@ -379,7 +465,8 @@ impl Window {
                 "document-open-recent-symbolic",
                 words::results(app.results()),
             ),
-            Content::Loading | Content::NoneTestable => Page {
+            // The test has a page of its own.
+            Content::Loading | Content::NoneTestable | Content::Test => Page {
                 title: gettext("Podokes"),
                 text: words::none_testable(),
                 button: Some((gettext("Test Another Folder…"), "win.another-folder")),
@@ -406,6 +493,7 @@ impl Window {
         imp.content_menu.set_visible(has_one_place);
         imp.content_menu.set_primary(has_one_place);
         imp.place.set_narrow(is_narrow);
+        imp.run.set_narrow(is_narrow);
         for page in [&imp.loading, &imp.status] {
             if is_narrow {
                 page.add_css_class("compact");

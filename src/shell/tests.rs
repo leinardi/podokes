@@ -64,7 +64,11 @@ fn started(with: &Seen) -> Shell {
 fn shown(shell: &Shell) -> Option<&str> {
     match shell.content() {
         Content::Place(key) => shell.entry(key).map(|entry| entry.name.as_str()),
-        Content::Loading | Content::Unplugged(_) | Content::NoneTestable | Content::History => None,
+        Content::Loading
+        | Content::Unplugged(_)
+        | Content::NoneTestable
+        | Content::Test
+        | Content::History => None,
     }
 }
 
@@ -256,4 +260,82 @@ fn a_picked_folder_is_shown_and_one_that_cannot_be_read_is_told() {
     assert!(shell.select(&PlaceKey::Folder));
     assert_eq!(shell.update(unplugged, IDLE), []);
     assert!(matches!(shell.content(), Content::Unplugged(_)));
+}
+
+fn entry_of(seen: &Seen, name: &str) -> PlaceEntry {
+    let key = key_of(seen, name);
+    let entry = seen.entries.iter().find(|entry| entry.key == key);
+    entry.expect("the entry").clone()
+}
+
+/// The test takes the place of the page it was started from, until the user leaves it.
+#[test]
+fn a_test_is_shown_where_its_place_would_be() {
+    let [alone, _, mounted] = stages();
+    let stick = key_of(&mounted, "KINGSTON");
+    let mut shell = started(&mounted);
+    assert!(shell.select(&stick));
+    shell.start_test(entry_of(&mounted, "KINGSTON"));
+    assert_eq!(*shell.content(), Content::Test);
+    // Other pages can be shown meanwhile, and the row of the place, the banner and "Back" lead to the test.
+    assert!(shell.select(&key_of(&mounted, "Home")));
+    assert_eq!(shown(&shell), Some("Home"));
+    assert!(shell.select(&stick));
+    assert_eq!(*shell.content(), Content::Test);
+    shell.show_history();
+    shell.leave_history();
+    assert_eq!(*shell.content(), Content::Test);
+    shell.show_history();
+    shell.show_test();
+    assert_eq!(*shell.content(), Content::Test);
+    // Nothing that is plugged in or read changes it.
+    assert_eq!(shell.update(mounted.clone(), IDLE), []);
+    assert_eq!(*shell.content(), Content::Test);
+    shell.end_test();
+    assert_eq!(shown(&shell), Some("KINGSTON"));
+    assert_eq!(shell.tested(), None);
+
+    // The end of a test that is not shown changes no page.
+    shell.start_test(entry_of(&mounted, "KINGSTON"));
+    shell.show_history();
+    shell.end_test();
+    assert_eq!(*shell.content(), Content::History);
+
+    // One whose drive is gone is still shown, and the page of that comes after it.
+    shell.start_test(entry_of(&mounted, "KINGSTON"));
+    assert_eq!(shell.update(alone, Busy { test: true, ..IDLE }), []);
+    assert_eq!(*shell.content(), Content::Test);
+    assert_eq!(shell.tested_now(), None);
+    shell.show_history();
+    shell.leave_history();
+    assert_eq!(*shell.content(), Content::Test);
+    shell.end_test();
+    assert!(matches!(shell.content(), Content::Unplugged(gone) if gone.name == "KINGSTON"));
+}
+
+/// Another folder that was picked is not the one that is tested.
+#[test]
+fn a_test_in_a_folder_is_not_that_of_the_next_folder() {
+    let mut machine = computer(Path::new(OWN_STORAGE));
+    let folders = ["/home/alex/Projects", "/home/alex/Music"];
+    for folder in folders {
+        machine.folder_on(folder, "/");
+    }
+    let root = machine.root();
+    let [first, second] = folders.map(|folder| {
+        let place = machine::places::read_folder(&root, folder);
+        Seen {
+            entries: entries(&Snapshot::read(&root, OWN_STORAGE), place.value()),
+            pick: Some(Pick::Read),
+            ..seen(&machine)
+        }
+    });
+    let mut shell = started(&first);
+    assert_eq!(shown(&shell), Some("Projects"));
+    shell.start_test(entry_of(&first, "Projects"));
+    shell.update(second, IDLE);
+    assert_eq!(shown(&shell), Some("Music"));
+    shell.show_test();
+    shell.end_test();
+    assert_eq!(shown(&shell), Some("Home"));
 }

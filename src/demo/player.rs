@@ -38,6 +38,8 @@ pub(crate) struct Player {
     ahead: Vec<RunEvent>,
     /// What has happened.
     past: Vec<RunEvent>,
+    /// How many of these the application was told.
+    told: usize,
     state: RunState,
     now: Duration,
     total: Duration,
@@ -51,6 +53,7 @@ impl Player {
         Self {
             ahead: events,
             past: Vec::new(),
+            told: 0,
             state: RunState::default(),
             now: Duration::ZERO,
             total,
@@ -61,6 +64,12 @@ impl Player {
     #[cfg(test)]
     pub(super) const fn state(&self) -> &RunState {
         &self.state
+    }
+
+    /// The time of the run.
+    #[cfg(test)]
+    pub(super) const fn now(&self) -> Duration {
+        self.now
     }
 
     /// Whether it has ended.
@@ -95,6 +104,7 @@ impl Player {
             | EventKind::Live(_)
             | EventKind::Second(_)
             | EventKind::FileWritten { .. }
+            | EventKind::Settling(_)
             | EventKind::SizeSettled(_)
             | EventKind::Measured(_)
             | EventKind::Stopping
@@ -104,6 +114,17 @@ impl Player {
         });
         if let Some(at) = at {
             self.advance((at + Duration::from_millis(500)).saturating_sub(self.now));
+        }
+    }
+
+    /// Goes on to the next moment at which the speed is told, or that it is not known.
+    pub(super) fn go_to_live(&mut self) {
+        let is_told = |event: &RunEvent| matches!(event.kind, EventKind::Live(_));
+        while self.goes_on() && !self.past.last().is_some_and(is_told) {
+            let Some(at) = self.ahead.last().map(|event| event.at) else {
+                return;
+            };
+            self.advance(at.saturating_sub(self.now));
         }
     }
 
@@ -181,6 +202,13 @@ impl Player {
         self.ahead = events.split_off(self.past.len());
         self.ahead.reverse();
         self.advance(Duration::ZERO);
+    }
+
+    /// What has happened since this was last asked for.
+    pub(crate) fn news(&mut self) -> Vec<RunEvent> {
+        let news = self.past.get(self.told..).unwrap_or_default().to_vec();
+        self.told = self.past.len();
+        news
     }
 
     /// Every event so far, for a record.

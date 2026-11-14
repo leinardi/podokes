@@ -25,7 +25,7 @@ use crate::{
     application::Application,
     place_entry::{PlaceEntry, PlaceKey, Section},
     shell::{Content, Shell},
-    words::places as words,
+    words::{live, places as words},
 };
 
 /// What a row stands for.
@@ -44,6 +44,8 @@ struct Row {
     subtitle: Option<String>,
     icon: &'static str,
     tooltip: Option<String>,
+    /// Whether a test runs there.
+    is_tested: bool,
 }
 
 impl Row {
@@ -54,16 +56,18 @@ impl Row {
             subtitle: Some(words::results(results)),
             icon: "document-open-recent-symbolic",
             tooltip: None,
+            is_tested: false,
         }
     }
 
-    fn place(entry: &PlaceEntry) -> Self {
+    fn place(entry: &PlaceEntry, is_tested: bool) -> Self {
         Self {
             target: Target::Place(entry.key.clone()),
             title: entry.name.clone(),
             subtitle: Some(words::subtitle(entry)),
             icon: entry.icon(),
             tooltip: Some(words::tooltip(entry)),
+            is_tested,
         }
     }
 
@@ -74,6 +78,7 @@ impl Row {
             subtitle: None,
             icon: "folder-open-symbolic",
             tooltip: Some(gettext("Test a folder you choose")),
+            is_tested: false,
         }
     }
 
@@ -84,8 +89,25 @@ impl Row {
         // Unlike the title and the subtitle, the tooltip is markup.
         let tooltip = self.tooltip.as_deref().map(glib::markup_escape_text);
         item.set_tooltip(tooltip.as_deref());
+        if self.is_tested {
+            item.set_suffix(Some(&testing_glyph()));
+        }
         item
     }
+}
+
+/// What marks the place of the test that runs. It stands still, because nothing is to move during a test
+/// (ui.md, rule 7).
+fn testing_glyph() -> gtk::Image {
+    let label = live::testing();
+    let glyph = gtk::Image::builder()
+        .icon_name("media-playback-start-symbolic")
+        .tooltip_text(&label)
+        .accessible_role(gtk::AccessibleRole::Img)
+        .css_classes(["accent"])
+        .build();
+    glyph.update_property(&[gtk::accessible::Property::Label(&label)]);
+    glyph
 }
 
 /// A section that is shown, with its rows. The first one has no title.
@@ -151,10 +173,17 @@ impl Rows {
 }
 
 /// The rows there should be, by section. An empty section is left out.
-fn wanted(shell: &Shell, results: usize) -> Vec<(Option<Section>, Vec<Row>)> {
+fn wanted(shell: &Shell, results: usize, is_testing: bool) -> Vec<(Option<Section>, Vec<Row>)> {
+    let tested = shell
+        .tested_now()
+        .filter(|_| is_testing)
+        .map(|entry| &entry.key);
     let mut groups = vec![(None, vec![Row::history(results)])];
     for section in Section::ALL {
-        let mut rows: Vec<Row> = shell.section(section).map(Row::place).collect();
+        let mut rows: Vec<Row> = shell
+            .section(section)
+            .map(|entry| Row::place(entry, tested == Some(&entry.key)))
+            .collect();
         if section == Section::OtherStorage {
             rows.push(Row::another_folder());
         }
@@ -236,9 +265,13 @@ impl Window {
 
     /// Whether the page that is shown is of no row.
     fn has_no_selection(&self) -> bool {
-        self.app().is_some_and(|app| match app.shell().content() {
-            Content::Unplugged(_) | Content::NoneTestable => true,
-            Content::Loading | Content::Place(_) | Content::History => false,
+        self.app().is_some_and(|app| {
+            let shell = app.shell();
+            match shell.content() {
+                Content::Unplugged(_) | Content::NoneTestable => true,
+                Content::Test => shell.tested_now().is_none(),
+                Content::Loading | Content::Place(_) | Content::History => false,
+            }
         })
     }
 
@@ -250,9 +283,12 @@ impl Window {
             let selected = match shell.content() {
                 Content::History => Some(Target::History),
                 Content::Place(key) => Some(Target::Place(key.clone())),
+                Content::Test => shell
+                    .tested_now()
+                    .map(|entry| Target::Place(entry.key.clone())),
                 Content::Loading | Content::Unplugged(_) | Content::NoneTestable => None,
             };
-            (wanted(&shell, app.results()), selected)
+            (wanted(&shell, app.results(), app.is_testing()), selected)
         };
         let mut rows = imp.rows.take();
         rows.update(&imp.sidebar, wanted);

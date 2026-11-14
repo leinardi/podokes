@@ -322,10 +322,6 @@ pub(crate) fn caption(time: Length, bytes: u64) -> String {
     )
 }
 
-pub(crate) fn runs_here() -> String {
-    gettext("The quick test is running here.")
-}
-
 pub(crate) fn runs_elsewhere(place: &str) -> String {
     gettext_f(
         "Another test is running, on {place}. One test runs at a time.",

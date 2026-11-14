@@ -643,7 +643,15 @@ place list start from GX52 and Cautes, with provenance comments where they are a
      closing the window each end as ui.md says, simulated (the real ones are in task 9); after "Stop
      and Close" the application stays until the runner has returned, with a value measured and
      without one; the live updates are counted in a test and stay at four a second; the capture has
-     the pairs of this task.
+     the pairs of this task. **Done** on 2026-11-14: all of it holds. What the runner tells reaches
+     the window in batches that are 250 ms apart, counted with a clock of the test, and the page is
+     a value made from the events without GTK. `make demo-check` counts the frames of the window
+     between two values, with a spinner as the control, and works the application on a made-up
+     computer with the real runner and guard and a fio that follows a script: a stop, a stop
+     followed by the question of closing with either answer, a drive that goes away with error 5,
+     and a close with a value measured and without one, after which the record replays to the values
+     shown and the run folder is gone. A test that ends shows how, without its values, until task 7.
+     The length of a test on a drive that was not measured is provisional until task 9.
 7. **(code) The answer.** The results table with every cell state of ui.md, trust, remarks, the
    file size and the limit, "fewer repeats" and "not verified" with the reason.
    - Done when: DW, plus each record of `bench/tests/testdata/records` is shown as its result in a

@@ -6,6 +6,7 @@
     <file compressed="true">style.css</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/place_page.ui">place_page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/preferences.ui">preferences.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/run_page.ui">run_page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
     <!-- Icons under <resource-base-path>/icons join the icon theme, so the symbolic icon resolves
          by its base name in every profile and uninstalled under `meson devenv`. -->

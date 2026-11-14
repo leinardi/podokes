@@ -36,3 +36,33 @@
 .tag.error {
   background-color: color-mix(in srgb, var(--error-bg-color) 20%, transparent);
 }
+
+/* The page of a test (docs/internal/ui.md, "Run header card"). */
+
+.run-top {
+  padding: 18px;
+}
+
+.run-live,
+.run-note {
+  padding: 18px;
+  border-top: 1px solid var(--border-color);
+}
+
+.run-badge {
+  padding: 10px;
+  border-radius: 99px;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.run-badge.error {
+  background-color: color-mix(in srgb, var(--error-bg-color) 20%, transparent);
+}
+
+.tag.accent {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 20%, transparent);
+}
+
+sparkline {
+  color: var(--accent-color);
+}

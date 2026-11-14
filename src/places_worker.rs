@@ -82,13 +82,15 @@ pub(crate) struct PlacesWorker {
 }
 
 impl PlacesWorker {
-    /// Starts the worker for this machine.
+    /// Starts the worker for the machine at `root`.
     ///
     /// # Errors
     ///
     /// Those of [`PlacesWorker::start`].
-    pub(crate) fn live(paths: Paths) -> io::Result<(Self, async_channel::Receiver<Seen>)> {
-        let root = Root::live("/");
+    pub(crate) fn live(
+        root: Root,
+        paths: Paths,
+    ) -> io::Result<(Self, async_channel::Receiver<Seen>)> {
         Self::start(Box::new(move || root.clone()), paths, Timing::default())
     }
 

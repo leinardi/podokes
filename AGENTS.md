@@ -17,9 +17,9 @@ why is in the [research](docs/internal/research/README.md).
 are the tooling, the Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI
 workflows, the `machine` crate with the recorded trees of four computers, the `bench` crate, which
 `podokes run` drives from the command line, with records of real drives as test data, and the window
-with its sidebar of places and the page of a place, which starts a quick test but does not show it
-running yet, and a demo mode. The workflows start by hand only and have not run yet: there is no
-GitHub repository until the maintainer creates it.
+with its sidebar of places, the page of a place and that of a quick test while it runs, which does
+not show the values it measured yet, and a demo mode. The workflows start by hand only and have not
+run yet: there is no GitHub repository until the maintainer creates it.
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson
@@ -147,7 +147,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `**/*.blp`, `meson.build`, `meson.options`, `data/**`, `po/**` | `make meson-test`, `make check` (Blueprint and Meson format hooks); `make meson-run` when the change is visible |
 | `meson.build`, `data/com.leinardi.Podokes.metainfo.xml.in.in` (the version) | `cargo test --manifest-path meta/Cargo.toml --locked --test version` |
 | `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make smoke-test` (which runs `make flatpak-build` and its tests; `make flatpak-install` skips the tests), `make flatpak-build-stable`; a permission also in the list of `docs/architecture.md`, which `cargo test --manifest-path meta/Cargo.toml --locked --test permissions` compares |
-| `src/demo/**`, `machine/src/synthetic.rs`, `src/window/**`, `src/application.rs`, `scripts/demo-{capture,check}.sh`, `.mk/demo.mk` | `make verify`, `make demo-check`, `make demo-capture` and a look at the pictures it changes; for `src/demo/capture/**` and the script also `scripts/demo-capture.sh --never-ready` |
+| `src/demo/**`, `machine/src/synthetic.rs`, `src/window/**`, `src/application.rs`, `src/application/**`, `scripts/demo-{capture,check}.sh`, `.mk/demo.mk` | `make verify`, `make demo-check`, `make demo-capture` and a look at the pictures it changes; for `src/demo/capture/**` and the script also `scripts/demo-capture.sh --never-ready` |
 | `scripts/fio-check.sh`, `scripts/smoke-test.sh`, `.mk/smoke-test.mk` | `make smoke-test`, `cargo test --manifest-path meta/Cargo.toml --locked --test fio_check` |
 | `bench/src/guard.rs`, `bench/src/fio/**`, `bench/src/runner.rs`, `bench/src/runner/**`, `bench/tests/real_fio.rs` | `make verify`, `PODOKES_FIO=/usr/bin/fio cargo test -p bench --test real_fio -- --ignored`, `make smoke-test` (its build gives the bundled fio the same jobs) |
 | `.license-headers.conf` | `pre-commit run check-license-headers --all-files --verbose`, `cargo test --manifest-path meta/Cargo.toml --locked --test records` |

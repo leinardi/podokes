@@ -149,6 +149,7 @@ fn written(events: &[RunEvent]) -> Written {
             | EventKind::Step { .. }
             | EventKind::Live(_)
             | EventKind::Second(_)
+            | EventKind::Settling(_)
             | EventKind::SizeSettled(_)
             | EventKind::Stopping
             | EventKind::CleaningUp
@@ -188,10 +189,14 @@ impl Writer<'_> {
         if let Some(ScheduledSize::Provisional(_)) = self.script.schedule.file_size() {
             let after = time_for(bytes, speed).min(SETTLE_AFTER);
             let so_far = in_time(speed, after);
-            if let Some(speed) = Speed::of(so_far, after) {
-                self.script.schedule = self.script.schedule.clone().settle(speed);
+            let seen = Speed::of(so_far, after);
+            if let Some(seen) = seen {
+                self.script.schedule = self.script.schedule.clone().settle(seen);
             }
             self.live_for(speed, after);
+            if let Some(seen) = seen {
+                self.say(EventKind::Settling(seen.bytes_per_second()));
+            }
             if let Some(size) = self.script.schedule.file_size().map(ScheduledSize::size) {
                 self.say(EventKind::SizeSettled(size));
                 bytes = size.bytes().max(so_far);
@@ -207,17 +212,20 @@ impl Writer<'_> {
         });
     }
 
+    /// Tells the live value `speed`, as far as the drive counts it.
+    fn say_live(&mut self, speed: u64) {
+        let is_counted = self.script.evidence != Evidence::Unknown;
+        self.say(EventKind::Live(is_counted.then_some(speed)));
+    }
+
     /// Tells the live value for `time`, around `speed` in bytes per second.
     fn live_for(&mut self, speed: u64, time: Duration) {
         let end = self.at + time;
         while self.at + LIVE <= end {
             self.at += LIVE;
             let swing = SWINGS[self.events.len() % SWINGS.len()];
-            self.say(EventKind::Live(sway(
-                speed,
-                self.script.performance.swing,
-                swing,
-            )));
+            let live = sway(speed, self.script.performance.swing, swing);
+            self.say_live(live);
         }
         self.at = end;
     }
@@ -282,7 +290,7 @@ impl Writer<'_> {
             self.at += Duration::from_secs(1);
             seconds.push(second);
             self.say(EventKind::Second(second));
-            self.say(EventKind::Live(second));
+            self.say_live(second);
             if matches!(course(&seconds), Seen::Dropped(_)) {
                 break;
             }

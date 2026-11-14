@@ -31,10 +31,13 @@ pub(super) struct Point {
     pub(super) bytes: u64,
 }
 
-/// Follows one counter during a step.
+/// Follows one counter during a step, or the time alone where there is none.
 #[derive(Debug)]
 pub(super) struct Watch {
-    last: Point,
+    /// When the live speed was told the last time.
+    told: Duration,
+    /// What the counter had then, or the last time it could be read.
+    last: Option<Point>,
     seconds: Option<Seconds>,
 }
 
@@ -48,53 +51,62 @@ struct Seconds {
 /// What a look at the counter tells.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Seen {
-    /// The speed since the last time it was told, in bytes per second.
+    /// Whether it is time to tell the live speed.
+    pub(super) is_due: bool,
+    /// The speed since the last time it was told, in bytes per second. None if the counter does not
+    /// say.
     pub(super) live: Option<u64>,
     /// The bytes of each second that has ended since the last look.
     pub(super) seconds: Vec<u64>,
 }
 
 impl Watch {
-    /// Follows the live speed.
-    pub(super) const fn live(first: Point) -> Self {
+    /// Follows the live speed from `at` on, when the counter has `bytes`, if there is one.
+    pub(super) fn live(at: Duration, bytes: Option<u64>) -> Self {
         Self {
-            last: first,
+            told: at,
+            last: bytes.map(|bytes| Point { at, bytes }),
             seconds: None,
         }
     }
 
     /// Follows the live speed and counts the seconds.
-    pub(super) fn with_seconds(first: Point) -> Self {
+    pub(super) fn with_seconds(at: Duration, bytes: Option<u64>) -> Self {
         Self {
-            last: first,
             seconds: Some(Seconds::default()),
+            ..Self::live(at, bytes)
         }
     }
 
     /// Whether there is something to tell `now`, so that the counter has to be read.
     pub(super) fn is_due(&self, now: Duration) -> bool {
         let second = self.seconds.as_ref().and_then(|seconds| seconds.since);
-        now.saturating_sub(self.last.at) >= LIVE
+        now.saturating_sub(self.told) >= LIVE
             || second.is_some_and(|since| now.saturating_sub(since.at) >= SECOND)
     }
 
-    /// Takes what the counter has now.
-    pub(super) fn see(&mut self, now: Point) -> Seen {
-        let seconds = self
-            .seconds
-            .as_mut()
-            .map_or_else(Vec::new, |seconds| seconds.see(self.last, now));
-        let elapsed = now.at.saturating_sub(self.last.at);
-        if elapsed < LIVE {
+    /// Takes the `bytes` that the counter has at `at`, if it can be read.
+    pub(super) fn see(&mut self, at: Duration, bytes: Option<u64>) -> Seen {
+        let now = bytes.map(|bytes| Point { at, bytes });
+        let seconds = match (&mut self.seconds, self.last, now) {
+            (Some(seconds), Some(last), Some(now)) => seconds.see(last, now),
+            _ => Vec::new(),
+        };
+        if at.saturating_sub(self.told) < LIVE {
             return Seen {
-                live: None,
                 seconds,
+                ..Seen::default()
             };
         }
-        let moved = now.bytes.checked_sub(self.last.bytes);
-        self.last = now;
+        self.told = at;
+        let live = self.last.zip(now).and_then(|(last, now)| {
+            let moved = now.bytes.checked_sub(last.bytes)?;
+            per_second(moved, now.at.saturating_sub(last.at))
+        });
+        self.last = now.or(self.last);
         Seen {
-            live: moved.and_then(|bytes| per_second(bytes, elapsed)),
+            is_due: true,
+            live,
             seconds,
         }
     }
@@ -134,42 +146,60 @@ fn per_second(bytes: u64, time: Duration) -> Option<u64> {
 mod tests {
     use super::*;
 
-    const fn point(milliseconds: u64, bytes: u64) -> Point {
-        Point {
-            at: Duration::from_millis(milliseconds),
-            bytes,
-        }
+    const fn at(milliseconds: u64) -> Duration {
+        Duration::from_millis(milliseconds)
     }
 
     #[test]
     fn the_live_speed_is_told_four_times_a_second() {
-        let mut watch = Watch::live(point(0, 1000));
-        assert!(!watch.is_due(Duration::from_millis(249)));
-        assert_eq!(watch.see(point(100, 1050)), Seen::default());
-        assert!(watch.is_due(Duration::from_millis(250)));
-        assert_eq!(watch.see(point(250, 1100)).live, Some(400));
-        assert!(!watch.is_due(Duration::from_millis(499)));
+        let mut watch = Watch::live(at(0), Some(1000));
+        assert!(!watch.is_due(at(249)));
+        assert_eq!(watch.see(at(100), Some(1050)), Seen::default());
+        assert!(watch.is_due(at(250)));
+        assert_eq!(watch.see(at(250), Some(1100)).live, Some(400));
+        assert!(!watch.is_due(at(499)));
         // A counter that went back says nothing, and the next one is from there.
-        assert_eq!(watch.see(point(500, 0)).live, None);
-        assert_eq!(watch.see(point(1000, 100)).live, Some(200));
+        let back = watch.see(at(500), Some(0));
+        assert_eq!((back.is_due, back.live), (true, None));
+        assert_eq!(watch.see(at(1000), Some(100)).live, Some(200));
+    }
+
+    #[test]
+    fn it_is_time_four_times_a_second_without_a_counter() {
+        let mut watch = Watch::with_seconds(at(0), None);
+        assert!(!watch.is_due(at(249)));
+        assert_eq!(watch.see(at(249), None), Seen::default());
+        for look in 1..=8 {
+            assert!(watch.is_due(at(look * 250)));
+            let seen = Seen {
+                is_due: true,
+                ..Seen::default()
+            };
+            assert_eq!(watch.see(at(look * 250), None), seen);
+            assert!(!watch.is_due(at(look * 250 + 249)));
+        }
+        // One that could not be read for a while tells the mean of the time between.
+        let mut watch = Watch::live(at(0), Some(0));
+        assert_eq!(watch.see(at(250), None).live, None);
+        assert_eq!(watch.see(at(500), Some(50)).live, Some(100));
     }
 
     #[test]
     fn the_seconds_start_with_the_first_bytes_and_lose_none() {
         let no_seconds: [u64; 0] = [];
-        let mut watch = Watch::with_seconds(point(0, 0));
-        assert_eq!(watch.see(point(250, 0)).seconds, no_seconds);
-        assert_eq!(watch.see(point(500, 0)).seconds, no_seconds);
+        let mut watch = Watch::with_seconds(at(0), Some(0));
+        assert_eq!(watch.see(at(250), Some(0)).seconds, no_seconds);
+        assert_eq!(watch.see(at(500), Some(0)).seconds, no_seconds);
         // The bytes came after 500 ms.
-        assert_eq!(watch.see(point(750, 25)).seconds, no_seconds);
-        assert_eq!(watch.see(point(1490, 90)).seconds, no_seconds);
-        assert!(watch.is_due(Duration::from_millis(1500)));
-        assert_eq!(watch.see(point(1510, 100)).seconds, [100]);
+        assert_eq!(watch.see(at(750), Some(25)).seconds, no_seconds);
+        assert_eq!(watch.see(at(1490), Some(90)).seconds, no_seconds);
+        assert!(watch.is_due(at(1500)));
+        assert_eq!(watch.see(at(1510), Some(100)).seconds, [100]);
         // Late by a little: the next second does not move.
-        assert!(watch.is_due(Duration::from_millis(2500)));
-        assert_eq!(watch.see(point(2500, 180)).seconds, [80]);
+        assert!(watch.is_due(at(2500)));
+        assert_eq!(watch.see(at(2500), Some(180)).seconds, [80]);
         // Held up for three seconds.
-        assert_eq!(watch.see(point(5700, 190)).seconds, [4, 3, 3]);
-        assert_eq!(watch.see(point(6500, 191)).seconds, [1]);
+        assert_eq!(watch.see(at(5700), Some(190)).seconds, [4, 3, 3]);
+        assert_eq!(watch.see(at(6500), Some(191)).seconds, [1]);
     }
 }

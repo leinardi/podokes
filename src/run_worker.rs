@@ -13,12 +13,16 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The thread that runs a test for the window. It reads the place again, so that the test runs on what is
-//! mounted there now, and tells the main thread how it ended through a channel.
+//! The thread of a test. It looks at the machine once more, so that the test runs on what is mounted there
+//! now, tells the main thread through a channel what happens, at most four times a second, and at the end
+//! how it ended.
 
-use std::{io, path::Path, thread};
+use std::{fs::File, io, path::Path, thread};
 
 use bench::{
+    event::RunEvent,
+    file::{Progress, WriteError, Written},
+    fio::Fio,
     runner::{self, Environment, Finished, Request, StartError, Stop},
     test::Test,
     time::SystemClock,
@@ -30,11 +34,40 @@ use machine::{
 
 use crate::{
     config,
+    pacer::Pace,
     paths::{self, Paths},
 };
 
 /// How a test ended, or why it did not begin.
 pub(crate) type Ended = Result<Box<Finished>, StartError>;
+
+/// What the thread tells.
+#[derive(Debug)]
+pub(crate) enum Told {
+    /// What has happened since it was last told, in its order.
+    Events(Vec<RunEvent>),
+    /// It has returned. Nothing comes after it.
+    Ended(Ended),
+}
+
+/// What a test runs on and with: this computer and its fio, but in a test.
+#[derive(Clone, Debug)]
+pub(crate) struct Bench {
+    pub(crate) root: Root,
+    pub(crate) fio: Fio,
+    /// Writes a test file.
+    pub(crate) writer: fn(&File, &Progress) -> Result<Written, WriteError>,
+}
+
+impl Bench {
+    pub(crate) fn live() -> Self {
+        Self {
+            root: Root::live("/"),
+            fio: paths::fio(),
+            writer: runner::fill,
+        }
+    }
+}
 
 /// Where a test runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,36 +78,45 @@ pub(crate) struct Site {
     pub(crate) is_folder: bool,
 }
 
-/// Starts `test` at `site` on a thread of its own, and gives what stops it and the channel of its end.
+/// Starts `test` at `site` on a thread of its own, and gives what stops it and the channel of what it tells.
 ///
 /// # Errors
 ///
-/// The thread cannot be started.
+/// A thread cannot be started.
 pub(crate) fn start(
+    bench: Bench,
     paths: Paths,
     test: Test,
     site: Site,
-) -> io::Result<(Stop, async_channel::Receiver<Ended>)> {
+) -> io::Result<(Stop, async_channel::Receiver<Told>)> {
     let stop = Stop::new();
-    let (ended, receiver) = async_channel::bounded(1);
+    let (told, receiver) = async_channel::unbounded();
+    // The channel has no bound, so sending never waits. Nobody listens any more when the application has
+    // ended.
+    let events = told.clone();
+    let pace = Pace::start(SystemClock::new(), move |batch| {
+        let _ = events.send_blocking(Told::Events(batch));
+    })?;
     let asked = stop.clone();
     thread::Builder::new()
         .name("run".to_owned())
         .spawn(move || {
-            let result = run(&Root::live("/"), &paths, test, &site, &asked);
-            // Nobody listens any more when the application has ended.
-            let _ = ended.send_blocking(result.map(Box::new));
+            let result = run(&bench, &paths, test, &site, &asked, &pace);
+            pace.finish();
+            let _ = told.send_blocking(Told::Ended(result.map(Box::new)));
         })?;
     Ok((stop, receiver))
 }
 
 fn run(
-    root: &Root,
+    bench: &Bench,
     paths: &Paths,
     test: Test,
     site: &Site,
     stop: &Stop,
+    window: &Pace,
 ) -> Result<Finished, StartError> {
+    let root = &bench.root;
     let snapshot = Snapshot::read(root, &paths.own_storage.to_string_lossy());
     let places = snapshot.places.value().map_or(&[][..], Vec::as_slice);
     let folder = if site.is_folder {
@@ -87,8 +129,8 @@ fn run(
         &Environment {
             clock: &SystemClock::new(),
             root,
-            fio: &paths::fio(),
-            writer: &runner::fill,
+            fio: &bench.fio,
+            writer: &bench.writer,
             data: &paths.data,
             state: &paths.state,
             version: config::VERSION,
@@ -100,7 +142,7 @@ fn run(
             drives: snapshot.drives.value().map_or(&[], Vec::as_slice),
         },
         stop,
-        &mut |_| {},
+        &mut |event| window.tell(event),
     )
 }
 

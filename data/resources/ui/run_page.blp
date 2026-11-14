@@ -1,0 +1,311 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesRunPage: Adw.Bin {
+  child: ScrolledWindow {
+    hscrollbar-policy: never;
+
+    child: Adw.Clamp {
+      maximum-size: 880;
+      tightening-threshold: 600;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 24;
+        margin-start: 12;
+        margin-end: 12;
+        margin-top: 24;
+        margin-bottom: 24;
+
+        Box running {
+          orientation: vertical;
+          accessible-role: group;
+
+          accessibility {
+            label: _("Test in progress");
+          }
+
+          styles [
+            "card",
+          ]
+
+          Box {
+            orientation: vertical;
+            spacing: 18;
+
+            styles [
+              "run-top",
+            ]
+
+            Box header {
+              spacing: 18;
+
+              Box {
+                orientation: vertical;
+                spacing: 6;
+                hexpand: true;
+
+                Adw.WrapBox {
+                  child-spacing: 9;
+                  line-spacing: 3;
+
+                  Label title {
+                    wrap: true;
+                    xalign: 0;
+                    accessible-role: heading;
+
+                    styles [
+                      "title-3",
+                    ]
+                  }
+
+                  Box pill {
+                    spacing: 6;
+                    valign: center;
+
+                    styles [
+                      "tag",
+                    ]
+
+                    Image pill_icon {
+                      pixel-size: 12;
+                      accessible-role: presentation;
+                    }
+
+                    Label pill_text {}
+                  }
+                }
+
+                Label caption {
+                  wrap: true;
+                  wrap-mode: word_char;
+                  xalign: 0;
+
+                  styles [
+                    "caption",
+                    "dimmed",
+                    "numeric",
+                  ]
+                }
+
+                Label sentence {
+                  wrap: true;
+                  xalign: 0;
+                  accessible-role: status;
+                }
+              }
+
+              Button stop {
+                action-name: "win.stop-test";
+                halign: center;
+                valign: center;
+
+                styles [
+                  "pill",
+                ]
+              }
+            }
+
+            Box {
+              orientation: vertical;
+              spacing: 6;
+
+              Box times {
+                spacing: 12;
+
+                Label elapsed {
+                  xalign: 0;
+                  hexpand: true;
+                  wrap: true;
+
+                  styles [
+                    "caption",
+                    "numeric",
+                  ]
+                }
+
+                Label left {
+                  xalign: 1;
+                  wrap: true;
+
+                  styles [
+                    "caption",
+                    "numeric",
+                  ]
+                }
+              }
+
+              ProgressBar progress {
+                accessibility {
+                  label: _("Progress of the test");
+                }
+              }
+            }
+          }
+
+          Box live {
+            spacing: 24;
+
+            styles [
+              "run-live",
+            ]
+
+            Box {
+              orientation: vertical;
+              spacing: 3;
+
+              Label now {
+                xalign: 0;
+
+                styles [
+                  "caption",
+                  "dimmed",
+                ]
+              }
+
+              Box {
+                spacing: 6;
+
+                Label speed {
+                  xalign: 0;
+                  valign: baseline;
+
+                  styles [
+                    "title-1",
+                    "numeric",
+                  ]
+                }
+
+                Label unit {
+                  label: _("MB/s");
+                  valign: baseline;
+
+                  styles [
+                    "dimmed",
+                  ]
+                }
+              }
+            }
+
+            Box spark {
+              orientation: vertical;
+              spacing: 6;
+              hexpand: true;
+
+              accessibility {
+                hidden: true;
+              }
+
+              Label spark_caption {
+                xalign: 0;
+                wrap: true;
+
+                styles [
+                  "caption",
+                  "dimmed",
+                  "numeric",
+                ]
+              }
+
+              $PodokesSparkline sparkline {}
+            }
+          }
+
+          Box note {
+            spacing: 9;
+            visible: false;
+
+            styles [
+              "run-note",
+            ]
+
+            Image {
+              icon-name: "dialog-information-symbolic";
+              valign: start;
+              accessible-role: presentation;
+            }
+
+            Label note_text {
+              wrap: true;
+              xalign: 0;
+              hexpand: true;
+            }
+          }
+        }
+
+        Box over {
+          orientation: vertical;
+          spacing: 18;
+          accessible-role: group;
+          visible: false;
+
+          accessibility {
+            label: _("Result");
+          }
+
+          styles [
+            "card",
+            "run-top",
+          ]
+
+          Box {
+            spacing: 18;
+
+            Image badge {
+              pixel-size: 24;
+              valign: start;
+              accessible-role: presentation;
+
+              styles [
+                "run-badge",
+              ]
+            }
+
+            Box {
+              orientation: vertical;
+              spacing: 6;
+              hexpand: true;
+
+              Label over_caption {
+                wrap: true;
+                wrap-mode: word_char;
+                xalign: 0;
+
+                styles [
+                  "caption",
+                  "dimmed",
+                ]
+              }
+
+              Label over_title {
+                wrap: true;
+                xalign: 0;
+                accessible-role: heading;
+
+                styles [
+                  "title-2",
+                ]
+              }
+
+              Label over_body {
+                wrap: true;
+                xalign: 0;
+              }
+            }
+          }
+
+          Button done {
+            label: _("Done");
+            action-name: "win.leave-test";
+            halign: start;
+
+            styles [
+              "pill",
+              "suggested-action",
+            ]
+          }
+        }
+      };
+    };
+  };
+}

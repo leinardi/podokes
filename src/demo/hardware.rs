@@ -193,6 +193,11 @@ impl PlaceId {
         name.to_owned()
     }
 
+    /// Whether it is on one drive that is known, whose counters can be read.
+    pub(crate) const fn is_on_known_drive(self) -> bool {
+        !matches!(self, Self::FPool | Self::FShare | Self::Folder)
+    }
+
     /// The model of its drive, or what stands for it.
     pub(crate) fn model(self) -> String {
         let model = match self {

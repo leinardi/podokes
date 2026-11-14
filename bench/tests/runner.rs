@@ -659,8 +659,28 @@ fn a_folder_that_cannot_be_removed_is_told_and_stays_on_the_list() {
 fn a_drive_that_is_not_known_gives_values_that_are_not_verified() {
     let mut bed = Bed::new(WORK);
     bed.mount().behind = Behind::NotOneDrive(NotOneDrive::Network);
-    let finished = bed.run(quick(1));
+    let mut events = Vec::new();
+    let finished = bed
+        .run_with(
+            quick(1),
+            &FakeClock::new(),
+            &whole_file,
+            &Stop::new(),
+            &mut |event| events.push(event.clone()),
+        )
+        .unwrap();
     assert_eq!(how(&finished), How::Finished);
+    // The time goes on during its jobs too, four times a second, and no speed is claimed.
+    let live: Vec<&RunEvent> = events
+        .iter()
+        .filter(|event| matches!(event.kind, EventKind::Live(_)))
+        .collect();
+    assert!(live.iter().all(|event| event.kind == EventKind::Live(None)));
+    let near = live
+        .windows(2)
+        .filter(|pair| pair[1].at.saturating_sub(pair[0].at) < SECOND / 4)
+        .count();
+    assert!(!live.is_empty() && near == 0, "{live:?}");
     for value in &finished.state.values {
         assert_eq!(value.trust(), Some(Trust::NotVerified(Unverified::NoDrive)));
     }
@@ -1063,6 +1083,19 @@ fn the_speed_of_the_first_file_settles_the_size() {
     assert_eq!(settled.len(), 1);
     assert!(settled[0].at >= 3 * SECOND, "{:?}", settled[0].at);
     assert!(settled[0].at < 5 * SECOND, "{:?}", settled[0].at);
+    // How fast it was is told just before, also where the drive has no counters.
+    let settling = events.iter().find_map(|event| {
+        if let EventKind::Settling(speed) = event.kind {
+            Some((event.at, speed))
+        } else {
+            None
+        }
+    });
+    let (at, speed) = settling.unwrap();
+    assert!(
+        at <= settled[0].at && speed.abs_diff(20_000_000) < 2_000_000,
+        "{speed}"
+    );
     let sizes: Vec<u64> = events
         .iter()
         .filter_map(|event| {
