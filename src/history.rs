@@ -16,6 +16,8 @@
 //! The tests of the past, read for the window. [`History::read`] reads files, so it is called off the main
 //! thread; the rest is what the pages ask of it.
 
+use std::time::Duration;
+
 use bench::{
     estimate::Speeds,
     event::{Failure, How},
@@ -88,7 +90,13 @@ impl PastRun {
                         .summary()
                         .and_then(|summary| Speed::new(summary.median))
                 {
-                    speeds.saw(&repeat.job, speed);
+                    let mut times: Vec<Duration> = value
+                        .repeats
+                        .iter()
+                        .filter_map(|repeat| Some(repeat.counted.as_ref().ok()?.elapsed))
+                        .collect();
+                    times.sort_unstable();
+                    speeds.saw(&repeat.job, speed, times.get(times.len() / 2).copied());
                 }
             }
             (writing, speeds)

@@ -62,7 +62,8 @@ numbers() {
 	local requests=0 speed=0
 	if [[ $1 -gt 0 ]]; then
 		requests=$(($1 / 4096))
-		speed=$(($1 * 1000 / $2))
+		# fio gives no speed for no time.
+		[[ $2 -gt 0 ]] && speed=$(($1 * 1000 / $2))
 	fi
 	printf '{"io_bytes": %d, "bw_bytes": %d, "iops": %d, "runtime": %d, "lat_ns": {"N": %d, "mean": 1000}}' \
 		"$1" "$speed" "$((speed / 4096))" "$2" "$requests"

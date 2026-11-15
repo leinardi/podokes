@@ -134,9 +134,10 @@ What the research settled for this crate:
   is installed and running, then checked against an inventory of the private values that is gathered
   on its own, and published only if it is clean and replays to that snapshot.
 - **Places change.** A drive plugged in is found by reading the mounts again; the application asks
-  for that when GIO's monitors, the desktop's and the one of the kernel's mount table, report a
-  change. A permitted folder that did not exist when the
-  sandbox started stays invisible, and the interface says so
+  for that when GIO reports a change of the desktop's drives, of the kernel's mount table or of
+  `/run/udev/data`, where udev keeps a file for each block device. The last one is what tells of a
+  drive without a mount in the Flatpak, where the desktop's monitor sees mounts only. A permitted
+  folder that did not exist when the sandbox started stays invisible, and the interface says so
   ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
 
 ### Host and sandbox
@@ -217,8 +218,10 @@ of the run below the test files of its first round.
   fit in what is left is not started, since no job can use a part of it.
 - **An estimate** has two ends: writes whose speed was not seen yet take between the time at the
   speed of writing the test file and their whole time. Every job adds the 0.4 s that fio takes to
-  start and end, and a read its warm-up twice, as real runs showed. It narrows as the run sees
-  them, and ends where the limit of the run does.
+  start and end, and a read its warm-up twice, as real runs showed. A write that was seen, in this
+  run or in an earlier one on the drive, adds what it really took beyond its time: a slow drive can
+  need many seconds for its last requests. It narrows as the run sees them, and ends where the limit
+  of the run does.
 
 ### The test file
 
@@ -370,6 +373,9 @@ filesystem too, which counts the space as free only then.
 - **A job that does not end** is given up 1 minute after its time (*provisional*). A guard that is
   itself killed leaves fio running until its time is over; the run fails with that reason instead of
   waiting, and the lease refuses the next run until that fio has ended.
+- **An answer without a time**: a read of which fio says that it moved bytes in 0 ms has no speed.
+  It is measured again, once; a second one, or a write, ends the run with that reason. Such an
+  answer explains a value of 0 that was seen once, on a busy laptop.
 - **Failures**: fio's exit status with an `errno` in its JSON (an unplugged drive gives error 5
   within 0.1 s), a full or read-only filesystem, a missing folder, fio not starting. Each becomes a
   failure of the run with its reason, never a panic or a dialog. After any error but a full place,

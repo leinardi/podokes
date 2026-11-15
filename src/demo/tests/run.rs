@@ -15,9 +15,11 @@
 
 //! The page of a test, on every place that can be tested and in every state of a run.
 
+use std::fs;
+
 use bench::{
     event::EventKind,
-    schedule::Folder,
+    schedule::{Folder, Work},
     test::{Directions, FileSizeSetting, Rounds, Workloads},
 };
 
@@ -202,6 +204,100 @@ fn the_page_follows_a_test_from_its_start_to_its_end() {
         assert!(!bed.progress().can_stop);
         assert_eq!(bed.answer().title, "Quick Test Finished");
     }
+}
+
+/// What the last requests of every write take more in the two tests below, as on a slow stick.
+const LAST_REQUESTS: Duration = Duration::from_secs(16);
+
+/// Checks that `slow` is `usual` and `rounds` times four writes with their last requests, less the start and
+/// end of fio, which every job counts.
+fn assert_counts_the_last_requests(usual: Duration, slow: Duration, rounds: u32) {
+    let more = slow.saturating_sub(usual);
+    let expected = rounds * 4 * LAST_REQUESTS.saturating_sub(Duration::from_millis(400));
+    assert!(
+        more.abs_diff(expected) < Duration::from_secs(8),
+        "{more:?} instead of {expected:?}"
+    );
+}
+
+#[test]
+fn the_length_counts_what_the_last_requests_took_in_the_first_round() {
+    let length_after_a_round = |last_requests: Duration| {
+        let place = PlaceId::Stick;
+        let mut bed = bed(place, usual_test(), History::WithoutDrive(place));
+        while bed.run.round() < 2 {
+            bed.player.advance(QUARTER);
+            let mut news = bed.player.news();
+            for event in &mut news {
+                if let EventKind::Measured(measurement) = &mut event.kind
+                    && matches!(measurement.job.work, Work::Write { .. })
+                    && let Ok(counted) = &mut measurement.counted
+                {
+                    counted.elapsed += last_requests;
+                }
+            }
+            bed.run.apply(&news);
+        }
+        bed.run.length()
+    };
+    assert_counts_the_last_requests(
+        length_after_a_round(Duration::ZERO),
+        length_after_a_round(LAST_REQUESTS),
+        4,
+    );
+}
+
+#[test]
+fn the_next_test_counts_what_the_last_requests_took_in_an_earlier_one() {
+    let length_of_the_next = |last_requests: Duration| {
+        let place = PlaceId::Stick;
+        let directory = tempfile::tempdir().expect("a directory");
+        let paths = Paths {
+            data: directory.path().join("data"),
+            state: directory.path().join("state"),
+            own_storage: OWN_STORAGE.into(),
+        };
+        seed(&paths, place.computer(), History::Seeded).expect("the history");
+        let mut changed = 0;
+        for run in fs::read_dir(paths.runs()).expect("the runs") {
+            let journal = run.expect("a run").path().join("journal.jsonl");
+            let lines: Vec<String> = fs::read_to_string(&journal)
+                .expect("a journal")
+                .lines()
+                .map(|line| {
+                    let mut event: serde_json::Value = serde_json::from_str(line).expect("a line");
+                    let Some(measured) = event.pointer_mut("/kind/measured") else {
+                        return line.to_owned();
+                    };
+                    if measured["job"]["work"]["write"].is_object()
+                        && let Some(seconds) = measured["counted"]["Ok"]["elapsed"]["secs"].as_u64()
+                    {
+                        measured["counted"]["Ok"]["elapsed"]["secs"] =
+                            (seconds + last_requests.as_secs()).into();
+                        changed += 1;
+                        return event.to_string();
+                    }
+                    line.to_owned()
+                })
+                .collect();
+            fs::write(&journal, lines.join("\n") + "\n").expect("a journal");
+        }
+        assert!(changed > 0);
+        let entries = entries_of(&Hardware::new(place.computer()));
+        let entry = entries
+            .iter()
+            .find(|entry| place.is(entry))
+            .expect("the place");
+        let past = Past::read(&paths);
+        LiveRun::new(entry, usual_test(), &past.of(entry).runs, NOW_MS)
+            .expect("a test that can run")
+            .length()
+    };
+    assert_counts_the_last_requests(
+        length_of_the_next(Duration::ZERO),
+        length_of_the_next(LAST_REQUESTS),
+        5,
+    );
 }
 
 /// The first file says how long a test takes as soon as its size is settled, also without a live speed.

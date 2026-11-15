@@ -166,6 +166,9 @@ it, with its evidence there.
   more than the longest, two while another program wrote and one with 64 MiB files. Two ended
   before the shortest, by 6 and 11 s: one whose first file was written slowly while another program
   wrote, and the block sizes on the hard disk. (M2, 2026-11-07)
+- **A slow stick's last requests**: with 32 small writes at once on a USB 2.0 stick, fio ended 14 to
+  18 s after the 5 s of the job, waiting for the kernel; its other writes and those of the other
+  drives looked at ended within 2 s. The estimate takes that time from what was seen. (M3, 2026-11-15)
 - **Slow drives**: the size of the test file follows the drive. While the first file is written,
   its size is set so that writing it takes about 15 s, rounded down to 64 MiB, 256 MiB or 1 GiB so
   that similar drives match more often, and every round uses that size. The aim is at most 10

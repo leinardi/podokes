@@ -55,4 +55,5 @@ pub use crate::{
     reading::{Reading, Reason},
     root::{Bound, Failure, Outcome, Root, Space},
     snapshot::Snapshot,
+    udev::DATA as UDEV_DATA,
 };

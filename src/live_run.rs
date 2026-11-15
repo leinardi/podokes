@@ -135,7 +135,12 @@ impl LiveRun {
                         measurement.job.work,
                         Speed::new(measurement.report.bytes_per_second),
                     ) {
-                        self.speeds.saw(&measurement.job, speed);
+                        let took = measurement
+                            .counted
+                            .as_ref()
+                            .ok()
+                            .map(|counted| counted.elapsed);
+                        self.speeds.saw(&measurement.job, speed, took);
                     }
                 }
                 EventKind::Stopping => self.is_stopping = true,

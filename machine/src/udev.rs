@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// Where udev keeps what it knows about each device.
-pub(crate) const DATA: &str = "/run/udev/data/";
+pub const DATA: &str = "/run/udev/data/";
 
 /// The type of a partition: a GUID (GPT) or a number (MBR) that is the same on every computer.
 pub(crate) const PARTITION_TYPE: &str = "ID_PART_ENTRY_TYPE";

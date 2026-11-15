@@ -183,14 +183,14 @@ fn the_caption_says_how_long_the_test_takes_and_what_it_writes() {
         (
             &new,
             PlaceId::Home,
-            "Estimated 1–4 min from its connection · writes up to 12 GB ",
+            "Estimated 1–5 min from its connection · writes up to 12 GB ",
         ),
-        (&new, PlaceId::FShare, "Estimated 1–4 min · writes up to "),
+        (&new, PlaceId::FShare, "Estimated 1–5 min · writes up to "),
         // Its only quick test was stopped, which says too little.
         (
             &known,
             PlaceId::UsbSsd,
-            "Estimated 2–7 min from its connection · writes up to 23 GB ",
+            "Estimated 2–8 min from its connection · writes up to 23 GB ",
         ),
     ] {
         let caption = computers.page(place).caption;

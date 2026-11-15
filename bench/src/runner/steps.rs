@@ -121,6 +121,18 @@ struct Ran {
     counted: Result<Counted, Unverified>,
 }
 
+impl Ran {
+    /// Whether fio moved bytes and says that it took no time, so that there is no speed. That explains a
+    /// verified value of 0 that was seen once, for a read on a busy laptop (M3, task 9).
+    fn is_untimed(&self) -> bool {
+        !self.was_stopped
+            && self
+                .result
+                .as_ref()
+                .is_ok_and(|report| report.bytes > 0 && report.time.is_zero())
+    }
+}
+
 impl<'run, 'log> Steps<'run, 'log> {
     pub(super) fn new(
         environment: &'run Environment<'run>,
@@ -385,6 +397,7 @@ impl<'run, 'log> Steps<'run, 'log> {
 
     fn run_job(&mut self, number: usize, step: Step, planned: Job) -> Result<(), How> {
         let mut is_told = false;
+        let mut was_untimed = false;
         loop {
             let now = self.begin();
             let job = match &self.budget {
@@ -405,6 +418,18 @@ impl<'run, 'log> Steps<'run, 'log> {
             {
                 tracing::info!("The system refuses io_uring: the jobs run with libaio");
                 self.engine = Engine::Libaio;
+                self.heed_stop()?;
+                continue;
+            }
+            if ran.is_untimed() {
+                // A read writes nothing, so it can be measured again whatever the limit.
+                if was_untimed || matches!(job.work, Work::Write { .. }) {
+                    // What ends the run anyway is no failure of fio.
+                    ran.cause.map_or(Ok(()), Cause::how)?;
+                    return Err(fio_failed(&"fio did not say how long a job took"));
+                }
+                tracing::warn!("fio did not say how long a job took: it is measured again");
+                was_untimed = true;
                 self.heed_stop()?;
                 continue;
             }

@@ -418,7 +418,7 @@ fn an_estimate_ends_where_the_bytes_of_the_limit_do() {
     let mut speeds = speeds;
     for step in schedule.steps() {
         if let Action::Run(job) = step.action {
-            speeds.saw(&job, Speed::new(512 * MIB).expect("not zero"));
+            speeds.saw(&job, Speed::new(512 * MIB).expect("not zero"), None);
         }
     }
     let seen = schedule.estimate(&speeds);
@@ -548,12 +548,42 @@ fn slow_drives_take_what_the_research_says() {
         if let Action::Run(job) = step.action
             && job.shape.access == Access::Random
         {
-            speeds.saw(&job, Speed::new(600_000).expect("not zero"));
+            speeds.saw(&job, Speed::new(600_000).expect("not zero"), None);
         }
     }
     let (shortest, longest) = quick_minutes(mb_per_second(105), &speeds);
     assert!((4.2..=4.7).contains(&shortest), "{shortest}");
     assert!((4.2..=4.7).contains(&longest), "{longest}");
+}
+
+#[test]
+fn an_estimate_counts_how_long_the_last_requests_took() {
+    // A slow stick in M3's task 9: 5 s of small pieces, many at once, ended after 21.65 s.
+    let schedule = schedule(quick(), &place("ext4"));
+    let estimated = |took: Option<Duration>| {
+        let mut speeds = Speeds::new(mb_per_second(5));
+        for step in schedule.steps() {
+            if let Action::Run(job) = step.action {
+                let is_slow = job.shape.access == Access::Random && job.shape.depth > 1;
+                speeds.saw(
+                    &job,
+                    Speed::new(100_000).expect("not zero"),
+                    took.filter(|_| is_slow),
+                );
+            }
+        }
+        schedule.estimate(&speeds)
+    };
+    let usual = estimated(None);
+    let slow = estimated(Some(Duration::from_millis(21_650)));
+    // 16.65 s instead of 0.4 s, in five rounds.
+    assert_eq!(
+        slow.longest,
+        usual.longest + 5 * Duration::from_millis(16_250)
+    );
+    assert_eq!(slow.shortest, slow.longest);
+    // One that took no longer than it was to write counts the start and end of fio.
+    assert_eq!(estimated(Some(SECOND)), usual);
 }
 
 #[test]
@@ -564,8 +594,8 @@ fn an_estimate_narrows_with_what_was_seen() {
     assert!(before.shortest < before.longest);
     for step in schedule.steps() {
         if let Action::Run(job) = step.action {
-            speeds.saw(&job, mb_per_second(900));
-            speeds.saw(&job, mb_per_second(1000));
+            speeds.saw(&job, mb_per_second(900), None);
+            speeds.saw(&job, mb_per_second(1000), None);
         }
     }
     let after = schedule.estimate(&speeds);

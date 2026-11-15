@@ -29,7 +29,15 @@ use crate::{
 #[derive(Clone, Debug)]
 pub struct Speeds {
     writing: Speed,
-    seen: Vec<(Folder, Shape, Speed)>,
+    seen: Vec<(Folder, Shape, Seen)>,
+}
+
+/// What was seen of a write job.
+#[derive(Clone, Copy, Debug)]
+struct Seen {
+    speed: Speed,
+    /// What it took beyond the time in which it was to write.
+    beyond: Duration,
 }
 
 impl Speeds {
@@ -47,23 +55,35 @@ impl Speeds {
         self.writing = speed;
     }
 
-    /// The speed a write job reached. The last one seen of a kind counts.
-    pub fn saw(&mut self, job: &Job, speed: Speed) {
+    /// The speed a write job reached, and how long it took from its start to its end, if that is
+    /// known. The last one seen of a kind counts.
+    pub fn saw(&mut self, job: &Job, speed: Speed, took: Option<Duration>) {
+        let scheduled = match job.work {
+            Work::Read { time, .. } => time,
+            Work::Write { amount, at_most } => speed.time_for(amount).min(at_most),
+        };
+        let now = Seen {
+            speed,
+            beyond: took
+                .unwrap_or_default()
+                .saturating_sub(scheduled)
+                .max(JOB_OVERHEAD),
+        };
         match self
             .seen
             .iter_mut()
             .find(|(folder, shape, _)| (*folder, *shape) == (job.folder, job.shape))
         {
-            Some((_, _, seen)) => *seen = speed,
-            None => self.seen.push((job.folder, job.shape, speed)),
+            Some((_, _, seen)) => *seen = now,
+            None => self.seen.push((job.folder, job.shape, now)),
         }
     }
 
-    fn of(&self, job: &Job) -> Option<Speed> {
+    fn of(&self, job: &Job) -> Option<Seen> {
         self.seen
             .iter()
             .find(|(folder, shape, _)| (*folder, *shape) == (job.folder, job.shape))
-            .map(|(_, _, speed)| *speed)
+            .map(|(_, _, seen)| *seen)
     }
 }
 
@@ -101,7 +121,8 @@ pub fn estimate(
 }
 
 /// What a job takes beyond its own time: fio starting and ending (M2, task 8: real quick tests took
-/// 36 s more than their estimate on a hard disk, for 40 jobs and 20 warm-ups).
+/// 36 s more than their estimate on a hard disk, for 40 jobs and 20 warm-ups). A write that was seen
+/// may take more: a slow stick needed 16 s for its last requests (M3, task 9).
 const JOB_OVERHEAD: Duration = Duration::from_millis(400);
 
 /// Goes through `steps` as the runner does, on a clock that only the steps move.
@@ -153,15 +174,18 @@ fn cost(action: Action, speeds: &Speeds, unseen: Unseen) -> (Duration, u64) {
                 0,
             ),
             Work::Write { amount, at_most } => {
-                let speed = match (speeds.of(&job), unseen) {
+                let Seen { speed, beyond } = match (speeds.of(&job), unseen) {
                     (Some(seen), _) => seen,
-                    (None, Unseen::AsFastAsTheFile) => speeds.writing,
+                    (None, Unseen::AsFastAsTheFile) => Seen {
+                        speed: speeds.writing,
+                        beyond: JOB_OVERHEAD,
+                    },
                     (None, Unseen::AsSlowAsItMay) => {
                         return (JOB_OVERHEAD.saturating_add(at_most), 0);
                     }
                 };
                 (
-                    JOB_OVERHEAD.saturating_add(speed.time_for(amount).min(at_most)),
+                    beyond.saturating_add(speed.time_for(amount).min(at_most)),
                     speed.bytes_in(at_most).min(amount),
                 )
             }

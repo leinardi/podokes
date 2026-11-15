@@ -707,6 +707,43 @@ fn libaio_is_used_from_the_first_refusal_on() {
 }
 
 #[test]
+fn a_read_that_took_no_time_is_measured_again() {
+    // The second job is, the first time.
+    let bed = Bed::new(&format!(
+        "[[ $(wc -l <\"$here/calls\") -eq 2 ]] && {{ count read 4096; answer 4096 0; exit; }}; {WORK}"
+    ));
+    let finished = bed.run(quick(1));
+    assert_eq!(how(&finished), How::Finished);
+    assert_eq!((repeats(&finished), bed.calls().len()), (8, 9));
+    assert!(
+        finished
+            .state
+            .values
+            .iter()
+            .flat_map(|value| &value.repeats)
+            .all(|repeat| repeat.report.bytes_per_second > 0)
+    );
+
+    // Not for ever, and not for a write, which would write more than was said.
+    let untimed = How::Failed(Failure::FioFailed(
+        "fio did not say how long a job took".to_owned(),
+    ));
+    for (script, calls) in [
+        ("answer 4096 0".to_owned(), 2),
+        (
+            format!("[[ $side == write ]] && {{ answer 4096 0; exit; }}; {WORK}"),
+            5,
+        ),
+    ] {
+        let bed = Bed::new(&script);
+        let finished = bed.run(quick(1));
+        assert_eq!(how(&finished), untimed, "{script}");
+        assert_eq!(bed.calls().len(), calls, "{script}");
+        assert!(bed.is_clean(), "{script}");
+    }
+}
+
+#[test]
 fn a_stop_ends_every_kind_of_step() {
     let is_file = |kind: &EventKind| {
         matches!(

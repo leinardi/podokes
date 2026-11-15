@@ -1018,9 +1018,11 @@ In the application, by the decisions above and what a real computer tells (M3, t
   computer runs on battery, which can slow the drive and the processor down." and "This computer is
   in power-saver mode, which can slow the drive and the processor down."
 - The estimate of a drive without a finished quick test ends with "from its connection" only when
-  the rate of the connection is known, so never for a network share or a pool: "Estimated 1–4 min".
-  Its two ends are the schedule at the speed of the connection and at that of a drive that writes
-  1 GiB in 15 s, *provisional* until M3's task 9. The amount begins with "writes up to" (rule 19).
+  the rate of the connection is known, so never for a network share or a pool: "Estimated 1–5 min".
+  Its two ends are the schedule at the speed of the connection and at that of a drive that writes 1
+  GiB in 15 s, which held the time of every drive of M3's task 9 but the slow stick, whose last
+  requests take longer than any estimate knows before its first run. The amount begins with "writes
+  up to" (rule 19).
 - When the settings ask for more than the place can take, or the runner refused the last start
   because of the place, the reason stands below the caption, in the sentence of the command line.
   The menu "More Ways to Test" stays open to the settings then, and a refusal that was about the

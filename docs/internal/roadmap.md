@@ -683,7 +683,28 @@ place list start from GX52 and Cautes, with provenance comments where they are a
      its places within 2 s and unplugging removes them; with the real fio in the Devel Flatpak, a
      stop, the stick unplugged during a run, and the window closed during a run and during a stop
      each end as ui.md says; and the network share, open since M2, prints "not verified" with its
-     reason in the window and in `podokes run`.
+     reason in the window and in `podokes run`. **Done** on 2026-11-15: all of it holds. The quick
+     tests ran from a bundle, started and read in the window: the stick in 6 min 13 s, the USB SSD
+     on Btrfs and on NTFS, the hard disk in 4 min 37 s, laptop 1 (NVMe) and laptop 2 (SATA), both on
+     battery with the warning, all of them verified; the loop image was not verified, being in a
+     file that acts as a drive. The share from castor over NFS says "Not verified" because its files
+     are on another computer, in the window and in `podokes run`; while its server refused the
+     writing, its place was listed as "No access". A stop while reading was over in 2 s; one during
+     small writes took the stick 15 s, in which fio waited for its last requests. The window closed
+     during a run and during a stop left nothing behind. The stick, pulled out, ended its run as
+     unplugged after 0.7 s with the values it had, and its folder was removed when it was back. The
+     places of the USB SSD were there 0.3 s after they were mounted and 1.1 s after the drive was
+     plugged in. These runs showed three defects, which are corrected. A drive that was ejected and
+     then unplugged stayed in the sidebar, since the Flatpak hears only of mounts; the folder of
+     udev is watched now, and it goes within 0.3 s. The estimates were too short: the assumed
+     slowest drive got a smaller test file through a rounding, and a write counted 0.4 s where the
+     stick needed 16 s for its last requests, which the estimate now takes from the earlier runs. On
+     laptop 2 one of 40 repeats was shown as 0 MB/s and yet verified, which happens only when fio
+     says that bytes took no time; such a read is measured again now. The record had gone with the
+     laptop's data before it was looked at, and 40 further repeats did not show it, so this is
+     concluded from the code and the cause in fio is not known. Pictures of the real runs were taken
+     before, during and after them, light and wide, and on NTFS dark and narrow, and looked at; the
+     maintainer has looked at those of the demo.
 
 **The pairs of state and place that M3 shows.** The states are those of
 [ui.md](ui.md#the-states-of-the-review-controls), with its rules for a state that needs another
@@ -747,12 +768,62 @@ dark, and a real quick test can be started, watched, stopped and read in the Dev
 the stick and the hard disk plugged in, and the stick unplugged during a run; the share from castor
 mounted below `/mnt`, for the check that M2 could not run; a look at the screenshots.
 
+**Done** on 2026-11-15: all of it holds (tasks 1 to 9). Checked as a whole the same day: `make
+verify`, `make check`, `make demo-check`, `make smoke-test`, `make demo-capture` with its 736
+pictures of 184 pairs, which the maintainer looked at, and the six ignored tests with the real fio.
+
 ## M4: block sizes
 
 - The start dialog, the run, the result with its sentence, graph and table; the Graph widget.
 
+Planned on 2026-11-15, at the end of M3. `bench` runs and records block sizes since M2, and the run
+page, the answer, the history and the demo of M3 know a kind of test, so the milestone adds what only
+block sizes have. The Graph comes first, since the running test and the result both show it. DW
+stands for the same checks as in M3.
+
+1. **(code) The Graph widget.** One drawing for every curve, as ui.md describes it: the frame, the
+   scale with its "nice" top, bands, lines, markers and rings, the readout under the pointer and the
+   legend.
+   - Its geometry (scale, ticks, points, the nearest one) is made without GTK from plain values, so
+     that M5 adds its curve over time without a second widget.
+   - Done when: DW, plus tests of the geometry cover no value, one size, one repeat and all 13
+     sizes, wide and narrow; the lines differ by dash and marker, not by colour alone; the drawing
+     has its summary as its label, keeps left to right in a right-to-left window, and follows light,
+     dark and high contrast.
+2. **(code) The start.** The row "Block Sizes" of "More Tests" and its dialog, with the warnings,
+   the estimate and the amount; "Run Again" starts at once.
+   - The estimate and the amount come from the schedule of `bench`, not from the 6 GB of the
+     prototype.
+   - Done when: DW, plus the dialog shows each warning while it holds; the row cannot be used while
+     a test runs or where the place cannot be tested; the state 25, `blocks-start`, is in the demo
+     and in the capture.
+3. **(code) Block sizes while they run.** The header, the graph and the values, filled as the
+   measurements finish, in the order of the schedule: all reads, then all writes (rule 27).
+   - Done when: DW, plus a size with fewer than three repeats says "{n} of 3" and the size measured
+     now has the "now" style; the graph is drawn at most four times a second and nothing in it is
+     animated; a stop and closing the window end as for the quick test; the state 26,
+     `blocks-running`, is in the demo and in the capture.
+4. **(code) The result.** The sentence, the figures, the graph with its rings, and the values, on
+   the page and in the dialog of the history, which shows only the table so far; the toast and the
+   notification of block sizes.
+   - Done when: DW, plus every record of block sizes in `bench/tests/testdata/records` is shown as
+     its result in a test, also when it is cut after any line; the sentence, the figures and the
+     bold sizes appear only after three complete rounds; on Btrfs the note names the folder it ran
+     in (rule 28); stopped, failed and not verified results say so; the state 27, `blocks-finished`,
+     is in the demo and in the capture.
+5. **(devices) Real block sizes from the window.** The SATA SSD of the development machine, the USB
+   SSD on Btrfs, the stick and the hard disk, from a bundle.
+   - Done when: DW, plus the condition of the milestone below holds; the full speed the window names
+     is the one that `bench` computes from the record; the estimates before the start and after the
+     first file are compared with the time taken.
+
+The three states exist for every place that can be tested (`testable`); any other place gives
+`a-home`. "Compare · Block sizes, overlaid" (45) and "Share · Block sizes" (48) stay in M6.
+
 **Done when** every block-size state of ui.md can be shown in the demo mode, and a real block-size
 test runs on the development machine and on the stick.
+
+**By hand**: the USB SSD, the stick and the hard disk plugged in; a look at the screenshots.
 
 ## M5: the sustained write
 

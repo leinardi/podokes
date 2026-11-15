@@ -29,7 +29,7 @@ use crate::{
 /// The fastest and the slowest drive that a test is estimated for when the connection does not say what
 /// it carries (*provisional*): the slowest one writes the largest automatic file in the time it may take.
 const FAST: u64 = 7_000_000_000;
-const SLOW: u64 = GIB / 15;
+const SLOW: u64 = GIB.div_ceil(15);
 
 /// What is known of the speed of a place.
 #[derive(Clone, Debug)]
