@@ -121,6 +121,9 @@ fn a_test_that_cannot_begin_says_why() {
         "{:?}",
         window.shown()
     );
+    assert!(says(&window, "The Test Could Not Start"));
+    assert!(app.can_run_again());
+    act(&window, "win.leave-test");
     // It can be tried again, and the results are what they were.
     assert!(app.place_view().is_some_and(|view| view.can_start));
     assert_eq!(app.results(), 0);

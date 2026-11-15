@@ -416,13 +416,49 @@ fn a_test_is_started_from_the_page(demo: &Demo) {
     until("the end of the test", || {
         check(!demo.app.is_testing(), "the application tests no more")?;
         says(demo, "Quick Test Finished")?;
-        says(demo, "small pieces (one at a time) read at ")
+        says(
+            demo,
+            "Small pieces, one request at a time: starting programs",
+        )
     });
     demo.stage.controls.set_speed(1);
+    a_row_opens_and_gives_its_commands(demo);
     window_action(demo, "win.leave-test", None);
     until("the page of the place", || {
         says(demo, "The quick test measures four ways of working")
     });
+}
+
+/// The first row, which is not of the workload that was tested, and the last one, which is.
+fn a_row_opens_and_gives_its_commands(demo: &Demo) {
+    let is_open = || says(demo, "Operations per second");
+    assert!(is_open().is_err(), "every row is closed");
+    demo.window.press_row(0);
+    until("the opened row", is_open);
+    assert!(says(demo, "Copy Commands").is_err(), "it was not measured");
+    demo.window.press_row(0);
+    demo.window.press_row(3);
+    until("the row that was measured", || {
+        says(demo, "Copy Commands")?;
+        says(demo, "fio, on /")
+    });
+    demo.window.press_copy(3);
+    until("the toast", || {
+        check(
+            demo.window
+                .shown()
+                .toasts
+                .contains(&"Reading and writing commands copied".to_owned()),
+            "the toast says what was copied",
+        )
+    });
+    let clipboard = WidgetExt::display(&demo.window).clipboard();
+    let copied: String = clipboard
+        .content()
+        .and_then(|content| content.value(glib::Type::STRING).ok())
+        .and_then(|value| value.get().ok())
+        .expect("a text");
+    assert_eq!(copied.matches("fio --name=podokes").count(), 2, "{copied}");
 }
 
 fn a_test_that_does_not_start_says_why(demo: &Demo) {
@@ -430,10 +466,11 @@ fn a_test_that_does_not_start_says_why(demo: &Demo) {
     window_action(demo, "win.start-test", None);
     until("the reason", || {
         check(!demo.app.is_testing(), "the application does not test")?;
+        says(demo, "The Test Could Not Start")?;
         says(demo, "Podokes could not find fio")
     });
     demo.act("start-fails", None);
-    window_action(demo, "win.start-test", None);
+    window_action(demo, "win.run-again", None);
     until("a test after it", || {
         check(demo.app.is_testing(), "the application tests")?;
         check(demo.stage.player.borrow().is_some(), "a run is played")?;

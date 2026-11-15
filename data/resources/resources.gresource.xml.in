@@ -4,13 +4,19 @@
        loads style.css and icons/ from it, and shortcuts-dialog.ui once it exists. -->
   <gresource prefix="/com/leinardi/Podokes">
     <file compressed="true">style.css</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/answer_card.ui">answer_card.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/place_page.ui">place_page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/preferences.ui">preferences.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/result_cell.ui">result_cell.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/result_row.ui">result_row.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/results_table.ui">results_table.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/run_page.ui">run_page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
     <!-- Icons under <resource-base-path>/icons join the icon theme, so the symbolic icon resolves
          by its base name in every profile and uninstalled under `meson devenv`. -->
     <file compressed="true" preprocess="xml-stripblanks" alias="icons/scalable/actions/com.leinardi.Podokes-symbolic.svg">../icons/com.leinardi.Podokes-symbolic.svg</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="icons/scalable/actions/podokes-processor-symbolic.svg">icons/podokes-processor-symbolic.svg</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="icons/scalable/actions/podokes-varied-symbolic.svg">icons/podokes-varied-symbolic.svg</file>
     <!-- AdwAboutDialog reads the application's name, version and notes from it. -->
     <file compressed="true" preprocess="xml-stripblanks" alias="metainfo.xml">@metainfo-file@</file>
   </gresource>

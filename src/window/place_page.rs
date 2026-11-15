@@ -19,7 +19,7 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::glib;
 
-use super::set_class;
+use super::{notes, set_class};
 use crate::{
     place_view::{Earlier, EarlierRow, PlaceTag, PlaceView},
     words::{
@@ -138,18 +138,8 @@ impl PlacePage {
         }
         imp.model.set_label(&view.model);
         imp.facts.set_label(&view.facts);
-        fill(
-            &imp.hints,
-            view.hints
-                .iter()
-                .map(|hint| note(hint.glyph.icon(), &hint.text, None)),
-        );
-        fill(
-            &imp.warnings,
-            view.warnings
-                .iter()
-                .map(|text| note("dialog-warning-symbolic", text, Some("warning"))),
-        );
+        notes::fill(&imp.hints, view.hints.iter());
+        notes::fill(&imp.warnings, view.warnings.iter());
         imp.body.set_label(&view.body);
         imp.caption.set_label(&view.caption);
         imp.caption.set_visible(!view.caption.is_empty());
@@ -201,40 +191,6 @@ impl PlacePage {
             scroller.vadjustment().set_value(0.0);
         }
     }
-}
-
-/// Makes `notes` the children of `list`, which is shown when there are any.
-fn fill(list: &gtk::Box, notes: impl Iterator<Item = gtk::Box>) {
-    while let Some(old) = list.first_child() {
-        list.remove(&old);
-    }
-    for note in notes {
-        list.append(&note);
-    }
-    list.set_visible(list.first_child().is_some());
-}
-
-/// A sentence with an icon before it, which has the colour of `class`.
-fn note(icon: &str, text: &str, class: Option<&str>) -> gtk::Box {
-    let image = gtk::Image::builder()
-        .icon_name(icon)
-        .pixel_size(16)
-        .valign(gtk::Align::Start)
-        .accessible_role(gtk::AccessibleRole::Presentation)
-        .build();
-    if let Some(class) = class {
-        image.add_css_class(class);
-    }
-    let label = gtk::Label::builder()
-        .label(unbroken(text))
-        .wrap(true)
-        .xalign(0.0)
-        .hexpand(true)
-        .build();
-    let note = gtk::Box::builder().spacing(9).build();
-    note.append(&image);
-    note.append(&label);
-    note
 }
 
 fn row(earlier: &EarlierRow) -> gtk::Widget {

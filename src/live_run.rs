@@ -34,35 +34,20 @@ use crate::{
     pacer::INTERVAL,
     place_entry::PlaceEntry,
     place_view::schedule,
-    words::places,
+    results_table::Measured,
+    subject::Subject,
 };
 
 /// How many speeds of a measurement are drawn: those of 20 s.
 pub(crate) const DRAWN: usize = 80;
 
-/// Where a test runs, as it is said.
+/// How a test is over that has not told its end.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Subject {
-    /// The name of the place.
-    pub(crate) place: String,
-    /// The model of its drive, if it is on one.
-    pub(crate) drive: Option<String>,
-    /// The model, or what stands for it.
-    pub(crate) model: String,
-}
-
-impl Subject {
-    fn of(entry: &PlaceEntry) -> Self {
-        Self {
-            place: entry.name.clone(),
-            drive: entry.storage.drive().map(|_| places::model(&entry.storage)),
-            model: if entry.folder.is_some() {
-                places::folder(&entry.storage)
-            } else {
-                places::model(&entry.storage)
-            },
-        }
-    }
+pub(crate) enum WithoutEnd {
+    /// It did not begin, and why.
+    NotBegun(String),
+    /// What did it has ended in the middle.
+    BrokenOff,
 }
 
 /// The test.
@@ -78,16 +63,24 @@ pub(crate) struct LiveRun {
     state: RunState,
     /// The time of the test.
     now: Duration,
-    /// The round it is in, from 1.
-    round: u8,
+    /// When it was started, in milliseconds since 1970.
+    pub(crate) started_ms: u64,
+    /// Why it has no end of its own, once that is so.
+    without_end: Option<WithoutEnd>,
     /// How fast the drive was since what runs began.
     speeds_now: Vec<u64>,
     is_stopping: bool,
 }
 
 impl LiveRun {
-    /// `test` in `entry`, before it begins. `past` are the tests that count there. None where it cannot run.
-    pub(crate) fn new(entry: &PlaceEntry, test: Test, past: &[&PastRun]) -> Option<Self> {
+    /// `test` in `entry`, started at `started_ms`, before it begins. `past` are the tests that count there. None
+    /// where it cannot run.
+    pub(crate) fn new(
+        entry: &PlaceEntry,
+        test: Test,
+        past: &[&PastRun],
+        started_ms: u64,
+    ) -> Option<Self> {
         let schedule = schedule(entry, test).ok()?;
         let expected = Expected::of(entry, past, &schedule)?;
         Some(Self {
@@ -98,7 +91,8 @@ impl LiveRun {
             schedule,
             state: RunState::default(),
             now: Duration::ZERO,
-            round: 1,
+            started_ms,
+            without_end: None,
             speeds_now: Vec::new(),
             is_stopping: false,
         })
@@ -107,13 +101,13 @@ impl LiveRun {
     /// Takes in what has happened.
     pub(crate) fn apply(&mut self, events: &[RunEvent]) {
         for event in events {
+            let round = self.round();
             self.now = event.at;
             self.state.apply(event);
             match &event.kind {
                 EventKind::Step { number, step } => {
                     self.speeds_now.clear();
-                    if step.round > self.round {
-                        self.round = step.round;
+                    if step.round > round {
                         self.correct(*number, event.at);
                     }
                 }
@@ -129,7 +123,7 @@ impl LiveRun {
                     if let Some(speed) = self.state.writing {
                         self.speeds.set_writing(speed);
                     }
-                    if self.round == 1
+                    if self.round() == 1
                         && let Some(step) = self.state.step
                     {
                         self.is_guess = false;
@@ -200,8 +194,33 @@ impl LiveRun {
         self.is_guess
     }
 
-    pub(crate) const fn round(&self) -> u8 {
-        self.round
+    /// The round it is in, from 1.
+    pub(crate) fn round(&self) -> u8 {
+        self.state.round.max(1)
+    }
+
+    /// The worker has returned without an end, because of `why`: the test did not begin, or it broke off.
+    pub(crate) fn give_up(&mut self, why: String) {
+        self.without_end = Some(if self.state.step.is_some() {
+            WithoutEnd::BrokenOff
+        } else {
+            WithoutEnd::NotBegun(why)
+        });
+    }
+
+    /// Why it has no end of its own, once that is so.
+    pub(crate) const fn without_end(&self) -> Option<&WithoutEnd> {
+        self.without_end.as_ref()
+    }
+
+    /// What it has measured.
+    pub(crate) const fn measured(&self) -> Measured<'_> {
+        Measured {
+            subject: &self.subject,
+            test: self.test(),
+            state: &self.state,
+            is_running: self.can_stop(),
+        }
     }
 
     /// Whether it was asked to stop.
@@ -211,7 +230,9 @@ impl LiveRun {
 
     /// Whether it can still be stopped.
     pub(crate) const fn can_stop(&self) -> bool {
-        !self.is_stopping && matches!(self.state.phase, Phase::Starting | Phase::Working)
+        !self.is_stopping
+            && self.without_end.is_none()
+            && matches!(self.state.phase, Phase::Starting | Phase::Working)
     }
 
     /// The size of the test files, as a new one is begun with, and whether it is final.

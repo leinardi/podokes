@@ -522,9 +522,16 @@ run, the history index with notes and baselines, the preferences.
 - **The page of a test is a value too**: `LiveRun` follows the events, with the same `RunState` that
   replays a record, and keeps how long the test takes; `RunView` says what the page shows of it,
   running or ended, and `Notification` what the desktop is told. Neither uses GTK.
-- **Lists are models**: history entries, the rows of a results table and of a comparison are
-  GObjects in `gio::ListStore`s, updated by a minimal splice so that rows keep focus. The sidebar is
-  an `AdwSidebar`, which has items of its own: only those whose text changed are replaced.
+- **A result is made from what a record holds**: `ResultsTable` and `Answer` are made from a
+  `Measured`, which is a `Subject` (what is said of the place and its drive), the test and its
+  `RunState`. A test that runs, one that has just ended and one read from a record go the same way,
+  so they cannot say different things, and the words that the command line also prints are the same
+  functions.
+- **Long lists are models**: history entries and the rows of a comparison are GObjects in
+  `gio::ListStore`s, updated by a minimal splice so that rows keep focus. The sidebar is an
+  `AdwSidebar`, which has items of its own: only those whose text changed are replaced. The table of
+  results has at most a few rows, which stay the same widgets for a whole test and change only the
+  cells that differ.
 - **Drawn widgets take a value**: the graph, the sparkline, the spread strip and the result card
   each have one setter that takes a plain struct and queues a redraw.
 - **Widgets change state through actions and methods of the application**, never by reaching into
@@ -703,10 +710,11 @@ follows the settings and the conditions. It looks with the rules of the capture.
 it counts the frames the window draws: only a new value may cause one.
 
 The tests of `src/window/check.rs` open the application itself. One starts a test without a fio,
-which writes nothing and is refused on the page. The others work on a made-up computer whose files
-are in a temporary directory, with the real runner and guard and a fio that follows a script: they
-stop a test, take its drive away, and close the window with a value measured and without one. The
-target runs the first check again with another page planted over that of a state, which has to fail.
+which writes nothing, and finds the reason in the answer. The others work on a made-up computer
+whose files are in a temporary directory, with the real runner and guard and a fio that follows a
+script: they stop a test, take its drive away, and close the window with a value measured and
+without one. A row of the table opens and gives its commands to the clipboard. The target runs the
+first check again with another page planted over that of a state, which has to fail.
 
 ### The command line
 

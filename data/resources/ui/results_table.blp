@@ -1,0 +1,63 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesResultsTable: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+    accessible-role: group;
+
+    accessibility {
+      label: _("Results");
+    }
+
+    styles [
+      "card",
+    ]
+
+    Box head {
+      spacing: 12;
+      // The cells say what they are of.
+      accessibility {
+        hidden: true;
+      }
+
+      styles [
+        "result-head",
+        "caption-heading",
+        "dimmed",
+      ]
+
+      Label workloads {
+        label: _("Workload");
+        xalign: 0;
+        hexpand: true;
+      }
+
+      Label reading {
+        label: _("Reading");
+        xalign: 0;
+        width-request: 222;
+      }
+
+      Label writing {
+        xalign: 0;
+        width-request: 222;
+        max-width-chars: 1;
+        wrap: true;
+      }
+    }
+
+    Box rows {
+      orientation: vertical;
+    }
+
+    Box notes {
+      orientation: vertical;
+      spacing: 9;
+
+      styles [
+        "result-notes",
+      ]
+    }
+  };
+}

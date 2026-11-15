@@ -656,7 +656,13 @@ place list start from GX52 and Cautes, with provenance comments where they are a
    file size and the limit, "fewer repeats" and "not verified" with the reason.
    - Done when: DW, plus each record of `bench/tests/testdata/records` is shown as its result in a
      test of the view models; every state appears in the demo mode; the capture has the pairs of
-     this task.
+     this task. **Done** on 2026-11-14: all of it holds. The table and the answer are values made
+     without GTK from the test and its state, and a test shows each of the 19 records through them.
+     The capture has 704 pictures of 176 pairs, and the 240 of the pairs of tasks 3 and 5 did not
+     change. The pictures showed values at different heights on Btrfs, a cell that moved its
+     neighbour while it was measured, and the values of an opened row beside their columns; all
+     three are corrected. When what Podokes needs is missing the answer says so; a refusal because
+     of the place stands on its page.
 8. **(code) History at its simplest.** The list by drive and the result dialog, from the records,
    without comparison or sharing; a damaged record and one that died are shown as such.
    - Done when: DW, plus the history lists the runs of M2's test data and of real runs, those of

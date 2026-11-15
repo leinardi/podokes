@@ -20,9 +20,11 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::glib;
 
+#[cfg(test)]
+use super::results_table::ResultsTable;
 use super::set_class;
 use crate::{
-    run_view::{EndGlyph, Ending, Progress, RunView},
+    run_view::{Card, Progress, RunView},
     words::format::{NOTHING, unbroken},
 };
 
@@ -32,7 +34,9 @@ mod imp {
     use adw::subclass::prelude::*;
     use gtk::{glib, prelude::*};
 
-    use super::super::sparkline::Sparkline;
+    use super::super::{
+        answer_card::AnswerCard, results_table::ResultsTable, sparkline::Sparkline,
+    };
     use crate::run_view::RunView;
 
     #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
@@ -82,17 +86,9 @@ mod imp {
         #[template_child]
         pub note_text: TemplateChild<gtk::Label>,
         #[template_child]
-        pub over: TemplateChild<gtk::Box>,
+        pub answer: TemplateChild<AnswerCard>,
         #[template_child]
-        pub badge: TemplateChild<gtk::Image>,
-        #[template_child]
-        pub over_caption: TemplateChild<gtk::Label>,
-        #[template_child]
-        pub over_title: TemplateChild<gtk::Label>,
-        #[template_child]
-        pub over_body: TemplateChild<gtk::Label>,
-        #[template_child]
-        pub done: TemplateChild<gtk::Button>,
+        pub table: TemplateChild<ResultsTable>,
         /// Whether what is beside each other goes below each other.
         #[property(get, set = Self::set_narrow)]
         pub narrow: Cell<bool>,
@@ -110,6 +106,8 @@ mod imp {
                     gtk::Orientation::Horizontal
                 });
             }
+            self.answer.set_narrow(narrow);
+            self.table.set_narrow(narrow);
         }
     }
 
@@ -120,6 +118,8 @@ mod imp {
         type ParentType = adw::Bin;
 
         fn class_init(klass: &mut Self::Class) {
+            AnswerCard::ensure_type();
+            ResultsTable::ensure_type();
             Sparkline::ensure_type();
             klass.bind_template();
         }
@@ -149,13 +149,14 @@ impl RunPage {
         if imp.view.borrow().as_ref() == Some(&view) {
             return;
         }
-        let is_running = matches!(view, RunView::Running(_));
+        let is_running = matches!(view.card, Card::Running(_));
         imp.running.set_visible(is_running);
-        imp.over.set_visible(!is_running);
-        match &view {
-            RunView::Running(progress) => self.show_progress(progress),
-            RunView::Over(ending) => self.show_ending(ending),
+        imp.answer.set_visible(!is_running);
+        match &view.card {
+            Card::Running(progress) => self.show_progress(progress),
+            Card::Over(answer) => imp.answer.show(answer),
         }
+        imp.table.show(view.table.clone());
         imp.view.replace(Some(view));
     }
 
@@ -188,21 +189,25 @@ impl RunPage {
         }
     }
 
-    fn show_ending(&self, ending: &Ending) {
-        let imp = self.imp();
-        imp.badge.set_icon_name(Some(ending.glyph.icon()));
-        set_class(&*imp.badge, "error", ending.glyph == EndGlyph::Failed);
-        imp.over_caption.set_label(&ending.caption);
-        imp.over_title.set_label(&ending.title);
-        imp.over_body.set_label(&unbroken(&ending.body));
-        imp.over_body.set_visible(!ending.body.is_empty());
+    /// Goes back to the top with every row closed, for another test.
+    pub(super) fn start_over(&self) {
+        self.imp().table.close_rows();
+        if let Some(scroller) = self.child().and_downcast::<gtk::ScrolledWindow>() {
+            scroller.vadjustment().set_value(0.0);
+        }
+    }
+
+    /// The table of results.
+    #[cfg(test)]
+    pub(super) fn table(&self) -> &ResultsTable {
+        &self.imp().table
     }
 
     /// Gives the focus to the button there is: "Stop", or "Done".
     pub(super) fn focus_button(&self) {
         let imp = self.imp();
-        if imp.over.is_visible() {
-            imp.done.grab_focus();
+        if imp.answer.is_visible() {
+            imp.answer.focus_done();
         } else {
             imp.stop.grab_focus();
         }

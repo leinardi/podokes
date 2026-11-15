@@ -17,7 +17,7 @@
 //! when it ends, made from the test alone and without GTK.
 
 use bench::{
-    event::{How, Leftover},
+    event::How,
     schedule::{Action, Folder, ScheduledSize, Work},
     state::{Direction, Phase, ValueResult},
     test::{FileSize, FileSizeSetting, Kind, Test, Workload, Workloads},
@@ -25,7 +25,9 @@ use bench::{
 };
 
 use crate::{
-    live_run::{DRAWN, LiveRun},
+    answer::{Answer, Moment},
+    live_run::{DRAWN, LiveRun, WithoutEnd},
+    results_table::ResultsTable,
     words::{
         format,
         live::{self as words, Doubt},
@@ -138,45 +140,51 @@ pub(crate) struct Progress {
     pub(crate) note: Option<String>,
 }
 
-/// A test that has ended.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Ending {
-    pub(crate) title: String,
-    pub(crate) caption: String,
-    pub(crate) body: String,
-    pub(crate) glyph: EndGlyph,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum EndGlyph {
-    Finished,
-    Stopped,
-    Failed,
-}
-
-impl EndGlyph {
-    pub(crate) const fn icon(self) -> &'static str {
-        match self {
-            Self::Finished => "object-select-symbolic",
-            Self::Stopped => "media-playback-stop-symbolic",
-            Self::Failed => "dialog-error-symbolic",
-        }
-    }
-}
-
-/// The page of a test.
+/// The page of a test: a card, and the table of its results below it.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum RunView {
+pub(crate) struct RunView {
+    pub(crate) card: Card,
+    pub(crate) table: Option<ResultsTable>,
+}
+
+/// The card at the top of the page.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Card {
     Running(Box<Progress>),
-    Over(Ending),
+    Over(Box<Answer>),
 }
 
 impl RunView {
-    /// The page of `run`, whose worker `has_returned` or not: before it has, there is nothing to leave.
-    pub(crate) fn of(run: &LiveRun, has_returned: bool, is_flatpak: bool) -> Self {
-        match &run.state().end {
-            Some(end) if has_returned => Self::Over(ending(run, &end.how, is_flatpak)),
-            _ => Self::Running(Box::new(progress(run))),
+    /// The page of `run` at `now_ms`, whose worker `has_returned` or not: before it has, there is nothing to leave.
+    pub(crate) fn of(run: &LiveRun, has_returned: bool, now_ms: u64, is_flatpak: bool) -> Self {
+        let moment = Moment {
+            started_ms: run.started_ms,
+            now_ms,
+            is_flatpak,
+        };
+        let measured = run.measured();
+        let over = |answer| Card::Over(Box::new(answer));
+        match run.without_end() {
+            Some(WithoutEnd::NotBegun(why)) => {
+                return Self {
+                    card: over(Answer::not_started(measured, why, moment)),
+                    table: None,
+                };
+            }
+            Some(WithoutEnd::BrokenOff) => {
+                return Self {
+                    card: over(Answer::broken_off(measured, moment)),
+                    table: ResultsTable::of(measured).filter(|_| run.state().has_values()),
+                };
+            }
+            None => {}
+        }
+        Self {
+            card: match &run.state().end {
+                Some(end) if has_returned => over(Answer::of(measured, end, moment)),
+                _ => Card::Running(Box::new(progress(run))),
+            },
+            table: ResultsTable::of(measured),
         }
     }
 }
@@ -317,48 +325,6 @@ fn result(run: &LiveRun) -> Option<(String, Option<Doubt>)> {
     Some((clause, doubt))
 }
 
-fn ending(run: &LiveRun, how: &How, is_flatpak: bool) -> Ending {
-    let test = run.test();
-    let mut caption = vec![run.subject.place.clone(), run.subject.model.clone()];
-    if let Kind::Quick(quick) = test.kind
-        && let Workloads::One(workload) = quick.workloads
-    {
-        caption.push(run::workload(workload));
-    }
-    let result = result(run);
-    let (title, body, glyph) = match how {
-        How::Finished | How::LimitReached => (
-            run::title(test.kind, how),
-            said(&run.subject.place, result.as_ref()).unwrap_or_default(),
-            EndGlyph::Finished,
-        ),
-        How::Stopped => (
-            words::stopped(run.round(), rounds(test)),
-            words::stopped_body(run.state().has_values()),
-            EndGlyph::Stopped,
-        ),
-        How::Failed(failure) => {
-            let file = match run.state().leftover {
-                Some(Leftover::None) => Some(words::file_removed()),
-                Some(Leftover::Folder) => {
-                    // Its sentence says so already.
-                    (*failure != bench::event::Failure::Unplugged).then(words::file_left)
-                }
-                None => None,
-            };
-            let mut body = vec![run::failure(failure, is_flatpak)];
-            body.extend(file);
-            (words::failed(failure), body.join(" "), EndGlyph::Failed)
-        }
-    };
-    Ending {
-        title,
-        caption: line(&caption),
-        body,
-        glyph,
-    }
-}
-
 /// The result of `subject` in a sentence, with the doubt there is.
 fn said(subject: &str, result: Option<&(String, Option<Doubt>)>) -> Option<String> {
     let (clause, doubt) = result?;
@@ -382,7 +348,10 @@ impl Notification {
         let Some(end) = &run.state().end else {
             return Self {
                 title: run::failed_title(test.kind),
-                body: words::not_started_body(&subject),
+                body: match run.without_end() {
+                    Some(WithoutEnd::BrokenOff) => words::broken_off_body(&subject),
+                    Some(WithoutEnd::NotBegun(_)) | None => words::not_started_body(&subject),
+                },
             };
         };
         let result = said(&subject, result(run).as_ref());

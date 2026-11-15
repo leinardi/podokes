@@ -1,0 +1,527 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! What is said of the result of a test: its table, the figures and the notes of its answer (ui.md, "The results
+//! table" and "The answer when the test ends").
+
+use bench::{
+    analysis::Summary,
+    event::Failure,
+    state::Direction,
+    test::{Access, Shape, Workload},
+};
+use gettextrs::gettext;
+
+use super::{
+    format::{binary_size, speed},
+    place::line,
+    run,
+};
+use crate::{
+    i18n::{gettext_f, ngettext_f},
+    results_table::{Mark, NormalFiles},
+    subject::Subject,
+};
+
+fn plural(count: usize) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
+}
+
+pub(crate) fn direction(direction: Direction) -> String {
+    match direction {
+        Direction::Reading => gettext("Reading"),
+        Direction::Writing => gettext("Writing"),
+    }
+}
+
+/// The unit of a speed that stands beside it.
+pub(crate) fn unit() -> String {
+    gettext("MB/s")
+}
+
+/// The head of the column of writing on Btrfs.
+pub(crate) fn writing_twice() -> String {
+    // Translators: the first value is that of the drive, the one below it that of normal files.
+    gettext("Writing · drive / normal files")
+}
+
+/// The name of `workload` in the table.
+pub(crate) fn workload(workload: Workload) -> String {
+    match workload {
+        Workload::LargeMany => gettext("Large files, many requests at once"),
+        Workload::LargeOne => gettext("Large files, one request at a time"),
+        Workload::SmallMany => gettext("Small pieces, many requests at once"),
+        Workload::SmallOne => gettext("Small pieces, one request at a time"),
+    }
+}
+
+/// What `workload` is like.
+pub(crate) fn meaning(workload: Workload) -> String {
+    match workload {
+        Workload::LargeMany => gettext("Copying big files at full speed."),
+        Workload::LargeOne => gettext("Playing or loading one big file."),
+        Workload::SmallMany => gettext("Heavy parallel work."),
+        Workload::SmallOne => gettext("Starting programs, everyday responsiveness."),
+    }
+}
+
+/// What the figures of `workload` tell.
+pub(crate) fn about_figures(workload: Workload) -> String {
+    match workload {
+        Workload::LargeMany => gettext(
+            "Large files, many requests at once: copying big files at full speed. Drives are usually sold with this figure. All four ways are in the table.",
+        ),
+        Workload::LargeOne => {
+            gettext("Large files, one request at a time: playing or loading one big file.")
+        }
+        Workload::SmallMany => gettext("Small pieces, many requests at once: heavy parallel work."),
+        Workload::SmallOne => gettext(
+            "Small pieces, one request at a time: starting programs, everyday responsiveness.",
+        ),
+    }
+}
+
+/// `shape` in the terms of those who know them.
+pub(crate) fn technical(shape: Shape) -> String {
+    let named = [
+        ("size", binary_size(shape.block_size)),
+        ("depth", shape.depth.to_string()),
+    ];
+    let named = named
+        .each_ref()
+        .map(|(name, value)| (*name, value.as_str()));
+    match shape.access {
+        Access::Sequential => gettext_f("Sequential · {size} · queue depth {depth}", &named),
+        Access::Random => gettext_f("Random · {size} · queue depth {depth}", &named),
+    }
+}
+
+pub(crate) fn reading_only() -> String {
+    gettext("Reading only")
+}
+
+pub(crate) fn not_part() -> String {
+    gettext("Not part of this test")
+}
+
+pub(crate) fn waiting() -> String {
+    gettext("Waiting")
+}
+
+pub(crate) fn not_measured() -> String {
+    gettext("Not measured")
+}
+
+pub(crate) fn repeat_now(number: usize, rounds: usize) -> String {
+    gettext_f(
+        "Repeat {number} of {count}, now",
+        &[
+            ("number", &number.to_string()),
+            ("count", &rounds.to_string()),
+        ],
+    )
+}
+
+/// The label of a value that has fewer repeats than the test wanted.
+pub(crate) fn fewer(repeats: usize, rounds: usize) -> String {
+    ngettext_f(
+        "{repeats} of {count} repeat",
+        "{repeats} of {count} repeats",
+        plural(rounds),
+        &[
+            ("repeats", &repeats.to_string()),
+            ("count", &rounds.to_string()),
+        ],
+    )
+}
+
+pub(crate) fn repeats(count: usize) -> String {
+    ngettext_f(
+        "{count} repeat",
+        "{count} repeats",
+        plural(count),
+        &[("count", &count.to_string())],
+    )
+}
+
+/// The lowest and the highest repeat.
+pub(crate) fn range(summary: Summary) -> String {
+    format!("{}–{}", speed(summary.lowest), speed(summary.highest))
+}
+
+pub(crate) fn mark(mark: Mark) -> String {
+    match mark {
+        Mark::NotFromDrive => gettext("Not from the drive"),
+        Mark::NotVerified => gettext("Not verified"),
+        Mark::Processor => gettext("Limited by the processor"),
+        Mark::Varied => gettext("Varied a lot"),
+        Mark::OtherActivity => gettext("Other programs used the drive"),
+    }
+}
+
+/// [`mark`] within the sentence of a value.
+pub(crate) fn mark_in_sentence(mark: Mark) -> String {
+    match mark {
+        Mark::NotFromDrive => gettext("not from the drive, not compared"),
+        Mark::NotVerified => gettext("not verified"),
+        Mark::Processor => gettext("limited by the processor"),
+        Mark::Varied => gettext("varied a lot"),
+        Mark::OtherActivity => gettext("other programs used the drive"),
+    }
+}
+
+/// A value as one sentence, for who does not see the table.
+pub(crate) fn sentence(of: Direction, parts: &[String]) -> String {
+    gettext_f(
+        // Translators: {direction} is "Reading" or "Writing", {value} what there is to say of its value.
+        "{direction}: {value}.",
+        &[("direction", &direction(of)), ("value", &parts.join(", "))],
+    )
+}
+
+pub(crate) fn measuring_now(speed: &str) -> String {
+    gettext_f("{speed} MB/s, measuring now", &[("speed", speed)])
+}
+
+fn normal_files_in_sentence(normal: &NormalFiles) -> String {
+    match normal.doubt {
+        None => gettext_f("normal files {speed} MB/s", &[("speed", &normal.speed)]),
+        Some(doubt) => gettext_f(
+            // Translators: {doubt} is for example "not verified".
+            "normal files {speed} MB/s ({doubt})",
+            &[
+                ("speed", &normal.speed),
+                ("doubt", &mark_in_sentence(doubt)),
+            ],
+        ),
+    }
+}
+
+/// What can be seen of a value besides its speed: its direction and its marks.
+pub(crate) fn tooltip(direction: &str, marks: &[Mark]) -> String {
+    let mut parts = vec![direction.to_owned()];
+    parts.extend(marks.iter().copied().map(mark));
+    line(&parts)
+}
+
+/// The parts of the [`sentence`] of a value.
+pub(crate) fn value(
+    summary: Summary,
+    normal_files: Option<&NormalFiles>,
+    marks: &[Mark],
+) -> Vec<String> {
+    let count = summary.repeats;
+    let mut parts = vec![ngettext_f(
+        "{speed} MB/s, median of {count} repeat",
+        "{speed} MB/s, median of {count} repeats",
+        plural(count),
+        &[
+            ("speed", &speed(summary.median)),
+            ("count", &count.to_string()),
+        ],
+    )];
+    if count > 1 {
+        parts.push(gettext_f(
+            "from {lowest} to {highest}",
+            &[
+                ("lowest", &speed(summary.lowest)),
+                ("highest", &speed(summary.highest)),
+            ],
+        ));
+    }
+    // What takes the value away is said first, and what leaves it open last.
+    let said = |are: fn(&Mark) -> bool| marks.iter().copied().filter(are).map(mark_in_sentence);
+    parts.extend(said(|mark| *mark == Mark::NotFromDrive));
+    parts.extend(normal_files.map(normal_files_in_sentence));
+    parts.extend(said(|mark| {
+        !matches!(mark, Mark::NotFromDrive | Mark::NotVerified)
+    }));
+    parts.extend(said(|mark| *mark == Mark::NotVerified));
+    parts
+}
+
+pub(crate) fn operations() -> String {
+    gettext("Operations per second")
+}
+
+pub(crate) fn latency() -> String {
+    gettext("Mean latency")
+}
+
+pub(crate) fn latency_99() -> String {
+    gettext("99 % of requests below")
+}
+
+pub(crate) fn processor() -> String {
+    gettext("Processor use")
+}
+
+pub(crate) fn full_core() -> String {
+    gettext("One core at 100 %")
+}
+
+pub(crate) fn percent(share: f64) -> String {
+    gettext_f("{share} %", &[("share", &format!("{share:.0}"))])
+}
+
+pub(crate) fn source() -> String {
+    gettext("Source")
+}
+
+/// The label of the button that opens a row, before and after.
+pub(crate) fn show_details(name: &str, technical: &str) -> String {
+    gettext_f(
+        "{name}, {technical}. Show details",
+        &[("name", name), ("technical", technical)],
+    )
+}
+
+pub(crate) fn hide_details(name: &str, technical: &str) -> String {
+    gettext_f(
+        "{name}, {technical}. Hide details",
+        &[("name", name), ("technical", technical)],
+    )
+}
+
+pub(crate) fn details_of(name: &str) -> String {
+    gettext_f("Details of {name}", &[("name", name)])
+}
+
+pub(crate) fn copy_commands(count: usize) -> String {
+    if count == 1 {
+        gettext("Copy Command")
+    } else {
+        gettext("Copy Commands")
+    }
+}
+
+pub(crate) fn commands_copied(count: usize) -> String {
+    if count == 1 {
+        gettext("Command copied")
+    } else {
+        gettext("Reading and writing commands copied")
+    }
+}
+
+pub(crate) fn on_folder(folder: &str) -> String {
+    gettext_f("fio, on {folder}", &[("folder", folder)])
+}
+
+pub(crate) fn on_the_folder() -> String {
+    gettext("fio, on the test folder")
+}
+
+pub(crate) fn note_from_memory(values: &str, count: usize) -> (String, String) {
+    (
+        gettext("Not from the drive:"),
+        ngettext_f(
+            "{values}. The drive’s counters show that most of this data came from memory, so this value is struck through and never compared.",
+            "{values}. The drive’s counters show that most of this data came from memory, so these values are struck through and never compared.",
+            plural(count),
+            &[("values", values)],
+        ),
+    )
+}
+
+pub(crate) fn note_varied(values: &str, count: usize) -> (String, String) {
+    (
+        gettext("Varied a lot:"),
+        ngettext_f(
+            "{values}. The repeats were far apart, which is normal for some drives. Only very large differences can be seen in this value.",
+            "{values}. The repeats were far apart, which is normal for some drives. Only very large differences can be seen in these values.",
+            plural(count),
+            &[("values", values)],
+        ),
+    )
+}
+
+pub(crate) fn note_btrfs() -> (String, String) {
+    (
+        "Btrfs:".to_owned(),
+        gettext(
+            "writing is measured twice. The first value is what the drive can do; “normal files” is what ordinary files get on this filesystem, which writes them in a way that costs speed.",
+        ),
+    )
+}
+
+pub(crate) fn note_smaller_file(size: u64) -> (String, String) {
+    (
+        gettext_f("Test file of {size}:", &[("size", &binary_size(size))]),
+        gettext(
+            "smaller than usual, because this drive writes slowly. Only results with the same file size are compared.",
+        ),
+    )
+}
+
+pub(crate) fn note_indirect() -> (String, String) {
+    (
+        gettext("Reached indirectly:"),
+        gettext(
+            "this folder goes through a system service that slows small transfers down by more than half. The result is labelled and never compared with direct results.",
+        ),
+    )
+}
+
+pub(crate) fn note_reading_only() -> (String, String) {
+    (
+        gettext("Reading only:"),
+        gettext("writing was not measured. Every round still wrote a test file to read back."),
+    )
+}
+
+/// While the test runs.
+pub(crate) fn note_verified() -> (String, String) {
+    (
+        gettext("Verified:"),
+        gettext("the drive’s own counters confirm that every value so far came from the drive."),
+    )
+}
+
+/// Once it has ended.
+pub(crate) fn verified(count: usize) -> (String, String) {
+    (
+        gettext("Verified."),
+        ngettext_f(
+            "The drive’s own counters confirm that the value came from the drive.",
+            "The drive’s own counters confirm that all {count} values came from the drive.",
+            plural(count),
+            &[("count", &count.to_string())],
+        ),
+    )
+}
+
+pub(crate) fn from_memory(count: usize) -> (String, String) {
+    (
+        ngettext_f(
+            "{count} value did not come from the drive.",
+            "{count} values did not come from the drive.",
+            plural(count),
+            &[("count", &count.to_string())],
+        ),
+        ngettext_f(
+            "It is struck through and never compared. The table says which.",
+            "They are struck through and never compared. The table says which.",
+            plural(count),
+            &[],
+        ),
+    )
+}
+
+pub(crate) fn fewer_repeats(rounds: usize) -> (String, String) {
+    (
+        gettext("Fewer repeats:"),
+        ngettext_f(
+            "not compared, and can’t be a baseline, because a comparison needs the {count} repeat of every value.",
+            "not compared, and can’t be a baseline, because a comparison needs all {count} repeats.",
+            plural(rounds),
+            &[("count", &rounds.to_string())],
+        ),
+    )
+}
+
+/// The note of a folder behind a service of the system, once the test has ended.
+pub(crate) fn indirect() -> (String, String) {
+    (
+        gettext("Reached indirectly."),
+        gettext(
+            "Small transfers are much slower this way; this result is never compared with direct ones.",
+        ),
+    )
+}
+
+/// The lead of what was written, and of the limit that was set for it.
+pub(crate) fn limit() -> String {
+    gettext("Limit:")
+}
+
+/// The line below a figure: its range, and how many repeats it has.
+pub(crate) fn figure_range(summary: Summary) -> String {
+    ngettext_f(
+        "From {lowest} to {highest} in {count} repeat",
+        "From {lowest} to {highest} in {count} repeats",
+        plural(summary.repeats),
+        &[
+            ("lowest", &speed(summary.lowest)),
+            ("highest", &speed(summary.highest)),
+            ("count", &summary.repeats.to_string()),
+        ],
+    )
+}
+
+/// A remark after the line below a figure.
+pub(crate) fn with_remark(line: &str, remark: Mark) -> String {
+    gettext_f(
+        // Translators: {line} is for example "From 3,290 to 3,360 in 5 repeats".
+        "{line}, {remark}",
+        &[("line", line), ("remark", &mark_in_sentence(remark))],
+    )
+}
+
+pub(crate) fn normal_files(speed: &str) -> String {
+    gettext_f("Normal files {speed} MB/s", &[("speed", speed)])
+}
+
+pub(crate) fn normal_files_on_btrfs(speed: &str) -> String {
+    gettext_f("Normal files on Btrfs: {speed} MB/s", &[("speed", speed)])
+}
+
+pub(crate) fn could_not_start() -> String {
+    gettext("The Test Could Not Start")
+}
+
+/// When what follows the test in the application has ended without its end.
+pub(crate) fn broken_off() -> String {
+    gettext(
+        "Podokes made a mistake and lost the test, so it ended. If its temporary file is still there, it is removed when Podokes starts again.",
+    )
+}
+
+pub(crate) fn test_file(size: u64) -> String {
+    gettext_f("{size} test file", &[("size", &binary_size(size))])
+}
+
+/// Why the test in `subject` ended with `failure`, and what can be done.
+pub(crate) fn failure(failure: &Failure, subject: &Subject, is_flatpak: bool) -> String {
+    match failure {
+        Failure::Unplugged => gettext_f(
+            "{model} disappeared during the test, so it ended. Plug it in again to start a new test. Its temporary file is removed when it is back.",
+            &[("model", &subject.model)],
+        ),
+        Failure::Full => gettext_f(
+            "Something else filled {place} while the test was writing. Free some space and run the test again.",
+            &[("place", &subject.place)],
+        ),
+        Failure::ReadOnly => gettext_f(
+            "The system switched {place} to read-only during the test, so it could not go on. The system can do this after an error on the drive; Podokes can’t tell why.",
+            &[("place", &subject.place)],
+        ),
+        Failure::ReadError => gettext(
+            "The drive could not read back part of its test file. Drives report errors rarely, so take it seriously: if this drive holds files you need, copy them elsewhere. Podokes measures speed and can’t tell the cause.",
+        ),
+        Failure::WriteError => gettext(
+            "The drive could not write part of its test file. Drives report errors rarely, so take it seriously: if this drive holds files you need, copy them elsewhere. Podokes measures speed and can’t tell the cause.",
+        ),
+        Failure::FioMissing
+        | Failure::FioFailed(_)
+        | Failure::NoEngine
+        | Failure::Folder(_)
+        | Failure::Closed => run::failure(failure, is_flatpak),
+    }
+}
+
+/// After a failure, when something was measured before it.
+pub(crate) fn values_below() -> String {
+    gettext("The values measured before are below.")
+}

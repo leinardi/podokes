@@ -1,0 +1,94 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesResultCell: Adw.Bin {
+  styles [
+    "result-cell",
+  ]
+
+  child: Box {
+    orientation: vertical;
+    spacing: 3;
+    valign: start;
+    // The cell says all of it in one sentence.
+    accessibility {
+      hidden: true;
+    }
+
+    Label direction {
+      xalign: 0;
+      visible: false;
+
+      styles [
+        "caption",
+        "dimmed",
+      ]
+    }
+
+    Adw.WrapBox {
+      child-spacing: 6;
+      line-spacing: 3;
+
+      Label speed {
+        xalign: 0;
+
+        styles [
+          "heading",
+          "numeric",
+        ]
+      }
+
+      Label unit {
+        label: _("MB/s");
+
+        styles [
+          "caption",
+          "dimmed",
+        ]
+      }
+
+      Box marks {
+        spacing: 3;
+      }
+    }
+
+    Adw.WrapBox {
+      child-spacing: 6;
+      line-spacing: 3;
+
+      $PodokesSpreadStrip strip {
+        valign: center;
+      }
+
+      Label line {
+        xalign: 0;
+        wrap: true;
+
+        styles [
+          "caption",
+          "numeric",
+        ]
+      }
+    }
+
+    Label normal_files {
+      xalign: 0;
+      wrap: true;
+
+      styles [
+        "caption",
+        "numeric",
+      ]
+    }
+
+    Label normal_doubt {
+      xalign: 0;
+      wrap: true;
+      visible: false;
+
+      styles [
+        "caption",
+      ]
+    }
+  };
+}

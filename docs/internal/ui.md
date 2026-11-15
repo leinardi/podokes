@@ -1021,9 +1021,10 @@ In the application, by the decisions above and what a real computer tells (M3, t
   the rate of the connection is known, so never for a network share or a pool: "Estimated 1–4 min".
   Its two ends are the schedule at the speed of the connection and at that of a drive that writes
   1 GiB in 15 s, *provisional* until M3's task 9. The amount begins with "writes up to" (rule 19).
-- When the settings ask for more than the place can take, or the runner refused the last start, the
-  reason stands below the caption, in the sentence of the command line. The menu "More Ways to Test"
-  stays open to the settings then, and a refusal that was about the place ends when it is read again.
+- When the settings ask for more than the place can take, or the runner refused the last start
+  because of the place, the reason stands below the caption, in the sentence of the command line.
+  The menu "More Ways to Test" stays open to the settings then, and a refusal that was about the
+  place ends when it is read again.
 - Results of a place whose drive is unknown, or has no serial number that tells it from another of
   its model, are those of the place alone: "In this place" and "All {n} Results in This Place". A
   test of one workload is listed with the name of the workload, unless it is the first one.
@@ -1303,8 +1304,6 @@ prototype (gap Q12).
 
 #### In the application (M3, task 6)
 
-- The answer card and the results table come with task 7. Until then the page has the run header
-  card, and when the test has ended a card with how it ended, one sentence and "Done".
 - Two more pills say what the runner does outside of the rounds: "Preparing" with "Preparing the
   test." before the first test file, and "Finishing" with "Removing the test file." after the last
   measurement. Both are neutral.
@@ -1324,8 +1323,9 @@ prototype (gap Q12).
   chose the size, not when the settings ask for it.
 - The place is marked in the sidebar by a still glyph with the accessible label "Testing" (rule 7).
   The banner on the other pages reads "Quick Test running on {place}" with "Show".
-- A test that is refused before it begins leaves no page behind: the page of the place is back with
-  the reason below the caption of the button.
+- A test that is refused before it begins because of the place, or of another test that uses the
+  drive, leaves no page behind: the page of the place is back with the reason below the caption of
+  the button. When what Podokes needs is missing, the answer is "The Test Could Not Start".
 - The place page has no caption "The quick test is running here.", which task 5 had for the time
   without a run view: the run view stands there now.
 - The titles of a failure are "The Drive Was Unplugged", "The Drive Became Full", "The Drive Became
@@ -1638,6 +1638,45 @@ caption starts with the kind ("Quick test · Home · …"), a run with a note ha
 quotes as its title ("“After the firmware update”"), and "Done" and "Run Again" are absent; Run
 Again, the baseline, Compare With Baseline and Delete are in the dialog's menu (Main 1657-1663). The
 result dialog is described in its own part.
+
+#### In the application (M3, task 7)
+
+- The notes of the table and of the answer are drawn in the colour of the text; only a warning and
+  an error have a tint. The question mark stands for "Not verified" everywhere.
+- "Not verified:" gives the reason, in the words of the command line: "Not verified: its files are
+  on another computer, and the values include the speed of the network. The values may be right."
+  The line below a figure keeps what is known of its repeats and adds it: "3 of 5 repeats · not
+  verified".
+- Every row has its button from the start of the test. "Copy Commands" is there once a value of the
+  row was measured, and copies the commands as they ran, with the engine that ran them and, on
+  Btrfs, that of the normal files.
+- The range of the repeats stays in a narrow window, below the strip where there is no room beside
+  it: it is the number the strip draws. The strip stays 92 px wide.
+- "Limited by the processor" and "Varied a lot" name values, not rows: "Only very large differences
+  can be seen in these values."
+- The note of a smaller test file reads "Test file of 256 MiB: smaller than usual, because this
+  drive writes slowly. Only results with the same file size are compared." The time it takes was a
+  constant in the prototype. It is shown only when Podokes chose the size.
+- The value of normal files on Btrfs is checked by itself. When it did not come from the drive while
+  the value of the drive did, it is struck through with "Not from the drive" below it, in the table
+  and on the figure; when its counters could not be read, "Not verified" stands there. Its sentence
+  ends with the same words: "normal files 9,000 MB/s (not from the drive, not compared)".
+- The tooltip of a value is that of the whole cell; the marks have none of their own, and the
+  sentence of the cell names them.
+- When what follows a test in the application ends by a mistake of its own, the answer is "The Test
+  Could Not Go On" with the values measured before, or "The Test Could Not Start" when nothing had
+  begun.
+- Once the test has ended, "Reached indirectly" stands on the answer only, as the trust line does.
+- The caption names the workload of a test that has only one, and the size of the test file when it
+  is not 1 GiB: "KINGSTON · DataTraveler 2.0 · Today, 12:20 · 256 MiB test file". The title is
+  "Quick Test Finished" for a test of one workload too.
+- A test that `podokes run --limit` ended before its last round says what was written, and what the
+  limit was, in the note "Limit:". The window sets no limit itself.
+- The body of a stopped test leaves the baseline to the note "Fewer repeats:", which has it. That of
+  a full drive asks for some space without an amount, which depends on the test. Every body says
+  whether the temporary file was removed or is still there.
+- "Share…" and what is said of a baseline come with M6, "Save Support Report…" and the sentence
+  about it with M7.
 
 ### Reading only
 

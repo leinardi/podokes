@@ -58,10 +58,7 @@ pub(crate) fn section(section: Section) -> String {
 /// What stands for the model of a drive: the model itself, or what the storage is.
 pub(crate) fn model(storage: &Storage) -> String {
     match storage {
-        Storage::Drive(drive) => drive
-            .model
-            .value()
-            .map_or_else(|| gettext("Drive without a name"), |model| printable(model)),
+        Storage::Drive(drive) => model_of_drive(drive.model.value().map(String::as_str)),
         Storage::Zfs => gettext("ZFS pool"),
         Storage::Network => gettext("Network share"),
         Storage::Image => gettext("Disk image"),
@@ -69,6 +66,11 @@ pub(crate) fn model(storage: &Storage) -> String {
         Storage::Virtual => gettext("Virtual drive"),
         Storage::Unknown => gettext("Unknown drive"),
     }
+}
+
+/// The model a drive says, or what stands for it.
+pub(crate) fn model_of_drive(model: Option<&str>) -> String {
+    model.map_or_else(|| gettext("Drive without a name"), printable)
 }
 
 /// The model of a drive with its size, if it is known.

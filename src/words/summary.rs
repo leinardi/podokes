@@ -154,7 +154,7 @@ fn fewer(kind: Kind, values: &[ValueResult], most: usize) -> Vec<String> {
     (1..most)
         .rev()
         .filter_map(|count| {
-            let names = names(kind, values, |value| value.summary.repeats == count)?;
+            let names = words::names(kind, values, |value| value.summary.repeats == count)?;
             Some(gettext_f(
                 "Only {count} of {most} measurements: {values}.",
                 &[
@@ -165,20 +165,6 @@ fn fewer(kind: Kind, values: &[ValueResult], most: usize) -> Vec<String> {
             ))
         })
         .collect()
-}
-
-/// The names of the values that `is_meant` holds for, if there are any.
-fn names(
-    kind: Kind,
-    values: &[ValueResult],
-    is_meant: impl Fn(&ValueResult) -> bool,
-) -> Option<String> {
-    let names: Vec<String> = values
-        .iter()
-        .filter(|value| is_meant(value))
-        .map(|value| words::value(kind, value.id))
-        .collect();
-    (!names.is_empty()).then(|| names.join("; "))
 }
 
 fn cell(value: Option<&ValueResult>) -> String {
@@ -235,16 +221,14 @@ fn remarks(kind: Kind, behind: &Behind, values: &[ValueResult]) -> Vec<String> {
         return lines;
     }
     lines.push(String::new());
-    let named = |is_meant: fn(&ValueResult) -> bool| names(kind, values, is_meant);
-    if let Some(why) = words::cannot_verify(behind) {
-        lines.push(why);
+    let named = |is_meant: fn(&ValueResult) -> bool| words::names(kind, values, is_meant);
+    let joined = |(lead, text): (String, String)| format!("{lead} {text}");
+    if let Some(why) = words::why_not_verified(behind) {
+        lines.push(joined(words::not_verified(&why)));
     } else if values.iter().all(|value| value.trust == Trust::Verified) {
         lines.push(gettext("Verified with the drive’s own counters."));
     } else if let Some(names) = named(|value| matches!(value.trust, Trust::NotVerified(_))) {
-        lines.push(gettext_f(
-            "Not verified, because the drive’s counters could not be read: {values}. The values may be right.",
-            &[("values", &names)],
-        ));
+        lines.push(words::without_counters(&names));
     }
     if let Some(names) = named(|value| value.trust == Trust::NotFromDrive) {
         lines.push(gettext_f(
@@ -253,10 +237,7 @@ fn remarks(kind: Kind, behind: &Behind, values: &[ValueResult]) -> Vec<String> {
         ));
     }
     if let Some(names) = named(|value| value.limited_by_processor) {
-        lines.push(gettext_f(
-            "Limited by the processor: {values}. One processor core was fully busy, so the drive could probably do more.",
-            &[("values", &names)],
-        ));
+        lines.push(joined(words::limited_by_processor(&names)));
     }
     if let Some(names) = named(|value| value.varied_a_lot) {
         lines.push(gettext_f(
@@ -265,16 +246,13 @@ fn remarks(kind: Kind, behind: &Behind, values: &[ValueResult]) -> Vec<String> {
         ));
     }
     if let Some(names) = named(|value| value.other_activity) {
-        lines.push(gettext_f(
-            "Other activity: {values}. Other programs used the drive meanwhile, so these values are probably lower than the drive can do.",
-            &[("values", &names)],
-        ));
+        lines.push(joined(words::other_activity(&names)));
     }
     lines
 }
 
-/// What was written, by the run and by the drive's count, and whether the limit was kept.
-fn accounts(test: Test, end: &End) -> Vec<String> {
+/// What the run wrote, and whether its limit was kept.
+pub(crate) fn written(test: Test, end: &End) -> Vec<String> {
     let written = format::amount(end.written.bytes);
     let time = format::duration(end.after);
     let named = [("amount", written.as_str()), ("time", time.as_str())];
@@ -308,6 +286,12 @@ fn accounts(test: Test, end: &End) -> Vec<String> {
             ));
         }
     }
+    lines
+}
+
+/// What was written, by the run and by the drive's count.
+fn accounts(test: Test, end: &End) -> Vec<String> {
+    let mut lines = written(test, end);
     if let Some(counted) = end.on_drive {
         lines.push(gettext_f(
             "The drive counted {written} written and {read} read meanwhile, for all programs.",

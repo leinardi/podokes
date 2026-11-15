@@ -1,0 +1,117 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesResultRow: Adw.Bin {
+  styles [
+    "result-row",
+  ]
+
+  child: Box {
+    orientation: vertical;
+
+    Box top {
+      spacing: 12;
+
+      Button toggle {
+        hexpand: true;
+
+        styles [
+          "flat",
+        ]
+
+        child: Box {
+          spacing: 9;
+
+          Image chevron {
+            icon-name: "pan-end-symbolic";
+          }
+
+          Box {
+            orientation: vertical;
+            spacing: 3;
+
+            Label name {
+              xalign: 0;
+              wrap: true;
+
+              styles [
+                "heading",
+              ]
+            }
+
+            Label technical {
+              xalign: 0;
+              wrap: true;
+
+              styles [
+                "caption",
+                "dimmed",
+                "monospace",
+              ]
+            }
+          }
+        };
+      }
+
+      Box cells {
+        homogeneous: true;
+        spacing: 12;
+
+        $PodokesResultCell reading {}
+
+        $PodokesResultCell writing {}
+      }
+    }
+
+    Box details {
+      orientation: vertical;
+      spacing: 6;
+      visible: false;
+      accessible-role: group;
+
+      styles [
+        "result-details",
+      ]
+
+      Label meaning {
+        xalign: 0;
+        wrap: true;
+
+        styles [
+          "dimmed",
+        ]
+      }
+
+      Box lines {
+        orientation: vertical;
+        spacing: 6;
+      }
+
+      Adw.WrapBox commands {
+        child-spacing: 9;
+        line-spacing: 3;
+
+        Button copy {
+          styles [
+            "flat",
+          ]
+
+          child: Adw.ButtonContent copy_content {
+            icon-name: "edit-copy-symbolic";
+          };
+        }
+
+        Label place {
+          xalign: 0;
+          wrap: true;
+          wrap-mode: word_char;
+
+          styles [
+            "caption",
+            "dimmed",
+          ]
+        }
+      }
+    }
+  };
+}

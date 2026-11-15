@@ -34,7 +34,8 @@ use std::{
 use adw::prelude::*;
 use bench::{
     analysis::Warning,
-    test::{FileSize, GIB, MIB},
+    event::{Failure, How},
+    test::{FileSize, GIB, MIB, Workload},
 };
 use gettextrs::gettext;
 use gtk::{gdk, glib, graphene, gsk};
@@ -53,7 +54,10 @@ use crate::{
     place_entry::Storage,
     settings::TestSettings,
     window::{Shown, Window},
-    words::{format::NOTHING, live, place as sentences, places as words, run, window as questions},
+    words::{
+        format::NOTHING, live, place as sentences, places as words, result as results, run,
+        window as questions,
+    },
 };
 
 /// How long a shot may take to be ready.
@@ -176,6 +180,16 @@ fn results(state: State, target: Target) -> usize {
         State::ReadyNew => all - target.place.map_or(0, on_drive_of),
         // The two of "Steam" itself.
         State::ReadyOther => all - 2,
+        State::NoBaseline => {
+            all - target.place.map_or(0, |place| {
+                if place == PlaceId::Steam {
+                    2
+                } else {
+                    // It is the only place of its drive.
+                    on_drive_of(place)
+                }
+            })
+        }
         State::Window
         | State::Loading
         | State::None
@@ -189,7 +203,6 @@ fn results(state: State, target: Target) -> usize {
         | State::Stopping
         | State::Closing
         | State::Finished
-        | State::NoBaseline
         | State::NotFromDrive
         | State::Stopped
         | State::FailedUnplugged
@@ -310,8 +323,99 @@ fn page_of_test(state: State, place: PlaceId, shown: &Shown) -> Readiness {
     };
     check(is_said, "the page says where the test is")?;
     check(
+        Workload::ALL
+            .into_iter()
+            .all(|workload| has_text(&results::workload(workload))),
+        "the table has a row for every way of working",
+    )?;
+    check(
         has_text(NOTHING) == (is_stopping || !place.is_on_known_drive()),
         "the page has the speed of the moment, unless the test stops or no drive is known",
+    )
+}
+
+/// What the answer of `state` has for a title: the drives are stopped in different rounds.
+fn titles_of_answer(state: State) -> Vec<String> {
+    let failed = |failure: &Failure| vec![live::failed(failure)];
+    match state {
+        State::Finished | State::NoBaseline | State::NotFromDrive | State::Plugged => {
+            vec![run::title(usual_test().kind, &How::Finished)]
+        }
+        State::Stopped => (1..=5).map(|round| live::stopped(round, 5)).collect(),
+        State::FailedUnplugged => failed(&Failure::Unplugged),
+        State::FailedFull => failed(&Failure::Full),
+        State::FailedRead => failed(&Failure::ReadError),
+        State::FailedWrite => failed(&Failure::WriteError),
+        State::FailedStart => vec![results::could_not_start()],
+        State::Window
+        | State::Loading
+        | State::None
+        | State::Untestable
+        | State::Gone
+        | State::First
+        | State::Ready
+        | State::ReadyNew
+        | State::ReadyOther
+        | State::Warnings
+        | State::Leftover
+        | State::WritingFile
+        | State::Running
+        | State::Stopping
+        | State::Closing
+        | State::HistoryEmpty
+        | State::History
+        | State::HistoryDamaged
+        | State::HistoryResult => Vec::new(),
+    }
+}
+
+/// Whether `shown` is the answer of a test on `place` that ended as in `state`.
+fn page_of_answer(state: State, place: PlaceId, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    let starts = |text: &str| shown.content.iter().any(|label| label.starts_with(text));
+    let is_gone = state == State::FailedUnplugged;
+    if !is_gone {
+        selected(shown, place)?;
+    }
+    check(
+        titles_of_answer(state).iter().any(|title| has_text(title)),
+        "the answer has the title of the end",
+    )?;
+    check(
+        has_text(&place.name()) && starts(&sentences::line(&[place.name(), model(place)])),
+        "the answer has the place and the model of the drive",
+    )?;
+    check(
+        has_text(&gettext("Done")) && has_text(&gettext("Run Again")) != is_gone,
+        "the answer has its buttons",
+    )?;
+    let has_values = state != State::FailedStart;
+    check(
+        Workload::ALL
+            .into_iter()
+            .all(|workload| has_text(&results::workload(workload)) == has_values),
+        "the table has a row for every way of working, if anything was measured",
+    )?;
+    let trust = [
+        (state == State::NotFromDrive, results::from_memory(2).0),
+        (
+            has_values && !place.is_on_known_drive(),
+            run::not_verified("").0,
+        ),
+        (
+            has_values && state != State::NotFromDrive && place.is_on_known_drive(),
+            results::verified(8).0,
+        ),
+    ];
+    check(
+        trust
+            .iter()
+            .all(|(is_expected, lead)| starts(&format!("{lead} ")) == *is_expected),
+        "the answer says whether the values can be trusted, and nothing else",
+    )?;
+    check(
+        starts(&results::fewer_repeats(5).0) == (state == State::Stopped),
+        "a test that was stopped says that it has fewer repeats, and no other",
     )
 }
 
@@ -334,24 +438,32 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
         "the question of closing is open, or no dialog",
     )?;
     let has_toast = shot.state == State::Leftover;
-    let toast = target.place.filter(|_| has_toast).map(|place| {
+    let mut toasts: Vec<String> = Vec::new();
+    toasts.extend(target.place.filter(|_| has_toast).map(|place| {
         let bytes = if place == PlaceId::Stick {
             256 * MIB
         } else {
             GIB
         };
         words::removed(bytes, &place.name())
-    });
+    }));
+    if shot.state == State::Plugged {
+        let late = PlaceId::UsbSsd;
+        toasts.push(words::connected(&late.name(), &late.model()));
+        toasts.push(gettext("Show"));
+    }
     check(
-        shown.toasts == toast.into_iter().collect::<Vec<_>>(),
-        "the toast of the test file that was removed is shown, or none",
+        shown.toasts == toasts,
+        "the toast of the state is shown, or none",
     )?;
 
     if !(has_sidebar && (shot.width == Width::Wide || is_sidebar_alone)) {
         return check(shown.sidebar.is_empty(), "the sidebar is away");
     }
     let is_listed = |place: PlaceId| shown.sidebar.contains(&place.name());
-    let gone = target.place.filter(|_| shot.state == State::Gone);
+    let gone = target
+        .place
+        .filter(|_| matches!(shot.state, State::Gone | State::FailedUnplugged));
     check(
         places
             .into_iter()
@@ -423,6 +535,19 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
         (State::WritingFile | State::Running | State::Stopping | State::Closing, Some(place)) => {
             page_of_test(shot.state, place, shown)?;
         }
+        (
+            State::Finished
+            | State::NoBaseline
+            | State::NotFromDrive
+            | State::Stopped
+            | State::FailedUnplugged
+            | State::FailedFull
+            | State::FailedRead
+            | State::FailedWrite
+            | State::FailedStart
+            | State::Plugged,
+            Some(place),
+        ) => page_of_answer(shot.state, place, shown)?,
         (
             State::Window
             | State::Untestable

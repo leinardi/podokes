@@ -99,6 +99,20 @@ impl Value {
         Summary::of(&speeds)
     }
 
+    /// What the history shows of it.
+    #[must_use]
+    pub fn result(&self) -> Option<ValueResult> {
+        let summary = self.summary()?;
+        Some(ValueResult {
+            id: self.id,
+            summary,
+            trust: self.trust()?,
+            varied_a_lot: summary.varied_a_lot(),
+            other_activity: self.has_other_activity(),
+            limited_by_processor: self.is_limited_by_processor(),
+        })
+    }
+
     /// Whether it is the drive's: what the least trusted repeat is.
     #[must_use]
     pub fn trust(&self) -> Option<Trust> {
@@ -148,6 +162,8 @@ pub struct RunState {
     pub phase: Phase,
     /// What runs.
     pub step: Option<CurrentStep>,
+    /// The round it is in, or was in when it ended, from 1; 0 before the first step.
+    pub round: u8,
     /// The size of the test file, once it is settled, if it is an automatic one.
     pub file_size: Option<FileSize>,
     /// How fast the application wrote its last test file.
@@ -175,6 +191,7 @@ impl RunState {
         match &event.kind {
             EventKind::Step { number, step } => {
                 self.phase = Phase::Working;
+                self.round = step.round;
                 self.live = None;
                 self.step = Some(CurrentStep {
                     number: *number,
@@ -239,21 +256,7 @@ impl RunState {
     /// What the history shows of the run.
     #[must_use]
     pub fn results(&self) -> Results {
-        let values = self
-            .values
-            .iter()
-            .filter_map(|value| {
-                let summary = value.summary()?;
-                Some(ValueResult {
-                    id: value.id,
-                    summary,
-                    trust: value.trust()?,
-                    varied_a_lot: summary.varied_a_lot(),
-                    other_activity: value.has_other_activity(),
-                    limited_by_processor: value.is_limited_by_processor(),
-                })
-            })
-            .collect();
+        let values = self.values.iter().filter_map(Value::result).collect();
         let sustained = (!self.seconds.is_empty()).then(|| Sustained {
             course: course(&self.seconds),
             is_uneven: is_uneven(&self.seconds),

@@ -66,3 +66,89 @@
 sparkline {
   color: var(--accent-color);
 }
+
+/* The answer (docs/internal/ui.md, "The two large figures"). */
+
+.figure {
+  padding: 12px 18px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.struck {
+  text-decoration-line: line-through;
+}
+
+/* The table of results (docs/internal/ui.md, "The results table"). */
+
+.result-head {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.result-head label + label {
+  padding-left: 6px;
+}
+
+.result-row {
+  padding: 6px 18px 6px 6px;
+  border-top: 1px solid var(--border-color);
+}
+
+/* The line above it is the head's, which a narrow window leaves out. */
+.result-row:first-child {
+  border-top: none;
+}
+
+.result-row button.flat {
+  padding: 6px 12px;
+  font-weight: normal;
+}
+
+.result-row button .heading {
+  font-weight: bold;
+}
+
+.result-row .monospace {
+  font-size: 0.82em;
+}
+
+.result-cell {
+  padding: 6px;
+  border-radius: 9px;
+  outline: 1px solid transparent;
+}
+
+.result-cell.now {
+  outline-color: var(--accent-color);
+  background-color: color-mix(in srgb, var(--accent-bg-color) 8%, transparent);
+}
+
+.result-details {
+  padding: 6px 0 12px 12px;
+}
+
+/* As far from the edge of its column as the value above it. */
+.result-details .numeric {
+  padding-left: 6px;
+}
+
+.result-notes {
+  padding: 18px;
+  border-top: 1px solid var(--border-color);
+}
+
+.mark {
+  min-width: 16px;
+  min-height: 16px;
+  border-radius: 5px;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.mark.warning {
+  background-color: color-mix(in srgb, var(--warning-bg-color) 25%, transparent);
+}
+
+.mark.error {
+  background-color: color-mix(in srgb, var(--error-bg-color) 20%, transparent);
+}

@@ -236,6 +236,7 @@ fn tested(state: State) -> Shown {
     };
     let mut content = texts(&["KINGSTON", "Quick Test", doing, button]);
     content.push("KINGSTON · DataTraveler 2.0 · 5 rounds, 256 MiB test file".to_owned());
+    content.extend(Workload::ALL.map(results::workload));
     content.push(sentence);
     content.push(
         if state == State::Stopping {
@@ -287,12 +288,106 @@ fn the_states_of_a_test_are_told_apart() {
     }
 }
 
+/// The answer of a test on the stick.
+fn answered(state: State) -> Shown {
+    let title = if state == State::Stopped {
+        "Stopped in Round 4 of 5"
+    } else if state == State::FailedFull {
+        "The Drive Became Full"
+    } else if state == State::FailedRead {
+        "The Drive Reported a Read Error"
+    } else if state == State::FailedWrite {
+        "The Drive Reported a Write Error"
+    } else if state == State::FailedUnplugged {
+        "The Drive Was Unplugged"
+    } else if state == State::FailedStart {
+        "The Test Could Not Start"
+    } else {
+        "Quick Test Finished"
+    };
+    let is_gone = state == State::FailedUnplugged;
+    let mut content = texts(&["KINGSTON", title, "Done"]);
+    content.push("KINGSTON · DataTraveler 2.0 · Today, 12:20 · 256 MiB test file".to_owned());
+    if !is_gone {
+        content.push("Run Again".to_owned());
+    }
+    if state != State::FailedStart {
+        content.extend(Workload::ALL.map(results::workload));
+        content.push(
+            if state == State::NotFromDrive {
+                "2 values did not come from the drive. They are struck through."
+            } else {
+                "Verified. The drive’s own counters confirm it."
+            }
+            .to_owned(),
+        );
+    }
+    if state == State::Stopped {
+        content.push("Fewer repeats: not compared.".to_owned());
+    }
+    let mut shown = Shown {
+        content,
+        ..stick(State::Ready)
+    };
+    if is_gone {
+        shown.sidebar.retain(|name| name != "KINGSTON");
+        shown.highlighted.clear();
+        shown.selected = None;
+    }
+    shown
+}
+
+#[test]
+fn the_answers_are_told_apart() {
+    let states = [
+        State::Finished,
+        State::NotFromDrive,
+        State::Stopped,
+        State::FailedUnplugged,
+        State::FailedFull,
+        State::FailedRead,
+        State::FailedWrite,
+        State::FailedStart,
+    ];
+    for state in states {
+        let shot = shot(state, On::Place(PlaceId::Stick), Width::Wide);
+        for shown in states {
+            let readiness = shows(shot, &answered(shown));
+            assert_eq!(
+                readiness.is_ok(),
+                shown == state,
+                "{} while {} is shown: {readiness:?}",
+                state.id(),
+                shown.id()
+            );
+        }
+        assert!(shows(shot, &tested(State::Running)).is_err());
+    }
+    // On a place without a known drive nothing is verified.
+    let share = shot(State::Finished, On::Place(PlaceId::FShare), Width::Wide);
+    let mut shown = answered(State::Finished);
+    shown.content = shown
+        .content
+        .into_iter()
+        .map(|text| {
+            let text = text.replace("KINGSTON", "media on nas");
+            text.replace("DataTraveler 2.0", "Network share")
+        })
+        .collect();
+    shown.highlighted = texts(&["media on nas"]);
+    shown.selected = Some("Network share".to_owned());
+    assert_eq!(
+        shows(share, &shown),
+        Err("the answer says whether the values can be trusted, and nothing else")
+    );
+}
+
 /// A picture of a page that is not there yet would be one of something else.
 #[test]
 fn a_state_without_a_page_is_never_ready() {
-    let finished = shot(State::Finished, On::Place(PlaceId::Home), Width::Wide);
+    let history = shot(State::History, On::Computer(Computer::Desktop), Width::Wide);
     assert_eq!(
-        shows(finished, &full()),
+        shows(history, &full()),
         Err("the capture knows what the state shows")
     );
 }

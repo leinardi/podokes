@@ -169,9 +169,9 @@ fn a_manifest_that_is_wrong_is_found_out() {
         ["gone on d is missing"]
     );
     // One of a later task, whose page is not there yet.
-    assert_eq!(
-        found(State::Plugged, &[On::Place(PlaceId::Home)], CURRENT_TASK),
-        ["plugged on a-home is not due"]
+    assert!(
+        found(State::Plugged, &[On::Place(PlaceId::Home)], 6)
+            .contains(&"plugged on a-home is not due".to_owned())
     );
     // One that is there twice.
     assert_eq!(
@@ -184,7 +184,7 @@ fn a_manifest_that_is_wrong_is_found_out() {
     );
     // A later task makes its pairs due.
     assert!(
-        problems(MANIFEST, &table, u8::MAX).contains(&"plugged on a-home is missing".to_owned()),
+        problems(&[], &table, u8::MAX).contains(&"plugged on a-home is missing".to_owned()),
         "the pairs of all tasks"
     );
 }
@@ -233,7 +233,7 @@ fn every_shot_has_a_name_of_its_own() {
     let shots = shots(MANIFEST);
     let names: BTreeSet<String> = shots.iter().map(|shot| shot.name()).collect();
     assert_eq!(names.len(), shots.len());
-    assert_eq!(shots.len(), 100 * 4);
+    assert_eq!(shots.len(), 176 * 4);
     assert!(names.contains("window-desktop-wide-light"));
     assert!(names.contains("untestable-g-full-narrow-dark"));
 }

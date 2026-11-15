@@ -1,0 +1,116 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesAnswerCard: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+    spacing: 18;
+    accessible-role: group;
+
+    accessibility {
+      label: _("Result");
+    }
+
+    styles [
+      "card",
+      "run-top",
+    ]
+
+    Box {
+      spacing: 18;
+
+      Image badge {
+        pixel-size: 24;
+        valign: start;
+        accessible-role: presentation;
+
+        styles [
+          "run-badge",
+        ]
+      }
+
+      Box {
+        orientation: vertical;
+        spacing: 6;
+        hexpand: true;
+        valign: center;
+
+        Label caption {
+          wrap: true;
+          wrap-mode: word_char;
+          xalign: 0;
+
+          styles [
+            "caption",
+            "dimmed",
+            "numeric",
+          ]
+        }
+
+        Label title {
+          wrap: true;
+          xalign: 0;
+          accessible-role: heading;
+
+          styles [
+            "title-2",
+          ]
+        }
+      }
+    }
+
+    Label body {
+      wrap: true;
+      xalign: 0;
+    }
+
+    Box measured {
+      orientation: vertical;
+      spacing: 9;
+
+      Box figures {
+        spacing: 12;
+        homogeneous: true;
+      }
+
+      Label about_figures {
+        wrap: true;
+        xalign: 0;
+
+        styles [
+          "caption",
+          "dimmed",
+        ]
+      }
+    }
+
+    Box notes {
+      orientation: vertical;
+      spacing: 9;
+    }
+
+    Adw.WrapBox actions {
+      child-spacing: 12;
+      line-spacing: 12;
+
+      Button done {
+        label: _("Done");
+        action-name: "win.leave-test";
+
+        styles [
+          "pill",
+          "suggested-action",
+        ]
+      }
+
+      Button run_again {
+        label: _("Run Again");
+        action-name: "win.run-again";
+
+        styles [
+          "pill",
+        ]
+      }
+    }
+  };
+}

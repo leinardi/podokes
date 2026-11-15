@@ -18,6 +18,7 @@
 
 //! Podokes: how fast a drive is, and whether the result can be trusted.
 
+mod answer;
 mod application;
 mod cli;
 mod closing;
@@ -30,15 +31,18 @@ mod history;
 mod i18n;
 mod live_run;
 mod mount_watch;
+mod note;
 mod pacer;
 mod paths;
 mod place_entry;
 mod place_view;
 mod places_worker;
+mod results_table;
 mod run_view;
 mod run_worker;
 mod settings;
 mod shell;
+mod subject;
 #[cfg(test)]
 mod test_machine;
 mod window;

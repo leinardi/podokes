@@ -15,14 +15,21 @@
 
 //! The page of a test, on every place that can be tested and in every state of a run.
 
-use bench::test::{Directions, FileSizeSetting, Rounds, Workloads};
+use bench::{
+    event::EventKind,
+    schedule::Folder,
+    test::{Directions, FileSizeSetting, Rounds, Workloads},
+};
 
 use super::*;
 use crate::{
+    answer::Answer,
     demo::seed::seed,
     history::History as Past,
     live_run::LiveRun,
-    run_view::{Doing, Ending, Notification, Progress, RunView},
+    results_table::{Cell, Mark, NormalFiles, ResultsTable},
+    run_view::{Card, Doing, Notification, Progress, RunView},
+    words::result as words,
 };
 
 struct Bed {
@@ -47,7 +54,7 @@ fn bed(place: PlaceId, test: Test, history: History) -> Bed {
         .find(|entry| place.is(entry))
         .expect("the place");
     Bed {
-        run: LiveRun::new(entry, test, &past.of(entry).runs).expect("a test that can run"),
+        run: LiveRun::new(entry, test, &past.of(entry).runs, NOW_MS).expect("a test that can run"),
         player: run(place, test, Evidence::Counted),
     }
 }
@@ -60,17 +67,40 @@ impl Bed {
     }
 
     fn progress(&self) -> Progress {
-        match RunView::of(&self.run, false, true) {
-            RunView::Running(progress) => *progress,
-            RunView::Over(ending) => panic!("{ending:?}"),
+        match RunView::of(&self.run, false, NOW_MS, true).card {
+            Card::Running(progress) => *progress,
+            Card::Over(answer) => panic!("{answer:?}"),
         }
     }
 
-    fn ending(&self) -> Ending {
-        match RunView::of(&self.run, true, true) {
-            RunView::Over(ending) => ending,
-            RunView::Running(progress) => panic!("{progress:?}"),
+    fn answer(&self) -> Answer {
+        match RunView::of(&self.run, true, NOW_MS, true).card {
+            Card::Over(answer) => *answer,
+            Card::Running(progress) => panic!("{progress:?}"),
         }
+    }
+
+    fn body(&self) -> String {
+        self.answer().body.expect("a text")
+    }
+
+    fn table(&self) -> ResultsTable {
+        RunView::of(&self.run, true, NOW_MS, true)
+            .table
+            .expect("a table")
+    }
+
+    /// The lines of the cells below their values, reading before writing in each row.
+    fn lines(&self) -> Vec<String> {
+        let rows = self.table().rows.into_iter();
+        rows.flat_map(|row| [row.reading.line, row.writing.line])
+            .collect()
+    }
+
+    /// The words that the notes of the table start with.
+    fn leads(&self) -> Vec<String> {
+        let notes = self.table().notes.into_iter();
+        notes.filter_map(|note| note.lead).collect()
     }
 }
 
@@ -170,7 +200,7 @@ fn the_page_follows_a_test_from_its_start_to_its_end() {
         // What is over is still not left behind while the worker has not returned.
         assert_eq!(bed.progress().doing, Doing::Finishing);
         assert!(!bed.progress().can_stop);
-        assert_eq!(bed.ending().title, "Quick Test Finished");
+        assert_eq!(bed.answer().title, "Quick Test Finished");
     }
 }
 
@@ -255,7 +285,7 @@ fn a_stop_is_said_at_once() {
         check(&bed.progress());
         bed.play(|player| player.advance(QUARTER));
     }
-    assert_eq!(bed.ending().title, "Stopped in Round 3 of 5");
+    assert_eq!(bed.answer().title, "Stopped in Round 3 of 5");
     assert_eq!(
         Notification::of(&bed.run).body,
         "Home on Samsung SSD 990 PRO 4TB: large files read at 3,325 MB/s, written at 3,537 MB/s. Stopped early."
@@ -277,11 +307,20 @@ fn every_end_is_said() {
     let mut alone = bed(PlaceId::Stick, one, History::Seeded);
     assert_eq!(alone.progress().title, "Quick Test, One Workload");
     alone.play(Player::finish);
-    let ending = alone.ending();
+    let ending = alone.answer();
     assert_eq!(ending.title, "Quick Test Finished");
-    assert_eq!(
-        ending.caption,
-        "KINGSTON · DataTraveler 2.0 · Small pieces, one at a time"
+    // Between them is the time, in the zone of this computer.
+    assert!(
+        ending
+            .caption
+            .starts_with("KINGSTON · DataTraveler 2.0 · Today, ")
+    );
+    assert!(
+        ending
+            .caption
+            .ends_with(" · Small pieces, one at a time · 256 MiB test file"),
+        "{}",
+        ending.caption
     );
     let said = Notification::of(&alone.run);
     assert_eq!(said.title, "Quick Test Finished");
@@ -296,17 +335,24 @@ fn every_end_is_said() {
     // What was not verified is never said without that.
     let mut share = bed(PlaceId::FShare, usual_test(), History::Seeded);
     share.play(Player::finish);
-    for text in [share.ending().body, Notification::of(&share.run).body] {
-        assert!(text.ends_with(" MB/s. Not verified."), "{text}");
-    }
+    let said = Notification::of(&share.run).body;
+    assert!(said.ends_with(" MB/s. Not verified."), "{said}");
+    let trust = &share.answer().notes[0];
+    assert_eq!(trust.lead.as_deref(), Some("Not verified:"));
+    assert!(trust.text.starts_with("its files are on another computer"));
     let one_there = bed(PlaceId::FShare, one, History::Seeded);
     assert_eq!(Notification::of(&one_there.run).title, "Quick Test Failed");
     let mut memory = bed(PlaceId::Home, usual_test(), History::Seeded);
     memory.player = run(PlaceId::Home, usual_test(), Evidence::SmallReadsFromMemory);
     memory.play(Player::finish);
     assert!(
-        !memory.ending().body.contains("Not"),
+        !Notification::of(&memory.run).body.contains("Not"),
         "large files did come from it"
+    );
+    let trust = &memory.answer().notes[0];
+    assert_eq!(
+        trust.lead.as_deref(),
+        Some("2 values did not come from the drive.")
     );
 
     let mut early = bed(PlaceId::Home, usual_test(), History::Seeded);
@@ -315,9 +361,9 @@ fn every_end_is_said() {
         player.stop();
         player.finish();
     });
-    assert_eq!(early.ending().title, "Stopped in Round 1 of 5");
+    assert_eq!(early.answer().title, "Stopped in Round 1 of 5");
     assert_eq!(
-        early.ending().body,
+        early.body(),
         "Nothing was measured yet, so this test is not kept."
     );
     assert_eq!(
@@ -351,19 +397,18 @@ fn every_failure_has_its_title_and_says_what_became_of_the_test_file() {
     ] {
         let mut bed = bed(PlaceId::Stick, usual_test(), History::Seeded);
         bed.play(|player| begin(&RunScene::Failed(failure.clone(), 40), player));
-        let ending = bed.ending();
+        let (ending, body) = (bed.answer(), bed.body());
         assert_eq!(
-            ending.body.ends_with("The temporary file was removed."),
+            body.contains(" The temporary file was removed."),
             is_removed,
-            "{}",
-            ending.body
+            "{body}"
         );
         assert!(
             is_removed
-                || ending.body.contains(" removed when it is back.")
-                || ending.body.contains("is still on the drive."),
+                || body.contains(" removed when it is back.")
+                || body.contains("is still on the drive."),
             "{}",
-            ending.body
+            body
         );
         assert!(titles.insert(ending.title), "{failure:?}");
         let said = Notification::of(&bed.run);
@@ -372,5 +417,312 @@ fn every_failure_has_its_title_and_says_what_became_of_the_test_file() {
             said.body,
             format!("KINGSTON on DataTraveler 2.0: {sentence}")
         );
+    }
+}
+
+/// What stands below the values while they are measured, and once a stop has ended that.
+#[test]
+fn the_table_fills_in_as_the_test_goes_on() {
+    let mut bed = bed(PlaceId::Home, usual_test(), History::Seeded);
+    assert_eq!(bed.lines(), ["Waiting"; 8]);
+    let mut most_values = 0;
+    let mut seen = std::collections::BTreeSet::new();
+    while bed.player.goes_on() {
+        bed.play(|player| player.advance(QUARTER));
+        let cells: Vec<Cell> = bed
+            .table()
+            .rows
+            .into_iter()
+            .flat_map(|row| [row.reading, row.writing])
+            .collect();
+        let now: Vec<&Cell> = cells.iter().filter(|cell| cell.is_now).collect();
+        let is_measuring = bed.player.goes_on() && bed.progress().doing == Doing::Measuring;
+        assert_eq!(now.len(), usize::from(is_measuring));
+        for cell in now {
+            assert!(cell.line.starts_with("Repeat ") && cell.line.ends_with(" of 5, now"));
+            // In the first round the value is that of the moment, and later the median so far.
+            assert!(cell.strip.is_some() || cell.line == "Repeat 1 of 5, now");
+        }
+        let values = cells.iter().filter(|cell| cell.strip.is_some()).count();
+        assert!(values >= most_values, "a value never goes away");
+        most_values = values;
+        seen.extend(cells.into_iter().map(|cell| cell.line));
+    }
+    assert_eq!(most_values, 8);
+    for line in [
+        "Waiting",
+        "1 of 5 repeats",
+        "4 of 5 repeats",
+        "Repeat 5 of 5, now",
+    ] {
+        assert!(seen.contains(line), "{line}: {seen:#?}");
+    }
+
+    let mut stopped = self::bed(PlaceId::Home, usual_test(), History::Seeded);
+    stopped.play(|player| {
+        player.go_to_step(0, |round, action| {
+            round == 1 && matches!(action, bench::schedule::Action::Run(_))
+        });
+    });
+    assert_eq!(stopped.leads(), [] as [&str; 0]);
+    stopped.play(|player| player.go_to(12));
+    let is_said = stopped.leads().contains(&"Verified:".to_owned());
+    assert!(is_said, "{:?}", stopped.leads());
+    stopped.play(Player::stop);
+    stopped.play(Player::finish);
+    let lines = stopped.lines();
+    assert!(lines.contains(&"1 of 5 repeats".to_owned()), "{lines:?}");
+    assert!(lines.contains(&"Not measured".to_owned()), "{lines:?}");
+    assert!(!stopped.leads().contains(&"Verified:".to_owned()));
+    let leads: Vec<Option<String>> = stopped
+        .answer()
+        .notes
+        .into_iter()
+        .map(|note| note.lead)
+        .collect();
+    assert_eq!(leads[0].as_deref(), Some("Verified."));
+    assert_eq!(leads[1].as_deref(), Some("Fewer repeats:"));
+}
+
+/// Each kind of value and of remark, on the place that has it.
+#[test]
+fn the_table_says_what_each_value_is() {
+    let finished = |place, test, evidence| {
+        let mut bed = bed(place, test, History::Seeded);
+        bed.player = run(place, test, evidence);
+        bed.play(Player::finish);
+        bed
+    };
+    let home = finished(PlaceId::Home, usual_test(), Evidence::Counted);
+    let first = &home.table().rows[0];
+    assert_eq!(first.name, "Large files, many requests at once");
+    assert_eq!(first.technical, "Sequential · 1 MiB · queue depth 8");
+    assert!(
+        first
+            .reading
+            .sentence
+            .starts_with("Reading: 3,325 MB/s, median of 5 repeats, from "),
+        "{}",
+        first.reading.sentence
+    );
+    let figures = home.answer().figures;
+    assert_eq!(figures.len(), 2);
+    assert_eq!(Some(&figures[0].speed), first.reading.speed.as_ref());
+    assert!(figures[0].line.starts_with("From ") && figures[0].line.contains(" in 5 repeats"));
+    let commands = first.commands.as_ref().expect("the commands");
+    assert_eq!(commands.count, 2);
+    assert!(commands.text.contains("--rw=read") && commands.text.contains("--rw=write"));
+    assert!(commands.place.starts_with("fio, on /"));
+    assert!(
+        first
+            .details
+            .iter()
+            .all(|line| line.reading != "—" && !line.is_doubt)
+    );
+
+    // Small reads from memory: struck through, without a strip, a command to try and a source.
+    let memory = finished(PlaceId::Home, usual_test(), Evidence::SmallReadsFromMemory);
+    let small = &memory.table().rows[2];
+    assert!(small.reading.is_struck && small.reading.strip.is_none());
+    assert_eq!(small.reading.line, "Not from the drive");
+    assert_eq!(small.reading.marks[0], Mark::NotFromDrive);
+    assert!(!small.writing.is_struck);
+    let source = small.details.last().expect("a source");
+    assert!(source.is_doubt);
+    assert_eq!(
+        (source.reading.as_str(), source.writing.as_str()),
+        ("Not from the drive", "—")
+    );
+    assert_eq!(small.details[0].reading, "—");
+    assert_eq!(memory.leads()[0], "Not from the drive:");
+
+    let shared = finished(PlaceId::Home, usual_test(), Evidence::Shared);
+    assert!(shared.leads().contains(&"Other activity:".to_owned()));
+    let marks = &shared.table().rows[0].writing.marks;
+    assert!(marks.contains(&Mark::OtherActivity), "{marks:?}");
+
+    let share = finished(PlaceId::FShare, usual_test(), Evidence::Counted);
+    for row in share.table().rows {
+        for cell in [row.reading, row.writing] {
+            assert_eq!(cell.marks[0], Mark::NotVerified);
+            assert!(cell.line.contains('–'), "it keeps its range: {}", cell.line);
+        }
+    }
+    assert!(share.answer().figures[0].line.ends_with(" · not verified"));
+
+    let btrfs = finished(PlaceId::UsbSsd, usual_test(), Evidence::Counted);
+    assert_eq!(btrfs.table().writing, "Writing · drive / normal files");
+    assert!(btrfs.leads().contains(&"Btrfs:".to_owned()));
+    for row in btrfs.table().rows {
+        assert!(row.reading.normal_files.is_none());
+        let normal = row.writing.normal_files.expect("a second value");
+        assert_eq!(normal.doubt, None);
+        assert!(
+            row.writing
+                .sentence
+                .contains(&format!("normal files {} MB/s", normal.speed))
+        );
+        assert_eq!(row.commands.expect("the commands").count, 3);
+    }
+    assert!(btrfs.answer().figures[1].normal_files.is_some());
+
+    let slow = finished(PlaceId::Stick, usual_test(), Evidence::Counted);
+    assert!(slow.leads().contains(&"Test file of 256 MiB:".to_owned()));
+    let folder = finished(PlaceId::Folder, usual_test(), Evidence::Counted);
+    let commands = folder.table().rows[0]
+        .commands
+        .clone()
+        .expect("the commands");
+    assert_eq!(commands.place, "fio, on the test folder");
+    let has_note = |note: &crate::note::Note| note.lead.as_deref() == Some("Reached indirectly.");
+    assert!(folder.answer().notes.iter().any(has_note));
+
+    let one = Test {
+        kind: Kind::Quick(Quick {
+            directions: Directions::ReadingOnly,
+            workloads: Workloads::One(Workload::SmallOne),
+            ..Quick::default()
+        }),
+        limit: None,
+    };
+    let one = finished(PlaceId::Home, one, Evidence::Counted);
+    let lines = one.lines();
+    assert_eq!(lines[0], "Not part of this test");
+    assert!(lines[6].contains('–'), "{lines:?}");
+    assert_eq!([&lines[1], &lines[7]], ["Reading only"; 2]);
+    assert!(one.leads().contains(&"Reading only:".to_owned()));
+    assert_eq!(one.answer().figures.len(), 1);
+}
+
+/// The second value of a Btrfs place has a check of its own: the counters may say that it came from memory while
+/// that of the drive did not.
+#[test]
+fn a_value_of_normal_files_says_why_to_doubt_it() {
+    let checked_as = |trust| {
+        let mut bed = bed(PlaceId::UsbSsd, usual_test(), History::Seeded);
+        bed.player.finish();
+        let mut events = bed.player.news();
+        for event in &mut events {
+            if let EventKind::Measured(measurement) = &mut event.kind
+                && measurement.job.folder == Folder::NormalFiles
+            {
+                measurement.check.trust = trust;
+            }
+        }
+        bed.run.apply(&events);
+        bed
+    };
+    for (trust, doubt, in_sentence) in [
+        (
+            Trust::NotFromDrive,
+            Mark::NotFromDrive,
+            "(not from the drive, not compared)",
+        ),
+        (
+            Trust::NotVerified(Unverified::NoCounters),
+            Mark::NotVerified,
+            "(not verified)",
+        ),
+    ] {
+        let bed = checked_as(trust);
+        for row in bed.table().rows {
+            let cell = row.writing;
+            assert!(!cell.is_struck && cell.marks.is_empty(), "{cell:?}");
+            let normal = cell.normal_files.expect("a second value");
+            assert_eq!(normal.doubt, Some(doubt));
+            let said = format!("normal files {} MB/s {in_sentence}", normal.speed);
+            assert!(cell.sentence.contains(&said), "{}", cell.sentence);
+        }
+        let writing = &bed.answer().figures[1];
+        assert!(!writing.is_struck);
+        let normal = writing.normal_files.as_ref().expect("a second value");
+        assert_eq!(normal.doubt, Some(doubt));
+        assert_eq!(normal.is_struck(), trust == Trust::NotFromDrive);
+    }
+    let from_memory = checked_as(Trust::NotFromDrive);
+    let lead = from_memory.answer().notes[0].lead.clone();
+    assert_eq!(
+        lead.as_deref(),
+        Some("4 values did not come from the drive.")
+    );
+    assert_eq!(from_memory.leads()[0], "Not from the drive:");
+}
+
+/// What takes a value away is said first, and what leaves it open last.
+#[test]
+fn a_sentence_says_the_marks_in_their_order() {
+    let summary = Summary {
+        median: 500_000_000,
+        lowest: 400_000_000,
+        highest: 600_000_000,
+        repeats: 5,
+    };
+    let normal = NormalFiles {
+        speed: "260".to_owned(),
+        doubt: None,
+    };
+    let said = |marks: &[Mark]| words::value(summary, Some(&normal), marks).join(", ");
+    assert_eq!(
+        said(&[Mark::NotFromDrive, Mark::Processor]),
+        "500 MB/s, median of 5 repeats, from 400 to 600, not from the drive, not compared, normal files 260 MB/s, limited by the processor"
+    );
+    assert_eq!(
+        said(&[Mark::NotVerified, Mark::Varied]),
+        "500 MB/s, median of 5 repeats, from 400 to 600, normal files 260 MB/s, varied a lot, not verified"
+    );
+    assert_eq!(words::tooltip("Reading", &[]), "Reading");
+    assert_eq!(
+        words::tooltip("Reading", &[Mark::Processor]),
+        "Reading · Limited by the processor"
+    );
+}
+
+/// The worker of a test can end by itself: what was measured until then stays.
+#[test]
+fn a_test_that_broke_off_keeps_its_values() {
+    let mut early = bed(PlaceId::Home, usual_test(), History::Seeded);
+    early.run.give_up("There is no fio.".to_owned());
+    assert_eq!(early.answer().title, "The Test Could Not Start");
+    assert_eq!(early.body(), "There is no fio.");
+    assert_eq!(RunView::of(&early.run, true, NOW_MS, true).table, None);
+    assert!(!early.run.can_stop());
+
+    let mut late = bed(PlaceId::Home, usual_test(), History::Seeded);
+    late.play(|player| player.advance(Duration::from_secs(50)));
+    let speeds = |bed: &Bed| -> Vec<Option<String>> {
+        let rows = bed.table().rows.into_iter();
+        rows.flat_map(|row| [row.reading.speed, row.writing.speed])
+            .collect()
+    };
+    let before = speeds(&late);
+    assert!(before.iter().all(Option::is_some), "{before:?}");
+    late.run.give_up("It ended by itself.".to_owned());
+    let answer = late.answer();
+    assert_eq!(answer.title, "The Test Could Not Go On");
+    let body = answer.body.expect("a text");
+    assert!(body.ends_with(" The values measured before are below."));
+    assert_eq!(answer.figures.len(), 2);
+    assert_eq!(speeds(&late), before);
+    assert!(!late.run.can_stop());
+    let said = Notification::of(&late.run);
+    assert!(said.body.ends_with(": the test could not go on."));
+}
+
+/// The repeats lie around the median, and the farthest is at an end only when it is far away.
+#[test]
+fn a_strip_is_as_wide_as_its_repeats_need() {
+    let mut bed = bed(PlaceId::Home, usual_test(), History::Seeded);
+    bed.play(Player::finish);
+    for row in bed.table().rows {
+        for cell in [row.reading, row.writing] {
+            let strip = cell.strip.expect("a strip");
+            assert_eq!(strip.repeats.len(), 5);
+            assert!(strip.repeats.contains(&0.0), "the median is one of five");
+            assert!(
+                strip.repeats.iter().all(|repeat| repeat.abs() < 0.9),
+                "{strip:?}"
+            );
+            assert!(!strip.has_new);
+        }
     }
 }

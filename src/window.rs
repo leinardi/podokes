@@ -33,14 +33,20 @@ use crate::{
     words::{format::NOTHING, places as words, window as window_words},
 };
 
+mod answer_card;
 #[cfg(test)]
 mod check;
+mod notes;
 mod place_page;
 mod preferences;
+mod result_cell;
+mod result_row;
+mod results_table;
 mod run_page;
 mod shown;
 mod sidebar;
 mod sparkline;
+mod spread_strip;
 
 pub(crate) use self::shown::Shown;
 
@@ -56,7 +62,7 @@ mod imp {
     use gtk::{gio, glib};
 
     use super::{place_page::PlacePage, run_only, run_page::RunPage, sidebar::Rows};
-    use crate::{closing::Close, config, place_entry::PlaceKey};
+    use crate::{closing::Close, config, place_entry::PlaceKey, words::result as results};
 
     #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
     #[template(resource = "/com/leinardi/Podokes/ui/window.ui")]
@@ -177,6 +183,23 @@ mod imp {
                     app.leave_test();
                 }
             });
+            klass.install_action("win.run-again", None, |window, _, _| {
+                // A shortcut acts only while no dialog is open (ui.md, rule 6).
+                if !window.has_dialog()
+                    && let Some(app) = window.app()
+                {
+                    app.run_again();
+                }
+            });
+            klass.install_action(
+                "win.commands-copied",
+                Some(glib::VariantTy::UINT32),
+                |window, _, count| {
+                    let count = count.and_then(glib::Variant::get::<u32>).unwrap_or(1);
+                    let count = usize::try_from(count).unwrap_or(usize::MAX);
+                    window.toast(&results::commands_copied(count), None);
+                },
+            );
             klass.install_action_async("win.open-files", None, |window, _, _| async move {
                 window.open_files().await;
             });
@@ -257,6 +280,9 @@ fn run_only(target: &str) -> Option<Workload> {
     }
 }
 
+/// How wide a value of the table of results is, where its columns stand beside each other.
+const VALUE_WIDTH: i32 = 222;
+
 /// Gives `widget` the `class`, or takes it.
 fn set_class(widget: &impl IsA<gtk::Widget>, class: &str, is_set: bool) {
     if is_set {
@@ -320,6 +346,7 @@ impl Window {
             imp.banner.set_title(&title);
         }
         self.action_set_enabled("win.stop-test", app.can_stop_test());
+        self.action_set_enabled("win.run-again", app.can_run_again());
         let has_place_page = self.show_place_page(&app);
         if *app.shell().content() == Content::Test {
             self.show_run();
@@ -393,6 +420,23 @@ impl Window {
             self.imp().content_page.set_title(&name);
             self.imp().run.show(view);
         }
+    }
+
+    /// Presses the button of the row `index` of the results.
+    #[cfg(test)]
+    pub(crate) fn press_row(&self, index: usize) {
+        self.imp().run.table().row(index).press();
+    }
+
+    /// Presses "Copy Commands" in the row `index` of the results.
+    #[cfg(test)]
+    pub(crate) fn press_copy(&self, index: usize) {
+        self.imp().run.table().row(index).press_copy();
+    }
+
+    /// Shows the page of a test that begins from its top, with nothing of the one before it.
+    pub(crate) fn begin_test(&self) {
+        self.imp().run.start_over();
     }
 
     /// Gives the focus to the button of the test, while its page is shown and nothing is over it.

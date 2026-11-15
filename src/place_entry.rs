@@ -118,12 +118,18 @@ impl Storage {
                 .iter()
                 .find(|drive| drive.name == *name)
                 .map_or(Self::Unknown, |drive| Self::Drive(Box::new(drive.clone()))),
-            Behind::NotOneDrive(NotOneDrive::Network) => Self::Network,
-            Behind::NotOneDrive(NotOneDrive::Zfs) => Self::Zfs,
-            Behind::NotOneDrive(NotOneDrive::Loop) => Self::Image,
-            Behind::NotOneDrive(NotOneDrive::Several(_)) => Self::Several,
-            Behind::NotOneDrive(NotOneDrive::Virtual) => Self::Virtual,
+            Behind::NotOneDrive(kind) => Self::without_drive(kind),
             Behind::Unknown(_) => Self::Unknown,
+        }
+    }
+
+    pub(crate) const fn without_drive(kind: &NotOneDrive) -> Self {
+        match kind {
+            NotOneDrive::Network => Self::Network,
+            NotOneDrive::Zfs => Self::Zfs,
+            NotOneDrive::Loop => Self::Image,
+            NotOneDrive::Several(_) => Self::Several,
+            NotOneDrive::Virtual => Self::Virtual,
         }
     }
 

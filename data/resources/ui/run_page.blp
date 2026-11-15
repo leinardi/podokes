@@ -233,77 +233,12 @@ template $PodokesRunPage: Adw.Bin {
           }
         }
 
-        Box over {
-          orientation: vertical;
-          spacing: 18;
-          accessible-role: group;
+        $PodokesAnswerCard answer {
           visible: false;
+        }
 
-          accessibility {
-            label: _("Result");
-          }
-
-          styles [
-            "card",
-            "run-top",
-          ]
-
-          Box {
-            spacing: 18;
-
-            Image badge {
-              pixel-size: 24;
-              valign: start;
-              accessible-role: presentation;
-
-              styles [
-                "run-badge",
-              ]
-            }
-
-            Box {
-              orientation: vertical;
-              spacing: 6;
-              hexpand: true;
-
-              Label over_caption {
-                wrap: true;
-                wrap-mode: word_char;
-                xalign: 0;
-
-                styles [
-                  "caption",
-                  "dimmed",
-                ]
-              }
-
-              Label over_title {
-                wrap: true;
-                xalign: 0;
-                accessible-role: heading;
-
-                styles [
-                  "title-2",
-                ]
-              }
-
-              Label over_body {
-                wrap: true;
-                xalign: 0;
-              }
-            }
-          }
-
-          Button done {
-            label: _("Done");
-            action-name: "win.leave-test";
-            halign: start;
-
-            styles [
-              "pill",
-              "suggested-action",
-            ]
-          }
+        $PodokesResultsTable table {
+          visible: false;
         }
       };
     };

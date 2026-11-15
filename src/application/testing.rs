@@ -37,11 +37,11 @@ use crate::{
     live_run::LiveRun,
     place_entry::{PlaceEntry, PlaceKey},
     place_view::NotStarted,
-    run_view::{Notification, RunView},
+    run_view::{Card, Notification, RunView},
     run_worker::{self, Ended, Site, Told},
     settings::TestSettings,
     shell::{Content, Shell},
-    words::live as words,
+    words::{live as words, run},
 };
 
 /// The notification of the end of a test: a newer one takes its place.
@@ -68,6 +68,32 @@ impl Application {
             return;
         };
         let test = TestSettings::read(self.settings()).quick_test(workloads);
+        self.start_in(entry, test);
+    }
+
+    /// Whether the test that has ended can be started again: its place is there and can be tested.
+    pub(crate) fn can_run_again(&self) -> bool {
+        !self.is_testing()
+            && self.imp().run.borrow().is_some()
+            && self
+                .shell()
+                .tested_now()
+                .is_some_and(PlaceEntry::can_be_tested)
+    }
+
+    /// Starts the test that has ended again, with its own settings (ui.md, rule 20).
+    pub(crate) fn run_again(&self) {
+        if !self.can_run_again() {
+            return;
+        }
+        let entry = self.shell().tested_now().cloned();
+        let test = self.imp().run.borrow().as_ref().map(LiveRun::test);
+        if let Some((entry, test)) = entry.zip(test) {
+            self.start_in(entry, test);
+        }
+    }
+
+    fn start_in(&self, entry: PlaceEntry, test: Test) {
         if let Some(stage) = self.imp().stage.get() {
             stage.start_test(self, entry, test);
         } else {
@@ -120,7 +146,12 @@ impl Application {
         let imp = self.imp();
         imp.not_started.take();
         self.forget_notification();
-        let run = LiveRun::new(&entry, test, &imp.history.borrow().of(&entry).runs);
+        let run = LiveRun::new(
+            &entry,
+            test,
+            &imp.history.borrow().of(&entry).runs,
+            self.now_ms(),
+        );
         imp.run.replace(run);
         let inhibited = self.inhibit(
             self.window().as_ref(),
@@ -134,6 +165,7 @@ impl Application {
         }));
         self.shell_mut(|shell| shell.start_test(entry));
         if let Some(window) = self.window() {
+            window.begin_test();
             window.refresh();
             window.focus_test();
         }
@@ -157,8 +189,21 @@ impl Application {
     /// The page of the test that runs, or that has ended and is still shown.
     pub(crate) fn run_view(&self) -> Option<RunView> {
         let run = self.imp().run.borrow();
-        let is_flatpak = self.shell().seen().is_flatpak;
-        Some(RunView::of(run.as_ref()?, !self.is_testing(), is_flatpak))
+        let shell = self.shell();
+        let mut view = RunView::of(
+            run.as_ref()?,
+            !self.is_testing(),
+            self.now_ms(),
+            shell.seen().is_flatpak,
+        );
+        if let Card::Over(answer) = &mut view.card
+            && shell
+                .tested_now()
+                .is_some_and(|entry| !entry.can_be_tested())
+        {
+            answer.has_run_again = false;
+        }
+        Some(view)
     }
 
     /// What the desktop was told of the last test.
@@ -244,13 +289,27 @@ impl Application {
         testing
     }
 
-    /// The worker of the test has returned, with its end or with why it did not begin: its place then says
-    /// that.
+    /// The worker of the test has returned, with its end or with why there is none. Its place says that when it is
+    /// about the place or another test; what is missing or broken is an answer of its own.
     pub(crate) fn test_ended(&self, ended: Ended) {
         let Err(error) = ended else {
             return self.test_returned();
         };
         tracing::warn!("The test did not begin: {error}");
+        let imp = self.imp();
+        if NotStarted::is_of_installation(&error)
+            && let Some(run) = imp.run.borrow_mut().as_mut()
+        {
+            run.give_up(run::not_started(&error, self.shell().seen().is_flatpak));
+        }
+        let is_answer = imp
+            .run
+            .borrow()
+            .as_ref()
+            .is_some_and(|run| run.without_end().is_some());
+        if is_answer {
+            return self.test_returned();
+        }
         self.notify_end();
         let refused = {
             let shell = self.shell();
@@ -258,7 +317,6 @@ impl Application {
                 .tested()
                 .map(|entry| NotStarted::new(entry.spot(), &error, shell.seen().is_flatpak))
         };
-        let imp = self.imp();
         let was_shown = *self.shell().content() == Content::Test;
         imp.not_started.replace(refused);
         imp.run.take();

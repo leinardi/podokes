@@ -214,11 +214,13 @@ pub(crate) fn slow_drive(size: u64, length: Duration) -> String {
     )
 }
 
-pub(crate) fn stopped(round: u8, rounds: u8) -> String {
-    let [(round, first), (rounds, last)] = &in_round(round, rounds);
+pub(crate) fn stopped(round: u8, rounds: usize) -> String {
     gettext_f(
         "Stopped in Round {round} of {rounds}",
-        &[(round, first), (rounds, last)],
+        &[
+            ("round", &round.to_string()),
+            ("rounds", &rounds.to_string()),
+        ],
     )
 }
 
@@ -231,9 +233,18 @@ pub(crate) fn failed(failure: &Failure) -> String {
         Failure::WriteError => gettext("The Drive Reported a Write Error"),
         Failure::Closed => gettext("Podokes Was Closed"),
         Failure::FioMissing | Failure::FioFailed(_) | Failure::NoEngine | Failure::Folder(_) => {
-            gettext("The Test Could Not Go On")
+            could_not_go_on()
         }
     }
+}
+
+pub(crate) fn could_not_go_on() -> String {
+    gettext("The Test Could Not Go On")
+}
+
+/// The notification of a test that has broken off.
+pub(crate) fn broken_off_body(subject: &str) -> String {
+    about(subject, &gettext("the test could not go on"))
 }
 
 /// [`failed`] within a sentence.

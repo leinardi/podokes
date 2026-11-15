@@ -28,6 +28,7 @@ use machine::drives::{Behind, Layer};
 use crate::{
     expected::{Expected, middle},
     history::{By, Ending, History, Matching, PastRun},
+    note::{Glyph, Note, Tint},
     place_entry::{PlaceEntry, Reach, Spot, Storage},
     settings::TestSettings,
     words::{
@@ -39,36 +40,6 @@ use crate::{
 
 /// How many of the earlier results are listed.
 const LISTED: usize = 4;
-
-/// The shape beside a hint.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Glyph {
-    Plug,
-    Question,
-    Lock,
-    FileSystem,
-    Indirect,
-}
-
-impl Glyph {
-    /// Its icon.
-    pub(crate) const fn icon(self) -> &'static str {
-        match self {
-            Self::Plug => "network-wired-symbolic",
-            Self::Question => "dialog-question-symbolic",
-            Self::Lock => "system-lock-screen-symbolic",
-            Self::FileSystem => "drive-harddisk-system-symbolic",
-            Self::Indirect => "insert-link-symbolic",
-        }
-    }
-}
-
-/// A fact that is good to know before the test.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Hint {
-    pub(crate) glyph: Glyph,
-    pub(crate) text: String,
-}
 
 /// What a place is marked with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,6 +107,25 @@ impl NotStarted {
         }
     }
 
+    /// Whether `error` is about what Podokes needs, and neither about the place nor about another test.
+    pub(crate) const fn is_of_installation(error: &StartError) -> bool {
+        match error {
+            StartError::Fio(_)
+            | StartError::Files(_)
+            | StartError::Refused(Refusal::FioMissing | Refusal::FioTooOld(_)) => true,
+            StartError::Locked(_)
+            | StartError::PlaceUnknown
+            | StartError::Refused(
+                Refusal::ReadOnly
+                | Refusal::NoAccess
+                | Refusal::NotEnoughSpace { .. }
+                | Refusal::FileTooLarge { .. }
+                | Refusal::FileFilledWithZeros
+                | Refusal::LimitTooSmall { .. },
+            ) => false,
+        }
+    }
+
     /// Why, if it was in `entry`.
     pub(crate) fn in_entry(&self, entry: &PlaceEntry) -> Option<&str> {
         (entry.spot() == self.spot).then_some(self.why.as_str())
@@ -174,8 +164,8 @@ pub(crate) struct PlaceView {
     pub(crate) tag: Option<PlaceTag>,
     pub(crate) model: String,
     pub(crate) facts: String,
-    pub(crate) hints: Vec<Hint>,
-    pub(crate) warnings: Vec<String>,
+    pub(crate) hints: Vec<Note>,
+    pub(crate) warnings: Vec<Note>,
     /// What the quick test does.
     pub(crate) body: String,
     /// How long it takes and what it writes, or which test runs.
@@ -225,7 +215,10 @@ impl PlaceView {
                     .warnings
                     .iter()
                     .copied()
-                    .map(words::warning)
+                    .map(|warning| Note {
+                        tint: Tint::Warning,
+                        ..Note::plain(Glyph::Warning, words::warning(warning))
+                    })
                     .collect()
             },
             body: words::body(settings, past.runs.is_empty()),
@@ -329,7 +322,7 @@ fn facts(entry: &PlaceEntry) -> Vec<String> {
     facts
 }
 
-fn is_encrypted(behind: &Behind) -> bool {
+pub(crate) fn is_encrypted(behind: &Behind) -> bool {
     match behind {
         Behind::Drive { layers, .. } => layers.iter().any(|layer| match layer {
             Layer::Encrypted(_) => true,
@@ -339,7 +332,7 @@ fn is_encrypted(behind: &Behind) -> bool {
     }
 }
 
-fn hints(entry: &PlaceEntry) -> Vec<Hint> {
+fn hints(entry: &PlaceEntry) -> Vec<Note> {
     let mount = entry.place.as_ref().and_then(|place| place.mount.value());
     let of_storage = match &entry.storage {
         Storage::Drive(drive) => drive.hint.map(|hint| (Glyph::Plug, words::hint(hint))),
@@ -361,7 +354,7 @@ fn hints(entry: &PlaceEntry) -> Vec<Hint> {
     ]
     .into_iter()
     .flatten()
-    .map(|(glyph, text)| Hint { glyph, text })
+    .map(|(glyph, text)| Note::plain(glyph, text))
     .collect()
 }
 

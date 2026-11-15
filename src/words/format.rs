@@ -160,6 +160,36 @@ pub(crate) fn duration(time: Duration) -> String {
     }
 }
 
+/// How many requests there are in a second: whole from 100 on, with one decimal below.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "it is no negative number, and one too large for a u64 is no answer of fio"
+)]
+pub(crate) fn operations(per_second: f64) -> String {
+    if per_second < 99.95 {
+        tenths((per_second * 10.0).round() as u64)
+    } else {
+        grouped(per_second.round() as u64)
+    }
+}
+
+/// How long a request takes: at most three digits, in the unit that fits.
+pub(crate) fn latency(seconds: f64) -> String {
+    let micros = seconds * 1e6;
+    if micros < 9.95 {
+        format!("{micros:.1} µs")
+    } else if micros < 999.5 {
+        format!("{micros:.0} µs")
+    } else if micros < 99_950.0 {
+        format!("{:.1} ms", micros / 1e3)
+    } else if micros < 999_500.0 {
+        format!("{:.0} ms", micros / 1e3)
+    } else {
+        format!("{seconds:.1} s")
+    }
+}
+
 /// The half minutes that are nearest to `time`.
 pub(crate) const fn half_minutes(time: Duration) -> u64 {
     (time.as_secs() + 15) / 30
@@ -189,6 +219,29 @@ fn grouped(number: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn requests_have_the_digits_that_say_something() {
+        for (count, text) in [
+            (0.0, "0.0"),
+            (7.24, "7.2"),
+            (99.94, "99.9"),
+            (99.96, "100"),
+            (163_204.4, "163,204"),
+        ] {
+            assert_eq!(operations(count), text);
+        }
+        for (seconds, text) in [
+            (0.000_004_2, "4.2 µs"),
+            (0.000_195_7, "196 µs"),
+            (0.000_999_6, "1.0 ms"),
+            (0.002_14, "2.1 ms"),
+            (0.248, "248 ms"),
+            (1.24, "1.2 s"),
+        ] {
+            assert_eq!(latency(seconds), text);
+        }
+    }
 
     #[test]
     fn a_unit_stays_in_one_line() {

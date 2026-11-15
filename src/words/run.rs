@@ -21,7 +21,7 @@ use bench::{
     lock::AcquireError,
     runner::StartError,
     schedule::{Folder, OLDEST_FIO, Refusal},
-    state::{Direction, ValueId},
+    state::{Direction, ValueId, ValueResult},
     test::{Kind, Workload},
 };
 use gettextrs::gettext;
@@ -191,8 +191,8 @@ pub(crate) fn not_started(error: &StartError, is_flatpak: bool) -> String {
     }
 }
 
-/// Why nothing can be verified on a place; `None` when its drive is known.
-pub(crate) fn cannot_verify(behind: &Behind) -> Option<String> {
+/// The reason why nothing can be verified on a place; `None` when its drive is known.
+pub(crate) fn why_not_verified(behind: &Behind) -> Option<String> {
     let several;
     let why = match behind {
         Behind::Drive { .. } => return None,
@@ -211,10 +211,59 @@ pub(crate) fn cannot_verify(behind: &Behind) -> Option<String> {
         Behind::NotOneDrive(NotOneDrive::Virtual) => gettext("it is not on a real drive"),
         Behind::Unknown(_) => gettext("Podokes can’t see where its data comes from"),
     };
-    Some(gettext_f(
-        "Not verified: {reason}. The values may be right.",
-        &[("reason", &why)],
-    ))
+    Some(why)
+}
+
+/// That nothing was verified, with the reason `why`: the words it starts with, and the rest.
+pub(crate) fn not_verified(why: &str) -> (String, String) {
+    (
+        gettext("Not verified:"),
+        gettext_f("{reason}. The values may be right.", &[("reason", why)]),
+    )
+}
+
+/// That the counters of a known drive could not be read for `values`.
+pub(crate) fn without_counters(values: &str) -> String {
+    gettext_f(
+        "Not verified, because the drive’s counters could not be read: {values}. The values may be right.",
+        &[("values", values)],
+    )
+}
+
+/// The words the sentence starts with, and the rest.
+pub(crate) fn limited_by_processor(values: &str) -> (String, String) {
+    (
+        gettext("Limited by the processor:"),
+        gettext_f(
+            "{values}. One processor core was fully busy, so the drive could probably do more.",
+            &[("values", values)],
+        ),
+    )
+}
+
+/// The words the sentence starts with, and the rest.
+pub(crate) fn other_activity(values: &str) -> (String, String) {
+    (
+        gettext("Other activity:"),
+        gettext_f(
+            "{values}. Other programs used the drive meanwhile, so these values are probably lower than the drive can do.",
+            &[("values", values)],
+        ),
+    )
+}
+
+/// The names of the values that `is_meant` holds for, if there are any.
+pub(crate) fn names(
+    kind: Kind,
+    values: &[ValueResult],
+    is_meant: impl Fn(&ValueResult) -> bool,
+) -> Option<String> {
+    let names: Vec<String> = values
+        .iter()
+        .filter(|value| is_meant(value))
+        .map(|found| value(kind, found.id))
+        .collect();
+    (!names.is_empty()).then(|| names.join("; "))
 }
 
 /// What a sustained write showed.

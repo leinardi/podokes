@@ -33,7 +33,8 @@ use crate::{
     demo::NOW_MS,
     demo::seed::{info_of, record},
     history::History as Past,
-    place_view::{Glyph, Ground, NotStarted, PlaceTag, PlaceView},
+    note::Glyph,
+    place_view::{Ground, NotStarted, PlaceTag, PlaceView},
     settings::TestSettings,
     test_machine::volume,
     words::{place::Tag, run},
@@ -423,7 +424,11 @@ fn every_warning_has_its_sentence_until_a_test_runs() {
         ..laptop.ground(PlaceId::Laptop)
     };
     let page = PlaceView::of(ground);
-    let mut sentences = page.warnings.clone();
+    let mut sentences: Vec<&str> = page
+        .warnings
+        .iter()
+        .map(|note| note.text.as_str())
+        .collect();
     sentences.dedup();
     assert_eq!(sentences.len(), warnings.len());
     assert!(page.can_start, "a warning blocks nothing");
@@ -436,7 +441,7 @@ fn every_warning_has_its_sentence_until_a_test_runs() {
         page.caption,
         "Another test is running, on KINGSTON. One test runs at a time."
     );
-    assert_eq!(page.warnings, Vec::<String>::new());
+    assert_eq!(page.warnings, []);
     assert!(!page.can_start);
 }
 

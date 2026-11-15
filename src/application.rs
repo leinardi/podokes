@@ -402,7 +402,7 @@ impl Application {
     }
 
     /// The time, in milliseconds since 1970.
-    fn now_ms(&self) -> u64 {
+    pub(crate) fn now_ms(&self) -> u64 {
         self.imp()
             .stage
             .get()
