@@ -527,11 +527,12 @@ run, the history index with notes and baselines, the preferences.
   `RunState`. A test that runs, one that has just ended and one read from a record go the same way,
   so they cannot say different things, and the words that the command line also prints are the same
   functions.
-- **Long lists are models**: history entries and the rows of a comparison are GObjects in
-  `gio::ListStore`s, updated by a minimal splice so that rows keep focus. The sidebar is an
-  `AdwSidebar`, which has items of its own: only those whose text changed are replaced. The table of
-  results has at most a few rows, which stay the same widgets for a whole test and change only the
-  cells that differ.
+- **What a page lists is a value too**: `HistoryView` has the results by their drives and
+  `ResultView` one of them, made from the records without GTK. A list changes only the widgets of
+  what differs, so that the rest keeps the focus: a group of the history, or a cell of the table of
+  results. The history of M6, with hundreds of results and a search, and the rows of a comparison
+  are GObjects in `gio::ListStore`s, updated by a minimal splice. The sidebar is an `AdwSidebar`,
+  which has items of its own: only those whose text changed are replaced.
 - **Drawn widgets take a value**: the graph, the sparkline, the spread strip and the result card
   each have one setter that takes a plain struct and queues a redraw.
 - **Widgets change state through actions and methods of the application**, never by reaching into
@@ -707,14 +708,16 @@ dark, a test that starts takes the place of the one before, and a run follows th
 programs and for the memory and ends when its drive is unplugged. A test is started from the page of
 a place, which gives way to that of the test, and the others offer it in a banner; and the page
 follows the settings and the conditions. It looks with the rules of the capture. While a test runs
-it counts the frames the window draws: only a new value may cause one.
+it counts the frames the window draws: only a new value may cause one. Every result of a history with
+a damaged record and one that died is opened from its row.
 
 The tests of `src/window/check.rs` open the application itself. One starts a test without a fio,
 which writes nothing, and finds the reason in the answer. The others work on a made-up computer
 whose files are in a temporary directory, with the real runner and guard and a fio that follows a
 script: they stop a test, take its drive away, and close the window with a value measured and
-without one. A row of the table opens and gives its commands to the clipboard. The target runs the
-first check again with another page planted over that of a state, which has to fail.
+without one. A row of the table opens and gives its commands to the clipboard. One runs `podokes
+run` on the same files, and opens what it wrote from the history. The target runs the first check
+again with another page planted over that of a state, which has to fail.
 
 ### The command line
 

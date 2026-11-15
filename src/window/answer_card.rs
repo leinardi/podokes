@@ -53,6 +53,8 @@ mod imp {
         #[template_child]
         pub notes: TemplateChild<gtk::Box>,
         #[template_child]
+        pub actions: TemplateChild<adw::WrapBox>,
+        #[template_child]
         pub done: TemplateChild<gtk::Button>,
         #[template_child]
         pub run_again: TemplateChild<gtk::Button>,
@@ -114,6 +116,11 @@ impl AnswerCard {
         notes::fill(&imp.notes, answer.notes.iter());
         imp.run_again.set_visible(answer.has_run_again);
         imp.shown.replace(Some(answer.clone()));
+    }
+
+    /// Shows no buttons: what they do is only done with the test that has just ended.
+    pub(super) fn hide_actions(&self) {
+        self.imp().actions.set_visible(false);
     }
 
     pub(super) fn set_narrow(&self, narrow: bool) {

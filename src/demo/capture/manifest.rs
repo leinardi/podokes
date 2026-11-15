@@ -23,7 +23,7 @@ use super::super::{
 
 /// The last task of the roadmap whose pairs are due. The task that delivers the next ones raises it.
 #[cfg(test)]
-pub(super) const CURRENT_TASK: u8 = 7;
+pub(super) const CURRENT_TASK: u8 = 8;
 
 /// What a state is taken on: a place, or the computer where it has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -352,6 +352,28 @@ pub(super) const MANIFEST: &[Entry] = &[
         state: State::Plugged,
         on: &[On::Place(PlaceId::Home)],
     },
+    Entry {
+        state: State::HistoryEmpty,
+        on: &BOTH,
+    },
+    Entry {
+        state: State::History,
+        on: &BOTH,
+    },
+    Entry {
+        state: State::HistoryDamaged,
+        on: &BOTH,
+    },
+    Entry {
+        state: State::HistoryResult,
+        on: &BOTH,
+    },
+];
+
+/// The computers with a history.
+const BOTH: [On; 2] = [
+    On::Computer(Computer::Desktop),
+    On::Computer(Computer::Laptop),
 ];
 
 /// The size of the window.

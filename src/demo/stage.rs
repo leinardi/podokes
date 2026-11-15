@@ -473,7 +473,7 @@ impl Stage {
         if let Some(entry) = &entry {
             app.shell_mut(|shell| shell.select(&entry.key));
         }
-        if scene.page == Page::History {
+        if matches!(scene.page, Page::History | Page::Result) {
             app.shell_mut(crate::shell::Shell::show_history);
         }
         if let (Some(run), Some(player), Some(entry)) = (&scene.run, run, &entry) {
@@ -511,6 +511,11 @@ impl Stage {
         }
         if scene.run == Some(RunScene::Closing) {
             window.close();
+        }
+        if scene.page == Page::Result
+            && let Some(first) = app.newest_quick()
+        {
+            glib::spawn_future_local(async move { window.show_result(first).await });
         }
     }
 

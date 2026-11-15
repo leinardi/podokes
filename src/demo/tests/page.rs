@@ -506,7 +506,7 @@ fn a_result_is_marked_with_what_is_special_about_it() {
     assert_eq!(tags(PlaceId::Folder), [vec![Tag::Indirect]]);
     assert_eq!(tags(PlaceId::FPool), [Vec::new()]);
 
-    // The first run of the desktop is one of Home that has no end, and the second a damaged one.
+    // The first run of the desktop is one of Home that has no end, and the third a damaged one.
     let damaged = Computers::new(Computer::Desktop, History::Damaged);
     let earlier = damaged.page(PlaceId::Home).earlier.expect("results");
     let died = earlier
@@ -519,6 +519,7 @@ fn a_result_is_marked_with_what_is_special_about_it() {
         "{}",
         died.subtitle
     );
+    assert!(earlier.rows.iter().any(|row| row.tags == [Tag::Damaged]));
 }
 
 #[test]

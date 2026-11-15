@@ -118,7 +118,7 @@ fn a_shot_is_not_ready_on_what_is_like_it() {
                 highlighted: texts(&["History"]),
                 ..full()
             },
-            "the place of the shot is selected in the sidebar, or nothing where it has none",
+            "the place of the shot or the history is selected in the sidebar, or nothing where it has none",
         ),
     ] {
         assert_eq!(shows(wide, &shown), Err(condition));
@@ -146,7 +146,9 @@ fn an_unplugged_drive_is_off_the_sidebar_and_named_on_the_page() {
     shown.highlighted = texts(&["History"]);
     assert_eq!(
         shows(gone, &shown),
-        Err("the place of the shot is selected in the sidebar, or nothing where it has none")
+        Err(
+            "the place of the shot or the history is selected in the sidebar, or nothing where it has none"
+        )
     );
     let other = shot(State::Gone, On::Place(PlaceId::UsbSsd), Width::Wide);
     assert_eq!(
@@ -382,14 +384,59 @@ fn the_answers_are_told_apart() {
     );
 }
 
-/// A picture of a page that is not there yet would be one of something else.
+/// The page of the history as it is in `state`.
+fn past(state: State) -> Shown {
+    let mut content = vec!["History".to_owned()];
+    let mut dialog = Vec::new();
+    if state == State::HistoryEmpty {
+        let (title, description) = history::empty();
+        content.extend([title, description]);
+    } else {
+        content.push("17 results, newest first".to_owned());
+        content.extend(places(Computer::Desktop).into_iter().map(PlaceId::model));
+    }
+    if state == State::HistoryDamaged {
+        content.extend(texts(&["Damaged", "Failed"]));
+    }
+    if state == State::HistoryResult {
+        dialog.push("Quick Test Finished".to_owned());
+        dialog.extend(Workload::ALL.map(results::workload));
+    }
+    let count = |text: String| match text.as_str() {
+        "17 results" if state == State::HistoryEmpty => "0 results".to_owned(),
+        _ => text,
+    };
+    Shown {
+        content,
+        dialog,
+        sidebar: sidebar().into_iter().map(count).collect(),
+        highlighted: texts(&["History"]),
+        ..full()
+    }
+}
+
 #[test]
-fn a_state_without_a_page_is_never_ready() {
-    let history = shot(State::History, On::Computer(Computer::Desktop), Width::Wide);
-    assert_eq!(
-        shows(history, &full()),
-        Err("the capture knows what the state shows")
-    );
+fn the_histories_are_told_apart() {
+    let states = [
+        State::HistoryEmpty,
+        State::History,
+        State::HistoryDamaged,
+        State::HistoryResult,
+    ];
+    for state in states {
+        let shot = shot(state, On::Computer(Computer::Desktop), Width::Wide);
+        for other in states {
+            let readiness = shows(shot, &past(other));
+            assert_eq!(
+                readiness.is_ok(),
+                other == state,
+                "{} while {} is shown: {readiness:?}",
+                state.id(),
+                other.id()
+            );
+        }
+        assert!(shows(shot, &full()).is_err());
+    }
 }
 
 #[test]

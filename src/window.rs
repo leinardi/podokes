@@ -20,7 +20,10 @@
 //! selected there beside it. It shows the state of the application and keeps its size in `GSettings`.
 
 use adw::{prelude::*, subclass::prelude::*};
-use bench::test::{Workload, Workloads};
+use bench::{
+    file::RunId,
+    test::{Workload, Workloads},
+};
 use gettextrs::gettext;
 use gtk::{gio, glib, glib::clone};
 
@@ -30,16 +33,19 @@ use crate::{
     config, demo,
     place_entry::PlaceKey,
     shell::{Content, Notice},
-    words::{format::NOTHING, places as words, window as window_words},
+    words::{format::NOTHING, history as history_words, places as words, window as window_words},
 };
 
 mod answer_card;
 #[cfg(test)]
 mod check;
+mod history_page;
 mod notes;
+mod past_row;
 mod place_page;
 mod preferences;
 mod result_cell;
+mod result_dialog;
 mod result_row;
 mod results_table;
 mod run_page;
@@ -48,6 +54,7 @@ mod sidebar;
 mod sparkline;
 mod spread_strip;
 
+use self::result_dialog::ResultDialog;
 pub(crate) use self::shown::Shown;
 
 /// The ids of the responses of "Stop the Test?", in their order.
@@ -61,7 +68,10 @@ mod imp {
     use bench::test::Workloads;
     use gtk::{gio, glib};
 
-    use super::{place_page::PlacePage, run_only, run_page::RunPage, sidebar::Rows};
+    use super::{
+        history_page::HistoryPage, place_page::PlacePage, result_dialog::ResultDialog, run_only,
+        run_page::RunPage, sidebar::Rows,
+    };
     use crate::{closing::Close, config, place_entry::PlaceKey, words::result as results};
 
     #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
@@ -95,6 +105,8 @@ mod imp {
         #[template_child]
         pub place: TemplateChild<PlacePage>,
         #[template_child]
+        pub history: TemplateChild<HistoryPage>,
+        #[template_child]
         pub run: TemplateChild<RunPage>,
         #[template_child]
         pub status: TemplateChild<adw::StatusPage>,
@@ -107,6 +119,8 @@ mod imp {
         pub(super) rows: RefCell<Rows>,
         /// "Stop the Test?" while it is open.
         pub(super) question: RefCell<Option<adw::AlertDialog>>,
+        /// The result that was opened last, while it is open.
+        pub(super) result: glib::WeakRef<ResultDialog>,
         /// The place whose page was shown last.
         pub(super) shown_place: RefCell<Option<PlaceKey>>,
         pub settings: OnceCell<gio::Settings>,
@@ -126,6 +140,7 @@ mod imp {
         type ParentType = adw::ApplicationWindow;
 
         fn class_init(klass: &mut Self::Class) {
+            HistoryPage::ensure_type();
             PlacePage::ensure_type();
             RunPage::ensure_type();
             klass.bind_template();
@@ -143,6 +158,16 @@ mod imp {
             klass.install_action("win.leave-history", None, |window, _, _| {
                 window.leave_history();
             });
+            klass.install_action_async(
+                "win.show-result",
+                Some(glib::VariantTy::STRING),
+                |window, _, id| async move {
+                    let id = id.as_ref().and_then(glib::Variant::str);
+                    if let Some(id) = id.and_then(|id| id.parse().ok()) {
+                        window.show_result(id).await;
+                    }
+                },
+            );
             klass.install_action_async("win.another-folder", None, |window, _, _| async move {
                 if !window.has_dialog() {
                     window.pick_folder().await;
@@ -227,6 +252,7 @@ mod imp {
                 {
                     app.forget_notification();
                     app.look_again();
+                    app.look_at_history();
                 }
             });
         }
@@ -353,6 +379,9 @@ impl Window {
             imp.content_pages.set_visible_child_name("run");
             return;
         }
+        if self.show_history_page(&app) {
+            return;
+        }
         if has_place_page {
             if was_loading {
                 imp.place.focus_start();
@@ -401,6 +430,63 @@ impl Window {
             imp.shown_place.replace(key);
         }
         true
+    }
+
+    /// Shows the page of the history, if that is chosen and has a result. Gives whether it does.
+    fn show_history_page(&self, app: &Application) -> bool {
+        let Some(view) = app.history_view() else {
+            return false;
+        };
+        let imp = self.imp();
+        imp.content_page.set_title(&history_words::title());
+        imp.history.show(view);
+        imp.content_pages.set_visible_child_name("history");
+        true
+    }
+
+    /// Opens the result of the record `id`, which is read again: it has more than the history keeps in memory.
+    pub(crate) async fn show_result(&self, id: RunId) {
+        let Some(app) = self.app() else {
+            return;
+        };
+        // A shortcut acts only while no dialog is open (ui.md, rule 6), and so does a second click.
+        if self.has_dialog() {
+            return;
+        }
+        let Some(view) = app.result(id).await else {
+            self.toast(&history_words::cannot_open(), None);
+            return app.load_history().await;
+        };
+        if !self.has_dialog() {
+            let dialog = ResultDialog::new(view);
+            self.imp().result.set(Some(&dialog));
+            dialog.present(Some(self));
+        }
+    }
+
+    /// How many results the page of the history lists.
+    #[cfg(test)]
+    pub(crate) fn listed(&self) -> usize {
+        self.imp().history.rows().len()
+    }
+
+    /// Presses the row `index` of the history.
+    #[cfg(test)]
+    pub(crate) fn press_listed(&self, index: usize) {
+        WidgetExt::activate(&self.imp().history.rows()[index]);
+    }
+
+    /// Presses the first "Show All" of the history.
+    #[cfg(test)]
+    pub(crate) fn press_show_all(&self) {
+        self.imp().history.press_show_all();
+    }
+
+    /// Closes the result that is open.
+    pub(crate) fn drop_result(&self) {
+        if let Some(dialog) = self.imp().result.upgrade() {
+            dialog.force_close();
+        }
     }
 
     /// Shows how far the test is, while its page is shown.
@@ -472,8 +558,7 @@ impl Window {
         preferences::Preferences::new(gio::Settings::new(config::APP_ID)).present(Some(self));
     }
 
-    /// What there is to show, but for the pages of a place and of the history, which only have their names
-    /// so far.
+    /// What there is to show where there is no page of its own for it.
     fn page(app: &Application) -> Page {
         let shell = app.shell();
         let name_only = |title: String, icon, description| Page {
@@ -504,11 +589,19 @@ impl Window {
                 text: words::unplugged(&gone.name, &gone.model),
                 button: None,
             },
-            Content::History => name_only(
-                gettext("History"),
-                "document-open-recent-symbolic",
-                words::results(app.results()),
-            ),
+            // With a result it has a page of its own.
+            Content::History => {
+                let (title, description) = history_words::empty();
+                Page {
+                    title: history_words::title(),
+                    text: words::StatusText {
+                        icon: "document-open-recent-symbolic",
+                        title,
+                        description,
+                    },
+                    button: None,
+                }
+            }
             // The test has a page of its own.
             Content::Loading | Content::NoneTestable | Content::Test => Page {
                 title: gettext("Podokes"),
@@ -572,6 +665,7 @@ impl Window {
     fn show_history(&self) {
         if let Some(app) = self.app() {
             app.shell_mut(crate::shell::Shell::show_history);
+            app.look_at_history();
             self.refresh();
             self.imp().split.set_show_content(true);
         }

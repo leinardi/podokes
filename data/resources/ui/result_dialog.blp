@@ -1,0 +1,41 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesResultDialog: Adw.Dialog {
+  content-width: 860;
+  content-height: 720;
+  width-request: 340;
+  height-request: 200;
+
+  Adw.Breakpoint {
+    condition ("max-width: 700sp")
+
+    setters {
+      template.narrow: true;
+    }
+  }
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: ScrolledWindow {
+      hscrollbar-policy: never;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 24;
+        margin-start: 12;
+        margin-end: 12;
+        margin-top: 12;
+        margin-bottom: 24;
+
+        $PodokesAnswerCard answer {}
+
+        $PodokesResultsTable table {
+          visible: false;
+        }
+      };
+    };
+  };
+}

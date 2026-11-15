@@ -28,6 +28,7 @@ mod demo;
 mod expected;
 mod harness;
 mod history;
+mod history_view;
 mod i18n;
 mod live_run;
 mod mount_watch;
@@ -37,6 +38,7 @@ mod paths;
 mod place_entry;
 mod place_view;
 mod places_worker;
+mod result_view;
 mod results_table;
 mod run_view;
 mod run_worker;
@@ -45,6 +47,8 @@ mod shell;
 mod subject;
 #[cfg(test)]
 mod test_machine;
+#[cfg(test)]
+mod test_records;
 mod window;
 mod words;
 

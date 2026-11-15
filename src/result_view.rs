@@ -1,0 +1,100 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! What the dialog of a test of the past shows (ui.md, "Result dialog"), made from its record without GTK: the same
+//! answer and the same table as when the test ended.
+
+use bench::{event::How, record::Loaded, verify::Trust};
+
+use crate::{
+    answer::{Answer, Moment},
+    history::PastRun,
+    note::{Glyph, Note, Tint},
+    results_table::{Measured, ResultsTable},
+    subject::Subject,
+    words::{
+        history as words, live,
+        place::{day, kind, line, main_result},
+        run::names,
+    },
+};
+
+/// The dialog.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ResultView {
+    pub(crate) title: String,
+    pub(crate) answer: Answer,
+    pub(crate) table: Option<ResultsTable>,
+}
+
+impl ResultView {
+    /// The dialog of `loaded`; None while its test goes on.
+    pub(crate) fn of(loaded: Loaded, now_ms: u64, is_flatpak: bool) -> Option<Self> {
+        let subject = Subject::of_record(&loaded.info);
+        let measured = Measured {
+            subject: &subject,
+            test: loaded.info.test,
+            state: &loaded.state,
+            is_running: false,
+        };
+        let moment = Moment {
+            started_ms: loaded.info.started_unix_ms,
+            now_ms,
+            is_flatpak,
+        };
+        let end = loaded.state.end.as_ref()?;
+        let mut answer = Answer::of(measured, end, moment);
+        answer.caption = line(&[kind(loaded.info.test.kind), answer.caption]);
+        let table = ResultsTable::of(measured).filter(|_| loaded.state.has_values());
+        let title = words::result_title(
+            &live::name(loaded.info.test),
+            &day(loaded.info.started_unix_ms),
+        );
+        let has_ended_whole = matches!(end.how, How::Finished | How::LimitReached);
+        if loaded.is_damaged {
+            if has_ended_whole {
+                // It was made of what is left, which can say something else than the whole did. The note has that.
+                answer.body = None;
+            }
+            let kind = loaded.info.test.kind;
+            let run = PastRun::of(loaded)?;
+            let values = &run.results.values;
+            let from_memory = names(kind, values, |value| value.trust == Trust::NotFromDrive);
+            let not_verified = names(kind, values, |value| {
+                matches!(value.trust, Trust::NotVerified(_))
+            });
+            if from_memory.is_some() || not_verified.is_some() {
+                // It speaks of the values that are left, and stands beside the speeds of all.
+                answer.notes.retain(|note| note.glyph != Glyph::Check);
+            }
+            let (lead, text) = words::damaged_result(
+                &main_result(&run),
+                from_memory.as_deref(),
+                not_verified.as_deref(),
+            );
+            answer
+                .notes
+                .insert(0, Note::led(Glyph::Warning, Tint::Warning, lead, text));
+        }
+        Some(Self {
+            title,
+            answer,
+            table,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

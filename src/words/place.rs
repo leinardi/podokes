@@ -368,7 +368,7 @@ pub(crate) fn all_in_place(count: usize) -> String {
 }
 
 /// The kind of a test of the past, in sentence case.
-fn kind(kind: Kind) -> String {
+pub(crate) fn kind(kind: Kind) -> String {
     match kind {
         Kind::Quick(_) => gettext("Quick test"),
         Kind::BlockSizes => gettext("Block sizes"),
@@ -396,6 +396,12 @@ pub(crate) fn when(milliseconds: u64, now: u64) -> String {
         ))
     });
     written.unwrap_or_else(|| super::format::NOTHING.to_owned())
+}
+
+/// The day something was.
+pub(crate) fn day(milliseconds: u64) -> String {
+    let written = local(milliseconds).and_then(|then| then.format("%-d %b %Y").ok());
+    written.map_or_else(|| super::format::NOTHING.to_owned(), Into::into)
 }
 
 /// The first line of a test of the past.
@@ -518,6 +524,8 @@ pub(crate) fn on_place(place: &str) -> String {
 pub(crate) enum Tag {
     Stopped,
     Failed,
+    /// Part of its record cannot be read any more.
+    Damaged,
     Indirect,
     NotFromDrive,
 }
@@ -526,6 +534,7 @@ pub(crate) fn tag(tag: Tag) -> String {
     match tag {
         Tag::Stopped => gettext("Stopped"),
         Tag::Failed => gettext("Failed"),
+        Tag::Damaged => gettext("Damaged"),
         Tag::Indirect => indirect(),
         Tag::NotFromDrive => gettext("Not from the drive"),
     }

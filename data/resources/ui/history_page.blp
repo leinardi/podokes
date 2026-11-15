@@ -1,0 +1,41 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesHistoryPage: Adw.Bin {
+  child: ScrolledWindow scroller {
+    hscrollbar-policy: never;
+
+    child: Adw.Clamp {
+      maximum-size: 880;
+      tightening-threshold: 600;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 24;
+        margin-start: 12;
+        margin-end: 12;
+        margin-top: 24;
+        margin-bottom: 24;
+
+        Label count {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "caption",
+            "dimmed",
+          ]
+        }
+
+        Box groups {
+          orientation: vertical;
+          spacing: 24;
+        }
+
+        Adw.PreferencesGroup unreadable {
+          visible: false;
+        }
+      };
+    };
+  };
+}

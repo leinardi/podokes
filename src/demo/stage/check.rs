@@ -184,6 +184,7 @@ fn the_demo_shows_what_its_menu_says() {
     the_desktop_is_told_of_an_end_that_nobody_sees(&demo);
     nothing_moves_by_itself_during_a_test(&demo);
     the_page_follows_the_settings_and_the_computer(&demo);
+    every_result_of_the_history_opens(&demo);
 
     demo.window.destroy();
     demo.stage.end();
@@ -552,6 +553,38 @@ fn nothing_moves_by_itself_during_a_test(demo: &Demo) {
         "the page of a test is drawn {during} times in 2 s"
     );
     settings.set_gtk_enable_animations(false);
+}
+
+/// Those that are listed at once and those behind "Show All", a damaged one and one that died too. Another state takes
+/// the open result away.
+fn every_result_of_the_history_opens(demo: &Demo) {
+    let on = On::Computer(Computer::Desktop);
+    demo.act("place", Some(PlaceId::Home.id()));
+    demo.act("state", Some(State::HistoryDamaged.id()));
+    demo.wait_for_wide(State::HistoryDamaged, on);
+    let listed = demo.window.listed();
+    demo.window.press_show_all();
+    assert_eq!(listed + 1, demo.window.listed());
+    assert_eq!(demo.window.listed(), demo.records());
+    for index in 0..demo.window.listed() {
+        demo.window.press_listed(index);
+        until("the result", || {
+            check(
+                !demo.window.shown().dialog.is_empty(),
+                "a dialog is on the screen",
+            )
+        });
+        let shown = demo.window.shown().dialog;
+        assert!(!shown.iter().any(|text| text == "Run Again"), "{shown:?}");
+        demo.window.drop_result();
+        until("the list again", || {
+            check(!demo.window.has_dialog(), "no dialog is open")
+        });
+    }
+    demo.act("state", Some(State::HistoryResult.id()));
+    demo.wait_for_wide(State::HistoryResult, on);
+    demo.act("state", Some(State::HistoryEmpty.id()));
+    demo.wait_for_wide(State::HistoryEmpty, on);
 }
 
 /// A setting changes the page at once, and so does what other programs do.

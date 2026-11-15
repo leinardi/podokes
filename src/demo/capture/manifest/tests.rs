@@ -233,7 +233,7 @@ fn every_shot_has_a_name_of_its_own() {
     let shots = shots(MANIFEST);
     let names: BTreeSet<String> = shots.iter().map(|shot| shot.name()).collect();
     assert_eq!(names.len(), shots.len());
-    assert_eq!(shots.len(), 176 * 4);
+    assert_eq!(shots.len(), 184 * 4);
     assert!(names.contains("window-desktop-wide-light"));
     assert!(names.contains("untestable-g-full-narrow-dark"));
 }

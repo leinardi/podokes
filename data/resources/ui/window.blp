@@ -147,6 +147,12 @@ template $PodokesWindow: Adw.ApplicationWindow {
                 }
 
                 StackPage {
+                  name: "history";
+
+                  child: $PodokesHistoryPage history {};
+                }
+
+                StackPage {
                   name: "run";
 
                   child: $PodokesRunPage run {};

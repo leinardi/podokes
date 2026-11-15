@@ -17,8 +17,8 @@ why is in the [research](docs/internal/research/README.md).
 are the tooling, the Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI
 workflows, the `machine` crate with the recorded trees of four computers, the `bench` crate, which
 `podokes run` drives from the command line, with records of real drives as test data, and the window
-with its sidebar of places, the page of a place, that of a quick test while it runs and its answer,
-without the history yet, and a demo mode. The workflows start by hand only and have not run yet:
+with its sidebar of places, the page of a place, that of a quick test while it runs, its answer, the
+history at its simplest, and a demo mode. The workflows start by hand only and have not run yet:
 there is no GitHub repository until the maintainer creates it.
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of

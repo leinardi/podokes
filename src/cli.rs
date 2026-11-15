@@ -28,6 +28,8 @@ use std::{
     io::{self, Write as _},
 };
 
+#[cfg(test)]
+pub(crate) use self::{options::Options, run::start_on};
 use crate::{config, words::cli as words};
 
 /// The exit statuses, those of Cautes.

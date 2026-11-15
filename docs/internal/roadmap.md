@@ -667,7 +667,15 @@ place list start from GX52 and Cautes, with provenance comments where they are a
    without comparison or sharing; a damaged record and one that died are shown as such.
    - Done when: DW, plus the history lists the runs of M2's test data and of real runs, those of
      `podokes run` included, and a record cut at any line opens; the capture has the pairs of this
-     task.
+     task. **Done** on 2026-11-14: all of it holds but the runs on real drives, which are in task 9.
+     The 19 records are listed and opened, each of them also cut after every line, with its end and
+     without it, and there in the middle of the next line too. `make demo-check` runs the code of
+     `podokes run` with a fio that follows a script, finds what it wrote in the history and compares
+     the values of its dialog, and opens every result of the demo from its row. The capture has 736
+     pictures of 184 pairs. Looking at a damaged sustained write showed a sentence made from the
+     half of its seconds that was left, which said something else than the test had; it is left out
+     now. Results of the same moment stood in the order of their folders, which is chance; they have
+     one now.
 9. **(devices) Real quick tests from the window.** A locally built bundle on both laptops, the USB
    stick, the hard disk, a loop image and a network share; screenshots wide and narrow, light and
    dark.

@@ -33,6 +33,7 @@ use bench::{
     file::{Progress, WriteError, Written},
     fio::Fio,
     record,
+    runner::Stop,
     state::Value,
 };
 use gtk::{gio, glib};
@@ -41,10 +42,11 @@ use machine::{Root, synthetic::Machine};
 use super::{KEEP, STOP, Window};
 use crate::{
     application::Application,
+    cli::{Options, start_on},
     paths::Paths,
     run_worker::Bench,
     test_machine::{computer_on, plug_in_at},
-    words::run::fio_missing,
+    words::{format::speed, run::fio_missing},
 };
 
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -353,6 +355,53 @@ exit 1"
     assert_eq!(bed.values().len(), 3);
     act(&bed.window, "win.leave-test");
     assert!(says(&bed.window, "is no longer connected."));
+    bed.window.destroy();
+}
+
+/// `podokes run` of this build has the same files, and what it wrote is a result like any other.
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_history_lists_what_podokes_run_wrote() {
+    let bed = Bed::new(WORK);
+    act(&bed.window, "win.history");
+    assert!(says(&bed.window, "No Results Yet"));
+    let stick = bed.path("KINGSTON").display().to_string();
+    let arguments = ["quick", "--place", &stick, "--rounds", "1"].map(str::to_owned);
+    let options = Options::parse(&arguments).expect("the options");
+    let bench = bed.app.bench();
+    let status = start_on(bench, &bed.paths, &options, &Stop::new(), ()).expect("a test");
+    assert_eq!(status, 0);
+    let written = bed.records();
+    assert_eq!((written.len(), written[0].len()), (1, 8));
+
+    assert_eq!(bed.app.results(), 0, "nothing has told the window");
+    act(&bed.window, "win.history");
+    until("the result in the list", || {
+        says(&bed.window, "1 result, newest first")
+    });
+    assert!(says(&bed.window, "DataTraveler 2.0"));
+    assert_eq!(bed.window.listed(), 1);
+    bed.window.press_listed(0);
+    let has = |text: &str| {
+        let shown = bed.window.shown().dialog;
+        shown.iter().any(|label| label == text)
+    };
+    until("the result", || has("Quick Test Finished"));
+    for value in &written[0] {
+        let median = value.summary().expect("a value").median;
+        assert!(has(&speed(median)), "{median}");
+    }
+    bed.window.drop_result();
+    until("the dialog closed", || !bed.window.has_dialog());
+
+    // One that is gone since is told, and off the list.
+    fs::remove_dir_all(bed.paths.runs()).expect("the records are gone");
+    bed.window.press_listed(0);
+    until("the list without it", || bed.app.results() == 0);
+    assert!(!bed.window.has_dialog());
+    let toasts = bed.window.shown().toasts;
+    assert!(toasts.contains(&"This result can no longer be read".to_owned()));
+    assert!(says(&bed.window, "No Results Yet"));
     bed.window.destroy();
 }
 

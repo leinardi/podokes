@@ -25,7 +25,7 @@ use crate::{
     application::Application,
     place_entry::{PlaceEntry, PlaceKey, Section},
     shell::{Content, Shell},
-    words::{live, places as words},
+    words::{history, live, places as words},
 };
 
 /// What a row stands for.
@@ -52,7 +52,7 @@ impl Row {
     fn history(results: usize) -> Self {
         Self {
             target: Target::History,
-            title: gettext("History"),
+            title: history::title(),
             subtitle: Some(words::results(results)),
             icon: "document-open-recent-symbolic",
             tooltip: None,

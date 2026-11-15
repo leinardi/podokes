@@ -22,7 +22,10 @@
 use std::{cell::Ref, fmt, path::PathBuf, rc::Rc};
 
 use adw::{prelude::*, subclass::prelude::*};
-use bench::time::{Clock as _, SystemClock};
+use bench::{
+    file::RunId,
+    time::{Clock as _, SystemClock},
+};
 use gtk::{gio, glib, glib::clone};
 
 use crate::{
@@ -30,11 +33,13 @@ use crate::{
     conditions::{ConditionsWorker, Observed, Watched},
     config,
     demo::Session,
-    history::History,
+    history::{self, History},
+    history_view::HistoryView,
     mount_watch::MountWatch,
     paths::Paths,
     place_view::{Ground, PlaceView},
     places_worker::PlacesWorker,
+    result_view::ResultView,
     run_worker::Bench,
     settings::{TEST_KEYS, TestSettings},
     shell::{Busy, Content, Seen, Shell},
@@ -214,7 +219,7 @@ impl Application {
     }
 
     /// What the tests run on and with.
-    fn bench(&self) -> &Bench {
+    pub(crate) fn bench(&self) -> &Bench {
         self.imp().bench.get_or_init(Bench::live)
     }
 
@@ -497,6 +502,7 @@ impl Application {
         self.shell_mut(Shell::forget);
         if let Some(window) = self.window() {
             window.drop_question();
+            window.drop_result();
             window.drop_toasts();
             window.refresh();
         }
@@ -539,6 +545,19 @@ impl Application {
         self.refresh_window();
     }
 
+    /// Reads the history again, since `podokes run` writes into it too. Not while a test runs, which is not to be
+    /// disturbed; its end is followed by a look.
+    pub(crate) fn look_at_history(&self) {
+        if self.is_testing() {
+            return;
+        }
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = app)]
+            self,
+            async move { app.load_history().await }
+        ));
+    }
+
     /// The state that the window shows. No signal is emitted while it is borrowed.
     pub(crate) fn shell(&self) -> Ref<'_, Shell> {
         self.imp().shell.borrow()
@@ -547,6 +566,33 @@ impl Application {
     /// Changes the state that the window shows, which has to be refreshed after it.
     pub(crate) fn shell_mut<T>(&self, change: impl FnOnce(&mut Shell) -> T) -> T {
         change(&mut self.imp().shell.borrow_mut())
+    }
+
+    /// The page of the history, while it is shown and has a result.
+    pub(crate) fn history_view(&self) -> Option<HistoryView> {
+        let shell = self.shell();
+        if *shell.content() != Content::History {
+            return None;
+        }
+        let history = self.imp().history.borrow();
+        HistoryView::of(&history, &shell.seen().entries, self.now_ms())
+    }
+
+    /// The newest quick test of the history, which the demo opens.
+    pub(crate) fn newest_quick(&self) -> Option<RunId> {
+        let history = self.imp().history.borrow();
+        history.newest_quick().map(|run| run.id.clone())
+    }
+
+    /// What the record `id` shows, read off the main thread. None when it cannot be read.
+    pub(crate) async fn result(&self, id: RunId) -> Option<ResultView> {
+        let paths = self.paths().clone();
+        let (now_ms, is_flatpak) = (self.now_ms(), self.shell().seen().is_flatpak);
+        let read = move || ResultView::of(history::load(&paths, &id)?, now_ms, is_flatpak);
+        gio::spawn_blocking(read).await.unwrap_or_else(|_| {
+            tracing::error!("Reading a record panicked");
+            None
+        })
     }
 
     /// How many results the history has.

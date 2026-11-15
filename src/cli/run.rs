@@ -36,7 +36,7 @@ use bench::{
     verify::Trust,
 };
 use machine::{
-    Reading, Reason, Root, drives,
+    Reading, Reason, drives,
     places::{self, Place},
 };
 use serde_json::json;
@@ -50,7 +50,8 @@ use super::{
 use crate::{
     config,
     i18n::gettext_f,
-    paths::{self, Paths},
+    paths::Paths,
+    run_worker::Bench,
     words::{cli as words, format, run as run_words, summary},
 };
 
@@ -79,7 +80,7 @@ pub(super) fn run(arguments: &[String]) -> u8 {
 
 /// Why a test did not begin.
 #[derive(Debug, PartialEq, Eq)]
-struct NotBegun {
+pub(crate) struct NotBegun {
     /// The exit status.
     status: u8,
     /// Why, for a program: in English.
@@ -157,21 +158,31 @@ fn find<'places>(places: &'places [Place], path: Option<&str>) -> Result<&'place
     found.ok_or_else(|| NotBegun::no_such_place(path.unwrap_or_default(), places))
 }
 
-/// Runs the test and gives the exit status.
+/// Runs the test on this computer and gives the exit status.
 fn start(options: &Options) -> Result<u8, NotBegun> {
-    let root = &Root::live("/");
-    let data = &Paths::live().data;
-    let places = match places::read(root, &data.to_string_lossy()) {
+    let stop = Stop::on_signals()?;
+    // Ctrl+C as a key: under `flatpak run` a SIGINT would end the sandbox's wrapper too, and the shell
+    // would have the terminal back before the test has ended.
+    let keys = stop.on_terminal_keys(io::stdin())?;
+    start_on(&Bench::live(), &Paths::live(), options, &stop, keys)
+}
+
+/// Runs the test on `bench` with the files of `paths`. The `keys` of the terminal are given back when it is over.
+pub(crate) fn start_on<Keys>(
+    bench: &Bench,
+    paths: &Paths,
+    options: &Options,
+    stop: &Stop,
+    keys: Keys,
+) -> Result<u8, NotBegun> {
+    let root = &bench.root;
+    let places = match places::read(root, &paths.own_storage.to_string_lossy()) {
         Reading::Value(places) => places,
         Reading::NoValue(reason) => return Err(NotBegun::no_places(reason)),
     };
     let place = find(&places, options.place.as_deref())?;
     let drives = drives::read(root);
     let printer = Printer::stdout()?;
-    let stop = Stop::on_signals()?;
-    // Ctrl+C as a key: under `flatpak run` a SIGINT would end the sandbox's wrapper too, and the shell
-    // would have the terminal back before the test has ended.
-    let keys = stop.on_terminal_keys(io::stdin())?;
     let mut progress = Progress {
         output: options.output,
         is_terminal: io::stdout().is_terminal(),
@@ -184,10 +195,10 @@ fn start(options: &Options) -> Result<u8, NotBegun> {
         &Environment {
             clock: &SystemClock::new(),
             root,
-            fio: &paths::fio(),
-            writer: &runner::fill,
-            data,
-            state: &Paths::live().state,
+            fio: &bench.fio,
+            writer: &bench.writer,
+            data: &paths.data,
+            state: &paths.state,
             version: config::VERSION,
         },
         &Request {
@@ -196,7 +207,7 @@ fn start(options: &Options) -> Result<u8, NotBegun> {
             places: &places,
             drives: drives.value().map_or(&[], Vec::as_slice),
         },
-        &stop,
+        stop,
         &mut |event| progress.event(event, &printer),
     );
     drop(keys);

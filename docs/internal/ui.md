@@ -2495,6 +2495,40 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
   instead of asking first").
 - **Share** and "Share…" open the share dialog on this run (Main 1418).
 
+#### In the application (M3, task 8)
+
+- Until M6 the page has the count, the groups by drive and "Show All": no search, no choice of a
+  drive, no "Select". The page without a result says "Every test is kept here with everything it
+  measured, so you can look it up later."
+- A place whose drive is not known, or has no serial number that tells it from another of its model,
+  has a group of its own, as on the page of a place: "tank · ZFS pool". The groups of drives and
+  places that are there come in the order of the sidebar, then the others, the one with the newest
+  result first.
+- Drives of one model have their size in the title, and their places when the size is the same too
+  (rule 35).
+- The rows of Earlier Results and of History are the same, with an arrow, and open the result.
+  Results that started at the same moment keep one order.
+- A record that lost part of its measurements has the tag "Damaged" and says in its row what the
+  test wrote at its end. Its dialog shows the values that can still be read, below the note
+  "Damaged: part of what this test measured cannot be read any more, and is missing here. At its end
+  it had this result: …". The note names the values that did not come from the drive or were not
+  verified, and "Verified." is then left out, since it would speak only of what is left. The
+  sentence on the course of a sustained write is left out too: a part of it can say something else
+  than the whole.
+- The history is read again when it is opened, when the window becomes the active one and when a
+  test ends, so that what `podokes run` wrote meanwhile is there. Not while a test runs in the
+  window.
+- A test that died with the application has the tag "Failed" and the title "Podokes Was Closed",
+  with the values measured before.
+- Records that cannot be read at all are counted in a last group "Results That Cannot Be Read":
+  those of a newer version, with "Update Podokes to see them again.", and damaged ones, with
+  "Podokes leaves their files as they are." They are not in the count of the results.
+- The dialog has no note, no menu and no "Share": they come with M6. Its title is in header
+  capitals, "Quick Test, 20 Nov 2026". It reads the record again, off the main thread; one that is
+  gone since is told in a toast, "This result can no longer be read", and leaves the list.
+- Block sizes and sustained writes, which `podokes run` can already make, open with their table or
+  their sentence; their graphs come with M4 and M5.
+
 ### Baselines
 
 One baseline per place and kind of test, because two places on one drive can differ a lot (Main

@@ -27,13 +27,14 @@ use machine::drives::{Behind, Layer};
 
 use crate::{
     expected::{Expected, middle},
-    history::{By, Ending, History, Matching, PastRun},
+    history::{By, History, Matching, PastRun},
+    history_view::{PastRow, Where},
     note::{Glyph, Note, Tint},
     place_entry::{PlaceEntry, Reach, Spot, Storage},
     settings::TestSettings,
     words::{
         format::{capacity, half_minutes, printable},
-        place::{self as words, Length, Tag},
+        place::{self as words, Length},
         places, run,
     },
 };
@@ -57,20 +58,12 @@ impl PlaceTag {
     }
 }
 
-/// A test of the past, as a row.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct EarlierRow {
-    pub(crate) title: String,
-    pub(crate) subtitle: String,
-    pub(crate) tags: Vec<Tag>,
-}
-
 /// The tests of the past on the drive.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Earlier {
     pub(crate) description: String,
     /// The newest ones.
-    pub(crate) rows: Vec<EarlierRow>,
+    pub(crate) rows: Vec<PastRow>,
     /// What leads to all of them, when there are more.
     pub(crate) more: Option<String>,
 }
@@ -389,15 +382,12 @@ fn earlier(ground: Ground<'_>, past: &Matching<'_>) -> Option<Earlier> {
         .iter()
         .take(LISTED)
         .map(|run| {
-            let mut parts = vec![words::main_result(run)];
-            if has_several || !was_here(run) {
-                parts.push(words::on_place(&run.place_name()));
-            }
-            EarlierRow {
-                title: words::past_title(run, ground.now_ms),
-                subtitle: words::line(&parts),
-                tags: tags(run),
-            }
+            let place = if has_several || !was_here(run) {
+                Where::Said
+            } else {
+                Where::Known
+            };
+            PastRow::of(run, place, ground.now_ms)
         })
         .collect();
     Some(Earlier {
@@ -411,17 +401,4 @@ fn earlier(ground: Ground<'_>, past: &Matching<'_>) -> Option<Earlier> {
             }
         }),
     })
-}
-
-fn tags(run: &PastRun) -> Vec<Tag> {
-    let of_ending = match run.ending {
-        Ending::Stopped => Some(Tag::Stopped),
-        Ending::Failed(_) => Some(Tag::Failed),
-        Ending::Finished | Ending::AtLimit => None,
-    };
-    of_ending
-        .into_iter()
-        .chain(run.is_through_portal().then_some(Tag::Indirect))
-        .chain(run.has_values_from_memory().then_some(Tag::NotFromDrive))
-        .collect()
 }

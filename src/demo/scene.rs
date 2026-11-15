@@ -352,8 +352,12 @@ impl State {
                 history: History::Empty,
                 ..base
             },
-            Self::History | Self::HistoryResult => Scene {
+            Self::History => Scene {
                 page: Page::History,
+                ..base
+            },
+            Self::HistoryResult => Scene {
+                page: Page::Result,
                 ..base
             },
             Self::HistoryDamaged => Scene {
@@ -391,6 +395,8 @@ pub(crate) enum Page {
     /// The page of the place, whose drive is then unplugged.
     Unplugged,
     History,
+    /// The history, with its newest quick test opened.
+    Result,
 }
 
 /// What the history holds.

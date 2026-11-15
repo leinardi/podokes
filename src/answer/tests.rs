@@ -15,32 +15,20 @@
 
 //! What is shown of the records of real drives.
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::collections::BTreeMap;
 
 use bench::record::{Loaded, load};
 
 use super::*;
-use crate::{results_table::ResultsTable, subject::Subject};
+use crate::{results_table::ResultsTable, subject::Subject, test_records::copy_into};
 
 /// The records, each loaded from a folder that has the name of its run, as the history keeps it.
 fn records() -> BTreeMap<String, Loaded> {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/tests/testdata/records");
     let directory = tempfile::tempdir().expect("a directory");
-    let mut records = BTreeMap::new();
-    for record in fs::read_dir(source).expect("the records") {
-        let record = record.expect("a record");
-        let text = fs::read(record.path().join("run.json")).expect("its description");
-        let info: serde_json::Value = serde_json::from_slice(&text).expect("a description");
-        let copy = directory.path().join(info["id"].as_str().expect("an ID"));
-        fs::create_dir(&copy).expect("a folder");
-        for file in fs::read_dir(record.path()).expect("its files") {
-            let file = file.expect("a file");
-            fs::copy(file.path(), copy.join(file.file_name())).expect("a copy");
-        }
-        let name = record.file_name().into_string().expect("a name");
-        records.insert(name, load(&copy).expect("a whole record"));
-    }
-    records
+    copy_into(directory.path())
+        .into_iter()
+        .map(|(name, copy)| (name, load(&copy).expect("a whole record")))
+        .collect()
 }
 
 /// What is shown of `loaded` an hour after it started.

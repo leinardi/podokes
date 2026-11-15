@@ -19,14 +19,8 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::glib;
 
-use super::{notes, set_class};
-use crate::{
-    place_view::{Earlier, EarlierRow, PlaceTag, PlaceView},
-    words::{
-        format::unbroken,
-        place::{self as words, Tag},
-    },
-};
+use super::{notes, past_row::past_row, set_class};
+use crate::place_view::{Earlier, PlaceTag, PlaceView};
 
 mod imp {
     use std::cell::{Cell, RefCell};
@@ -165,7 +159,11 @@ impl PlacePage {
         };
         imp.earlier
             .set_description(Some(&glib::markup_escape_text(&earlier.description)));
-        let mut rows: Vec<gtk::Widget> = earlier.rows.iter().map(row).collect();
+        let mut rows: Vec<gtk::Widget> = earlier
+            .rows
+            .iter()
+            .map(|past| past_row(past).upcast())
+            .collect();
         if let Some(more) = &earlier.more {
             let button = adw::ButtonRow::builder()
                 .title(more)
@@ -191,25 +189,4 @@ impl PlacePage {
             scroller.vadjustment().set_value(0.0);
         }
     }
-}
-
-fn row(earlier: &EarlierRow) -> gtk::Widget {
-    let row = adw::ActionRow::builder()
-        .title(glib::markup_escape_text(&earlier.title))
-        .subtitle(glib::markup_escape_text(&unbroken(&earlier.subtitle)))
-        .build();
-    for tag in &earlier.tags {
-        let label = gtk::Label::builder()
-            .label(words::tag(*tag))
-            .valign(gtk::Align::Center)
-            .css_classes(["tag"])
-            .build();
-        match tag {
-            Tag::Stopped => {}
-            Tag::Indirect => label.add_css_class("warning"),
-            Tag::Failed | Tag::NotFromDrive => label.add_css_class("error"),
-        }
-        row.add_suffix(&label);
-    }
-    row.upcast()
 }

@@ -351,11 +351,7 @@ impl Application {
                 window.focus_test();
             }
         }
-        glib::spawn_future_local(clone!(
-            #[weak(rename_to = app)]
-            self,
-            async move { app.load_history().await }
-        ));
+        self.look_at_history();
     }
 
     /// "Done": the test that has ended is no longer shown.

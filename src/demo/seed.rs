@@ -330,10 +330,10 @@ pub(super) fn record(directory: &Path, info: &RunInfo, run: Player) -> io::Resul
     recorder.finish().1.map(|_| ())
 }
 
-/// Cuts the journal of the second run in the middle, and takes the end of the first one away, as when the
-/// application was closed during it.
+/// Cuts the journal of the first and of the third run in the middle, and takes the end of the first one away, as when
+/// the application was closed during it.
 fn damage(record: &Path, number: usize) -> io::Result<()> {
-    if number > 1 {
+    if number != 0 && number != 2 {
         return Ok(());
     }
     let journal = record.join(JOURNAL);

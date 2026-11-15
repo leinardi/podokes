@@ -55,8 +55,10 @@ use crate::{
     settings::TestSettings,
     window::{Shown, Window},
     words::{
-        format::NOTHING, live, place as sentences, places as words, result as results, run,
-        window as questions,
+        format::NOTHING,
+        history, live,
+        place::{self as sentences, Tag},
+        places as words, result as results, run, window as questions,
     },
 };
 
@@ -176,7 +178,7 @@ fn results(state: State, target: Target) -> usize {
         Computer::None => 0,
     };
     match state {
-        State::First => 0,
+        State::First | State::HistoryEmpty => 0,
         State::ReadyNew => all - target.place.map_or(0, on_drive_of),
         // The two of "Steam" itself.
         State::ReadyOther => all - 2,
@@ -211,7 +213,6 @@ fn results(state: State, target: Target) -> usize {
         | State::FailedWrite
         | State::FailedStart
         | State::Plugged
-        | State::HistoryEmpty
         | State::History
         | State::HistoryDamaged
         | State::HistoryResult => all,
@@ -419,6 +420,56 @@ fn page_of_answer(state: State, place: PlaceId, shown: &Shown) -> Readiness {
     )
 }
 
+const fn is_of_history(state: State) -> bool {
+    matches!(
+        state,
+        State::HistoryEmpty | State::History | State::HistoryDamaged | State::HistoryResult
+    )
+}
+
+/// Whether `shown` is the page of the history of `computer` as in `state`.
+fn page_of_history(state: State, target: Target, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    check(
+        has_text(&history::title()),
+        "the page has the title of the history",
+    )?;
+    let (title, description) = history::empty();
+    let is_empty = state == State::HistoryEmpty;
+    check(
+        (has_text(&title) && has_text(&description)) == is_empty,
+        "the page says that there is no result, or has some",
+    )?;
+    check(
+        has_text(&history::newest_first(results(state, target))) != is_empty,
+        "the page counts the results",
+    )?;
+    let has_drives = places(target.computer)
+        .into_iter()
+        .filter(|place| on_drive_of(*place) > 0 && place.is_on_known_drive())
+        .all(|place| has_text(&place.model()));
+    check(
+        has_drives != is_empty,
+        "the page has a group for every drive with results",
+    )?;
+    let is_damaged = state == State::HistoryDamaged;
+    check(
+        [Tag::Damaged, Tag::Failed]
+            .into_iter()
+            .all(|tag| has_text(&sentences::tag(tag)) == is_damaged),
+        "the page marks the damaged run and the one that died, or has none",
+    )?;
+    let has_in_dialog = |text: &str| shown.dialog.iter().any(|label| label == text);
+    check(
+        state != State::HistoryResult
+            || has_in_dialog(&run::title(usual_test().kind, &How::Finished))
+                && Workload::ALL
+                    .into_iter()
+                    .all(|workload| has_in_dialog(&results::workload(workload))),
+        "the dialog has the answer of a quick test and its table",
+    )
+}
+
 /// Whether `shown` is what `shot` is a picture of.
 pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     let target = shot.target();
@@ -432,6 +483,9 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     check(
         if shot.state == State::Closing {
             is_asked
+        } else if shot.state == State::HistoryResult {
+            // Its page knows what is in the dialog.
+            !is_asked
         } else {
             shown.dialog.is_empty()
         },
@@ -478,10 +532,14 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     )?;
     // Nothing is selected on a page that is of no place.
     let selected = target.place.filter(|_| gone.is_none());
-    let highlighted: Vec<String> = selected.map(PlaceId::name).into_iter().collect();
+    let highlighted: Vec<String> = if is_of_history(shot.state) {
+        vec![history::title()]
+    } else {
+        selected.map(PlaceId::name).into_iter().collect()
+    };
     check(
         shown.highlighted == highlighted,
-        "the place of the shot is selected in the sidebar, or nothing where it has none",
+        "the place of the shot or the history is selected in the sidebar, or nothing where it has none",
     )
 }
 
@@ -549,6 +607,10 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             Some(place),
         ) => page_of_answer(shot.state, place, shown)?,
         (
+            State::HistoryEmpty | State::History | State::HistoryDamaged | State::HistoryResult,
+            _,
+        ) => page_of_history(shot.state, target, shown)?,
+        (
             State::Window
             | State::Untestable
             | State::Gone
@@ -571,11 +633,7 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::FailedRead
             | State::FailedWrite
             | State::FailedStart
-            | State::Plugged
-            | State::HistoryEmpty
-            | State::History
-            | State::HistoryDamaged
-            | State::HistoryResult,
+            | State::Plugged,
             _,
         ) => return Err("the capture knows what the state shows"),
     }

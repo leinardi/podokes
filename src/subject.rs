@@ -15,19 +15,29 @@
 
 //! Where a test ran, as its page and its result say it.
 
-#[cfg(test)]
-use bench::record::RunInfo;
-#[cfg(test)]
+use bench::record::{DriveInfo, PlaceInfo, RunInfo};
 use machine::drives::Behind;
 
-#[cfg(test)]
-use crate::place_entry::{PORTAL, Storage, name_of};
 use crate::{
     note::{Glyph, Note},
-    place_entry::{PlaceEntry, Reach},
+    place_entry::{PORTAL, PlaceEntry, Reach, Storage, name_of},
     place_view::is_encrypted,
     words::{place, places, run},
 };
+
+/// What the record of a test has of `place` and its `drive`: the model, or what stands for it.
+pub(crate) fn model_of(place: &PlaceInfo, drive: Option<&DriveInfo>) -> String {
+    if place.file_system == PORTAL {
+        return places::folder(&Storage::Unknown);
+    }
+    if let Some(drive) = drive {
+        return places::model_of_drive(drive.id.model.as_deref());
+    }
+    places::model(&match &place.behind {
+        Behind::NotOneDrive(kind) => Storage::without_drive(kind),
+        Behind::Drive { .. } | Behind::Unknown(_) => Storage::Unknown,
+    })
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Subject {
@@ -50,7 +60,6 @@ pub(crate) struct Subject {
 
 impl Subject {
     /// That of a test of the past, as its record has it.
-    #[cfg(test)]
     pub(crate) fn of_record(info: &RunInfo) -> Self {
         let is_indirect = info.place.file_system == PORTAL;
         let drive = info
@@ -70,12 +79,7 @@ impl Subject {
                 info.place.label.as_deref(),
                 &info.place.path,
             ),
-            model: drive.clone().unwrap_or_else(|| {
-                places::model(&match &info.place.behind {
-                    Behind::NotOneDrive(kind) => Storage::without_drive(kind),
-                    Behind::Drive { .. } | Behind::Unknown(_) => Storage::Unknown,
-                })
-            }),
+            model: model_of(&info.place, info.drive.as_ref()),
             drive,
             path: (!is_indirect).then(|| info.place.path.clone()),
             is_btrfs: info.place.file_system == "btrfs",

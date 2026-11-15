@@ -77,7 +77,7 @@ fn problems(sources: &[(String, String)]) -> Vec<String> {
         .filter(|(path, _)| {
             !path.ends_with("/tests.rs")
                 && !path.contains("/tests/")
-                && path != "src/test_machine.rs"
+                && !["src/test_machine.rs", "src/test_records.rs"].contains(&path.as_str())
                 && ELSEWHERE
                     .iter()
                     .all(|(listed, _)| !path.starts_with(listed))
