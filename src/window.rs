@@ -39,6 +39,14 @@ use crate::{
 mod answer_card;
 #[cfg(test)]
 mod check;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the graph has no page yet: it comes with the running block sizes"
+    )
+)]
+mod graph;
 mod history_page;
 mod notes;
 mod past_row;

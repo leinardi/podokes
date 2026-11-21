@@ -67,6 +67,24 @@ sparkline {
   color: var(--accent-color);
 }
 
+/* The colours of a graph, read from hidden children of the drawing. */
+
+graph > .graph-accent {
+  color: var(--accent-color);
+}
+
+graph > .graph-readout {
+  color: var(--popover-fg-color);
+}
+
+graph > .graph-readout-background {
+  color: var(--popover-bg-color);
+}
+
+graph > .graph-shade {
+  color: var(--popover-shade-color);
+}
+
 /* The answer (docs/internal/ui.md, "The two large figures"). */
 
 .figure {

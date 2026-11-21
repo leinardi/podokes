@@ -2121,8 +2121,9 @@ part-window). It is the text form of the graph (Notes 75, 123).
 ### The Graph component
 
 One custom widget for every curve (Notes 142), `PodokesGraph`, which draws itself, the readout and the
-legend with GtkSnapshot; the prototype had a GtkDrawingArea (Graph 26-65). Drawn 820 × 300 units,
-420 × 260 in a narrow window, scaled to the card's width (Main 796, 832, 860; podokes.css 194-195).
+legend with GtkSnapshot; the prototype had a GtkDrawingArea (Graph 26-65). It takes the width of its
+card and is not scaled: 300 px high above its legend, and 260 px when it is less than 600 px wide.
+Large text gets the room it needs around the plot (Main 796, 832, 860; podokes.css 194-195).
 
 **Common parts** (Main 774-792; Graph 27-46):
 
@@ -2135,12 +2136,13 @@ legend with GtkSnapshot; the prototype had a GtkDrawingArea (Graph 26-65). Drawn
   horizontal one at the bottom right (Main 778-779; Graph 34-35).
 - Text in 11 px dimmed tabular figures; labels in the graph 12 px bold, or regular and dimmed
   (podokes.css 198-202).
-- The drawing keeps left to right in a right-to-left window (podokes.css 307-308).
+- The drawing and its legend keep left to right in a right-to-left window (podokes.css 307-308).
+- In high contrast the lines of the scale and the dimmed text are stronger.
 - Accessible role image with a summary as label; the readout is hidden from assistive technology
   (Graph 27, 48).
 - **Readout**: pointing at the plot draws a thin vertical line at the nearest point and a floating
-  box (popover colours and shadow) at the top, right of the pointer, or left of it when the pointer
-  is in the right 40 %; a bold title and rows "{name}" "{value}". It disappears when the pointer
+  box (popover colours and shadow) at the top, right of that line, or left of it when the point is
+  in the right 40 %; a bold title and rows "{name}" "{value}". It disappears when the pointer
   leaves; it has no keyboard form, since the same values are in the table or the list
   (Main 792, 1434-1437; Graph 44-52; podokes.css 226-230; Notes 123). It has no transition, and is
   switched off while a test runs.
@@ -2156,7 +2158,8 @@ legend with GtkSnapshot; the prototype had a GtkDrawingArea (Graph 26-65). Drawn
 - Summary: "Reading and writing speed for 13 block sizes from 4 KiB to 16 MiB. The values are in the
   table below."
 - Horizontal axis "Block size": the 13 sizes evenly spaced (a logarithmic axis), labels "4 KiB" …
-  "16 MiB" with a non-breaking space; in a narrow window every other label.
+  "16 MiB" with a non-breaking space; in a narrow window every other or every third label, or fewer
+  with large text, so that they do not touch.
 - Scale: from 0 to the nice value above the highest single repeat × 1.08; before any value, above
   the drive's expected highest speed × 1.1.
 - A value known not to come from the drive does not exist in the graph: a gap in its line and its band,
@@ -2168,8 +2171,8 @@ legend with GtkSnapshot; the prototype had a GtkDrawingArea (Graph 26-65). Drawn
   Writing: dashed accent line (7, 4), hollow squares (podokes.css 205-219).
 - **Ring**: an open circle of radius 8 in the foreground colour around the full-speed point of
   each direction, with the sentence (Main 846; podokes.css 220).
-- Legend: "Reading", "Writing", "Full speed reached" (the ring alone), "Range of 3 repeats" (a
-  band sample) (Main 849).
+- Legend: "Reading", "Writing", "Full speed reached" (the ring alone, when there is one), "Range of
+  3 repeats" (a band sample) (Main 849).
 - Readout: title the size ("256 KiB"), rows "Reading" and "Writing", each "{median} MB/s" or "—"
   (Main 853).
 

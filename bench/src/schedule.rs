@@ -43,7 +43,7 @@ const QUICK_READ_TIME: Duration = Duration::from_secs(3);
 const QUICK_WRITE_TIME: Duration = Duration::from_secs(5);
 
 /// How often every block size is measured.
-const BLOCK_SIZE_ROUNDS: u8 = 3;
+pub const BLOCK_SIZE_ROUNDS: u8 = 3;
 /// How long a read, and at most a write, of one block size takes.
 const BLOCK_SIZE_TIME: Duration = Duration::from_secs(2);
 /// How much is written with one block size, unless the time runs out first.

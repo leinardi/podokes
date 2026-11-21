@@ -798,7 +798,11 @@ stands for the same checks as in M3.
      sizes, wide and narrow, and an outlier from memory that changes neither the scale nor the rest;
      the lines differ by dash and marker, not by colour alone; the drawing has its summary as its
      label, keeps left to right in a right-to-left window, and follows light, dark and high contrast,
-     which `make demo-check` looks at on a page of its own.
+     which `make demo-check` looks at on a page of its own. **Done** on 2026-11-21: all of it holds.
+     The check draws the graph in both widths, styles, directions and contrasts, compares the
+     pictures, and counts the drawings: one for another graph or another size under the pointer, none
+     for the same. The pictures were looked at, and showed a solid line that looked dashed in the
+     legend, which is corrected. No page shows the graph until task 3.
 2. **(code) The start.** The row "Block Sizes" of "More Tests" and its dialog, with the warnings,
    the estimate and the amount; "Run Again" starts at once. "Sustained Write" comes with M5.
    - The estimate and the amount come from the schedule of `bench`, not from the 6 GB of the

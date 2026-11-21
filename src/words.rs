@@ -17,6 +17,14 @@
 
 pub(crate) mod cli;
 pub(crate) mod format;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the graph has no page yet: it comes with the running block sizes"
+    )
+)]
+pub(crate) mod graph;
 pub(crate) mod history;
 pub(crate) mod live;
 pub(crate) mod place;

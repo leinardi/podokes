@@ -24,6 +24,8 @@
 # missing on the screen.
 #
 # Usage: scripts/demo-check.sh [--planted] <meson build directory>
+#
+# DEMO_CHECK_PICTURES names a directory for the pictures of the graph, for who wants to look at them.
 
 set -euo pipefail
 
@@ -39,6 +41,8 @@ readonly WINDOW_TESTS=(
 	the_window_closes_after_a_test_that_was_stopping_already
 	the_window_closes_after_a_test_without_a_value_and_nothing_is_kept
 )
+# The check of the look of the graph (src/window/check/graph.rs), which runs in both contrasts.
+readonly GRAPH_TEST=graph::the_graph_is_drawn_as_it_has_to_be
 # How long the check may take, in seconds.
 readonly LIMIT=60
 
@@ -122,15 +126,17 @@ done
 [[ -S $XDG_RUNTIME_DIR/$SOCKET ]] || { cat "$weston_log" >&2; die "weston did not create its socket"; }
 
 log=$XDG_RUNTIME_DIR/check.log
-# Runs the test $1. The files of a demo that fails stay where they are: below the directory that the outer part
+# Runs the test $1, with the variables that follow. The files of a demo that fails stay where they are: below the directory that the outer part
 # removes.
 run_test() {
+	local name=$1
+	shift
 	env -i "${base_env[@]}" WAYLAND_DISPLAY="$SOCKET" GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 		TMPDIR="$XDG_RUNTIME_DIR" \
 		LC_ALL=C.UTF-8 GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
 		PODOKES_TEST_RESOURCES="$build/data/resources/resources.gresource" \
-		PODOKES_DEMO_CHECK_PLANTED="${planted:+1}" PODOKES_TEST_GUARD="$DEMO_CHECK_GUARD" \
-		timeout --kill-after=10 "$LIMIT" "$DEMO_CHECK_BINARY" --ignored --exact --nocapture "$1" 2>&1 |
+		PODOKES_DEMO_CHECK_PLANTED="${planted:+1}" PODOKES_TEST_GUARD="$DEMO_CHECK_GUARD" "$@" \
+		timeout --kill-after=10 "$LIMIT" "$DEMO_CHECK_BINARY" --ignored --exact --nocapture "$name" 2>&1 |
 		tee "$log"
 }
 status=0
@@ -155,5 +161,24 @@ for name in "${WINDOW_TESTS[@]}"; do
 	run_test "window::check::$name" || status=$?
 	passed "$name"
 done
+for contrast in normal high; do
+	pictures=$XDG_RUNTIME_DIR/graph-$contrast
+	mkdir "$pictures"
+	# It looks at what assistive technology is told, too.
+	variables=("PODOKES_TEST_PICTURES=$pictures" GTK_A11Y=test)
+	[[ $contrast == normal ]] || variables+=(ADW_DEBUG_HIGH_CONTRAST=1)
+	run_test "window::check::$GRAPH_TEST" "${variables[@]}" || status=$?
+	if [[ -n ${DEMO_CHECK_PICTURES:-} ]]; then
+		mkdir -p "$DEMO_CHECK_PICTURES"
+		cp -r "$pictures" "$DEMO_CHECK_PICTURES/"
+	fi
+	passed "$GRAPH_TEST in $contrast contrast"
+done
+for picture in "$XDG_RUNTIME_DIR"/graph-normal/*.png; do
+	name=${picture##*/}
+	[[ -f $picture && -f $XDG_RUNTIME_DIR/graph-high/$name ]] || die "$name was not saved in both contrasts"
+	! cmp -s "$picture" "$XDG_RUNTIME_DIR/graph-high/$name" || die "$name is the same in high contrast"
+done
+echo "demo-check: the graph follows its values, the pointer, the width, the style and the contrast"
 echo "demo-check: a test that cannot begin, is stopped, loses its drive or its window ends as it has to"
 echo "demo-check: the menu, the places, the history, the window and the runs follow the demo's controls"

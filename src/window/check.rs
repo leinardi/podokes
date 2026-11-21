@@ -39,6 +39,8 @@ use bench::{
 use gtk::{gio, glib};
 use machine::{Root, synthetic::Machine};
 
+mod graph;
+
 use super::{KEEP, STOP, Window};
 use crate::{
     application::Application,

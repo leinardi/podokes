@@ -555,7 +555,7 @@ The elements that are not stock widgets, from the design notes:
 
 | Element | Built as |
 | --- | --- |
-| Graph | One custom widget drawing with `GtkSnapshot`: series reduced to the pixels shown, bands, markers by shape, rings, drop and level lines, the box to the limit, a readout under the pointer, a legend. Used by block sizes, the sustained write and comparisons |
+| Graph | One custom widget drawing with `GtkSnapshot` (`src/window/graph.rs`) what a plain value holds, whose scale and geometry are made without GTK (`src/graph.rs`): series reduced to the pixels shown, bands, markers by shape, rings, drop and level lines, the box to the limit, a readout under the pointer, a legend. Used by block sizes, the sustained write and comparisons |
 | Live speed and sparkline, spread strip, marks | Small custom widgets, each drawing one value |
 | Result card | A custom drawing of 800 × 450, the same code on the screen and into the PNG |
 | Results, block-size and comparison tables | `GtkGrid` of labels, in a scrolled window where they may be wider than the window |
@@ -722,9 +722,12 @@ The tests of `src/window/check.rs` open the application itself. One starts a tes
 which writes nothing, and finds the reason in the answer. The others work on a made-up computer
 whose files are in a temporary directory, with the real runner and guard and a fio that follows a
 script: they stop a test, take its drive away, and close the window with a value measured and
-without one. A row of the table opens and gives its commands to the clipboard. One runs `podokes
-run` on the same files, and opens what it wrote from the history. The target runs the first check
-again with another page planted over that of a state, which has to fail.
+without one. The one of the graph (`src/window/check/graph.rs`) draws it wide and narrow, light and
+dark, in both directions of the text and in both contrasts, moves the pointer over it, and counts its
+drawings: `DEMO_CHECK_PICTURES=DIR scripts/demo-check.sh _build` keeps its pictures. A row of the
+table opens and gives its commands to the clipboard. One runs `podokes run` on the same files, and
+opens what it wrote from the history. The target runs the first check again with another page planted
+over that of a state, which has to fail.
 
 ### The command line
 

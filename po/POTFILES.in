@@ -21,6 +21,7 @@ src/window/preferences.rs
 src/window/sidebar.rs
 src/words/cli.rs
 src/words/format.rs
+src/words/graph.rs
 src/words/history.rs
 src/words/live.rs
 src/words/place.rs
