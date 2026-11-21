@@ -347,9 +347,11 @@ One `run` thread per run owns the schedule, in `bench::runner::run`. For each st
 job, reads the drive's counters four times a second for the live speed, waits for fio's JSON,
 compares the bytes, records what happened and gives each `RunEvent` to a function of the caller. One
 run at a time, in the application and the command line together, guarded by a lock in the data
-directory. It first removes the folders and the empty records that dead runs left. A test that is
-refused leaves no trace. The free space is read after that removal, on Btrfs after a sync of the
-filesystem too, which counts the space as free only then.
+directory. Before that, it looks at the place again: when another filesystem, device, subvolume or
+mount is there than the caller read, the test is refused with `StartError::PlaceChanged`, because
+the application's own files may be on it too. It then removes the folders and the empty records that
+dead runs left. A test that is refused leaves no trace. The free space is read after that removal,
+on Btrfs after a sync of the filesystem too, which counts the space as free only then.
 
 - **Live values come from the counters, results from fio's JSON.** fio's own status output gives
   averages since the start only ([spike 2](internal/research/spikes/02-fio-control.md)).
@@ -478,7 +480,7 @@ in GX52 and Cautes.
 | Main | always | GTK, the application state, all decisions about windows, dialogs and notifications |
 | `places` | always | Reads the places, their drives and the picked folder; removes the test files that interrupted tests left, holding the lock of a run |
 | `conditions` | always | Reads the counters of the drive on the page, the processor and the power supply every 5 s, for the warnings before a start; nothing while a test runs or another page is shown |
-| `run` | during a run | The runner: fio, the counters four times a second, the record. It reads the places again first, so that a test runs on what is mounted then |
+| `run` | during a run | The runner: fio, the counters four times a second, the record. It reads the places again first and starts nothing where something else is mounted than the user was shown |
 | `run-events` | during a run | Takes what the runner tells and passes it on in batches, at least 250 ms apart |
 | blocking pool | on demand | `gio::spawn_blocking` for the history, export and the support report |
 
@@ -499,6 +501,12 @@ in GX52 and Cautes.
   the sources of the application that may, with the reason of each.
 - **Where the records, the locks and `pending.json` are** is decided once, in `Paths`, and handed to
   whoever needs it, so that the demo mode brings folders of its own.
+- **A test runs only where it was started.** The page and the start dialog make a `Target` of the
+  place they show (`src/place_entry.rs`): its key, its path, and what is mounted there, a
+  `machine::places::MountKey`. The dialog keeps the one it was opened for. Each reading of the places
+  and the start look that target up, the worker compares it with what it reads, and the runner looks
+  again before it writes. "Run Again" makes a new target, of a place with the same filesystem and the
+  same folder of it, because a drive that was plugged in again has another device number and mount ID.
 - **What a run tells** goes from the runner through `Pacer` (`src/pacer.rs`) to the main thread: the
   first event at once, then what gathered in 250 ms as one batch, in order and complete. The end
   follows when the worker has returned, with the test files gone and the record on the disk; until

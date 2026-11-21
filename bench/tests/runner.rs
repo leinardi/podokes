@@ -132,6 +132,24 @@ struct Bed {
 }
 
 const STAT: &str = "/sys/block/sda/stat";
+const MOUNTS: &str = "/proc/self/mountinfo";
+/// The UUID of the filesystem of the places.
+const UUID: &str = "uuid-1";
+/// Its device.
+const DEVICE: &str = "8:1";
+
+/// What the kernel says of the mount `id` of `device` that holds `dir`.
+fn mount_table(id: u64, device: &str, root: &str, dir: &Path) -> String {
+    format!(
+        "{id} 0 {device} {root} {} rw - ext4 /dev/sda1 rw\n",
+        dir.display()
+    )
+}
+
+/// What udev says of a filesystem.
+fn udev(uuid: &str) -> String {
+    format!("E:ID_FS_UUID={uuid}\n")
+}
 
 impl Bed {
     fn new(script: &str) -> Self {
@@ -141,7 +159,15 @@ impl Bed {
         }
         let tree = Tree::new();
         tree.file(STAT, "0 0 0 0 0 0 0 0 0 0 0\n")
-            .file("/proc/sys/kernel/osrelease", "7.0.0\n");
+            .file("/proc/sys/kernel/osrelease", "7.0.0\n")
+            .file(
+                MOUNTS,
+                mount_table(live_mount(dir.path()), DEVICE, "/", dir.path()),
+            )
+            .file(&format!("/run/udev/data/b{DEVICE}"), udev(UUID));
+        for name in ["place", "storage"] {
+            tree.dir(dir.path().join(name).to_str().unwrap());
+        }
         let beside = dir.path().join("fio");
         symlink(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testdata/fake-fio.sh"),
@@ -269,22 +295,27 @@ fn mount_of(place: &mut Place) -> &mut MountedAt {
     }
 }
 
+/// The kernel's number of the mount that `path` is really on.
+fn live_mount(path: &Path) -> u64 {
+    Root::live("/").mount_id_of(path.to_str().unwrap()).unwrap()
+}
+
 /// A place at `path`, on the drive `sda`.
 fn place(path: &Path) -> Place {
+    let mount_id = live_mount(path);
     let path = path.to_str().unwrap();
-    let live = Root::live("/");
     Place {
         path: path.to_owned(),
         is_own_storage: false,
         mount: Reading::Value(MountedAt {
-            identity: PlaceIdentity::FileSystem("uuid-1".to_owned()),
+            identity: PlaceIdentity::FileSystem(UUID.to_owned()),
             kind: places::Kind::Local,
             file_system: "ext4".to_owned(),
             source: "/dev/sda1".to_owned(),
             root: "/".to_owned(),
             mount_point: path.to_owned(),
-            mount_id: live.mount_id_of(path).unwrap(),
-            device: "8:1".parse().unwrap(),
+            mount_id,
+            device: DEVICE.parse().unwrap(),
             options: Vec::new(),
             file_system_options: Vec::new(),
             behind: Behind::Drive {
@@ -1270,4 +1301,116 @@ fn a_test_that_cannot_run_leaves_no_trace() {
         start(&bed, quick(1)),
         StartError::Refused(Refusal::FioMissing)
     ));
+}
+
+/// Every file below `directory`, with what is in it.
+fn contents(directory: &Path) -> Vec<(PathBuf, String)> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.push((path.clone(), String::new()));
+            found.extend(contents(&path));
+        } else {
+            let text = fs::read_to_string(&path).unwrap();
+            found.push((path, text));
+        }
+    }
+    found.sort();
+    found
+}
+
+/// Another filesystem is mounted at the place since it was read, and the application's own files are on it: those
+/// of whoever used it before stay as they are.
+#[test]
+fn a_place_that_is_another_one_now_starts_nothing_and_changes_nothing() {
+    /// What has changed since the place was read.
+    #[derive(Clone, Copy, Debug)]
+    enum Change {
+        Nothing,
+        FileSystem,
+        Device,
+        Subvolume,
+        MountedAgain,
+        Gone,
+    }
+    let started = |change: Change, is_own_storage: bool, has_folder: bool| {
+        let mut bed = Bed::new(WORK);
+        if is_own_storage {
+            bed.place.is_own_storage = true;
+        }
+        let path = bed.place.path.clone();
+        if !has_folder {
+            fs::remove_dir(bed.tree.path().join(path.trim_start_matches('/'))).unwrap();
+        }
+        // Somebody's: a list of folders to remove, and a record without an end.
+        fs::create_dir_all(bed.path("data/runs/20260101-theirs")).unwrap();
+        fs::create_dir(bed.path("state")).unwrap();
+        fs::write(bed.path("state/pending.json"), "theirs").unwrap();
+        let dir = bed.dir.path();
+        let id = live_mount(dir);
+        match change {
+            Change::Nothing => {}
+            Change::FileSystem => {
+                bed.tree
+                    .file(&format!("/run/udev/data/b{DEVICE}"), udev("uuid-2"));
+            }
+            Change::Device => {
+                bed.tree
+                    .file(MOUNTS, mount_table(id, "8:2", "/", dir))
+                    .file("/run/udev/data/b8:2", udev(UUID));
+            }
+            Change::Subvolume => {
+                bed.tree
+                    .file(MOUNTS, mount_table(id, DEVICE, "/@other", dir));
+            }
+            Change::MountedAgain => {
+                bed.tree.file(MOUNTS, mount_table(id + 1, DEVICE, "/", dir));
+                let fakes = Fakes::new().mount_ids(&path, [Ok(id + 1)]);
+                bed.root = Root::live_with(bed.tree.path(), fakes);
+            }
+            Change::Gone => {
+                fs::remove_dir(bed.tree.path().join(path.trim_start_matches('/'))).unwrap();
+            }
+        }
+        let theirs = || [contents(&bed.path("data")), contents(&bed.path("state"))];
+        let before = theirs();
+        let started = bed.run_with(
+            quick(1),
+            &FakeClock::new(),
+            &whole_file,
+            &Stop::new(),
+            &mut |_| (),
+        );
+        let is_untouched = theirs() == before;
+        assert_eq!(fs::read_dir(bed.path("place")).unwrap().count(), 0);
+        (started, is_untouched)
+    };
+    for change in [
+        Change::FileSystem,
+        Change::Device,
+        Change::Subvolume,
+        Change::MountedAgain,
+        Change::Gone,
+    ] {
+        let (result, is_untouched) = started(change, false, true);
+        assert!(
+            matches!(result, Err(StartError::PlaceChanged)),
+            "{change:?}: {result:?}"
+        );
+        assert!(is_untouched, "{change:?}");
+    }
+    // The application's own storage may not be there yet: the folder above it answers for it.
+    for has_folder in [true, false] {
+        let (result, is_untouched) = started(Change::FileSystem, true, has_folder);
+        assert!(
+            matches!(result, Err(StartError::PlaceChanged)),
+            "{has_folder}: {result:?}"
+        );
+        assert!(is_untouched, "{has_folder}");
+        // The control: on the same filesystem the run begins, and writes.
+        let (result, is_untouched) = started(Change::Nothing, true, has_folder);
+        assert_eq!(how(&result.unwrap()), How::Finished, "{has_folder}");
+        assert!(!is_untouched, "{has_folder}");
+    }
 }

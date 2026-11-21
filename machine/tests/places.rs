@@ -612,3 +612,53 @@ fn a_probe_that_fails_gives_its_reason() {
     let places = read(&Tree::new(), &fakes);
     assert_eq!(places[DISK].mount, Reading::NoValue(old.into()));
 }
+
+/// Every place answers for itself when it is looked up alone, the application's own storage too, whose folder is
+/// not there yet. Once something else is mounted there, it answers with that.
+#[test]
+fn a_place_is_looked_up_again_by_itself() {
+    let tree = Tree::new();
+    for point in ["/mnt/disk", "/mnt/other"] {
+        tree.dir(point);
+    }
+    let lines = [
+        ROOT,
+        line(40, "8:17", "/mnt/disk"),
+        line(41, "8:18", "/mnt/other"),
+    ];
+    let root = Root::live_with(tree.path(), stable(&lines));
+    let Reading::Value(places) = places::read(&root, OWN_STORAGE) else {
+        panic!("no places");
+    };
+    let key = |place: &Place| place.mount.clone().map(|mount| mount.key());
+    let found: Vec<&str> = places.iter().map(|place| place.path.as_str()).collect();
+    assert_eq!(found, [OWN_STORAGE, "/", "/mnt/disk", "/mnt/other"]);
+    for place in &places {
+        assert_eq!(
+            places::mounted_now(&root, place),
+            key(place),
+            "{}",
+            place.path
+        );
+    }
+
+    let replaced = [
+        ROOT,
+        line(42, "8:33", "/mnt/disk"),
+        Line {
+            root: "/@other",
+            ..line(41, "8:18", "/mnt/other")
+        },
+    ];
+    let root = Root::live_with(tree.path(), stable(&replaced));
+    for place in &places {
+        let now = places::mounted_now(&root, place);
+        assert!(now.value().is_some(), "{}", place.path);
+        let is_same = !place.path.starts_with("/mnt");
+        assert_eq!(now == key(place), is_same, "{}", place.path);
+    }
+    // Unmounted, its folder is one of the filesystem above it.
+    let root = Root::live_with(tree.path(), stable(&[ROOT]).mount_ids("/mnt/disk", [Ok(1)]));
+    let now = places::mounted_now(&root, &places[2]);
+    assert_eq!(now, key(&places[1]));
+}

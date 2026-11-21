@@ -8,6 +8,7 @@ data/resources/ui/preferences.blp
 data/resources/ui/result_cell.blp
 data/resources/ui/results_table.blp
 data/resources/ui/run_page.blp
+data/resources/ui/start_dialog.blp
 data/resources/ui/window.blp
 src/application/testing.rs
 src/cli/run.rs
@@ -29,5 +30,6 @@ src/words/places.rs
 src/words/preferences.rs
 src/words/result.rs
 src/words/run.rs
+src/words/start.rs
 src/words/summary.rs
 src/words/window.rs

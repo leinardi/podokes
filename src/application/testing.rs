@@ -20,11 +20,7 @@
 //! the end while the window is not in front.
 
 use adw::{prelude::*, subclass::prelude::*};
-use bench::{
-    event::RunEvent,
-    runner::StartError,
-    test::{Test, Workloads},
-};
+use bench::{event::RunEvent, runner::StartError, test::Test};
 use gettextrs::gettext;
 use gtk::{
     gio,
@@ -35,11 +31,10 @@ use super::{Application, Testing};
 use crate::{
     closing::Answer,
     live_run::LiveRun,
-    place_entry::{PlaceEntry, PlaceKey},
-    place_view::NotStarted,
+    place_entry::{PlaceEntry, Target},
+    place_view::{NotStarted, schedule},
     run_view::{Card, Notification, RunView},
-    run_worker::{self, Ended, Site, Told},
-    settings::TestSettings,
+    run_worker::{self, Ended, Told},
     shell::{Content, Shell},
     words::{live as words, run},
 };
@@ -48,37 +43,32 @@ use crate::{
 const END: &str = "test-end";
 
 impl Application {
-    /// Starts the quick test of `workloads` in the place that is selected, when it can.
-    pub(crate) fn start_test(&self, workloads: Workloads) {
-        if !self.place_view().is_some_and(|view| view.can_start) {
-            return;
+    /// Starts `test` in the place whose page is shown, when it can.
+    pub(crate) fn start_test(&self, test: Test) {
+        if let Some(target) = self.selected_target() {
+            self.start_at(&target, test);
         }
-        let entry = {
-            let shell = self.shell();
-            match shell.content() {
-                Content::Place(key) => shell.entry(key).cloned(),
-                Content::Loading
-                | Content::Unplugged(_)
-                | Content::NoneTestable
-                | Content::Test
-                | Content::History => None,
-            }
-        };
-        let Some(entry) = entry else {
-            return;
-        };
-        let test = TestSettings::read(self.settings()).quick_test(workloads);
-        self.start_in(entry, test);
     }
 
-    /// Whether the test that has ended can be started again: its place is there and can be tested.
+    /// Starts `test` at `target`, if that is still there and takes it. Gives whether it was started.
+    pub(crate) fn start_at(&self, target: &Target, test: Test) -> bool {
+        if self.is_testing() {
+            return false;
+        }
+        let entry = self.shell().target_now(target).cloned();
+        let Some(entry) = entry.filter(|entry| schedule(entry, test).is_ok()) else {
+            return false;
+        };
+        self.start_in(entry, test);
+        true
+    }
+
+    /// Whether the test that has ended can be started again: its place is there with the same files, and can be
+    /// tested.
     pub(crate) fn can_run_again(&self) -> bool {
         !self.is_testing()
             && self.imp().run.borrow().is_some()
-            && self
-                .shell()
-                .tested_now()
-                .is_some_and(PlaceEntry::can_be_tested)
+            && self.shell().tested_again().is_some()
     }
 
     /// Starts the test that has ended again, with its own settings (ui.md, rule 20).
@@ -86,7 +76,7 @@ impl Application {
         if !self.can_run_again() {
             return;
         }
-        let entry = self.shell().tested_now().cloned();
+        let entry = self.shell().tested_again().cloned();
         let test = self.imp().run.borrow().as_ref().map(LiveRun::test);
         if let Some((entry, test)) = entry.zip(test) {
             self.start_in(entry, test);
@@ -102,14 +92,10 @@ impl Application {
     }
 
     fn start_worker(&self, entry: PlaceEntry, test: Test) {
-        let Some(place) = &entry.place else {
+        let Some(target) = entry.target() else {
             return;
         };
-        let site = Site {
-            path: place.path.clone(),
-            is_folder: entry.key == PlaceKey::Folder,
-        };
-        match run_worker::start(self.bench().clone(), self.paths().clone(), test, site) {
+        match run_worker::start(self.bench().clone(), self.paths().clone(), test, target) {
             Ok((stop, told)) => {
                 self.test_started(entry, test, Box::new(move || stop.ask()));
                 glib::spawn_future_local(clone!(
@@ -197,9 +183,8 @@ impl Application {
             shell.seen().is_flatpak,
         );
         if let Card::Over(answer) = &mut view.card
-            && shell
-                .tested_now()
-                .is_some_and(|entry| !entry.can_be_tested())
+            && shell.tested_now().is_some()
+            && shell.tested_again().is_none()
         {
             answer.has_run_again = false;
         }
@@ -210,6 +195,12 @@ impl Application {
     #[cfg(test)]
     pub(crate) fn notification(&self) -> Option<Notification> {
         self.imp().notified.borrow().clone()
+    }
+
+    /// The kind of the test that is shown.
+    #[cfg(test)]
+    pub(crate) fn test_kind(&self) -> Option<bench::test::Kind> {
+        self.imp().run.borrow().as_ref().map(|run| run.test().kind)
     }
 
     /// What the test that is shown has told so far.

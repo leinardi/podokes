@@ -10,6 +10,7 @@ blueprint_files = [
     'ui/result_row.blp',
     'ui/results_table.blp',
     'ui/run_page.blp',
+    'ui/start_dialog.blp',
     'ui/window.blp',
 ]
 

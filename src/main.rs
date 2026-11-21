@@ -52,6 +52,7 @@ mod run_view;
 mod run_worker;
 mod settings;
 mod shell;
+mod start_view;
 mod subject;
 #[cfg(test)]
 mod test_machine;

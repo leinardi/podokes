@@ -516,6 +516,8 @@ impl Stage {
             && let Some(first) = app.newest_quick()
         {
             glib::spawn_future_local(async move { window.show_result(first).await });
+        } else if scene.page == Page::BlocksStart {
+            window.open_block_sizes();
         }
     }
 

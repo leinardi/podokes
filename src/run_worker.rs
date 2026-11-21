@@ -17,7 +17,7 @@
 //! now, tells the main thread through a channel what happens, at most four times a second, and at the end
 //! how it ended.
 
-use std::{fs::File, io, path::Path, thread};
+use std::{fs::File, io, thread};
 
 use bench::{
     event::RunEvent,
@@ -28,7 +28,7 @@ use bench::{
     time::SystemClock,
 };
 use machine::{
-    Reading, Root, Snapshot,
+    Reading, Reason, Root, Snapshot,
     places::{Place, read_folder},
 };
 
@@ -36,6 +36,7 @@ use crate::{
     config,
     pacer::Pace,
     paths::{self, Paths},
+    place_entry::Target,
 };
 
 /// How a test ended, or why it did not begin.
@@ -69,16 +70,7 @@ impl Bench {
     }
 }
 
-/// Where a test runs.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Site {
-    /// The path of the place.
-    pub(crate) path: String,
-    /// Whether it is the folder that the user picked, which is none of the places of the system.
-    pub(crate) is_folder: bool,
-}
-
-/// Starts `test` at `site` on a thread of its own, and gives what stops it and the channel of what it tells.
+/// Starts `test` at `target` on a thread of its own, and gives what stops it and the channel of what it tells.
 ///
 /// # Errors
 ///
@@ -87,7 +79,7 @@ pub(crate) fn start(
     bench: Bench,
     paths: Paths,
     test: Test,
-    site: Site,
+    target: Target,
 ) -> io::Result<(Stop, async_channel::Receiver<Told>)> {
     let stop = Stop::new();
     let (told, receiver) = async_channel::unbounded();
@@ -101,7 +93,7 @@ pub(crate) fn start(
     thread::Builder::new()
         .name("run".to_owned())
         .spawn(move || {
-            let result = run(&bench, &paths, test, &site, &asked, &pace);
+            let result = run(&bench, &paths, test, &target, &asked, &pace);
             pace.finish();
             let _ = told.send_blocking(Told::Ended(result.map(Box::new)));
         })?;
@@ -112,19 +104,14 @@ fn run(
     bench: &Bench,
     paths: &Paths,
     test: Test,
-    site: &Site,
+    target: &Target,
     stop: &Stop,
     window: &Pace,
 ) -> Result<Finished, StartError> {
     let root = &bench.root;
     let snapshot = Snapshot::read(root, &paths.own_storage.to_string_lossy());
     let places = snapshot.places.value().map_or(&[][..], Vec::as_slice);
-    let folder = if site.is_folder {
-        read_folder(root, &site.path)
-    } else {
-        Reading::NoValue(machine::Reason::NotListed)
-    };
-    let place = find(places, folder.value(), site).ok_or(StartError::PlaceUnknown)?;
+    let place = &find(root, &snapshot, target)?;
     runner::run(
         &Environment {
             clock: &SystemClock::new(),
@@ -146,18 +133,36 @@ fn run(
     )
 }
 
-/// The place of `site` among `places`, or `folder`.
-fn find<'places>(
-    places: &'places [Place],
-    folder: Option<&'places Place>,
-    site: &Site,
-) -> Option<&'places Place> {
-    if site.is_folder {
-        folder
+/// The place of `target` as it is now, if what is mounted there is what the user was shown.
+fn find(root: &Root, snapshot: &Snapshot, target: &Target) -> Result<Place, StartError> {
+    let place = if target.is_folder() {
+        match read_folder(root, target.path()) {
+            Reading::Value(place) => place,
+            // It is gone, or something else is mounted there with every look.
+            Reading::NoValue(Reason::NoSuchFile | Reason::ChangedWhileRead) => {
+                return Err(StartError::PlaceChanged);
+            }
+            Reading::NoValue(_) => return Err(StartError::PlaceUnknown),
+        }
     } else {
+        let places = snapshot.places.value().ok_or(StartError::PlaceUnknown)?;
         places
             .iter()
-            .find(|place| Path::new(&place.path) == Path::new(&site.path))
+            .find(|place| {
+                if target.is_own_storage() {
+                    place.is_own_storage
+                } else {
+                    place.path == target.path()
+                }
+            })
+            .ok_or(StartError::PlaceChanged)?
+            .clone()
+    };
+    let mount = place.mount.value().ok_or(StartError::PlaceUnknown)?;
+    if target.is_mounted(mount) {
+        Ok(place)
+    } else {
+        Err(StartError::PlaceChanged)
     }
 }
 

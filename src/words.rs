@@ -32,5 +32,6 @@ pub(crate) mod places;
 pub(crate) mod preferences;
 pub(crate) mod result;
 pub(crate) mod run;
+pub(crate) mod start;
 pub(crate) mod summary;
 pub(crate) mod window;

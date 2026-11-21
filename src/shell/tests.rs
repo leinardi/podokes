@@ -15,12 +15,16 @@
 
 use std::path::Path;
 
-use machine::{Snapshot, synthetic::Machine};
+use machine::{
+    Reading, Snapshot,
+    places::{MountedAt, PlaceIdentity},
+    synthetic::Machine,
+};
 
 use super::*;
 use crate::{
-    place_entry::entries,
-    test_machine::{computer, plug_in},
+    place_entry::{Blocked, entries},
+    test_machine::{STICK, computer, plug_in},
 };
 
 const OWN_STORAGE: &str = "/home/alex/.local/share/podokes";
@@ -338,4 +342,103 @@ fn a_test_in_a_folder_is_not_that_of_the_next_folder() {
     shell.show_test();
     shell.end_test();
     assert_eq!(shown(&shell), Some("Home"));
+}
+
+/// `seen` after `change` was done to what is mounted at the place called `name`, at the same path.
+fn changed(seen: &Seen, name: &str, change: impl Fn(&mut MountedAt)) -> Seen {
+    let mut seen = seen.clone();
+    let entry = seen.entries.iter_mut().find(|entry| entry.name == name);
+    let entry = entry.expect("the entry");
+    let place = entry.place.as_mut().expect("a place");
+    let Reading::Value(mount) = &mut place.mount else {
+        panic!("nothing is known of {name}");
+    };
+    change(mount);
+    if let PlaceKey::Mount { identity, .. } = &mut entry.key {
+        *identity = mount.identity.clone();
+    }
+    seen
+}
+
+fn other_filesystem(mount: &mut MountedAt) {
+    mount.identity = PlaceIdentity::FileSystem("another".to_owned());
+}
+
+fn mounted_again(mount: &mut MountedAt) {
+    mount.mount_id += 100;
+    mount.device = "8:177".parse().expect("a device");
+}
+
+fn other_subvolume(mount: &mut MountedAt) {
+    mount.root = "/@other".to_owned();
+}
+
+/// The computer with the stick, and with the folder "Projects" of it or "Music" picked.
+fn with_folders() -> [Seen; 2] {
+    let mut machine = computer(Path::new(OWN_STORAGE));
+    plug_in(&mut machine, true);
+    let folders = ["Projects", "Music"].map(|name| format!("{STICK}/{name}"));
+    for folder in &folders {
+        machine.folder_on(folder, STICK);
+    }
+    let root = machine.root();
+    folders.map(|folder| {
+        let place = machine::places::read_folder(&root, &folder);
+        Seen {
+            entries: entries(&Snapshot::read(&root, OWN_STORAGE), place.value()),
+            ..seen(&machine)
+        }
+    })
+}
+
+/// A target is of one mount: the place at its path is another one as soon as anything else is mounted there.
+#[test]
+fn a_target_is_there_only_while_nothing_about_it_changes() {
+    let [first, second] = with_folders();
+    for name in ["Home", "KINGSTON", "Projects"] {
+        let target = entry_of(&first, name).target().expect("a target");
+        let mut shell = started(&first);
+        let now = |shell: &Shell| shell.target_now(&target).map(|entry| entry.name.clone());
+        assert_eq!(now(&shell).as_deref(), Some(name));
+        for change in [other_filesystem, mounted_again, other_subvolume] {
+            shell.update(changed(&first, name, change), IDLE);
+            assert_eq!(now(&shell), None, "{name}");
+        }
+        let mut full = first.clone();
+        for entry in &mut full.entries {
+            entry.blocked = Some(Blocked::ReadOnly);
+        }
+        shell.update(full, IDLE);
+        assert_eq!(now(&shell), None, "{name}");
+        // The folder that was picked since has the same key.
+        shell.update(second.clone(), IDLE);
+        assert_eq!(now(&shell).is_some(), name != "Projects");
+        let [alone, ..] = stages();
+        shell.update(alone, IDLE);
+        assert_eq!(now(&shell).is_some(), name == "Home");
+    }
+}
+
+/// "Run Again" is for the same files: a drive that was plugged in again has them, another filesystem or subvolume
+/// at the same path has not.
+#[test]
+fn a_test_runs_again_only_on_the_same_files() {
+    let [first, second] = with_folders();
+    for name in ["Home", "KINGSTON", "Projects"] {
+        let mut shell = started(&first);
+        shell.start_test(entry_of(&first, name));
+        let again = |shell: &Shell| shell.tested_again().map(|entry| entry.name.clone());
+        assert_eq!(again(&shell).as_deref(), Some(name));
+        shell.update(changed(&first, name, mounted_again), IDLE);
+        assert_eq!(again(&shell).as_deref(), Some(name));
+        // It starts on what is mounted now, not on what is gone.
+        let now = shell.tested_again().and_then(PlaceEntry::target);
+        assert_ne!(now, entry_of(&first, name).target());
+        for change in [other_filesystem, other_subvolume] {
+            shell.update(changed(&first, name, change), IDLE);
+            assert_eq!(again(&shell), None, "{name}");
+        }
+        shell.update(second.clone(), IDLE);
+        assert_eq!(again(&shell).is_some(), name != "Projects");
+    }
 }

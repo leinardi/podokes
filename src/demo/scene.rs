@@ -57,6 +57,7 @@ pub(crate) enum State {
     History,
     HistoryDamaged,
     HistoryResult,
+    BlocksStart,
 }
 
 /// What a state is shown on.
@@ -90,7 +91,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 29] = [
+    pub(crate) const ALL: [Self; 30] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -120,6 +121,7 @@ impl State {
         Self::History,
         Self::HistoryDamaged,
         Self::HistoryResult,
+        Self::BlocksStart,
     ];
 
     /// Its name on the command line and in the table of the roadmap.
@@ -154,6 +156,7 @@ impl State {
             Self::History => "history",
             Self::HistoryDamaged => "history-damaged",
             Self::HistoryResult => "history-result",
+            Self::BlocksStart => "blocks-start",
         }
     }
 
@@ -195,6 +198,7 @@ impl State {
             Self::History => gettext("History · A few runs"),
             Self::HistoryDamaged => gettext("History · A damaged run and one that died"),
             Self::HistoryResult => gettext("History · A result opened"),
+            Self::BlocksStart => gettext("Block sizes · Before the start"),
         }
     }
 
@@ -271,7 +275,8 @@ impl State {
             | Self::FailedFull
             | Self::FailedRead
             | Self::FailedWrite
-            | Self::FailedStart => Target::place(
+            | Self::FailedStart
+            | Self::BlocksStart => Target::place(
                 asked
                     .place
                     .filter(|place| place.is_testable())
@@ -360,6 +365,10 @@ impl State {
                 page: Page::Result,
                 ..base
             },
+            Self::BlocksStart => Scene {
+                page: Page::BlocksStart,
+                ..base
+            },
             Self::HistoryDamaged => Scene {
                 page: Page::History,
                 history: History::Damaged,
@@ -397,6 +406,8 @@ pub(crate) enum Page {
     History,
     /// The history, with its newest quick test opened.
     Result,
+    /// The page of the place, with the dialog before its block sizes are measured.
+    BlocksStart,
 }
 
 /// What the history holds.

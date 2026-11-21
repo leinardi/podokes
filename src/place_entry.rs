@@ -23,7 +23,7 @@ use bench::{
 use machine::{
     Snapshot,
     drives::{Behind, Drive, NotOneDrive, Use},
-    places::{MountedAt, Obstacle, Place, PlaceIdentity},
+    places::{MountKey, MountedAt, Obstacle, Place, PlaceIdentity},
 };
 
 use crate::words::{format::printable, places as words};
@@ -57,6 +57,46 @@ pub(crate) enum PlaceKey {
 pub(crate) struct Spot {
     key: PlaceKey,
     path: Option<String>,
+}
+
+impl Spot {
+    /// Whether `entry` is where this is, whatever is mounted there now.
+    pub(crate) fn is_at(&self, entry: &PlaceEntry) -> bool {
+        self.path.is_some()
+            && self.path == entry.spot().path
+            && (self.key == PlaceKey::Folder) == (entry.key == PlaceKey::Folder)
+    }
+}
+
+/// Where a test is to run: a place, and what is mounted there. It is made of the entry that the user was shown
+/// and never of a later one, so that a test starts nowhere else.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Target {
+    key: PlaceKey,
+    path: String,
+    mount: MountKey,
+}
+
+impl Target {
+    /// The path of the place.
+    pub(crate) fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// Whether it is the folder that the user picked, which is none of the places of the system.
+    pub(crate) fn is_folder(&self) -> bool {
+        self.key == PlaceKey::Folder
+    }
+
+    /// Whether it is the application's own storage, whose folder may not be there yet.
+    pub(crate) fn is_own_storage(&self) -> bool {
+        self.key == PlaceKey::OwnStorage
+    }
+
+    /// Whether `mount` is the one that was there.
+    pub(crate) fn is_mounted(&self, mount: &MountedAt) -> bool {
+        mount.key() == self.mount
+    }
 }
 
 /// What a drive is known by while it is plugged in.
@@ -285,6 +325,27 @@ impl PlaceEntry {
             key: self.key.clone(),
             path: self.place.as_ref().map(|place| place.path.clone()),
         }
+    }
+
+    /// It as the target of a test; `None` when nothing is known of what is mounted there.
+    pub(crate) fn target(&self) -> Option<Target> {
+        let place = self.place.as_ref()?;
+        Some(Target {
+            key: self.key.clone(),
+            path: place.path.clone(),
+            mount: place.mount.value()?.key(),
+        })
+    }
+
+    /// Whether the same files are there as in `other`: the same folder of the same filesystem, which may have
+    /// been mounted again. The subvolumes of one Btrfs filesystem are told by that folder.
+    pub(crate) fn has_files_of(&self, other: &Self) -> bool {
+        let files = |entry: &Self| {
+            let mount = entry.place.as_ref()?.mount.value()?;
+            Some((mount.identity.clone(), mount.root.clone()))
+        };
+        let files_here = files(self);
+        files_here.is_some() && files_here == files(other)
     }
 
     /// Whether a quick test can run there.

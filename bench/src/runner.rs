@@ -35,9 +35,9 @@ use std::{
 };
 
 use machine::{
-    Bound, Reading, Root,
+    Bound, Reading, Reason, Root,
     drives::{Behind, Drive},
-    places::Place,
+    places::{self, Place},
 };
 use rustix::io::Errno;
 use signal_hook::consts::{SIGINT, SIGTERM};
@@ -167,6 +167,9 @@ pub enum StartError {
     /// Nothing is known of what is mounted at the place.
     #[error("nothing is known of the place")]
     PlaceUnknown,
+    /// Something else is mounted there than when the place was read, or nothing any more.
+    #[error("what is mounted at the place has changed")]
+    PlaceChanged,
     /// fio is there and does not work.
     #[error(transparent)]
     Fio(VersionError),
@@ -199,6 +202,8 @@ pub fn run(
     stop: &Stop,
     tell: &mut dyn FnMut(&RunEvent),
 ) -> Result<Finished, StartError> {
+    // Before anything is written: the application's own files may be on what is mounted there now.
+    is_still_there(environment.root, request.place)?;
     let active = ActiveRun::acquire(environment.data)?;
     let location = Location::of(request.place).ok_or(StartError::PlaceUnknown)?;
     let runs = environment.data.join(RUNS);
@@ -292,6 +297,21 @@ pub fn run(
             None
         }),
     })
+}
+
+/// Whether what is mounted at `place` is what was mounted there when it was read.
+fn is_still_there(root: &Root, place: &Place) -> Result<(), StartError> {
+    let read = place.mount.value().ok_or(StartError::PlaceUnknown)?.key();
+    match places::mounted_now(root, place) {
+        Reading::Value(now) if now == read => Ok(()),
+        Reading::Value(_) | Reading::NoValue(Reason::NoSuchFile | Reason::ChangedWhileRead) => {
+            Err(StartError::PlaceChanged)
+        }
+        Reading::NoValue(reason) => {
+            tracing::warn!("What is mounted at the place cannot be told: {reason}");
+            Err(StartError::PlaceUnknown)
+        }
+    }
 }
 
 /// Removes the folders that dead runs left in `places`. Gives whether there was one.

@@ -28,7 +28,6 @@ use bench::{
     event::{Failure, How},
     record,
     state::{RunState, Value},
-    test::Workloads,
     verify::Trust,
 };
 use gtk::{gio, glib};
@@ -41,7 +40,7 @@ use super::{
         },
         session,
     },
-    Computer, PlaceId, Player, Stage, State, Target,
+    Computer, PlaceId, Player, Stage, State, Target, usual_test,
 };
 use crate::{
     application::Application, settings::READING_ONLY, shell::Content, window::Window,
@@ -403,7 +402,7 @@ fn a_test_is_started_from_the_page(demo: &Demo) {
         says(demo, "Quick Test, One Workload running on KINGSTON")
     });
     // Nothing starts beside it.
-    demo.app.start_test(Workloads::All);
+    demo.app.start_test(usual_test());
     assert_ne!(*demo.app.shell().content(), Content::Test);
     window_action(demo, "win.show-test", None);
     until("the test again", || {

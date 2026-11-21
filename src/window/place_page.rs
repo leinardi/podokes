@@ -59,6 +59,8 @@ mod imp {
         #[template_child]
         pub refusal: TemplateChild<gtk::Label>,
         #[template_child]
+        pub block_sizes: TemplateChild<adw::ActionRow>,
+        #[template_child]
         pub start: TemplateChild<gtk::Button>,
         #[template_child]
         pub more: TemplateChild<gtk::MenuButton>,
@@ -142,6 +144,7 @@ impl PlacePage {
             .set_label(view.refusal.as_deref().unwrap_or_default());
         // What it starts is disabled by itself; the settings are the way out of what they prevent.
         imp.more.set_sensitive(!view.is_testing);
+        imp.block_sizes.set_subtitle(&view.block_sizes.subtitle);
         if old.is_none_or(|old| old.earlier != view.earlier) {
             self.show_earlier(view.earlier.as_ref());
         }

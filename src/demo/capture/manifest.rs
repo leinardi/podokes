@@ -32,8 +32,8 @@ pub(super) struct Task {
 /// The last task of the roadmap whose pairs are due. The task that delivers the next ones raises it.
 #[cfg(test)]
 pub(super) const CURRENT_TASK: Task = Task {
-    milestone: 3,
-    number: 8,
+    milestone: 4,
+    number: 2,
 };
 
 /// What a state is taken on: a place, or the computer where it has none.
@@ -378,6 +378,21 @@ pub(super) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::HistoryResult,
         on: &BOTH,
+    },
+    Entry {
+        state: State::BlocksStart,
+        on: &[
+            On::Place(PlaceId::Home),
+            On::Place(PlaceId::Steam),
+            On::Place(PlaceId::SataSsd),
+            On::Place(PlaceId::UsbSsd),
+            On::Place(PlaceId::Stick),
+            On::Place(PlaceId::HardDisk),
+            On::Place(PlaceId::FPool),
+            On::Place(PlaceId::FShare),
+            On::Place(PlaceId::Folder),
+            On::Place(PlaceId::Laptop),
+        ],
     },
 ];
 

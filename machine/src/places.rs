@@ -93,6 +93,33 @@ pub struct MountedAt {
     pub obstacle: Option<Obstacle>,
 }
 
+/// What tells the mount of a place from every other one that can be at the same path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MountKey {
+    /// What the place is known by.
+    pub identity: PlaceIdentity,
+    /// The number of the device.
+    pub device: DeviceNumber,
+    /// The folder of the filesystem that is mounted: the subvolumes of one Btrfs filesystem share the
+    /// identity.
+    pub root: String,
+    /// The kernel's number of the mount, which another one has when the same filesystem is mounted again.
+    pub mount_id: u64,
+}
+
+impl MountedAt {
+    /// What tells this mount from another one at the same path.
+    #[must_use]
+    pub fn key(&self) -> MountKey {
+        MountKey {
+            identity: self.identity.clone(),
+            device: self.device,
+            root: self.root.clone(),
+            mount_id: self.mount_id,
+        }
+    }
+}
+
 /// What a place is known by, also after it was unplugged. The subvolumes of one Btrfs filesystem share
 /// it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -252,6 +279,21 @@ pub fn read_folder(root: &Root, path: &str) -> Reading<Place> {
         }
     }
     Reading::NoValue(failure)
+}
+
+/// What tells the mount that is at `place` now, which may be another one than when the place was read. No
+/// value when the folder is gone or its mount cannot be told.
+#[must_use]
+pub fn mounted_now(root: &Root, place: &Place) -> Reading<MountKey> {
+    let path = if place.is_own_storage {
+        closest_existing(root, &place.path)
+    } else {
+        &place.path
+    };
+    match read_folder(root, path) {
+        Reading::Value(now) => now.mount.map(|mount| mount.key()),
+        Reading::NoValue(reason) => Reading::NoValue(reason),
+    }
 }
 
 /// `path`, or the closest folder above it that exists: the application creates its storage only when it

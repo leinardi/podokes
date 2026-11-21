@@ -114,6 +114,7 @@ impl NotBegun {
             }
             StartError::Locked(AcquireError::Io { .. })
             | StartError::PlaceUnknown
+            | StartError::PlaceChanged
             | StartError::Fio(_)
             | StartError::Files(_) => status::ERROR,
         };
@@ -610,6 +611,7 @@ mod tests {
             (NotBegun::no_places(Reason::NoSuchFile), 1, "error"),
             (NotBegun::from(mount_failed()), 1, "error"),
             (refused(StartError::PlaceUnknown), 1, "error"),
+            (refused(StartError::PlaceChanged), 1, "error"),
             (
                 refused(StartError::Locked(AcquireError::AlreadyRunning)),
                 4,

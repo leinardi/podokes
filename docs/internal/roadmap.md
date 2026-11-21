@@ -817,7 +817,13 @@ stands for the same checks as in M3.
      a test runs or where the place cannot be tested; no test starts on another filesystem, folder or
      subvolume than the one that was shown, whoever notices the change first, and a refusal leaves
      nothing on the replacement; "Run Again" starts on a drive that was plugged in again; the state
-     25, `blocks-start`, is in the demo and in the capture.
+     25, `blocks-start`, is in the demo and in the capture. **Done** on 2026-11-21: all of it holds.
+     The tests put another filesystem, another device, another subvolume and a new mount of the same
+     filesystem at the path, for a mount, a picked folder and the application's own storage: after
+     the window has read it, before that, and between the worker and the runner. `make demo-check`
+     does the first two with the dialog on the screen, and sees that a refusal leaves no lock, no list
+     and no record. The capture has 776 pictures; those that changed are the pages of a place, which
+     have "More Tests" now.
 3. **(code) Block sizes while they run.** The header, the graph and the values, filled as the
    measurements finish, in the order of the schedule: all reads, then all writes (rule 27).
    - There is no readout while the test runs, so that the pointer cannot make the window draw.

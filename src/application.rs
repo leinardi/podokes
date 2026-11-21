@@ -37,12 +37,14 @@ use crate::{
     history_view::HistoryView,
     mount_watch::MountWatch,
     paths::Paths,
+    place_entry::{PlaceEntry, Target},
     place_view::{Ground, PlaceView},
     places_worker::PlacesWorker,
     result_view::ResultView,
     run_worker::Bench,
     settings::{TEST_KEYS, TestSettings},
     shell::{Busy, Content, Seen, Shell},
+    start_view::StartView,
     window::Window,
 };
 
@@ -416,26 +418,49 @@ impl Application {
 
     /// The page of the place that is selected, if it can be tested.
     pub(crate) fn place_view(&self) -> Option<PlaceView> {
+        let shell = self.shell();
+        let entry = selected(&shell)?;
+        Some(self.on_ground(&shell, entry, PlaceView::of))
+    }
+
+    /// The place whose page is shown, as the target of a test, if it can be tested.
+    pub(crate) fn selected_target(&self) -> Option<Target> {
+        selected(&self.shell())?.target()
+    }
+
+    /// The dialog before the block sizes are measured at `target`; `None` when that is not there any more or cannot
+    /// be tested.
+    pub(crate) fn start_view(&self, target: &Target) -> Option<StartView> {
+        let shell = self.shell();
+        let entry = shell.target_now(target)?;
+        self.on_ground(&shell, entry, StartView::block_sizes)
+    }
+
+    /// What `make` makes of everything that is known of `entry`, one of the places of `shell`.
+    fn on_ground<T>(
+        &self,
+        shell: &Shell,
+        entry: &PlaceEntry,
+        make: impl FnOnce(Ground<'_>) -> T,
+    ) -> T {
         let imp = self.imp();
-        let shell = imp.shell.borrow();
-        let Content::Place(key) = shell.content() else {
-            return None;
-        };
-        let entry = shell.entry(key).filter(|entry| entry.can_be_tested())?;
         let running = shell
             .tested()
             .filter(|_| self.is_testing())
             .map(|tested| tested.name.as_str());
+        // Only the drive of the page is watched.
+        let is_watched = selected(shell).is_some_and(|selected| selected.key == entry.key);
         let warnings = imp
             .observed
             .borrow()
             .as_ref()
+            .filter(|_| is_watched)
             .map_or_else(Vec::new, |observed| {
                 observed.warnings(self.is_saving_power())
             });
         let not_started = imp.not_started.borrow();
         let history = imp.history.borrow();
-        Some(PlaceView::of(Ground {
+        make(Ground {
             entry,
             entries: &shell.seen().entries,
             history: &history,
@@ -447,7 +472,7 @@ impl Application {
                 .and_then(|refused| refused.in_entry(entry)),
             is_flatpak: shell.seen().is_flatpak,
             now_ms: self.now_ms(),
-        }))
+        })
     }
 
     /// Starts the thread that reads the places, and takes in what it sees.
@@ -503,6 +528,7 @@ impl Application {
         if let Some(window) = self.window() {
             window.drop_question();
             window.drop_result();
+            window.drop_start();
             window.drop_toasts();
             window.refresh();
         }
@@ -629,5 +655,17 @@ impl Application {
         let close = closing.request(self.is_testing());
         imp.closing.set(closing);
         close
+    }
+}
+
+/// The place whose page `shell` shows, if it can be tested.
+fn selected(shell: &Shell) -> Option<&PlaceEntry> {
+    match shell.content() {
+        Content::Place(key) => shell.entry(key).filter(|entry| entry.can_be_tested()),
+        Content::Loading
+        | Content::Unplugged(_)
+        | Content::NoneTestable
+        | Content::Test
+        | Content::History => None,
     }
 }

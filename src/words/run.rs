@@ -182,6 +182,9 @@ pub(crate) fn not_started(error: &StartError, is_flatpak: bool) -> String {
         }
         StartError::Refused(reason) => refusal(reason, is_flatpak),
         StartError::PlaceUnknown => gettext("Podokes can’t see what is mounted at the place."),
+        StartError::PlaceChanged => gettext(
+            "What is mounted at the place has changed since it was shown, so nothing was tested. Check the place and start again.",
+        ),
         StartError::Locked(AcquireError::Io { .. }) | StartError::Fio(_) | StartError::Files(_) => {
             gettext_f(
                 "The test could not start: {reason}.",

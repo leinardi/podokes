@@ -161,7 +161,13 @@ fn an_unplugged_drive_is_off_the_sidebar_and_named_on_the_page() {
 fn stick(state: State) -> Shown {
     let settings = TestSettings::default();
     let is_new = matches!(state, State::First | State::ReadyNew);
-    let mut content = texts(&["KINGSTON", "DataTraveler 2.0", "Start Quick Test"]);
+    let mut content = texts(&[
+        "KINGSTON",
+        "DataTraveler 2.0",
+        "Start Quick Test",
+        "More Tests",
+        "Block Sizes",
+    ]);
     content.push(sentences::body(settings, is_new));
     if !is_new {
         content.push("Earlier Results".to_owned());
@@ -437,6 +443,38 @@ fn the_histories_are_told_apart() {
         }
         assert!(shows(shot, &full()).is_err());
     }
+}
+
+/// The page of a place is no picture of the dialog before block sizes, and the dialog alone is none either.
+#[test]
+fn the_dialog_before_block_sizes_is_looked_for() {
+    let on = On::Place(PlaceId::Stick);
+    let wide = shot(State::BlocksStart, on, Width::Wide);
+    let dialog = vec![
+        run::test(Kind::BlockSizes),
+        start::block_sizes_text(),
+        "About 2 min · writes up to 2 GB to a temporary file, removed afterwards.".to_owned(),
+        start::start_block_sizes(),
+    ];
+    let with = |dialog: Vec<String>| Shown {
+        dialog,
+        ..stick(State::BlocksStart)
+    };
+    assert_eq!(shows(wide, &with(dialog.clone())), Ok(()));
+    let missing = Err("the dialog of the state is open, or none");
+    assert_eq!(shows(wide, &with(Vec::new())), missing);
+    for part in 0..dialog.len() {
+        let mut without = dialog.clone();
+        without.remove(part);
+        assert_eq!(shows(wide, &with(without)), missing, "{part}");
+    }
+    let mut warned = dialog.clone();
+    warned.push(sentences::warning(Warning::BusyDrive));
+    assert_eq!(shows(wide, &with(warned)), missing);
+    assert_eq!(
+        shows(shot(State::Ready, on, Width::Wide), &with(dialog)),
+        missing
+    );
 }
 
 #[test]

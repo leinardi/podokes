@@ -32,10 +32,11 @@ use crate::{
     note::{Glyph, Note, Tint},
     place_entry::{PlaceEntry, Reach, Spot, Storage},
     settings::TestSettings,
+    start_view::BLOCK_SIZES,
     words::{
         format::{capacity, half_minutes, printable},
         place::{self as words, Length},
-        places, run,
+        places, run, start,
     },
 };
 
@@ -68,35 +69,46 @@ pub(crate) struct Earlier {
     pub(crate) more: Option<String>,
 }
 
+/// What a refused start was about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum About {
+    /// The place: a new reading says better whether a test can begin there.
+    Place,
+    /// What was mounted there, which a new reading shows. It does not show that nothing was tested.
+    Change,
+    /// Something that no reading of the places tells.
+    Other,
+}
+
 /// A test that did not begin.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct NotStarted {
     spot: Spot,
     why: String,
-    /// Whether a new reading of the places says better whether it can begin.
-    is_of_place: bool,
+    about: About,
 }
 
 impl NotStarted {
     pub(crate) fn new(spot: Spot, error: &StartError, is_flatpak: bool) -> Self {
-        let is_of_place = match error {
-            StartError::PlaceUnknown => true,
+        let about = match error {
+            StartError::PlaceUnknown => About::Place,
+            StartError::PlaceChanged => About::Change,
             StartError::Refused(refusal) => match refusal {
                 Refusal::ReadOnly
                 | Refusal::NoAccess
                 | Refusal::NotEnoughSpace { .. }
                 | Refusal::FileTooLarge { .. }
-                | Refusal::FileFilledWithZeros => true,
+                | Refusal::FileFilledWithZeros => About::Place,
                 Refusal::FioMissing | Refusal::FioTooOld(_) | Refusal::LimitTooSmall { .. } => {
-                    false
+                    About::Other
                 }
             },
-            StartError::Locked(_) | StartError::Fio(_) | StartError::Files(_) => false,
+            StartError::Locked(_) | StartError::Fio(_) | StartError::Files(_) => About::Other,
         };
         Self {
             spot,
             why: run::not_started(error, is_flatpak),
-            is_of_place,
+            about,
         }
     }
 
@@ -108,6 +120,7 @@ impl NotStarted {
             | StartError::Refused(Refusal::FioMissing | Refusal::FioTooOld(_)) => true,
             StartError::Locked(_)
             | StartError::PlaceUnknown
+            | StartError::PlaceChanged
             | StartError::Refused(
                 Refusal::ReadOnly
                 | Refusal::NoAccess
@@ -121,12 +134,20 @@ impl NotStarted {
 
     /// Why, if it was in `entry`.
     pub(crate) fn in_entry(&self, entry: &PlaceEntry) -> Option<&str> {
-        (entry.spot() == self.spot).then_some(self.why.as_str())
+        let is_there = match self.about {
+            // The entry has another key once the other filesystem is read.
+            About::Change => self.spot.is_at(entry),
+            About::Place | About::Other => entry.spot() == self.spot,
+        };
+        is_there.then_some(self.why.as_str())
     }
 
     /// Whether it still counts once the places are read again.
     pub(crate) const fn outlives_reading(&self) -> bool {
-        !self.is_of_place
+        match self.about {
+            About::Place => false,
+            About::Change | About::Other => true,
+        }
     }
 }
 
@@ -149,6 +170,14 @@ pub(crate) struct Ground<'seen> {
     pub(crate) now_ms: u64,
 }
 
+/// A row of "More Tests".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct OtherTest {
+    /// What the test tells, how long it takes and what it writes, or why it cannot start.
+    pub(crate) subtitle: String,
+    pub(crate) can_start: bool,
+}
+
 /// The page of a place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PlaceView {
@@ -168,6 +197,7 @@ pub(crate) struct PlaceView {
     pub(crate) can_start: bool,
     /// Whether a test runs elsewhere.
     pub(crate) is_testing: bool,
+    pub(crate) block_sizes: OtherTest,
     pub(crate) earlier: Option<Earlier>,
 }
 
@@ -187,7 +217,8 @@ impl PlaceView {
         };
         let caption = match (running, &schedule) {
             (Some(place), _) => words::runs_elsewhere(place),
-            (None, Ok(schedule)) => caption(schedule, entry, &past.runs),
+            (None, Ok(schedule)) => estimate(schedule, entry, &past.runs)
+                .map_or_else(String::new, |(time, bytes)| words::caption(time, bytes)),
             (None, Err(_)) => String::new(),
         };
         Self {
@@ -204,21 +235,14 @@ impl PlaceView {
             warnings: if running.is_some() {
                 Vec::new()
             } else {
-                ground
-                    .warnings
-                    .iter()
-                    .copied()
-                    .map(|warning| Note {
-                        tint: Tint::Warning,
-                        ..Note::plain(Glyph::Warning, words::warning(warning))
-                    })
-                    .collect()
+                warnings(ground.warnings)
             },
             body: words::body(settings, past.runs.is_empty()),
             caption,
             refusal: refusal.filter(|_| running.is_none()),
             can_start: running.is_none() && schedule.is_ok(),
             is_testing: running.is_some(),
+            block_sizes: block_sizes(ground, &past.runs),
             earlier: earlier(ground, &past),
         }
     }
@@ -235,13 +259,40 @@ pub(crate) fn schedule(entry: &PlaceEntry, test: Test) -> Result<Schedule, Refus
     Schedule::new(test, &facts, Some(OLDEST_FIO))
 }
 
-/// How long `schedule` takes and what it writes.
-fn caption(schedule: &Schedule, entry: &PlaceEntry, past: &[&PastRun]) -> String {
-    let Some(expected) = Expected::of(entry, past, schedule) else {
-        return String::new();
-    };
+/// What may disturb a test, as notes.
+pub(crate) fn warnings(warnings: &[Warning]) -> Vec<Note> {
+    warnings
+        .iter()
+        .map(|warning| Note {
+            tint: Tint::Warning,
+            ..Note::plain(Glyph::Warning, words::warning(*warning))
+        })
+        .collect()
+}
+
+/// The row "Block Sizes" of "More Tests".
+fn block_sizes(ground: Ground<'_>, past: &[&PastRun]) -> OtherTest {
+    match schedule(ground.entry, BLOCK_SIZES) {
+        Ok(schedule) => OtherTest {
+            subtitle: start::block_sizes_row(estimate(&schedule, ground.entry, past)),
+            can_start: ground.running.is_none(),
+        },
+        Err(refusal) => OtherTest {
+            subtitle: run::refusal(&refusal, ground.is_flatpak),
+            can_start: false,
+        },
+    }
+}
+
+/// How long `schedule` takes in `entry` by the tests of the `past`, and what it writes at most, in bytes.
+pub(crate) fn estimate(
+    schedule: &Schedule,
+    entry: &PlaceEntry,
+    past: &[&PastRun],
+) -> Option<(Length, u64)> {
+    let expected = Expected::of(entry, past, schedule)?;
     let length = expected.length(schedule);
-    match expected {
+    Some(match expected {
         Expected::Measured(writing, _) => {
             // A drive that is a little faster this time gets the next larger file.
             let faster = Speed::new(writing.bytes_per_second().saturating_mul(5) / 4);
@@ -249,7 +300,7 @@ fn caption(schedule: &Schedule, entry: &PlaceEntry, past: &[&PastRun]) -> String
                 .clone()
                 .settle(faster.unwrap_or(writing))
                 .writes_at_most();
-            words::caption(Length::About(half_minutes(middle(length))), bytes)
+            (Length::About(half_minutes(middle(length))), bytes)
         }
         Expected::Between {
             is_from_connection, ..
@@ -261,9 +312,9 @@ fn caption(schedule: &Schedule, entry: &PlaceEntry, past: &[&PastRun]) -> String
             } else {
                 Length::Between(shortest, longest)
             };
-            words::caption(length, schedule.writes_at_most())
+            (length, schedule.writes_at_most())
         }
-    }
+    })
 }
 
 fn tag(entry: &PlaceEntry) -> Option<PlaceTag> {

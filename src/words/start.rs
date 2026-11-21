@@ -1,0 +1,78 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The words before a test that is started from "More Tests" (ui.md, "Where the two tests start" and "Start
+//! dialogs").
+
+use gettextrs::gettext;
+
+use super::{
+    format::amount,
+    place::{Length, length},
+};
+use crate::i18n::gettext_f;
+
+/// What the row "Block Sizes" says: with how long the test takes and what it writes at most, once that is known.
+pub(crate) fn block_sizes_row(estimate: Option<(Length, u64)>) -> String {
+    match estimate {
+        Some((time, bytes)) => gettext_f(
+            "At which block size the drive reaches its full speed. {time}, writes up to {amount}.",
+            &[("time", &length(time)), ("amount", &amount(bytes))],
+        ),
+        None => gettext("At which block size the drive reaches its full speed."),
+    }
+}
+
+/// What the test of block sizes answers.
+pub(crate) fn block_sizes_text() -> String {
+    gettext(
+        "Measures reading and writing at 13 block sizes, from 4 KiB to 16 MiB, three times each, and shows from which size the speed stops growing. Useful for choosing settings in programs that let you pick a block size.",
+    )
+}
+
+pub(crate) fn start_block_sizes() -> String {
+    gettext("Start Block Sizes")
+}
+
+/// How long the test takes and what it writes.
+pub(crate) fn caption(time: Length, bytes: u64) -> String {
+    gettext_f(
+        "{time} · writes up to {amount} to a temporary file, removed afterwards.",
+        &[("time", &length(time)), ("amount", &amount(bytes))],
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use bench::schedule::{BLOCK_SIZE_ROUNDS, block_sizes};
+
+    use super::*;
+    use crate::words::format::binary_size;
+
+    /// The numbers of the sentence are those of the schedule.
+    #[test]
+    fn the_test_of_block_sizes_is_what_its_dialog_says() {
+        let sizes = block_sizes();
+        let text = block_sizes_text();
+        let range = format!(
+            "at {} block sizes, from {} to {}, three times each",
+            sizes.len(),
+            binary_size(sizes[0]),
+            binary_size(sizes[sizes.len() - 1])
+        );
+        assert!(text.contains(&range), "{range}");
+        assert_eq!(BLOCK_SIZE_ROUNDS, 3);
+    }
+}

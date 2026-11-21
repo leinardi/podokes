@@ -1032,8 +1032,14 @@ In the application, by the decisions above and what a real computer tells (M3, t
 - Results of a place whose drive is unknown, or has no serial number that tells it from another of
   its model, are those of the place alone: "In this place" and "All {n} Results in This Place". A
   test of one workload is listed with the name of the workload, unless it is the first one.
-- "More Tests" comes with its tests in M4 and M5, "no baseline for {place} yet" with the baselines in
-  M6. Until M6 "All {n} Results of This Drive" opens the whole History.
+- "More Tests" has "Block Sizes" since M4; "Sustained Write" comes with M5, "no baseline for {place}
+  yet" with the baselines in M6. Until M6 "All {n} Results of This Drive" opens the whole History.
+- Where the block sizes cannot be measured, because too little is free, their row is insensitive and
+  its subtitle is the reason, in the sentence of the command line. The settings of the quick test do
+  not count for it.
+- When something else is mounted at the place than the page showed, nothing starts, and the page says
+  so until the next start: "What is mounted at the place has changed since it was shown, so nothing
+  was tested. Check the place and start again."
 
 #### Place card
 
@@ -1853,6 +1859,13 @@ None of them blocks the start.
 - The dialog belongs to the place it was opened for: the filesystem, and the mount of it, that the page
   showed. When that is no longer there, or can no longer be tested, the dialog closes, nothing starts,
   and the page shows the place as it is now. The same is checked at the start.
+
+In the application (M4, task 2):
+
+- The three warnings are the four of the place page, with its sentences, and come and go with them
+  while the dialog is open.
+- The button has the focus when the dialog opens, and Enter presses it. A test that the runner refuses
+  says why on the page of the place.
 
 #### Sustained Write
 

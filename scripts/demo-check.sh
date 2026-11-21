@@ -40,6 +40,11 @@ readonly WINDOW_TESTS=(
 	the_window_closes_after_the_test_and_its_values_are_kept
 	the_window_closes_after_a_test_that_was_stopping_already
 	the_window_closes_after_a_test_without_a_value_and_nothing_is_kept
+	block_sizes_start_from_their_dialog_and_again_without_it
+	the_dialog_before_a_test_has_room_for_its_button
+	a_dialog_starts_nothing_in_another_place
+	block_sizes_do_not_start_on_a_filesystem_that_was_not_shown
+	a_quick_test_does_not_start_on_a_filesystem_that_was_not_shown
 )
 # The check of the look of the graph (src/window/check/graph.rs), which runs in both contrasts.
 readonly GRAPH_TEST=graph::the_graph_is_drawn_as_it_has_to_be

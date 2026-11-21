@@ -32,7 +32,9 @@ use crate::{
     closing::Answer,
     config, demo,
     place_entry::PlaceKey,
+    settings::TestSettings,
     shell::{Content, Notice},
+    start_view::BLOCK_SIZES,
     words::{format::NOTHING, history as history_words, places as words, window as window_words},
 };
 
@@ -61,9 +63,10 @@ mod shown;
 mod sidebar;
 mod sparkline;
 mod spread_strip;
+mod start_dialog;
 
-use self::result_dialog::ResultDialog;
 pub(crate) use self::shown::Shown;
+use self::{result_dialog::ResultDialog, start_dialog::StartDialog};
 
 /// The ids of the responses of "Stop the Test?", in their order.
 const KEEP: &str = "keep";
@@ -78,7 +81,7 @@ mod imp {
 
     use super::{
         history_page::HistoryPage, place_page::PlacePage, result_dialog::ResultDialog, run_only,
-        run_page::RunPage, sidebar::Rows,
+        run_page::RunPage, sidebar::Rows, start_dialog::StartDialog,
     };
     use crate::{closing::Close, config, place_entry::PlaceKey, words::result as results};
 
@@ -129,6 +132,8 @@ mod imp {
         pub(super) question: RefCell<Option<adw::AlertDialog>>,
         /// The result that was opened last, while it is open.
         pub(super) result: glib::WeakRef<ResultDialog>,
+        /// The dialog before a test, while it is open.
+        pub(super) start: glib::WeakRef<StartDialog>,
         /// The place whose page was shown last.
         pub(super) shown_place: RefCell<Option<PlaceKey>>,
         pub settings: OnceCell<gio::Settings>,
@@ -187,14 +192,20 @@ mod imp {
                 }
             });
             klass.install_action("win.start-test", None, |window, _, _| {
-                window.start_test(Workloads::All);
+                window.start_quick_test(Workloads::All);
+            });
+            klass.install_action("win.block-sizes", None, |window, _, _| {
+                window.open_block_sizes();
+            });
+            klass.install_action("win.begin-test", None, |window, _, _| {
+                window.begin_from_dialog();
             });
             klass.install_action(
                 "win.run-only",
                 Some(glib::VariantTy::STRING),
                 |window, _, target| {
                     if let Some(workload) = target.and_then(glib::Variant::str).and_then(run_only) {
-                        window.start_test(Workloads::One(workload));
+                        window.start_quick_test(Workloads::One(workload));
                     }
                 },
             );
@@ -367,6 +378,7 @@ impl Window {
             imp.pages.set_visible_child_name("loading");
             return;
         }
+        self.update_start(&app);
         self.update_sidebar(&app);
         imp.restart_note
             .set_visible(app.shell().seen().needs_restart);
@@ -418,6 +430,8 @@ impl Window {
         let can_start = view.as_ref().is_some_and(|view| view.can_start);
         self.action_set_enabled("win.start-test", can_start);
         self.action_set_enabled("win.run-only", can_start);
+        let has_block_sizes = view.as_ref().is_some_and(|view| view.block_sizes.can_start);
+        self.action_set_enabled("win.block-sizes", has_block_sizes);
         let Some(view) = view else {
             imp.shown_place.take();
             return false;
@@ -490,6 +504,77 @@ impl Window {
         self.imp().history.press_show_all();
     }
 
+    /// Opens the dialog before the block sizes of the place whose page is shown are measured. It keeps what is
+    /// mounted there now.
+    pub(crate) fn open_block_sizes(&self) {
+        if self.has_dialog() {
+            return;
+        }
+        let Some(app) = self.app() else {
+            return;
+        };
+        let Some(target) = app.selected_target() else {
+            return;
+        };
+        if let Some(view) = app.start_view(&target) {
+            self.action_set_enabled("win.begin-test", view.can_start);
+            let dialog = StartDialog::new(target, view);
+            // Closed by the user, it starts nothing any more, whoever still holds it.
+            dialog.connect_closed(clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |dialog| {
+                    if window.imp().start.upgrade().as_ref() == Some(dialog) {
+                        window.imp().start.set(None);
+                    }
+                }
+            ));
+            self.imp().start.set(Some(&dialog));
+            dialog.present(Some(self));
+        }
+    }
+
+    /// The dialog before a test follows what is known of its place, and closes when that is another one now.
+    fn update_start(&self, app: &Application) {
+        let Some(dialog) = self.imp().start.upgrade() else {
+            return;
+        };
+        match dialog.target().and_then(|target| app.start_view(target)) {
+            Some(view) => {
+                self.action_set_enabled("win.begin-test", view.can_start);
+                dialog.show(view);
+            }
+            None => self.drop_start(),
+        }
+    }
+
+    /// Starts the test of the dialog that is open, in the place it was opened for or nowhere.
+    fn begin_from_dialog(&self) {
+        let dialog = self.imp().start.upgrade();
+        let Some((app, target)) = self.app().zip(dialog.and_then(|it| it.target().cloned())) else {
+            return;
+        };
+        self.drop_start();
+        if !app.start_at(&target, BLOCK_SIZES) {
+            self.refresh();
+        }
+    }
+
+    /// How much room the dialog before a test has below its button, in pixels.
+    #[cfg(test)]
+    pub(crate) fn room_in_start(&self) -> Option<f32> {
+        self.imp().start.upgrade()?.room_below()
+    }
+
+    /// Closes the dialog before a test.
+    pub(crate) fn drop_start(&self) {
+        let dialog = self.imp().start.upgrade();
+        self.imp().start.set(None);
+        if let Some(dialog) = dialog {
+            dialog.force_close();
+        }
+    }
+
     /// Closes the result that is open.
     pub(crate) fn drop_result(&self) {
         if let Some(dialog) = self.imp().result.upgrade() {
@@ -552,12 +637,12 @@ impl Window {
     }
 
     /// Starts the quick test of `workloads` in the place whose page is shown.
-    fn start_test(&self, workloads: Workloads) {
+    fn start_quick_test(&self, workloads: Workloads) {
         // A shortcut acts only while no dialog is open (ui.md, rule 6).
         if !self.has_dialog()
             && let Some(app) = self.app()
         {
-            app.start_test(workloads);
+            app.start_test(TestSettings::read(app.settings()).quick_test(workloads));
         }
     }
 

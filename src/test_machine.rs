@@ -38,7 +38,7 @@ use crate::paths::Paths;
 pub(crate) const STICK: &str = "/run/media/alex/KINGSTON";
 const GB: u64 = 1_000_000_000;
 
-const fn sata(model: &'static str, bytes: u64) -> Disk {
+pub(crate) const fn sata(model: &'static str, bytes: u64) -> Disk {
     Disk {
         model,
         serial: model,
@@ -49,7 +49,8 @@ const fn sata(model: &'static str, bytes: u64) -> Disk {
     }
 }
 
-const fn partition(disk: usize) -> On {
+/// The first partition of `disk`.
+pub(crate) const fn partition(disk: usize) -> On {
     On::Partition {
         disk,
         number: 1,

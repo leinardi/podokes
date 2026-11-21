@@ -35,7 +35,7 @@ use adw::prelude::*;
 use bench::{
     analysis::Warning,
     event::{Failure, How},
-    test::{FileSize, GIB, MIB, Workload},
+    test::{FileSize, GIB, Kind, MIB, Workload},
 };
 use gettextrs::gettext;
 use gtk::{gdk, glib, graphene, gsk};
@@ -58,7 +58,7 @@ use crate::{
         format::NOTHING,
         history, live,
         place::{self as sentences, Tag},
-        places as words, result as results, run, window as questions,
+        places as words, result as results, run, start, window as questions,
     },
 };
 
@@ -215,7 +215,8 @@ fn results(state: State, target: Target) -> usize {
         | State::Plugged
         | State::History
         | State::HistoryDamaged
-        | State::HistoryResult => all,
+        | State::HistoryResult
+        | State::BlocksStart => all,
     }
 }
 
@@ -253,6 +254,10 @@ fn page_of_place(state: State, place: PlaceId, shown: &Shown) -> Readiness {
         // It was never tested.
         || place == PlaceId::FShare;
     check(
+        has_text(&gettext("More Tests")) && has_text(&run::test(Kind::BlockSizes)),
+        "the page has the other tests",
+    )?;
+    check(
         has_text(&sentences::body(settings, is_new)),
         "the page introduces a drive without results, and no other",
     )?;
@@ -272,6 +277,17 @@ fn page_of_place(state: State, place: PlaceId, shown: &Shown) -> Readiness {
                 == (state == State::Warnings && place == PlaceId::Laptop),
         "the page warns of what is simulated, and of nothing else",
     )
+}
+
+/// Whether the dialog of `shown` is the one before block sizes, with nothing to warn of.
+fn is_before_block_sizes(shown: &Shown) -> bool {
+    let has = |text: &str| shown.dialog.iter().any(|label| label == text);
+    let ends = |text: &str| shown.dialog.iter().any(|label| label.ends_with(text));
+    has(&run::test(Kind::BlockSizes))
+        && has(&start::block_sizes_text())
+        && has(&start::start_block_sizes())
+        && ends("removed afterwards.")
+        && !has(&sentences::warning(Warning::BusyDrive))
 }
 
 /// Whether `shown` is the page of the test in `place` as it is in `state`, one of those of a test that runs.
@@ -366,7 +382,8 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::HistoryEmpty
         | State::History
         | State::HistoryDamaged
-        | State::HistoryResult => Vec::new(),
+        | State::HistoryResult
+        | State::BlocksStart => Vec::new(),
     }
 }
 
@@ -486,10 +503,12 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
         } else if shot.state == State::HistoryResult {
             // Its page knows what is in the dialog.
             !is_asked
+        } else if shot.state == State::BlocksStart {
+            is_before_block_sizes(shown)
         } else {
             shown.dialog.is_empty()
         },
-        "the question of closing is open, or no dialog",
+        "the dialog of the state is open, or none",
     )?;
     let has_toast = shot.state == State::Leftover;
     let mut toasts: Vec<String> = Vec::new();
@@ -587,7 +606,8 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::ReadyNew
             | State::ReadyOther
             | State::Warnings
-            | State::Leftover,
+            | State::Leftover
+            | State::BlocksStart,
             Some(place),
         ) => page_of_place(shot.state, place, shown)?,
         (State::WritingFile | State::Running | State::Stopping | State::Closing, Some(place)) => {
@@ -633,7 +653,8 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::FailedRead
             | State::FailedWrite
             | State::FailedStart
-            | State::Plugged,
+            | State::Plugged
+            | State::BlocksStart,
             _,
         ) => return Err("the capture knows what the state shows"),
     }

@@ -1,0 +1,79 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesStartDialog: Adw.Dialog {
+  content-width: 520;
+  width-request: 340;
+  height-request: 200;
+  default-widget: start;
+  focus-widget: start;
+  // A scrolled window asks for the height of its content at its natural width, which is too little for
+  // text that is wrapped in less.
+  Adw.Breakpoint {
+    condition ("max-width: 480sp")
+
+    setters {
+      template.content-width: 340;
+    }
+  }
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: ScrolledWindow {
+      hscrollbar-policy: never;
+      propagate-natural-height: true;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 18;
+        margin-start: 18;
+        margin-end: 18;
+        margin-top: 6;
+        margin-bottom: 24;
+
+        Label text {
+          wrap: true;
+          xalign: 0;
+
+          styles [
+            "body",
+          ]
+        }
+
+        Box notes {
+          orientation: vertical;
+          spacing: 6;
+          visible: false;
+          accessible-role: group;
+
+          accessibility {
+            label: _("Before you start");
+          }
+        }
+
+        Label caption {
+          wrap: true;
+          xalign: 0;
+
+          styles [
+            "caption",
+            "dimmed",
+            "numeric",
+          ]
+        }
+
+        Button start {
+          halign: center;
+          action-name: "win.begin-test";
+
+          styles [
+            "pill",
+            "suggested-action",
+          ]
+        }
+      };
+    };
+  };
+}

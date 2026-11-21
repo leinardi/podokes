@@ -19,7 +19,7 @@
 use std::{collections::BTreeSet, path::PathBuf};
 
 use crate::{
-    place_entry::{DriveKey, PlaceEntry, PlaceKey, Section},
+    place_entry::{DriveKey, PlaceEntry, PlaceKey, Section, Target},
     words::places as words,
 };
 
@@ -207,6 +207,21 @@ impl Shell {
     pub(crate) fn tested_now(&self) -> Option<&PlaceEntry> {
         let spot = self.tested.as_ref()?.spot();
         self.seen.entries.iter().find(|entry| entry.spot() == spot)
+    }
+
+    /// That place, if a test can run there again: with the same files, also when its drive was plugged in again.
+    pub(crate) fn tested_again(&self) -> Option<&PlaceEntry> {
+        let tested = self.tested.as_ref()?;
+        self.tested_now()
+            .filter(|entry| entry.can_be_tested() && entry.has_files_of(tested))
+    }
+
+    /// The place of `target`, while it is there with the same mount and can be tested.
+    pub(crate) fn target_now(&self, target: &Target) -> Option<&PlaceEntry> {
+        self.seen
+            .entries
+            .iter()
+            .find(|entry| entry.can_be_tested() && entry.target().as_ref() == Some(target))
     }
 
     /// A test starts in `entry`: it is shown instead of the page of that place.

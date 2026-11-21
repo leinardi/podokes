@@ -36,7 +36,8 @@ use crate::{
     note::Glyph,
     place_view::{Ground, NotStarted, PlaceTag, PlaceView},
     settings::TestSettings,
-    test_machine::volume,
+    start_view::StartView,
+    test_machine::{STICK, volume},
     words::{place::Tag, run},
 };
 
@@ -207,6 +208,83 @@ fn the_caption_says_how_long_the_test_takes_and_what_it_writes() {
     assert_ne!(amount(&known), amount(&new));
 }
 
+/// The row of the page and the dialog that it opens say the same, by the schedule of the test.
+#[test]
+fn block_sizes_say_what_they_take_before_they_start() {
+    let known = desktop();
+    let new = Computers::new(Computer::Desktop, History::Empty);
+    for (computers, place, estimate) in [
+        (&known, PlaceId::Home, "About 2 min, writes up to 8.5 GB"),
+        (
+            &new,
+            PlaceId::Home,
+            "Estimated 1–4 min from its connection, writes up to 8.5 GB",
+        ),
+        (
+            &new,
+            PlaceId::FShare,
+            "Estimated 1–4 min, writes up to 8.5 GB",
+        ),
+    ] {
+        let row = computers.page(place).block_sizes;
+        assert_eq!(
+            row.subtitle,
+            format!("At which block size the drive reaches its full speed. {estimate}."),
+            "{}",
+            place.id()
+        );
+        assert!(row.can_start);
+        let dialog = StartView::block_sizes(computers.ground(place)).expect("the dialog");
+        let caption = estimate.replace(", writes", " · writes");
+        assert_eq!(
+            dialog.caption,
+            format!("{caption} to a temporary file, removed afterwards.")
+        );
+        assert_eq!(
+            (dialog.title.as_str(), dialog.can_start),
+            ("Block Sizes", true)
+        );
+        assert_eq!(dialog.notes, []);
+    }
+
+    // The settings are those of the quick test.
+    let ground = known.ground(PlaceId::Home);
+    let short = Ground {
+        settings: TestSettings {
+            directions: Directions::ReadingOnly,
+            file_size: FileSizeSetting::Fixed(FileSize::Mib64),
+            ..TestSettings::default()
+        },
+        ..ground
+    };
+    assert_eq!(
+        StartView::block_sizes(short),
+        StartView::block_sizes(ground)
+    );
+
+    // A warning blocks nothing, and another test does.
+    let warned = StartView::block_sizes(Ground {
+        warnings: &[Warning::BusyDrive, Warning::OnBattery],
+        ..ground
+    })
+    .expect("the dialog");
+    assert_eq!((warned.notes.len(), warned.can_start), (2, true));
+    let busy = Ground {
+        running: Some("KINGSTON"),
+        ..ground
+    };
+    assert!(!PlaceView::of(busy).block_sizes.can_start);
+    assert!(StartView::block_sizes(busy).is_some_and(|dialog| !dialog.can_start));
+
+    // Where it does not fit there is no dialog, and the row has the reason.
+    let full = Computers::new(Computer::None, History::Empty);
+    let ground = full.ground(PlaceId::Laptop);
+    let row = PlaceView::of(ground).block_sizes;
+    assert!(row.subtitle.contains("600 MB free"), "{}", row.subtitle);
+    assert!(!row.can_start);
+    assert_eq!(StartView::block_sizes(ground), None);
+}
+
 #[test]
 fn the_page_follows_the_settings() {
     let desktop = desktop();
@@ -258,6 +336,22 @@ fn a_folder_is_not_taken_for_the_one_before() {
     let refused = NotStarted::new(first.spot(), &StartError::PlaceUnknown, true);
     assert!(refused.in_entry(&first).is_some());
     assert_eq!(refused.in_entry(&second), None);
+
+    // Another filesystem at the same path has another key, and its page has to say why nothing was tested.
+    let stick = |entries: Vec<PlaceEntry>| {
+        let mut entries = entries.into_iter();
+        entries
+            .find(|entry| PlaceId::Stick.is(entry))
+            .expect("the stick")
+    };
+    let before = stick(entries_of(&Hardware::new(Computer::Desktop)));
+    let mut now = before.clone();
+    now.key = PlaceKey::Path(STICK.to_owned());
+    let refused = NotStarted::new(before.spot(), &StartError::PlaceChanged, true);
+    assert!(refused.in_entry(&before).is_some());
+    assert!(refused.in_entry(&now).is_some());
+    assert_eq!(refused.in_entry(&second), None, "the folder at its path");
+    assert_eq!(refused.in_entry(&first), None);
 }
 
 /// What the new reading of a place contradicts is not said any more, and what it knows nothing of is.
@@ -270,6 +364,8 @@ fn a_refusal_ends_with_what_it_was_about() {
         needed: 2
     })));
     assert!(!outlives(StartError::PlaceUnknown));
+    // The page shows what is there now, and not that nothing was tested.
+    assert!(outlives(StartError::PlaceChanged));
     assert!(outlives(StartError::Refused(Refusal::FioMissing)));
     assert!(outlives(StartError::Locked(AcquireError::AlreadyRunning)));
 }
@@ -395,6 +491,7 @@ fn a_page_says_why_a_test_cannot_start() {
         StartError::Locked(AcquireError::AlreadyRunning),
         StartError::Locked(AcquireError::PreviousEnding),
         StartError::PlaceUnknown,
+        StartError::PlaceChanged,
         StartError::Files(std::io::Error::other("no room")),
     ];
     let mut said = std::collections::BTreeSet::new();

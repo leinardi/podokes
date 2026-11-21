@@ -198,6 +198,29 @@ template $PodokesPlacePage: Adw.Bin {
           }
         }
 
+        Adw.PreferencesGroup {
+          title: _("More Tests");
+
+          Adw.ActionRow block_sizes {
+            title: _("Block Sizes");
+            use-markup: false;
+            activatable: true;
+            action-name: "win.block-sizes";
+
+            [prefix]
+            Image {
+              icon-name: "view-list-symbolic";
+              accessible-role: presentation;
+            }
+
+            [suffix]
+            Image {
+              icon-name: "go-next-symbolic";
+              accessible-role: presentation;
+            }
+          }
+        }
+
         Adw.PreferencesGroup earlier {
           title: _("Earlier Results");
           visible: false;
