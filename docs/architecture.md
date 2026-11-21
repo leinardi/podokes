@@ -676,9 +676,10 @@ gives; and `podokes harness clean`, which removes what earlier runs left.
 ### The demo mode
 
 `GSETTINGS_BACKEND=memory podokes demo [--machine ID] [--place ID] [--state ID]`, in development
-builds only, opens the real window on a computer that is made up. The IDs are those of the table in
-the [roadmap](internal/roadmap.md#m3-the-window-and-the-quick-test); a state that needs another
-place goes there. The section "Demo" of the primary menu holds the review controls of the prototype.
+builds only, opens the real window on a computer that is made up. The IDs are those of the tables in
+the roadmap, for [M3](internal/roadmap.md#m3-the-window-and-the-quick-test) and
+[M4](internal/roadmap.md#m4-block-sizes); a state that needs another place goes there. The section
+"Demo" of the primary menu holds the review controls of the prototype.
 
 - **The computers** (`src/demo/hardware.rs`) are trees of `machine::synthetic`, seen from inside the
   Flatpak. The places worker reads them as it reads a real one, and plugging a drive in or out
@@ -701,7 +702,7 @@ widgets and compared with what the demo knows of its computers, never with the s
 given. A state whose page the capture does not know is never ready, and a picture that is not ready
 in 20 s ends the capture with an error that names it and what was missing. `--never-ready` adds one,
 to see that; `--list-shots` prints the names of the files. A test compares the manifest with the
-table of the roadmap.
+tables of the roadmap, up to the last task whose pairs are due.
 
 `make demo-capture` installs the Devel Flatpak and runs that in it on a headless compositor, in a
 D-Bus session, a runtime directory and an environment of its own, with the fonts, the scale and the

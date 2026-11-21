@@ -14,16 +14,27 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! What the capture takes: the pairs of state and place of the roadmap ("The pairs of state and place that M3
-//! shows") that are due, each wide and narrow, light and dark. A test compares it with the table there.
+//! shows" and the table of M4) that are due, each wide and narrow, light and dark. A test compares it with the table there.
 
 use super::super::{
     hardware::{Computer, PlaceId},
     scene::{State, Target},
 };
 
+/// A task of the roadmap, in the order of the work: "M3.8".
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Task {
+    pub(super) milestone: u8,
+    pub(super) number: u8,
+}
+
 /// The last task of the roadmap whose pairs are due. The task that delivers the next ones raises it.
 #[cfg(test)]
-pub(super) const CURRENT_TASK: u8 = 8;
+pub(super) const CURRENT_TASK: Task = Task {
+    milestone: 3,
+    number: 8,
+};
 
 /// What a state is taken on: a place, or the computer where it has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

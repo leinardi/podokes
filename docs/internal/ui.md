@@ -167,8 +167,9 @@ and records the result in the research decisions.
 
 27. **Block sizes follow the research schedule**: all reads, 2 s for each size, then all writes, 128
     MiB or 2 s for each size (S1). A size with fewer than 3 repeats reads "{n} of 3"; the sentence
-    and figures appear only when all three rounds finished (S9). The size measured now has the "now"
-    style; full speed is bold only when finished (S10).
+    and figures appear only when all three rounds finished (S9), no value is known not to come from
+    the drive, and the record is not damaged. The size measured now has the "now" style; full speed
+    is bold only with the sentence (S10).
 28. **Trust and other activity apply to every test**; the counters are compared per job. On Btrfs,
     block sizes and the sustained write run in the folder without copy-on-write only, the drive's
     result, and say so in a note (S15).
@@ -479,8 +480,9 @@ brief 267-270)
     when writing was not measured; a stopped test ends with ". Stopped early." in place of the full
     stop. Example: "Home on Samsung SSD 990 PRO 4TB: large files read at 3,325 MB/s, written at
     3,532 MB/s."
-  - Block sizes: "{place}: reading reaches full speed from {size} blocks." or, when it stopped
-    before all sizes were measured, "{place}: stopped early."
+  - Block sizes: "{place}: reading reaches full speed from {size} blocks." when there is an answer
+    (see "Block-size result"); "{place}: stopped early." for a stopped test; and for one that finished
+    without an answer "{place}: finished, but the full speed is not known."
   - Sustained write: "{place}: {the sentence of the result}", for example "KINGSTON: After about
     180 MB the speed fell from 20.0 to 7.5 MB/s." (sentences in the sustained write's part).
 - The notification has no buttons. (Main 363-372)
@@ -1170,9 +1172,9 @@ An AdwPreferencesGroup "More Tests" with two activatable AdwActionRows with a na
 disabled while any test runs (Main 105-108, 1484-1486):
 
 - "Block Sizes", icon "view-list", subtitle "At which block size the drive reaches its full speed.
-  {estimate}, writes about {n} GB." with {n} six times the automatic test file size in GB, rounded,
-  at least 1. Example: "At which block size the drive reaches its full speed. About 2–3 min, writes
-  about 6 GB."
+  {estimate}, writes up to {amount}.", with the estimate and the amount of the schedule, as for the
+  quick test. With test files of 1 GiB: "At which block size the drive reaches its full speed. About
+  3–4 min, writes up to 8.5 GB."
 - "Sustained Write", icon "document-save", subtitle "Whether the drive slows down when a lot is
   written, and when. Writes for {min} min, up to {amount}." with the default limit from Preferences
   for this place: the time, and the amount capped at the share of the drive's capacity and at what
@@ -1799,8 +1801,9 @@ Both tests start from the group "More Tests" of the place page (described in its
 AdwActionRow each, shown as navigation rows and insensitive while any test runs (Main 105-108):
 
 - "Block Sizes", icon `view-list`, subtitle "At which block size the drive reaches its full speed.
-  {estimate}, writes about {n} GB." where {n} is 6 GB scaled by the drive's test file size
-  (6 × file size in MiB / 1024, rounded, at least 1: "6 GB", the stick "2 GB") (Main 1484).
+  {estimate}, writes up to {amount}." The amount is the most that the schedule can write with the test
+  file size of the drive: three files, and 128 MiB at each of the 13 sizes in each round, so 8.5 GB
+  with files of 1 GiB. The 6 GB of the prototype (Main 1484) left out what the measurements write.
 - "Sustained Write", icon `document-save`, subtitle "Whether the drive slows down when a lot is
   written, and when. Writes for {minutes} min, up to {amount}." with the default limit of this
   place (Main 1485).
@@ -1844,9 +1847,12 @@ None of them blocks the start.
   shows from which size the speed stops growing. Useful for choosing settings in programs that let
   you pick a block size." (Main 1673)
 - Notes: the warnings only (Main 1674).
-- Caption: "{estimate} · writes about {n} GB to a temporary file, removed afterwards." with {n} as
-  in the row subtitle above (Main 1674).
+- Caption: "{estimate} · writes up to {amount} to a temporary file, removed afterwards." with the
+  amount of the row subtitle above (Main 1674).
 - Button: "Start Block Sizes" (Main 1675).
+- The dialog belongs to the place it was opened for: the filesystem, and the mount of it, that the page
+  showed. When that is no longer there, or can no longer be tested, the dialog closes, nothing starts,
+  and the page shows the place as it is now. The same is checked at the start.
 
 #### Sustained Write
 
@@ -1917,8 +1923,8 @@ The run takes the place of the place page, as every test does; the run header ca
 part, filled as follows (RunView 29-71; Main 1000-1026).
 
 **Schedule.** Three rounds; each writes a new test file of the drive's automatic size, then measures
-the 13 sizes 4, 8, 16, 32, 64, 128, 256, 512 KiB, 1, 2, 4, 8, 16 MiB; at each size reading, then
-writing (Main 436, 626-633). See gap S1 for the order.
+the 13 sizes 4, 8, 16, 32, 64, 128, 256, 512 KiB, 1, 2, 4, 8, 16 MiB, all of them reading and then all
+of them writing (rule 27). The prototype read and wrote at each size in turn (Main 626-633; gap S1).
 
 **Header**:
 
@@ -1942,9 +1948,14 @@ writing (Main 436, 626-633). See gap S1 for the order.
 
 **Below the header**, during the whole run, the graph card and the values card of the result
 (below), filled as the measurements finish: points, bands and table cells appear per size and
-round (Main 1094-1104). In the table a size not yet measured shows "…" in both columns; the label
-of the size being measured now is bold; a size measured once shows "1 of 3" in place of its range
+round (Main 1094-1104). In the table a value not yet measured shows "…"; the size being measured now
+has the "now" style (rule 27), from the start of its step, and no size has it while a test file is
+written, while stopping and at the end; a size measured once shows "1 of 3" in place of its range
 (Main 1099-1101). The note under the table is not shown while running (Main 1103).
+
+The graph and the table change when a measurement finishes, not with the live speed. The graph has no
+readout while the test runs, so that the pointer cannot make the window draw at the rate of the
+display; the table has the same values.
 
 **Stopping** keeps the values of finished measurements; the one under way is dropped
 (Main 1314-1316).
@@ -1962,8 +1973,12 @@ to the quick test's part):
   text "The values of finished repeats are kept and say how many they have. They are never
   compared, and this run can’t be a baseline." (Main 1033). Failed: the failure's title and text,
   followed by " The values measured before are below." when any value was measured (Main 1034-1037).
-- **Sentence** (22 px bold label, style .pk-sentence), only when every size has a value for both
-  directions (Main 689, 1058-1059; RunView 82):
+- **When there is an answer.** The sentence, the figures, the rings of the graph and the bold sizes
+  come together, from one rule that `podokes run` shares: the test finished, all 13 sizes have three
+  repeats in both directions, no value is known not to come from the drive, and the record is not
+  damaged. A value from memory takes them away, since the full speed would rest on it; "Not verified"
+  does not, and has its note.
+- **Sentence** (22 px bold label, style .pk-sentence) (Main 689, 1058-1059; RunView 82):
   - same size for both: "Reading and writing reach full speed from {size} blocks."
   - else: "Reading reaches full speed from {reading size} blocks, writing from {writing size}."
   - **Full speed** is the smallest block size whose median reaches 90 % of the highest median of
@@ -1974,13 +1989,17 @@ to the quick test's part):
 - Caption under the figures: "“Full speed” is the smallest block size that reaches 90 % of the
   highest speed. Programs that use larger blocks don’t get faster on this drive." (Main 1063); it
   is part of the figures block and absent without figures (RunView 84-98).
-- **Trust note**: on a place Podokes can't see into, "Not verified." "Podokes can’t see where this
-  place’s data comes from. The values may be right."; otherwise, when any value exists, "Verified."
-  "The drive’s own counters confirm that every value came from the drive." (Main 1064-1065).
-- **Baseline notes**: with a baseline of this place for block sizes, "Baseline:" "this place has
-  one from {date}. Compare overlays the two curves." and the button "Compare With Baseline"
-  (Main 1077-1080); without one, the note "No baseline for this place yet:" with "Mark as Baseline"
-  (Main 1083; gap S3).
+- **Trust note**, when any value exists, that of the quick test ("Trust line"); the prototype had no
+  case for a value from memory (Main 1064-1065):
+  - "Verified." only when the counters confirm every value.
+  - With values from memory: "{n} value(s) did not come from the drive." "They are struck through and
+    never compared. The table says which." and, when the test finished, "No full speed is named,
+    because it would rest on them."
+  - With values that could not be verified: "Not verified." and the reason. The answer stays.
+- **Baseline notes** (with M6): with a baseline of this place for block sizes, "Baseline:" "this
+  place has one from {date}. Compare overlays the two curves." and the button "Compare With
+  Baseline" (Main 1077-1080); without one, the note "No baseline for this place yet:" with "Mark as
+  Baseline" (Main 1083; gap S3).
 
 **Graph card** (GtkBox with style .card, accessible label "Speed by block size"): a row with the
 heading "Speed by Block Size" and, at the far end, the caption "Median of 3 repeats; the band is
@@ -1996,11 +2015,17 @@ of three columns, 13 rows (RunView 120-130; Main 1098-1103):
 | "Reading, MB/s" | median, then in small dimmed text the range "{low}–{high}" |
 | "Writing, MB/s" | the same for writing |
 
-- A size measured once shows "1 of 3" in place of the range; an unmeasured value is "—" in a
-  finished run (Main 1100).
-- The reading and the writing cell of the full-speed size are bold (Main 1101).
-- Under the table, in a finished run, one note with the info glyph: "In bold:" "where reading and
-  writing reach full speed." (Main 1103).
+- A size with fewer than three repeats shows "{n} of 3" in place of the range; an unmeasured value is
+  "—" once the test has ended (Main 1100).
+- The reading and the writing cell of the full-speed size are bold (Main 1101), with the sentence only.
+- Under the table, when there are bold sizes, one note with the info glyph: "In bold:" "where reading
+  and writing reach full speed." (Main 1103).
+- A cell also shows what rule 28 asks for, each with a glyph and words, not by colour alone: a value
+  that did not come from the drive is struck through, one that could not be verified and one measured
+  while other programs used the drive are marked.
+- Nothing opens in this table, and it has no "Copy Command" and no single repeats: `podokes run`
+  prints the medians, the ranges and the counts, and the journal of the record keeps every repeat. The
+  opening rows that the history showed for block sizes since M3 go with it.
 - Numbers are tabular; ranges are isolated left to right in a right-to-left layout
   (podokes.css 237-241, 312-313).
 
@@ -2095,9 +2120,9 @@ part-window). It is the text form of the graph (Notes 75, 123).
 
 ### The Graph component
 
-One custom drawing for every curve (Notes 142): a GtkDrawingArea in a vertical box with the
-readout and the legend (Graph 26-65). Drawn 820 × 300 units, 420 × 260 in a narrow window, scaled
-to the card's width (Main 796, 832, 860; podokes.css 194-195).
+One custom widget for every curve (Notes 142), `PodokesGraph`, which draws itself, the readout and the
+legend with GtkSnapshot; the prototype had a GtkDrawingArea (Graph 26-65). Drawn 820 × 300 units,
+420 × 260 in a narrow window, scaled to the card's width (Main 796, 832, 860; podokes.css 194-195).
 
 **Common parts** (Main 774-792; Graph 27-46):
 
@@ -2117,7 +2142,10 @@ to the card's width (Main 796, 832, 860; podokes.css 194-195).
   box (popover colours and shadow) at the top, right of the pointer, or left of it when the pointer
   is in the right 40 %; a bold title and rows "{name}" "{value}". It disappears when the pointer
   leaves; it has no keyboard form, since the same values are in the table or the list
-  (Main 792, 1434-1437; Graph 44-52; podokes.css 226-230; Notes 123).
+  (Main 792, 1434-1437; Graph 44-52; podokes.css 226-230; Notes 123). It has no transition, and is
+  switched off while a test runs.
+- **Gaps**: a series can lack a value at a point. Its line and its band stop there, and a point between
+  two gaps is a marker alone.
 - **Legend** under the drawing, wrapping: per item a 30 × 12 sample of the line with its marker,
   and the label (Graph 53-64).
 
@@ -2131,12 +2159,15 @@ to the card's width (Main 796, 832, 860; podokes.css 194-195).
   "16 MiB" with a non-breaking space; in a narrow window every other label.
 - Scale: from 0 to the nice value above the highest single repeat × 1.08; before any value, above
   the drive's expected highest speed × 1.1.
-- Per direction, once it has two sizes: a band between the lowest and highest repeat of each size
-  (reading 18 %, writing 9 % of the accent colour), the line through the medians, and a marker at
-  each median. Reading: solid accent line, filled circles. Writing: dashed accent line (7, 4),
-  hollow squares (podokes.css 205-219).
+- A value known not to come from the drive does not exist in the graph: a gap in its line and its band,
+  no marker, "—" in the readout, and no part in the scale. With no value left, the scale is the one
+  before any value. The table shows the value and why it does not count.
+- Per direction: a marker at each median, from the first on; and once two neighbouring sizes have a
+  value, a band between the lowest and highest repeat of each size (reading 18 %, writing 9 % of the
+  accent colour) and the line through the medians. Reading: solid accent line, filled circles.
+  Writing: dashed accent line (7, 4), hollow squares (podokes.css 205-219).
 - **Ring**: an open circle of radius 8 in the foreground colour around the full-speed point of
-  each direction, once all 13 sizes have a value (Main 846; podokes.css 220).
+  each direction, with the sentence (Main 846; podokes.css 220).
 - Legend: "Reading", "Writing", "Full speed reached" (the ring alone), "Range of 3 repeats" (a
   band sample) (Main 849).
 - Readout: title the size ("256 KiB"), rows "Reading" and "Writing", each "{median} MB/s" or "—"
@@ -2407,13 +2438,15 @@ An AdwActionRow, activatable, with a navigation arrow outside selection mode (Ma
     {v} MB/s" when only writing has a value), then ", {size} test file" when the file was not 1 GB
     or was chosen smaller for a slow drive, for example "Reading 19.0 MB/s, writing 13.0 MB/s,
     256 MB test file"; "No values" when that workload has no value.
-  - Block sizes: "Full speed from {size} reading, {size} writing", or "Not finished" when not every
-    size was measured.
+  - Block sizes: "Full speed from {size} reading, {size} writing" when there is an answer (see
+    "Block-size result"); "Not finished" for a stopped test; and "Full speed not known" for one that
+    finished without an answer, whose tag "Not from the drive" or "Damaged" says why. The note of a
+    damaged test in its dialog then leaves out the result it had at its end.
   - Sustained write: its ending sentence, for example "No slowdown within 2 minutes (55 GB)".
 - **Tags** at the end, as small labels with style classes (Notes 149; css 173-174, 251-252), in this
   order when they apply: "Baseline" (accent tint), "Stopped" (neutral), "Failed" (error), "Indirect"
   (warning tint, a run through a folder reached indirectly), "Not from the drive" (error, a quick
-  test with values that came from memory).
+  test or block sizes with values that came from memory).
 - **Activating** the row opens the result dialog; in selection mode it toggles the row's check
   button instead (Main 1530).
 

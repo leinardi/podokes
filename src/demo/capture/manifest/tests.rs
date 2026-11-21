@@ -19,13 +19,16 @@ use super::*;
 
 const ROADMAP: &str = include_str!("../../../../docs/internal/roadmap.md");
 
-/// A row of the table of the roadmap.
-#[derive(Debug)]
+const HEADING: &str = "| State | ID | Places or machines |";
+
+/// A row of a table of the roadmap.
+#[derive(Clone, Debug)]
 struct Row {
-    state: State,
+    /// The ID of its state, which the demo need not have before the row is due.
+    state: String,
     /// The IDs of its places or computers.
     on: Vec<String>,
-    task: u8,
+    task: Task,
     /// Where any other place goes: an ID, or "by its machine".
     other: String,
 }
@@ -60,22 +63,37 @@ fn places(cell: &str) -> Vec<String> {
         .collect()
 }
 
+/// "M3.8".
+fn task(cell: &str) -> Option<Task> {
+    let (milestone, number) = cell.strip_prefix('M')?.split_once('.')?;
+    Some(Task {
+        milestone: milestone.parse().ok()?,
+        number: number.parse().ok()?,
+    })
+}
+
+/// The rows of every table of pairs, in the order of the milestones.
 fn table(roadmap: &str) -> Vec<Row> {
-    roadmap
-        .lines()
-        .skip_while(|line| !line.starts_with("| State | ID | Places or machines |"))
-        .skip(2)
-        .take_while(|line| line.starts_with('|'))
+    let lines: Vec<&str> = roadmap.lines().collect();
+    lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| line.starts_with(HEADING))
+        .flat_map(|(heading, _)| {
+            lines
+                .iter()
+                .skip(heading + 2)
+                .take_while(|line| line.starts_with('|'))
+        })
         .map(|line| {
             let cells: Vec<&str> = line.trim_matches('|').split('|').map(str::trim).collect();
-            let [_, state, on, task, other] = cells.as_slice() else {
+            let [_, state, on, due, other] = cells.as_slice() else {
                 panic!("a row of another form: {line}");
             };
-            let id = ids(state).concat();
             Row {
-                state: State::from_id(&id).unwrap_or_else(|| panic!("no state: {line}")),
+                state: ids(state).concat(),
                 on: places(on),
-                task: task.parse().unwrap_or_else(|_| panic!("no task: {line}")),
+                task: task(due).unwrap_or_else(|| panic!("no task: {line}")),
                 other: ids(other).pop().unwrap_or_else(|| (*other).to_owned()),
             }
         })
@@ -83,12 +101,12 @@ fn table(roadmap: &str) -> Vec<Row> {
 }
 
 /// What is wrong with `manifest` when the pairs of `table` up to `task` are due.
-fn problems(manifest: &[Entry], table: &[Row], task: u8) -> Vec<String> {
+fn problems(manifest: &[Entry], table: &[Row], task: Task) -> Vec<String> {
     let mut problems = Vec::new();
     let mut taken = BTreeSet::new();
     for entry in manifest {
         let state = entry.state.id();
-        let row = table.iter().find(|row| row.state == entry.state);
+        let row = table.iter().find(|row| row.state == state);
         for on in entry.on {
             let id = on.id();
             match row {
@@ -110,9 +128,13 @@ fn problems(manifest: &[Entry], table: &[Row], task: u8) -> Vec<String> {
         }
     }
     for row in table.iter().filter(|row| row.task <= task) {
+        let state = row.state.as_str();
+        if State::from_id(state).is_none() {
+            problems.push(format!("the demo has no state {state}"));
+        }
         for id in &row.on {
-            if !taken.contains(&(row.state.id(), id.as_str())) {
-                problems.push(format!("{} on {id} is missing", row.state.id()));
+            if !taken.contains(&(state, id.as_str())) {
+                problems.push(format!("{state} on {id} is missing"));
             }
         }
     }
@@ -170,8 +192,15 @@ fn a_manifest_that_is_wrong_is_found_out() {
     );
     // One of a later task, whose page is not there yet.
     assert!(
-        found(State::Plugged, &[On::Place(PlaceId::Home)], 6)
-            .contains(&"plugged on a-home is not due".to_owned())
+        found(
+            State::Plugged,
+            &[On::Place(PlaceId::Home)],
+            Task {
+                milestone: 3,
+                number: 6
+            }
+        )
+        .contains(&"plugged on a-home is not due".to_owned())
     );
     // One that is there twice.
     assert_eq!(
@@ -182,22 +211,74 @@ fn a_manifest_that_is_wrong_is_found_out() {
         ),
         ["none on none is taken twice"]
     );
-    // A later task makes its pairs due.
-    assert!(
-        problems(&[], &table, u8::MAX).contains(&"plugged on a-home is missing".to_owned()),
-        "the pairs of all tasks"
+    // One of the last task of M3 that is missing.
+    assert_eq!(
+        found(
+            State::HistoryResult,
+            &[On::Computer(Computer::Desktop)],
+            CURRENT_TASK
+        ),
+        ["history-result on laptop is missing"]
     );
+}
+
+/// A row that is due needs a state in the demo; a later one may lack it.
+#[test]
+fn only_a_row_that_is_due_needs_a_state() {
+    let with = |due: Task| -> Vec<String> {
+        let mut table = table(ROADMAP);
+        table.push(Row {
+            state: "unknown".to_owned(),
+            on: vec!["a-home".to_owned()],
+            task: due,
+            other: "a-home".to_owned(),
+        });
+        problems(MANIFEST, &table, CURRENT_TASK)
+    };
+    assert_eq!(
+        with(CURRENT_TASK),
+        [
+            "the demo has no state unknown",
+            "unknown on a-home is missing"
+        ]
+    );
+    let later = Task {
+        milestone: CURRENT_TASK.milestone,
+        number: CURRENT_TASK.number + 1,
+    };
+    assert_eq!(with(later), Vec::<String>::new());
+}
+
+/// A task of an earlier milestone comes before one of a later, whatever their numbers.
+#[test]
+fn the_tables_of_all_milestones_are_read_in_their_order() {
+    let table = table(ROADMAP);
+    let blocks = table.iter().find(|row| row.state == "blocks-start");
+    let blocks = blocks.expect("the table of M4 is read");
+    assert_eq!(task("M4.2"), Some(blocks.task));
+    assert!(task("M3.8") < task("M4.2"));
+    assert_eq!(task("8"), None);
 }
 
 /// The table and `State::target` say the same of every place and computer.
 #[test]
 fn the_demo_goes_where_the_table_says() {
     let table = table(ROADMAP);
-    assert_eq!(table.len(), State::ALL.len());
-    for row in &table {
-        let state = row.state.id();
+    let due: Vec<(&Row, State)> = table
+        .iter()
+        .filter(|row| row.task <= CURRENT_TASK)
+        .map(|row| {
+            let state = State::from_id(&row.state);
+            (row, state.unwrap_or_else(|| panic!("no state: {row:?}")))
+        })
+        .collect();
+    let states: BTreeSet<&str> = due.iter().map(|(_, state)| state.id()).collect();
+    assert_eq!(states.len(), due.len(), "a state has one row");
+    assert_eq!(states, State::ALL.iter().map(|state| state.id()).collect());
+    for (row, shown_state) in due {
+        let state = shown_state.id();
         for place in PlaceId::ALL {
-            let shown = row.state.target(Target::place(place));
+            let shown = shown_state.target(Target::place(place));
             let expected = if row.on.iter().any(|id| id == place.id()) {
                 Target::place(place)
             } else if row.other == "by its machine" {
@@ -216,7 +297,7 @@ fn the_demo_goes_where_the_table_says() {
         }
         for computer in Computer::ALL {
             if row.other == "by its machine" {
-                let shown = row.state.target(Target::computer(computer)).computer;
+                let shown = shown_state.target(Target::computer(computer)).computer;
                 let expected = if row.on.iter().any(|id| id == computer.id()) {
                     computer
                 } else {

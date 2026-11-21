@@ -720,35 +720,35 @@ the last column. The task is the one that delivers the pair.
 
 | State | ID | Places or machines | Task | Any other place |
 | --- | --- | --- | --- | --- |
-| The window and its sidebar | `window` | `desktop`, `laptop` | 3 | by its machine |
-| Reading the drives (2) | `loading` | `desktop`, `laptop`, `none` | 3 | by its machine |
-| No drive can be tested (3) | `none` | `none` | 3 | `none` |
-| A place that cannot be tested | `untestable` | `g-full`, `g-read-only`, `g-not-mounted`, `g-no-access` | 3 | `g-full` |
-| Drive unplugged while selected (23) | `gone` | `c`, `d`, `e` | 3 | `d` |
-| First start, nothing measured yet (1) | `first` | `testable` | 5 | `a-home` |
-| Ready, with earlier results (4) | `ready` | `testable` but `f-share` | 5 | `a-home` |
-| Ready, no earlier results for this drive (5) | `ready-new` | `testable` | 5 | `a-home` |
-| Earlier results only from another place (6) | `ready-other` | `a-steam` | 5 | `a-steam` |
-| Warnings before the start (7) | `warnings` | `testable` but `f-pool`, `f-share`, `folder` | 5 | `a-home` |
-| A test file from last time was removed (8) | `leftover` | `testable` | 5 | `a-home` |
-| Writing the test file (9) | `writing-file` | `testable` | 6 | `a-home` |
-| Running (10) | `running` | `testable` | 6 | `a-home` |
-| Stopping (11) | `stopping` | `testable` | 6 | `a-home` |
-| Closing during a test (22) | `closing` | `testable` | 6 | `a-home` |
-| Finished (12) | `finished` | `testable` | 7 | `a-home` |
-| Finished, no baseline yet (14) | `no-baseline` | `a-steam`, `b`, `c`, `f-pool`, `f-share` | 7 | `b` |
-| Values not from the drive (15) | `not-from-drive` | `a-home`, `a-steam`, `b`, `c`, `d`, `e`, `h` | 7 | `a-home` |
-| Stopped by the user (16) | `stopped` | `testable` | 7 | `a-home` |
-| Failure: drive unplugged (17) | `failed-unplugged` | `c`, `d`, `e` | 7 | `d` |
-| Failure: drive became full (18) | `failed-full` | `testable` | 7 | `a-home` |
-| Failure: read error (19) | `failed-read` | `testable` | 7 | `a-home` |
-| Failure: write error (20) | `failed-write` | `testable` | 7 | `a-home` |
-| Failure: could not start (21) | `failed-start` | `testable` | 7 | `a-home` |
-| Drive plugged in while a result is shown (24) | `plugged` | `a-home` | 7 | `a-home` |
-| History, empty (34) | `history-empty` | `desktop`, `laptop` | 8 | by its machine |
-| History, a few runs (35) | `history` | `desktop`, `laptop` | 8 | by its machine |
-| History, a damaged run and one that died | `history-damaged` | `desktop`, `laptop` | 8 | by its machine |
-| History, a result opened (39) | `history-result` | `desktop`, `laptop` | 8 | by its machine |
+| The window and its sidebar | `window` | `desktop`, `laptop` | M3.3 | by its machine |
+| Reading the drives (2) | `loading` | `desktop`, `laptop`, `none` | M3.3 | by its machine |
+| No drive can be tested (3) | `none` | `none` | M3.3 | `none` |
+| A place that cannot be tested | `untestable` | `g-full`, `g-read-only`, `g-not-mounted`, `g-no-access` | M3.3 | `g-full` |
+| Drive unplugged while selected (23) | `gone` | `c`, `d`, `e` | M3.3 | `d` |
+| First start, nothing measured yet (1) | `first` | `testable` | M3.5 | `a-home` |
+| Ready, with earlier results (4) | `ready` | `testable` but `f-share` | M3.5 | `a-home` |
+| Ready, no earlier results for this drive (5) | `ready-new` | `testable` | M3.5 | `a-home` |
+| Earlier results only from another place (6) | `ready-other` | `a-steam` | M3.5 | `a-steam` |
+| Warnings before the start (7) | `warnings` | `testable` but `f-pool`, `f-share`, `folder` | M3.5 | `a-home` |
+| A test file from last time was removed (8) | `leftover` | `testable` | M3.5 | `a-home` |
+| Writing the test file (9) | `writing-file` | `testable` | M3.6 | `a-home` |
+| Running (10) | `running` | `testable` | M3.6 | `a-home` |
+| Stopping (11) | `stopping` | `testable` | M3.6 | `a-home` |
+| Closing during a test (22) | `closing` | `testable` | M3.6 | `a-home` |
+| Finished (12) | `finished` | `testable` | M3.7 | `a-home` |
+| Finished, no baseline yet (14) | `no-baseline` | `a-steam`, `b`, `c`, `f-pool`, `f-share` | M3.7 | `b` |
+| Values not from the drive (15) | `not-from-drive` | `a-home`, `a-steam`, `b`, `c`, `d`, `e`, `h` | M3.7 | `a-home` |
+| Stopped by the user (16) | `stopped` | `testable` | M3.7 | `a-home` |
+| Failure: drive unplugged (17) | `failed-unplugged` | `c`, `d`, `e` | M3.7 | `d` |
+| Failure: drive became full (18) | `failed-full` | `testable` | M3.7 | `a-home` |
+| Failure: read error (19) | `failed-read` | `testable` | M3.7 | `a-home` |
+| Failure: write error (20) | `failed-write` | `testable` | M3.7 | `a-home` |
+| Failure: could not start (21) | `failed-start` | `testable` | M3.7 | `a-home` |
+| Drive plugged in while a result is shown (24) | `plugged` | `a-home` | M3.7 | `a-home` |
+| History, empty (34) | `history-empty` | `desktop`, `laptop` | M3.8 | by its machine |
+| History, a few runs (35) | `history` | `desktop`, `laptop` | M3.8 | by its machine |
+| History, a damaged run and one that died | `history-damaged` | `desktop`, `laptop` | M3.8 | by its machine |
+| History, a result opened (39) | `history-result` | `desktop`, `laptop` | M3.8 | by its machine |
 
 - `window`, `untestable` and `history-damaged` are no states of the prototype's list: the first two
   are what its base and a drive G show, the third is of task 8.
@@ -771,6 +771,10 @@ mounted below `/mnt`, for the check that M2 could not run; a look at the screens
 **Done** on 2026-11-15: all of it holds (tasks 1 to 9). Checked as a whole the same day: `make
 verify`, `make check`, `make demo-check`, `make smoke-test`, `make demo-capture` with its 736
 pictures of 184 pairs, which the maintainer looked at, and the six ignored tests with the real fio.
+Checked again on 2026-11-21 before M4, at `e9db2d9`: these commands and `make flatpak-build-stable`
+pass, `make demo-check` also fails with its planted error, and the 736 pictures are byte for byte
+those that were there. None of 59 identifiers read from the development machine is in the tree or in
+the history; those of the laptops and of castor were not at hand, so this does not cover them.
 
 ## M4: block sizes
 
@@ -783,45 +787,76 @@ stands for the same checks as in M3.
 
 1. **(code) The Graph widget.** One drawing for every curve, as ui.md describes it: the frame, the
    scale with its "nice" top, bands, lines, markers and rings, the readout under the pointer and the
-   legend.
+   legend. It is a widget of its own, `PodokesGraph`, drawn with `GtkSnapshot`.
    - Its geometry (scale, ticks, points, the nearest one) is made without GTK from plain values, so
-     that M5 adds its curve over time without a second widget.
+     that M5 adds its curve over time without a second widget. Nothing for M5 or M6 is built now.
+   - A series can have gaps. A value known not to come from the drive is one: it has no part in the
+     lines, the bands, the markers, the readout and the scale.
+   - It draws again only when its value, its size, its style or the pointer changes, and its readout
+     can be switched off.
    - Done when: DW, plus tests of the geometry cover no value, one size, one repeat and all 13
-     sizes, wide and narrow; the lines differ by dash and marker, not by colour alone; the drawing
-     has its summary as its label, keeps left to right in a right-to-left window, and follows light,
-     dark and high contrast.
+     sizes, wide and narrow, and an outlier from memory that changes neither the scale nor the rest;
+     the lines differ by dash and marker, not by colour alone; the drawing has its summary as its
+     label, keeps left to right in a right-to-left window, and follows light, dark and high contrast,
+     which `make demo-check` looks at on a page of its own.
 2. **(code) The start.** The row "Block Sizes" of "More Tests" and its dialog, with the warnings,
-   the estimate and the amount; "Run Again" starts at once.
+   the estimate and the amount; "Run Again" starts at once. "Sustained Write" comes with M5.
    - The estimate and the amount come from the schedule of `bench`, not from the 6 GB of the
-     prototype.
+     prototype: with files of 1 GiB a test writes 8,455,716,864 bytes at most.
+   - **A test runs only where it was started.** The dialog keeps the target it was opened for, the
+     place with the identity of its filesystem, the device number, the root and the ID of its mount,
+     and closes when that is no longer there. The worker compares the same target before it calls the
+     runner, and the runner before it writes anything; a difference is `StartError::PlaceChanged`.
+     This holds for every test and in `podokes run`: until now another filesystem mounted at the
+     same path since was tested.
    - Done when: DW, plus the dialog shows each warning while it holds; the row cannot be used while
-     a test runs or where the place cannot be tested; the state 25, `blocks-start`, is in the demo
-     and in the capture.
+     a test runs or where the place cannot be tested; no test starts on another filesystem, folder or
+     subvolume than the one that was shown, whoever notices the change first, and a refusal leaves
+     nothing on the replacement; "Run Again" starts on a drive that was plugged in again; the state
+     25, `blocks-start`, is in the demo and in the capture.
 3. **(code) Block sizes while they run.** The header, the graph and the values, filled as the
    measurements finish, in the order of the schedule: all reads, then all writes (rule 27).
+   - There is no readout while the test runs, so that the pointer cannot make the window draw.
    - Done when: DW, plus a size with fewer than three repeats says "{n} of 3" and the size measured
-     now has the "now" style; the graph is drawn at most four times a second and nothing in it is
-     animated; a stop and closing the window end as for the quick test; the state 26,
-     `blocks-running`, is in the demo and in the capture.
+     now has the "now" style, from the first read on; the graph is drawn once for a finished
+     measurement, and neither for a live speed nor for the pointer, which `make demo-check` counts,
+     and nothing in it is animated; a stop and closing the window end as for the quick test; the state
+     26, `blocks-running`, is in the demo and in the capture.
 4. **(code) The result.** The sentence, the figures, the graph with its rings, and the values, on
    the page and in the dialog of the history, which shows only the table so far; the toast and the
    notification of block sizes.
+   - One function of `bench` says what a test found, for the window and for `podokes run`: nothing,
+     unless it finished, all 13 sizes have three repeats in both directions, no value is known not to
+     come from the drive, and its record is not damaged. "Not verified" does not take it away.
+   - A test that finished without an answer says so in its row and its notification, and with a value
+     from memory the note of trust says why; "Verified." stands only when every value is confirmed.
    - Done when: DW, plus every record of block sizes in `bench/tests/testdata/records` is shown as
-     its result in a test, also when it is cut after any line; the sentence, the figures and the
-     bold sizes appear only after three complete rounds; on Btrfs the note names the folder it ran
-     in (rule 28); stopped, failed and not verified results say so; the state 27, `blocks-finished`,
-     is in the demo and in the capture.
+     its result in a test, also when it is cut after any line; the sentence, the figures, the rings
+     and the bold sizes appear only by the rule above, and the same in the window and on the command
+     line; a damaged record that has all its values names no full speed anywhere; on Btrfs the note
+     names the folder it ran in (rule 28); stopped, failed and not verified results say so; the state
+     27, `blocks-finished`, is in the demo and in the capture.
 5. **(devices) Real block sizes from the window.** The SATA SSD of the development machine, the USB
-   SSD on Btrfs, the stick and the hard disk, from a bundle.
+   SSD on Btrfs, the stick and the hard disk, from a bundle; one stop and one close during a run, on
+   the stick.
    - Done when: DW, plus the condition of the milestone below holds; the full speed the window names
-     is the one that `bench` computes from the record; the estimates before the start and after the
-     first file are compared with the time taken.
+     is the one that a separate script computes from `result.json`; the estimates before the start
+     and after the first file are compared with the time taken; no run folder is left.
 
-The three states exist for every place that can be tested (`testable`); any other place gives
-`a-home`. "Compare · Block sizes, overlaid" (45) and "Share · Block sizes" (48) stay in M6.
+Baselines, comparing and sharing stay in M6, so the result has neither the notes about a baseline
+nor "Compare With Baseline". "Compare · Block sizes, overlaid" (45) and "Share · Block sizes" (48)
+are there too.
 
-**Done when** every block-size state of ui.md can be shown in the demo mode, and a real block-size
-test runs on the development machine and on the stick.
+**The pairs of state and place that M4 adds**, in the form of the table of M3:
+
+| State | ID | Places or machines | Task | Any other place |
+| --- | --- | --- | --- | --- |
+| Block Sizes, the start dialog (25) | `blocks-start` | `testable` | M4.2 | `a-home` |
+| Block Sizes, running (26) | `blocks-running` | `testable` | M4.3 | `a-home` |
+| Block Sizes, finished (27) | `blocks-finished` | `testable` | M4.4 | `a-home` |
+
+**Done when** `make demo-capture` shows every pair of the table above, a real block-size test runs on
+the development machine and on the stick, and M5 has its task list.
 
 **By hand**: the USB SSD, the stick and the hard disk plugged in; a look at the screenshots.
 
