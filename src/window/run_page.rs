@@ -35,7 +35,8 @@ mod imp {
     use gtk::{glib, prelude::*};
 
     use super::super::{
-        answer_card::AnswerCard, results_table::ResultsTable, sparkline::Sparkline,
+        answer_card::AnswerCard, block_sizes::BlockSizes, results_table::ResultsTable,
+        sparkline::Sparkline,
     };
     use crate::run_view::RunView;
 
@@ -89,6 +90,8 @@ mod imp {
         pub answer: TemplateChild<AnswerCard>,
         #[template_child]
         pub table: TemplateChild<ResultsTable>,
+        #[template_child]
+        pub block_sizes: TemplateChild<BlockSizes>,
         /// Whether what is beside each other goes below each other.
         #[property(get, set = Self::set_narrow)]
         pub narrow: Cell<bool>,
@@ -108,6 +111,7 @@ mod imp {
             }
             self.answer.set_narrow(narrow);
             self.table.set_narrow(narrow);
+            self.block_sizes.set_narrow(narrow);
         }
     }
 
@@ -119,6 +123,7 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             AnswerCard::ensure_type();
+            BlockSizes::ensure_type();
             ResultsTable::ensure_type();
             Sparkline::ensure_type();
             klass.bind_template();
@@ -157,6 +162,9 @@ impl RunPage {
             Card::Over(answer) => imp.answer.show(answer),
         }
         imp.table.show(view.table.clone());
+        // While a test runs the pointer must not make the window draw.
+        imp.block_sizes.set_reads_out(!is_running);
+        imp.block_sizes.show(view.block_sizes.as_ref());
         imp.view.replace(Some(view));
     }
 
@@ -195,6 +203,12 @@ impl RunPage {
         if let Some(scroller) = self.child().and_downcast::<gtk::ScrolledWindow>() {
             scroller.vadjustment().set_value(0.0);
         }
+    }
+
+    /// The graph of block sizes.
+    #[cfg(test)]
+    pub(super) fn graph(&self) -> super::graph::Graph {
+        self.imp().block_sizes.graph()
     }
 
     /// The table of results.

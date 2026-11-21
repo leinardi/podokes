@@ -2,6 +2,7 @@
 # (output: '.' can race the gresource step).
 blueprint_files = [
     'ui/answer_card.blp',
+    'ui/block_sizes.blp',
     'ui/history_page.blp',
     'ui/place_page.blp',
     'ui/preferences.blp',

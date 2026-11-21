@@ -365,25 +365,21 @@ impl Application {
         self.refresh_window();
     }
 
-    /// Watches the drive of the page that is shown, and nothing while a test runs or on another page.
+    /// Watches the drive of the dialog before a test, or else of the page that is shown, and nothing while a test
+    /// runs or on another page.
     pub(crate) fn update_watch(&self) {
         let imp = self.imp();
-        let watched = {
+        // Another page can come up behind the dialog.
+        let target = self.window().and_then(|window| window.start_target());
+        let watched = if self.is_testing() {
+            None
+        } else {
             let shell = imp.shell.borrow();
-            match shell.content() {
-                Content::Place(key) if !self.is_testing() => shell
-                    .entry(key)
-                    .filter(|entry| entry.can_be_tested())
-                    .map(|entry| Watched {
-                        drive: entry.storage.drive().map(|drive| drive.name.clone()),
-                    }),
-                Content::Place(_)
-                | Content::Loading
-                | Content::Unplugged(_)
-                | Content::NoneTestable
-                | Content::Test
-                | Content::History => None,
+            match &target {
+                Some(target) => shell.target_now(target),
+                None => selected(&shell),
             }
+            .map(watched)
         };
         let conditions = imp.conditions.borrow();
         let Some(worker) = conditions.as_ref() else {
@@ -448,13 +444,13 @@ impl Application {
             .tested()
             .filter(|_| self.is_testing())
             .map(|tested| tested.name.as_str());
-        // Only the drive of the page is watched.
-        let is_watched = selected(shell).is_some_and(|selected| selected.key == entry.key);
+        // One drive at a time is watched.
+        let watched = watched(entry);
         let warnings = imp
             .observed
             .borrow()
             .as_ref()
-            .filter(|_| is_watched)
+            .filter(|observed| observed.is_of(&watched))
             .map_or_else(Vec::new, |observed| {
                 observed.warnings(self.is_saving_power())
             });
@@ -655,6 +651,13 @@ impl Application {
         let close = closing.request(self.is_testing());
         imp.closing.set(closing);
         close
+    }
+}
+
+/// What is watched before a test in `entry`.
+fn watched(entry: &PlaceEntry) -> Watched {
+    Watched {
+        drive: entry.storage.drive().map(|drive| drive.name.clone()),
     }
 }
 

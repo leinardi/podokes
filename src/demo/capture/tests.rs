@@ -296,6 +296,40 @@ fn the_states_of_a_test_are_told_apart() {
     }
 }
 
+/// The page of block sizes on the stick, in the second round.
+fn tested_blocks() -> Shown {
+    let mut content = texts(&["KINGSTON", "Block Sizes", "Measuring", "Stop", "7.5"]);
+    content.push("KINGSTON · DataTraveler 2.0 · 3 rounds, 256 MiB test file".to_owned());
+    content.push("Round 2 of 3: 64 KiB blocks, writing.".to_owned());
+    content.extend(block_sizes().map(format::binary_size));
+    content.extend(texts(&["1 of 3", "2 of 3"]));
+    Shown {
+        content,
+        ..stick(State::Ready)
+    }
+}
+
+/// The running block sizes are told from a quick test and from their dialog, and each part of them is looked for.
+#[test]
+fn the_page_of_block_sizes_is_looked_for() {
+    let on = On::Place(PlaceId::Stick);
+    let wide = shot(State::BlocksRunning, on, Width::Wide);
+    assert_eq!(shows(wide, &tested_blocks()), Ok(()));
+    assert!(shows(wide, &tested(State::Running)).is_err());
+    assert!(shows(wide, &stick(State::BlocksStart)).is_err());
+    let quick = shot(State::Running, on, Width::Wide);
+    assert!(shows(quick, &tested_blocks()).is_err());
+    for part in 0..tested_blocks().content.len() {
+        let mut without = tested_blocks();
+        let text = without.content.remove(part);
+        // Of these any will do: the speed of the moment is a number like others.
+        assert_eq!(shows(wide, &without).is_ok(), text == "7.5", "{text}");
+    }
+    let mut still = tested_blocks();
+    still.content.push(NOTHING.to_owned());
+    assert!(shows(wide, &still).is_err(), "it has no speed");
+}
+
 /// The answer of a test on the stick.
 fn answered(state: State) -> Shown {
     let title = if state == State::Stopped {

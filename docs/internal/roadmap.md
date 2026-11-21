@@ -831,7 +831,15 @@ stands for the same checks as in M3.
      now has the "now" style, from the first read on; the graph is drawn once for a finished
      measurement, and neither for a live speed nor for the pointer, which `make demo-check` counts,
      and nothing in it is animated; a stop and closing the window end as for the quick test; the state
-     26, `blocks-running`, is in the demo and in the capture.
+     26, `blocks-running`, is in the demo and in the capture. **Done** on 2026-11-21: all of it holds.
+     A test goes through a whole run on each of the ten places and finds the mark on every read and
+     then on every write of all three rounds, and another graph after each of the 78 measurements and
+     at no other time. `make demo-check` moves the pointer over the graph a hundred times a second:
+     the window is not drawn for it, the graph is drawn once for each measurement that ends, and with
+     the readout on, the control, it is drawn for the pointer. It stops and closes a test in round 2,
+     which keeps its 31 repeats. The capture has 816 pictures, and none of the older ones changed.
+     The review of task 2 left two notes, which are settled here: an open dialog keeps the warnings
+     of its drive when another page comes up behind it, and `make demo-check` sees them come and go.
 4. **(code) The result.** The sentence, the figures, the graph with its rings, and the values, on
    the page and in the dialog of the history, which shows only the table so far; the toast and the
    notification of block sizes.

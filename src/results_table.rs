@@ -20,7 +20,7 @@ use std::path::Path;
 
 use bench::{
     fio::{TestFiles, snippet},
-    schedule::{Action, Folder, Job},
+    schedule::{Action, BLOCK_SIZE_ROUNDS, Folder, Job},
     state::{Direction, Phase, RunState, Value, ValueId, ValueResult},
     test::{Directions, FileSize, FileSizeSetting, Kind, Shape, Test, Workload, Workloads},
     verify::Trust,
@@ -38,6 +38,15 @@ use crate::{
 /// The name of a test file in the commands: the one of the test is gone.
 const TEST_FILE: &str = "podokes-test.tmp";
 const NORMAL_TEST_FILE: &str = "podokes-test-normal.tmp";
+
+/// How many rounds `test` has: so many repeats has each of its values at the end.
+pub(crate) const fn rounds(test: Test) -> u8 {
+    match test.kind {
+        Kind::Quick(quick) => quick.rounds.count(),
+        Kind::BlockSizes => BLOCK_SIZE_ROUNDS,
+        Kind::SustainedWrite(_) => 1,
+    }
+}
 
 /// A test and what it has measured.
 #[derive(Clone, Copy, Debug)]
@@ -237,16 +246,7 @@ impl ResultsTable {
 impl<'run> Measured<'run> {
     /// How many repeats a value has when the test is over.
     pub(crate) fn rounds(self) -> usize {
-        match self.test.kind {
-            Kind::Quick(quick) => usize::from(quick.rounds.count()),
-            Kind::BlockSizes | Kind::SustainedWrite(_) => self
-                .state
-                .values
-                .iter()
-                .map(|value| value.repeats.len())
-                .max()
-                .unwrap_or(1),
-        }
+        usize::from(rounds(self.test))
     }
 
     /// Whether writing is measured in two folders.
@@ -325,7 +325,7 @@ impl<'run> Measured<'run> {
     }
 
     /// The job that is measured now.
-    fn job(self) -> Option<Job> {
+    pub(crate) fn job(self) -> Option<Job> {
         let step = self.state.step.filter(|_| self.is_running)?;
         match step.step.action {
             Action::Run(job) if self.state.phase == Phase::Working => Some(job),
@@ -553,7 +553,7 @@ fn middle(values: impl Iterator<Item = f64>) -> Option<f64> {
 }
 
 /// The notes below the rows, each when it applies.
-fn notes(measured: Measured<'_>) -> Vec<Note> {
+pub(crate) fn notes(measured: Measured<'_>) -> Vec<Note> {
     let kind = measured.test.kind;
     let values = measured.state.results().values;
     let named = |is_meant: fn(&ValueResult) -> bool| {

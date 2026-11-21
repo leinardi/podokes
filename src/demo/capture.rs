@@ -35,6 +35,8 @@ use adw::prelude::*;
 use bench::{
     analysis::Warning,
     event::{Failure, How},
+    schedule::block_sizes,
+    state::Direction,
     test::{FileSize, GIB, Kind, MIB, Workload},
 };
 use gettextrs::gettext;
@@ -55,7 +57,7 @@ use crate::{
     settings::TestSettings,
     window::{Shown, Window},
     words::{
-        format::NOTHING,
+        format::{self, NOTHING},
         history, live,
         place::{self as sentences, Tag},
         places as words, result as results, run, start, window as questions,
@@ -216,7 +218,8 @@ fn results(state: State, target: Target) -> usize {
         | State::History
         | State::HistoryDamaged
         | State::HistoryResult
-        | State::BlocksStart => all,
+        | State::BlocksStart
+        | State::BlocksRunning => all,
     }
 }
 
@@ -290,12 +293,12 @@ fn is_before_block_sizes(shown: &Shown) -> bool {
         && !has(&sentences::warning(Warning::BusyDrive))
 }
 
-/// Whether `shown` is the page of the test in `place` as it is in `state`, one of those of a test that runs.
-fn page_of_test(state: State, place: PlaceId, shown: &Shown) -> Readiness {
+/// Whether `shown` is the page of a test of `kind` that runs in `place`.
+fn page_of_kind(kind: Kind, place: PlaceId, shown: &Shown) -> Readiness {
     let has_text = |text: &str| shown.content.iter().any(|label| label == text);
     selected(shown, place)?;
     check(
-        has_text(&place.name()) && has_text(&run::test(usual_test().kind)),
+        has_text(&place.name()) && has_text(&run::test(kind)),
         "the page has the name of the place and of the test",
     )?;
     let subject = sentences::line(&[place.name(), model(place)]);
@@ -305,7 +308,43 @@ fn page_of_test(state: State, place: PlaceId, shown: &Shown) -> Readiness {
             .iter()
             .any(|label| label.starts_with(&subject)),
         "the caption has the place and the model of the drive",
+    )
+}
+
+/// Whether `shown` is the page of block sizes that are measured in `place`, in their second round.
+fn page_of_block_sizes(place: PlaceId, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    page_of_kind(Kind::BlockSizes, place, shown)?;
+    check(
+        has_text(&live::measuring()) && has_text(&live::stop()),
+        "the page says what the test does, and its button fits that",
     )?;
+    let is_said = block_sizes().into_iter().any(|size| {
+        [Direction::Reading, Direction::Writing]
+            .into_iter()
+            .any(|direction| has_text(&live::measuring_blocks_sentence((2, 3), size, direction)))
+    });
+    check(is_said, "the page says where the test is")?;
+    check(
+        block_sizes()
+            .into_iter()
+            .all(|size| has_text(&format::binary_size(size))),
+        "the table has a row for every block size",
+    )?;
+    check(
+        has_text(&results::fewer_short(2, 3)) && has_text(&results::fewer_short(1, 3)),
+        "the table says how many repeats the values have",
+    )?;
+    check(
+        has_text(NOTHING) != place.is_on_known_drive(),
+        "the page has the speed of the moment, unless no drive is known",
+    )
+}
+
+/// Whether `shown` is the page of the test in `place` as it is in `state`, one of those of a test that runs.
+fn page_of_test(state: State, place: PlaceId, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    page_of_kind(usual_test().kind, place, shown)?;
     // A window that closes does so at 40 %, where some drives write a file: the sentence has to fit then.
     let is_writing =
         state == State::WritingFile || (state == State::Closing && has_text(&live::writing_file()));
@@ -383,7 +422,8 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::History
         | State::HistoryDamaged
         | State::HistoryResult
-        | State::BlocksStart => Vec::new(),
+        | State::BlocksStart
+        | State::BlocksRunning => Vec::new(),
     }
 }
 
@@ -613,6 +653,7 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
         (State::WritingFile | State::Running | State::Stopping | State::Closing, Some(place)) => {
             page_of_test(shot.state, place, shown)?;
         }
+        (State::BlocksRunning, Some(place)) => page_of_block_sizes(place, shown)?,
         (
             State::Finished
             | State::NoBaseline
@@ -654,7 +695,8 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::FailedWrite
             | State::FailedStart
             | State::Plugged
-            | State::BlocksStart,
+            | State::BlocksStart
+            | State::BlocksRunning,
             _,
         ) => return Err("the capture knows what the state shows"),
     }

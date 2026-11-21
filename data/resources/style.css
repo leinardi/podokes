@@ -142,6 +142,11 @@ graph > .graph-shade {
   background-color: color-mix(in srgb, var(--accent-bg-color) 8%, transparent);
 }
 
+/* Over the values, which have a frame of their own. */
+.block-head {
+  padding: 6px;
+}
+
 .result-details {
   padding: 6px 0 12px 12px;
 }

@@ -80,6 +80,14 @@ impl Expected {
         }
     }
 
+    /// How fast the drive may be at most: as fast as it was seen, or as its connection.
+    pub(crate) fn fastest(&self) -> Speed {
+        match self {
+            Self::Measured(_, speeds) => speeds.fastest(),
+            Self::Between { fast, .. } => *fast,
+        }
+    }
+
     /// The speeds to begin with: those that were measured, or the slowest there may be.
     pub(crate) fn speeds(&self) -> Speeds {
         match self {

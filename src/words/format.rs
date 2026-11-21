@@ -47,6 +47,11 @@ pub(crate) fn unbroken(text: &str) -> String {
         .replace("b/s", "b/\u{2060}s")
 }
 
+/// `text` that is read from left to right in every language, as two numbers with a dash between them.
+pub(crate) fn left_to_right(text: &str) -> String {
+    format!("\u{2066}{text}\u{2069}")
+}
+
 /// Whether `character` controls a terminal, a line or the direction of the text.
 fn is_disruptive(character: char) -> bool {
     character.is_control()

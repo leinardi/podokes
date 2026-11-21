@@ -1,0 +1,151 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesBlockSizes: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+    spacing: 24;
+
+    Box {
+      orientation: vertical;
+      spacing: 18;
+      accessible-role: group;
+
+      accessibility {
+        label: _("Speed by block size");
+      }
+
+      styles [
+        "card",
+        "run-top",
+      ]
+
+      Box head {
+        spacing: 6;
+
+        Label {
+          label: _("Speed by Block Size");
+          wrap: true;
+          xalign: 0;
+          hexpand: true;
+          accessible-role: heading;
+
+          styles [
+            "heading",
+          ]
+        }
+
+        Label caption {
+          wrap: true;
+          xalign: 0;
+
+          styles [
+            "caption",
+            "dimmed",
+          ]
+        }
+      }
+
+      $PodokesGraph graph {}
+    }
+
+    Box {
+      orientation: vertical;
+      accessible-role: group;
+
+      accessibility {
+        label: _("Values at each block size");
+      }
+
+      styles [
+        "card",
+      ]
+
+      Box {
+        orientation: vertical;
+        spacing: 12;
+
+        styles [
+          "run-top",
+        ]
+
+        Label {
+          label: _("Values");
+          xalign: 0;
+          accessible-role: heading;
+
+          styles [
+            "heading",
+          ]
+        }
+
+        Grid values {
+          column-spacing: 12;
+
+          Label {
+            label: _("Block size");
+            xalign: 0;
+            wrap: true;
+            width-request: 72;
+
+            layout {
+              column: 0;
+              row: 0;
+            }
+
+            styles [
+              "caption-heading",
+              "dimmed",
+            ]
+          }
+
+          Label reading {
+            label: _("Reading, MB/s");
+            xalign: 0;
+            wrap: true;
+            hexpand: true;
+
+            layout {
+              column: 1;
+              row: 0;
+            }
+
+            styles [
+              "caption-heading",
+              "dimmed",
+              "block-head",
+            ]
+          }
+
+          Label writing {
+            label: _("Writing, MB/s");
+            xalign: 0;
+            wrap: true;
+            hexpand: true;
+
+            layout {
+              column: 2;
+              row: 0;
+            }
+
+            styles [
+              "caption-heading",
+              "dimmed",
+              "block-head",
+            ]
+          }
+        }
+      }
+
+      Box notes {
+        orientation: vertical;
+        spacing: 9;
+        visible: false;
+
+        styles [
+          "result-notes",
+        ]
+      }
+    }
+  };
+}

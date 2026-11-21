@@ -42,6 +42,16 @@ pub(crate) fn full_speed_reached() -> String {
     gettext("Full speed reached")
 }
 
+/// What the line and the band around it are.
+pub(crate) fn median_and_range() -> String {
+    ngettext_f(
+        "Median of {count} repeat; the band is their range",
+        "Median of {count} repeats; the band is their range",
+        u64::from(BLOCK_SIZE_ROUNDS),
+        &[("count", &BLOCK_SIZE_ROUNDS.to_string())],
+    )
+}
+
 /// The band around a line.
 pub(crate) fn range_of_repeats() -> String {
     ngettext_f(

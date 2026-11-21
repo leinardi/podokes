@@ -26,8 +26,9 @@ use bench::{
 
 use crate::{
     answer::{Answer, Moment},
+    block_sizes::BlockSizes,
     live_run::{DRAWN, LiveRun, WithoutEnd},
-    results_table::ResultsTable,
+    results_table::{ResultsTable, rounds},
     words::{
         format,
         live::{self as words, Doubt},
@@ -140,11 +141,13 @@ pub(crate) struct Progress {
     pub(crate) note: Option<String>,
 }
 
-/// The page of a test: a card, and the table of its results below it.
+/// The page of a test: a card, and its results below it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RunView {
     pub(crate) card: Card,
     pub(crate) table: Option<ResultsTable>,
+    /// The results of block sizes, which have cards of their own instead of the table.
+    pub(crate) block_sizes: Option<BlockSizes>,
 }
 
 /// The card at the top of the page.
@@ -164,35 +167,41 @@ impl RunView {
         };
         let measured = run.measured();
         let over = |answer| Card::Over(Box::new(answer));
+        let is_of_block_sizes = run.test().kind == Kind::BlockSizes;
+        let has_values = run.state().has_values();
+        let table = || ResultsTable::of(measured).filter(|_| !is_of_block_sizes);
+        let block_sizes = || {
+            let fastest = run.fastest().bytes_per_second();
+            is_of_block_sizes.then(|| BlockSizes::of(measured, Some(fastest)))
+        };
         match run.without_end() {
             Some(WithoutEnd::NotBegun(why)) => {
                 return Self {
                     card: over(Answer::not_started(measured, why, moment)),
                     table: None,
+                    block_sizes: None,
                 };
             }
             Some(WithoutEnd::BrokenOff) => {
                 return Self {
                     card: over(Answer::broken_off(measured, moment)),
-                    table: ResultsTable::of(measured).filter(|_| run.state().has_values()),
+                    table: table().filter(|_| has_values),
+                    block_sizes: block_sizes().filter(|_| has_values),
                 };
             }
             None => {}
         }
+        let card = match &run.state().end {
+            Some(end) if has_returned => over(Answer::of(measured, end, moment)),
+            _ => Card::Running(Box::new(progress(run))),
+        };
+        // They are there from the start, and go only from an answer without a value.
+        let has_cards = has_values || matches!(card, Card::Running(_));
         Self {
-            card: match &run.state().end {
-                Some(end) if has_returned => over(Answer::of(measured, end, moment)),
-                _ => Card::Running(Box::new(progress(run))),
-            },
-            table: ResultsTable::of(measured),
+            card,
+            table: table(),
+            block_sizes: block_sizes().filter(|_| has_cards),
         }
-    }
-}
-
-const fn rounds(test: Test) -> u8 {
-    match test.kind {
-        Kind::Quick(quick) => quick.rounds.count(),
-        Kind::BlockSizes | Kind::SustainedWrite(_) => 1,
     }
 }
 
@@ -229,7 +238,14 @@ fn progress(run: &LiveRun) -> Progress {
         },
         can_stop: run.can_stop(),
         now: match (doing, state.step.map(|step| step.step.action)) {
-            (Doing::Measuring, Some(Action::Run(job))) => words::now(Direction::of(job.work)),
+            (Doing::Measuring, Some(Action::Run(job))) => {
+                let direction = Direction::of(job.work);
+                if test.kind == Kind::BlockSizes {
+                    words::now_of_blocks(direction, job.shape.block_size)
+                } else {
+                    words::now(direction)
+                }
+            }
             (Doing::WritingFile, _) => words::now_writing_file(),
             (Doing::Preparing | Doing::Measuring | Doing::Stopping | Doing::Finishing, _) => {
                 doing.text()
@@ -266,11 +282,19 @@ fn sentence(run: &LiveRun, doing: Doing) -> String {
             let size = run.file_size().map_or(bytes, |size| size.size().bytes());
             words::writing_sentence(run.round(), rounds, size)
         }
+        // Some of them have the shape of a workload of the quick test.
+        (Doing::Measuring, Some(Action::Run(job))) if run.test().kind == Kind::BlockSizes => {
+            words::measuring_blocks_sentence(
+                (run.round(), rounds),
+                job.shape.block_size,
+                Direction::of(job.work),
+            )
+        }
         (Doing::Measuring, Some(Action::Run(job))) => {
             let workload = Workload::ALL
                 .into_iter()
                 .find(|workload| workload.shape() == job.shape);
-            // The other tests have sentences of their own.
+            // A sustained write has a sentence of its own, which comes with its page.
             workload.map_or_else(words::preparing_sentence, |workload| {
                 words::measuring_sentence(
                     (run.round(), rounds),

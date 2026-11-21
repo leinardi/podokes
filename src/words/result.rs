@@ -147,6 +147,18 @@ pub(crate) fn fewer(repeats: usize, rounds: usize) -> String {
     )
 }
 
+/// [`fewer`] where there is little room, as in "1 of 3".
+pub(crate) fn fewer_short(repeats: usize, rounds: usize) -> String {
+    gettext_f(
+        // Translators: how many repeats a value has, and how many it is to have.
+        "{repeats} of {count}",
+        &[
+            ("repeats", &repeats.to_string()),
+            ("count", &rounds.to_string()),
+        ],
+    )
+}
+
 pub(crate) fn repeats(count: usize) -> String {
     ngettext_f(
         "{count} repeat",

@@ -1973,6 +1973,20 @@ display; the table has the same values.
 **Stopping** keeps the values of finished measurements; the one under way is dropped
 (Main 1314-1316).
 
+In the application (M4, task 3):
+
+- Before any value the scale has room for the fastest write of the drive's last finished block
+  sizes, else for what its connection carries, else for 7,000 MB/s.
+- A value that will not come any more is "—" from the moment the test is asked to stop. The cards stay
+  until the test has ended, and go only when it ended without a value.
+- The marks of the quick test's table stand in the cells as glyphs, all five of them, and the notes
+  of that table below the values say each in words and name the sizes. The tooltip and the label for
+  a screen reader say them too. A value that is not from the drive has "Not from the drive" in place
+  of its range.
+- The caption of the graph is below its heading in a narrow window.
+- The dialog before a test has the warnings of its own drive, also when a folder that was picked before
+  has brought up another page behind it.
+
 ### Block-size result
 
 A verdict card (RunView 73-113) followed by the graph card and the values card (RunView 115-132).

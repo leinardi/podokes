@@ -33,7 +33,7 @@ use super::{
     scene::{History, RunScene},
     script::{AS_USUAL, Evidence},
     seed::{Ground, Seeder, seed},
-    stage::{begin, quick_test, usual_test},
+    stage::{begin, run_of, usual_test},
     *,
 };
 use crate::{
@@ -244,7 +244,7 @@ fn value(state: &RunState, workload: Workload, direction: Direction) -> (Summary
 }
 
 #[test]
-fn every_drive_has_a_quick_test_with_its_values() {
+fn every_drive_has_a_run_of_with_its_values() {
     for place in PlaceId::ALL.into_iter().filter(|place| place.is_testable()) {
         let state = finished(place, Evidence::Counted);
         let end = state.end.as_ref().expect("an end");
@@ -330,7 +330,7 @@ fn every_scripted_run_can_be_shown() {
         let (Some(run_scene), Some(place)) = (scene.run, scene.target.place) else {
             continue;
         };
-        let mut player = run(place, quick(), Evidence::Counted);
+        let mut player = run(place, scene.test, Evidence::Counted);
         begin(&run_scene, &mut player);
         let shown = player.state();
         let how = shown.end.as_ref().map(|end| end.how.clone());
@@ -343,7 +343,7 @@ fn every_scripted_run_can_be_shown() {
                 );
                 Phase::Working
             }
-            RunScene::Running | RunScene::Closing => Phase::Working,
+            RunScene::Running(_) | RunScene::Closing => Phase::Working,
             RunScene::Stopping => Phase::Stopping,
             RunScene::NotStarted => Phase::Starting,
             RunScene::Finished => {
@@ -631,11 +631,11 @@ fn every_computer_and_place_has_a_state_of_its_own() {
 
 #[test]
 fn a_run_goes_on_in_other_conditions_or_fails_with_its_drive() {
-    let mut player = quick_test(PlaceId::Stick, usual_test(), Evidence::Counted).expect("a run");
+    let mut player = run_of(PlaceId::Stick, usual_test(), Evidence::Counted).expect("a run");
     player.go_to(50);
     let before = player.state().clone();
     let mut unplugged = player.clone();
-    let other = quick_test(PlaceId::Stick, usual_test(), Evidence::Shared).expect("a run");
+    let other = run_of(PlaceId::Stick, usual_test(), Evidence::Shared).expect("a run");
     player.go_on_as(other);
     assert_eq!(*player.state(), before);
     player.finish();

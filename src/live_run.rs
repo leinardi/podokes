@@ -56,6 +56,8 @@ pub(crate) struct LiveRun {
     pub(crate) subject: Subject,
     schedule: Schedule,
     speeds: Speeds,
+    /// How fast the drive may be at most, as far as was known before.
+    fastest: Speed,
     /// How long it takes from the start to the end.
     length: Duration,
     /// Whether nothing was measured on the drive that says how long it takes.
@@ -86,6 +88,7 @@ impl LiveRun {
         Some(Self {
             subject: Subject::of(entry),
             speeds: expected.speeds(),
+            fastest: expected.fastest(),
             length: middle(expected.length(&schedule)),
             is_guess: matches!(expected, Expected::Between { .. }),
             schedule,
@@ -197,6 +200,11 @@ impl LiveRun {
     /// Whether that is known from the connection of the drive at best.
     pub(crate) const fn is_guess(&self) -> bool {
         self.is_guess
+    }
+
+    /// How fast the drive may be at most, as far as was known before the test.
+    pub(crate) const fn fastest(&self) -> Speed {
+        self.fastest
     }
 
     /// The round it is in, from 1.

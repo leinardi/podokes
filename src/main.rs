@@ -20,19 +20,13 @@
 
 mod answer;
 mod application;
+mod block_sizes;
 mod cli;
 mod closing;
 mod conditions;
 mod config;
 mod demo;
 mod expected;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the graph has no page yet: it comes with the running block sizes"
-    )
-)]
 mod graph;
 mod harness;
 mod history;

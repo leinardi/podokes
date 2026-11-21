@@ -3,6 +3,7 @@ data/com.leinardi.Podokes.desktop.in.in
 data/com.leinardi.Podokes.gschema.xml.in
 data/com.leinardi.Podokes.metainfo.xml.in.in
 data/resources/ui/answer_card.blp
+data/resources/ui/block_sizes.blp
 data/resources/ui/place_page.blp
 data/resources/ui/preferences.blp
 data/resources/ui/result_cell.blp

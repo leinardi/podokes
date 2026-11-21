@@ -16,10 +16,14 @@
 //! The states of the review controls (ui.md, "The states of the review controls") that the milestones so far
 //! show, and what each is made of. The table of the roadmap says which places each is for.
 
-use bench::event::Failure;
+use bench::{event::Failure, test::Test};
 use gettextrs::gettext;
 
-use super::hardware::{Computer, PlaceId, Usb};
+use super::{
+    hardware::{Computer, PlaceId, Usb},
+    stage::usual_test,
+};
+use crate::start_view::BLOCK_SIZES;
 
 /// A state of the review controls.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -58,6 +62,7 @@ pub(crate) enum State {
     HistoryDamaged,
     HistoryResult,
     BlocksStart,
+    BlocksRunning,
 }
 
 /// What a state is shown on.
@@ -91,7 +96,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 30] = [
+    pub(crate) const ALL: [Self; 31] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -122,6 +127,7 @@ impl State {
         Self::HistoryDamaged,
         Self::HistoryResult,
         Self::BlocksStart,
+        Self::BlocksRunning,
     ];
 
     /// Its name on the command line and in the table of the roadmap.
@@ -157,6 +163,7 @@ impl State {
             Self::HistoryDamaged => "history-damaged",
             Self::HistoryResult => "history-result",
             Self::BlocksStart => "blocks-start",
+            Self::BlocksRunning => "blocks-running",
         }
     }
 
@@ -199,6 +206,7 @@ impl State {
             Self::HistoryDamaged => gettext("History · A damaged run and one that died"),
             Self::HistoryResult => gettext("History · A result opened"),
             Self::BlocksStart => gettext("Block sizes · Before the start"),
+            Self::BlocksRunning => gettext("Block sizes · Running"),
         }
     }
 
@@ -276,7 +284,8 @@ impl State {
             | Self::FailedRead
             | Self::FailedWrite
             | Self::FailedStart
-            | Self::BlocksStart => Target::place(
+            | Self::BlocksStart
+            | Self::BlocksRunning => Target::place(
                 asked
                     .place
                     .filter(|place| place.is_testable())
@@ -292,6 +301,7 @@ impl State {
             target,
             page: Page::Place,
             history: History::Seeded,
+            test: usual_test(),
             run: None,
             is_from_memory: false,
             has_leftover: false,
@@ -330,7 +340,7 @@ impl State {
                 ..base
             },
             Self::WritingFile => with_run(RunScene::WritingFile),
-            Self::Running => with_run(RunScene::Running),
+            Self::Running => with_run(RunScene::Running(47)),
             Self::Stopping => with_run(RunScene::Stopping),
             Self::Closing => with_run(RunScene::Closing),
             Self::Finished => with_run(RunScene::Finished),
@@ -369,6 +379,10 @@ impl State {
                 page: Page::BlocksStart,
                 ..base
             },
+            Self::BlocksRunning => Scene {
+                test: BLOCK_SIZES,
+                ..with_run(RunScene::Running(58))
+            },
             Self::HistoryDamaged => Scene {
                 page: Page::History,
                 history: History::Damaged,
@@ -384,6 +398,8 @@ pub(crate) struct Scene {
     pub(crate) target: Target,
     pub(crate) page: Page,
     pub(crate) history: History,
+    /// The test of `run`.
+    pub(crate) test: Test,
     /// The run that goes on or has ended.
     pub(crate) run: Option<RunScene>,
     /// Whether the small reads of the run come from memory.
@@ -424,13 +440,13 @@ pub(crate) enum History {
     Damaged,
 }
 
-/// Where a quick test stands.
+/// Where a test stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum RunScene {
     /// Writing the test file of round 3.
     WritingFile,
-    /// At 47 % of its time.
-    Running,
+    /// At so many percent of its time.
+    Running(u32),
     /// Stopping, at 55 %.
     Stopping,
     /// At 40 %, with the question of closing.

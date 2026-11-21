@@ -147,6 +147,25 @@ pub(crate) fn measuring_sentence(
     }
 }
 
+/// What is measured now of the blocks of `size`.
+pub(crate) fn measuring_blocks_sentence(
+    (round, rounds): (u8, u8),
+    size: u64,
+    direction: Direction,
+) -> String {
+    let [(round, first), (rounds, last)] = &in_round(round, rounds);
+    let size = binary_size(size);
+    let named = [(*round, first.as_str()), (*rounds, last), ("size", &size)];
+    match direction {
+        Direction::Reading => {
+            gettext_f("Round {round} of {rounds}: {size} blocks, reading.", &named)
+        }
+        Direction::Writing => {
+            gettext_f("Round {round} of {rounds}: {size} blocks, writing.", &named)
+        }
+    }
+}
+
 /// How far a test is that takes `length`.
 pub(crate) fn elapsed(now: Duration, length: Duration) -> String {
     // As exact as an estimate can be.
@@ -192,6 +211,16 @@ pub(crate) fn now(direction: Direction) -> String {
     match direction {
         Direction::Reading => gettext("Now, reading"),
         Direction::Writing => gettext("Now, writing"),
+    }
+}
+
+/// What the speed beside it is of, when that is one of several block sizes.
+pub(crate) fn now_of_blocks(direction: Direction, size: u64) -> String {
+    let size = binary_size(size);
+    let named = [("size", size.as_str())];
+    match direction {
+        Direction::Reading => gettext_f("Now, reading {size}", &named),
+        Direction::Writing => gettext_f("Now, writing {size}", &named),
     }
 }
 

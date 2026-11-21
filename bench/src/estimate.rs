@@ -55,6 +55,13 @@ impl Speeds {
         self.writing = speed;
     }
 
+    /// The highest speed that was seen: of the file, or of a write job.
+    #[must_use]
+    pub fn fastest(&self) -> Speed {
+        let seen = self.seen.iter().map(|(_, _, seen)| seen.speed);
+        seen.fold(self.writing, Speed::max)
+    }
+
     /// The speed a write job reached, and how long it took from its start to its end, if that is
     /// known. The last one seen of a kind counts.
     pub fn saw(&mut self, job: &Job, speed: Speed, took: Option<Duration>) {

@@ -5,6 +5,7 @@
   <gresource prefix="/com/leinardi/Podokes">
     <file compressed="true">style.css</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/answer_card.ui">answer_card.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/block_sizes.ui">block_sizes.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/history_page.ui">history_page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/place_page.ui">place_page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/preferences.ui">preferences.ui</file>

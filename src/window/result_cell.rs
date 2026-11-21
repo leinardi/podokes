@@ -18,9 +18,9 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::glib;
 
-use super::set_class;
+use super::{notes, set_class};
 use crate::{
-    results_table::{Cell, Mark},
+    results_table::Cell,
     words::{
         format::{NOTHING, unbroken},
         result as words,
@@ -115,7 +115,7 @@ impl ResultCell {
         imp.unit.set_visible(cell.speed.is_some());
         set_class(self, "now", cell.is_now);
         if imp.shown.borrow().as_ref().map(|old| &old.marks) != Some(&cell.marks) {
-            self.show_marks(&cell.marks);
+            notes::fill_marks(&imp.marks, &cell.marks);
         }
         imp.strip.draw(cell.strip.clone());
         imp.line.set_label(&cell.line);
@@ -138,25 +138,5 @@ impl ResultCell {
         self.set_tooltip_text(Some(&words::tooltip(&imp.direction.label(), &cell.marks)));
         self.update_property(&[gtk::accessible::Property::Label(&cell.sentence)]);
         imp.shown.replace(Some(cell.clone()));
-    }
-
-    fn show_marks(&self, marks: &[Mark]) {
-        let list = &self.imp().marks;
-        while let Some(old) = list.first_child() {
-            list.remove(&old);
-        }
-        for mark in marks {
-            let image = gtk::Image::builder()
-                .icon_name(mark.glyph().icon())
-                .pixel_size(12)
-                .valign(gtk::Align::Center)
-                .css_classes(["mark"])
-                .build();
-            if let Some(class) = mark.tint().class() {
-                image.add_css_class(class);
-            }
-            list.append(&image);
-        }
-        list.set_visible(!marks.is_empty());
     }
 }

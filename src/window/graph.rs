@@ -368,7 +368,7 @@ impl Graph {
     }
 
     /// Whether the pointer shows the values below it. While a test runs it must not make the window draw.
-    pub(super) fn set_reads_out(&self, reads_out: bool) {
+    pub(crate) fn set_reads_out(&self, reads_out: bool) {
         self.imp().reads_out.set(reads_out);
         if !reads_out {
             self.point_at(None);
@@ -601,12 +601,12 @@ impl Graph {
 #[cfg(test)]
 impl Graph {
     /// How often it was drawn.
-    pub(super) fn drawings(&self) -> u32 {
+    pub(crate) fn drawings(&self) -> u32 {
         self.imp().drawings.get()
     }
 
     /// Moves the pointer to `along` of the plot, between 0 and 1, or away.
-    pub(super) fn move_pointer(&self, along: Option<f64>) {
+    pub(crate) fn move_pointer(&self, along: Option<f64>) {
         let place = along.map(|along| {
             let graph = self.imp().model.borrow();
             let graph = graph.as_ref().expect("a graph");

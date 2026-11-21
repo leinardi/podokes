@@ -251,12 +251,12 @@ impl Stage {
             return;
         };
         self.player.take();
-        self.test.set(usual_test());
         app.forget_places();
 
         let chosen = self.controls.state_value();
         self.chosen.set(chosen);
         let scene = chosen.scene(self.controls.target());
+        self.test.set(scene.test);
         self.is_putting_up.set(true);
         self.controls.set_target(scene.target);
         for usb in Usb::ALL {
@@ -384,7 +384,7 @@ impl Stage {
         let generation = self.generation.get();
         let stage = Rc::downgrade(self);
         glib::spawn_future_local(async move {
-            let run = gio::spawn_blocking(move || quick_test(id, test, evidence)).await;
+            let run = gio::spawn_blocking(move || run_of(id, test, evidence)).await;
             let Some(stage) = stage.upgrade().filter(|stage| stage.is_current(generation)) else {
                 return;
             };
@@ -432,10 +432,11 @@ impl Stage {
         let (computer, history) = (scene.target.computer, scene.history);
         let maker = Arc::clone(&self.seeder);
         let place = scene.target.place.filter(|_| scene.run.is_some());
+        let test = scene.test;
         let evidence = self.evidence();
         let made = gio::spawn_blocking(move || {
             let seeded = maker.seed(&paths, generation, computer, history);
-            let run = place.and_then(|place| quick_test(place, usual_test(), evidence));
+            let run = place.and_then(|place| run_of(place, test, evidence));
             (seeded, run)
         })
         .await;
@@ -589,8 +590,7 @@ impl Stage {
         let (test, evidence) = (self.test.get(), self.evidence());
         let stage = Rc::downgrade(self);
         glib::spawn_future_local(async move {
-            let Ok(run) = gio::spawn_blocking(move || quick_test(place, test, evidence)).await
-            else {
+            let Ok(run) = gio::spawn_blocking(move || run_of(place, test, evidence)).await else {
                 tracing::error!("Making the run of the demo panicked");
                 return;
             };
@@ -738,7 +738,7 @@ pub(super) fn usual_test() -> Test {
 
 /// The run of `test` in `place`, at its start. It reads the computer that is made up, and is slow
 /// enough for a thread of its own.
-pub(super) fn quick_test(place: PlaceId, test: Test, evidence: Evidence) -> Option<Player> {
+pub(super) fn run_of(place: PlaceId, test: Test, evidence: Evidence) -> Option<Player> {
     Ground::of(&Hardware::new(place.computer()).root()).run(place, test, evidence, AS_USUAL)
 }
 
@@ -750,8 +750,8 @@ pub(super) fn begin(run: &RunScene, player: &mut Player) {
                 round == 3 && matches!(action, Action::WriteFile { .. })
             });
         }
-        RunScene::Running => {
-            player.go_to(47);
+        RunScene::Running(percent) => {
+            player.go_to(*percent);
             player.go_to_live();
         }
         RunScene::Stopping => {

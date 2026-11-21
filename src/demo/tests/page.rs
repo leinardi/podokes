@@ -416,7 +416,7 @@ fn a_drive_without_a_serial_number_has_results_by_place() {
     // Five in the first place and one in the second.
     for number in 0..6 {
         let entry = place(if number < 5 { "/mnt/1" } else { "/mnt/2" });
-        let mut run = quick_test(PlaceId::SataSsd, usual_test(), Evidence::Counted).expect("a run");
+        let mut run = run_of(PlaceId::SataSsd, usual_test(), Evidence::Counted).expect("a run");
         run.finish();
         let info = info_of(entry, &key, number, NOW_MS, usual_test()).expect("its record");
         record(&paths.runs(), &info, run).expect("it is written");

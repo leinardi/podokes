@@ -13,11 +13,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! Rows of a glyph and a sentence, as the pages and the results have them.
+//! Rows of a glyph and a sentence, as the pages and the results have them, and the glyphs beside a value.
 
 use gtk::{pango, prelude::*};
 
-use crate::{note::Note, words::format::unbroken};
+use crate::{note::Note, results_table::Mark, words::format::unbroken};
 
 /// Makes `notes` the children of `list`, which is shown when there are any.
 pub(super) fn fill<'notes>(list: &gtk::Box, notes: impl Iterator<Item = &'notes Note>) {
@@ -28,6 +28,26 @@ pub(super) fn fill<'notes>(list: &gtk::Box, notes: impl Iterator<Item = &'notes 
         list.append(&row(note));
     }
     list.set_visible(list.first_child().is_some());
+}
+
+/// Makes the glyphs of `marks` the children of `list`, which is shown when there are any.
+pub(super) fn fill_marks(list: &gtk::Box, marks: &[Mark]) {
+    while let Some(old) = list.first_child() {
+        list.remove(&old);
+    }
+    for mark in marks {
+        let image = gtk::Image::builder()
+            .icon_name(mark.glyph().icon())
+            .pixel_size(12)
+            .valign(gtk::Align::Center)
+            .css_classes(["mark"])
+            .build();
+        if let Some(class) = mark.tint().class() {
+            image.add_css_class(class);
+        }
+        list.append(&image);
+    }
+    list.set_visible(!marks.is_empty());
 }
 
 /// `note` as a row: its glyph, and its sentence with the words it starts with in bold.

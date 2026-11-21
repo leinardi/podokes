@@ -182,6 +182,8 @@ fn the_demo_shows_what_its_menu_says() {
     a_test_that_does_not_start_says_why(&demo);
     the_desktop_is_told_of_an_end_that_nobody_sees(&demo);
     nothing_moves_by_itself_during_a_test(&demo);
+    the_graph_is_drawn_for_a_measurement_and_nothing_else(&demo);
+    the_dialog_before_a_test_warns_of_its_own_drive(&demo);
     the_page_follows_the_settings_and_the_computer(&demo);
     every_result_of_the_history_opens(&demo);
 
@@ -514,8 +516,8 @@ fn the_desktop_is_told_of_an_end_that_nobody_sees(demo: &Demo) {
     window_action(demo, "win.leave-test", None);
 }
 
-/// How often the window is drawn in `time`.
-fn frames(demo: &Demo, time: Duration) -> u32 {
+/// How often the window is drawn in `time`, in which `act` happens a hundred times a second.
+fn frames(demo: &Demo, time: Duration, act: impl Fn()) -> u32 {
     let clock = demo.window.frame_clock().expect("the window is drawn");
     let count = Rc::new(Cell::new(0));
     let counted = Rc::clone(&count);
@@ -523,9 +525,19 @@ fn frames(demo: &Demo, time: Duration) -> u32 {
     let is_over = Rc::new(Cell::new(false));
     let over = Rc::clone(&is_over);
     glib::timeout_add_local_once(time, move || over.set(true));
+    let is_due = Rc::new(Cell::new(false));
+    let due = Rc::clone(&is_due);
+    let pulse = glib::timeout_add_local(Duration::from_millis(10), move || {
+        due.set(true);
+        glib::ControlFlow::Continue
+    });
     while !is_over.get() {
         glib::MainContext::default().iteration(true);
+        if is_due.replace(false) {
+            act();
+        }
     }
+    pulse.remove();
     clock.disconnect(handler);
     count.get()
 }
@@ -539,19 +551,110 @@ fn nothing_moves_by_itself_during_a_test(demo: &Demo) {
     demo.act("place", Some(PlaceId::Home.id()));
     demo.act("state", Some(State::Loading.id()));
     until("the spinner", || says(demo, "Looking for Drives"));
-    let moving = frames(demo, time);
+    let moving = frames(demo, time, || {});
     assert!(moving > 30, "a spinner is drawn {moving} times in 2 s");
 
     demo.act("state", Some(State::Running.id()));
     demo.wait_for_run(State::Running, PlaceId::Home);
     // What the change of the page has started ends.
-    frames(demo, time);
-    let during = frames(demo, time);
+    frames(demo, time, || {});
+    let during = frames(demo, time, || {});
     assert!(
         (2..=9).contains(&during),
         "the page of a test is drawn {during} times in 2 s"
     );
     settings.set_gtk_enable_animations(false);
+}
+
+/// The graph of block sizes is drawn once for a measurement that ends, and neither for the speed of the moment nor for
+/// the pointer that goes over it, which the window is not drawn for either. The control is a graph that says what is
+/// below the pointer.
+fn the_graph_is_drawn_for_a_measurement_and_nothing_else(demo: &Demo) {
+    let settings = gtk::Settings::default().expect("the settings of GTK");
+    settings.set_gtk_enable_animations(true);
+    // Each measurement takes longer there than the time between two looks.
+    demo.act("place", Some(PlaceId::Stick.id()));
+    demo.act("state", Some(State::BlocksRunning.id()));
+    demo.wait_for_wide(State::BlocksRunning, On::Place(PlaceId::Stick));
+    let graph = demo.window.block_graph();
+    let along = Cell::new(0.0);
+    let sweep = || {
+        along.set((along.get() + 0.07) % 1.0);
+        graph.move_pointer(Some(along.get()));
+    };
+    let measured = || -> usize {
+        let run = demo.app.test_state().expect("a test");
+        run.values.iter().map(|value| value.repeats.len()).sum()
+    };
+    let (moment, time) = (Duration::from_millis(500), Duration::from_secs(2));
+    // While the time of the run stands still, everything that was told is drawn.
+    demo.stage.controls.set_speed(0);
+    frames(demo, moment, sweep);
+    let (drawn, before) = (graph.drawings(), measured());
+    assert_eq!(frames(demo, moment, sweep), 0, "only the pointer moves");
+    demo.stage.controls.set_speed(4);
+    let during = frames(demo, time, sweep);
+    demo.stage.controls.set_speed(0);
+    frames(demo, moment, sweep);
+    let finished = u32::try_from(measured() - before).expect("a few");
+    assert!((2..=6).contains(&finished), "{finished} measurements");
+    assert_eq!(graph.drawings() - drawn, finished);
+    // Four times a second, and once more after a step that begins or ends, which lays the page out anew.
+    assert!(
+        (4..=9 + 2 * finished).contains(&during),
+        "the page of block sizes is drawn {during} times in 2 s, with {finished} measurements"
+    );
+
+    let drawn = graph.drawings();
+    graph.set_reads_out(true);
+    assert!(frames(demo, moment, sweep) > 5, "the pointer is followed");
+    assert!(graph.drawings() - drawn > 5);
+    demo.stage.controls.set_speed(1);
+    settings.set_gtk_enable_animations(false);
+}
+
+/// The warnings come up in the dialog that is open and leave it, also when the page behind it is of another drive.
+fn the_dialog_before_a_test_warns_of_its_own_drive(demo: &Demo) {
+    demo.act("place", Some(PlaceId::Stick.id()));
+    demo.act("state", Some(State::BlocksStart.id()));
+    demo.wait_for_wide(State::BlocksStart, On::Place(PlaceId::Stick));
+    let warning = sentences::warning(Warning::BusyDrive);
+    let warns = |is_there: bool| {
+        until("the warnings of the dialog", || {
+            let dialog = demo.window.shown().dialog;
+            check(!dialog.is_empty(), "the dialog is open")?;
+            check(
+                dialog.contains(&warning) == is_there,
+                "the dialog warns while the drive is busy",
+            )
+        });
+    };
+    let home = demo
+        .app
+        .shell()
+        .seen()
+        .entries
+        .iter()
+        .find(|entry| PlaceId::Home.is(entry))
+        .map(|entry| entry.key.clone())
+        .expect("the home");
+    for is_behind_another in [false, true] {
+        if is_behind_another {
+            demo.app.shell_mut(|shell| shell.select(&home));
+            demo.window.refresh();
+        }
+        warns(false);
+        demo.act("shared", None);
+        warns(true);
+        demo.act("shared", None);
+        warns(false);
+    }
+    // The page is warned again once the dialog is closed.
+    let dialog = demo.window.visible_dialog().expect("the dialog");
+    dialog.force_close();
+    demo.act("shared", None);
+    until("the warning of the page", || says(demo, &warning));
+    demo.act("shared", None);
 }
 
 /// Those that are listed at once and those behind "Show All", a damaged one and one that died too. Another state takes

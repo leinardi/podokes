@@ -274,6 +274,19 @@ impl Bed {
         self.app.test_state().expect("a test").values
     }
 
+    /// How many measurements they are of.
+    fn repeats(&self) -> usize {
+        self.values().iter().map(|value| value.repeats.len()).sum()
+    }
+
+    /// Starts block sizes from their dialog.
+    fn start_block_sizes(&self) {
+        act(&self.window, "win.block-sizes");
+        until("the dialog", || asks_before_block_sizes(&self.window));
+        act(&self.window, "win.begin-test");
+        assert!(self.app.is_testing());
+    }
+
     /// What is kept in the history.
     fn records(&self) -> Vec<Vec<Value>> {
         let entries = record::list(&self.paths.runs()).expect("the records");
@@ -413,14 +426,18 @@ fn the_history_lists_what_podokes_run_wrote() {
     bed.window.destroy();
 }
 
+fn start_quick_test(bed: &Bed) {
+    act(&bed.window, "win.start-test");
+}
+
 /// "Stop and Close" while a job runs, or while it is stopping already, with the worker held up: the window stays until
-/// it has returned.
-fn stop_and_close(done: usize, is_stopping: bool) -> Bed {
+/// it has returned. The test is the one that `start` starts.
+fn stop_and_close(start: impl Fn(&Bed), done: usize, is_stopping: bool) -> Bed {
     let bed = Bed::new(&held_after(done));
     bed.window.set_default_size(NEW_WIDTH, 700);
-    act(&bed.window, "win.start-test");
+    start(&bed);
     until("a job that goes on", || bed.path("fio/ready").exists());
-    until("the values before it", || bed.values().len() == done);
+    until("the values before it", || bed.repeats() == done);
     if is_stopping {
         act(&bed.window, "win.stop-test");
         assert!(says(&bed.window, "Stopping. The values"));
@@ -451,7 +468,7 @@ fn stop_and_close(done: usize, is_stopping: bool) -> Bed {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_window_closes_after_the_test_and_its_values_are_kept() {
-    let bed = stop_and_close(3, false);
+    let bed = stop_and_close(start_quick_test, 3, false);
     let kept = bed.records();
     assert_eq!(kept, [bed.values()]);
     assert_eq!(kept[0].len(), 3);
@@ -460,7 +477,7 @@ fn the_window_closes_after_the_test_and_its_values_are_kept() {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_window_closes_after_a_test_that_was_stopping_already() {
-    let bed = stop_and_close(2, true);
+    let bed = stop_and_close(start_quick_test, 2, true);
     let kept = bed.records();
     assert_eq!(kept, [bed.values()]);
     assert_eq!(kept[0].len(), 2);
@@ -469,8 +486,51 @@ fn the_window_closes_after_a_test_that_was_stopping_already() {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_window_closes_after_a_test_without_a_value_and_nothing_is_kept() {
-    let bed = stop_and_close(0, false);
+    let bed = stop_and_close(start_quick_test, 0, false);
     assert_eq!(bed.records(), Vec::<Vec<Value>>::new());
+}
+
+/// The first round of block sizes, and five reads of the second.
+const INTO_ROUND_2: usize = 26 + 5;
+
+/// Checks that `values` are those of a test that was stopped after [`INTO_ROUND_2`].
+fn assert_into_round_2(values: &[Value]) {
+    let repeats = |count| {
+        let with = values.iter().filter(|value| value.repeats.len() == count);
+        with.count()
+    };
+    assert_eq!((repeats(1), repeats(2), repeats(3)), (21, 5, 0));
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn block_sizes_that_are_stopped_in_round_2_keep_their_values() {
+    let bed = Bed::new(&held_after(INTO_ROUND_2));
+    bed.start_block_sizes();
+    until("a job that goes on", || bed.path("fio/ready").exists());
+    until("the values before it", || bed.repeats() == INTO_ROUND_2);
+    assert!(says(&bed.window, "Round 2 of 3: 128 KiB blocks, reading."));
+    act(&bed.window, "win.stop-test");
+    assert!(says(&bed.window, "Stopping. The values"));
+    bed.release();
+    until("the end of the test", || !bed.app.is_testing());
+    assert!(says(&bed.window, "Stopped in Round 2 of 3"));
+    let shown = bed.window.shown().content;
+    let count = |text: &str| shown.iter().filter(|label| *label == text).count();
+    assert_eq!((count("1 of 3"), count("2 of 3")), (21, 5));
+    assert!(bed.is_clean());
+    assert_eq!(bed.records(), [bed.values()]);
+    assert_into_round_2(&bed.values());
+    bed.window.destroy();
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_window_closes_after_block_sizes_and_their_values_are_kept() {
+    let bed = stop_and_close(Bed::start_block_sizes, INTO_ROUND_2, false);
+    let kept = bed.records();
+    assert_eq!(kept, [bed.values()]);
+    assert_into_round_2(&kept[0]);
 }
 
 /// Whether the dialog before block sizes is open.

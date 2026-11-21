@@ -31,7 +31,7 @@ use crate::{
     application::Application,
     closing::Answer,
     config, demo,
-    place_entry::PlaceKey,
+    place_entry::{PlaceKey, Target},
     settings::TestSettings,
     shell::{Content, Notice},
     start_view::BLOCK_SIZES,
@@ -39,15 +39,9 @@ use crate::{
 };
 
 mod answer_card;
+mod block_sizes;
 #[cfg(test)]
 mod check;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the graph has no page yet: it comes with the running block sizes"
-    )
-)]
 mod graph;
 mod history_page;
 mod notes;
@@ -526,6 +520,10 @@ impl Window {
                 move |dialog| {
                     if window.imp().start.upgrade().as_ref() == Some(dialog) {
                         window.imp().start.set(None);
+                        // The drive of the page is watched again.
+                        if let Some(app) = window.app() {
+                            app.update_watch();
+                        }
                     }
                 }
             ));
@@ -546,6 +544,11 @@ impl Window {
             }
             None => self.drop_start(),
         }
+    }
+
+    /// What the dialog before a test was opened for, while it is open.
+    pub(crate) fn start_target(&self) -> Option<Target> {
+        self.imp().start.upgrade()?.target().cloned()
     }
 
     /// Starts the test of the dialog that is open, in the place it was opened for or nowhere.
@@ -599,6 +602,12 @@ impl Window {
             self.imp().content_page.set_title(&name);
             self.imp().run.show(view);
         }
+    }
+
+    /// The graph of block sizes on the page of a test.
+    #[cfg(test)]
+    pub(crate) fn block_graph(&self) -> graph::Graph {
+        self.imp().run.graph()
     }
 
     /// Presses the button of the row `index` of the results.

@@ -19,18 +19,20 @@ use std::fs;
 
 use bench::{
     event::EventKind,
-    schedule::{Folder, Work},
+    schedule::{Action, Folder, Work},
     test::{Directions, FileSizeSetting, Rounds, Workloads},
 };
 
 use super::*;
 use crate::{
     answer::Answer,
+    block_sizes::{self, BlockSizes},
     demo::seed::seed,
     history::History as Past,
     live_run::LiveRun,
     results_table::{Cell, Mark, NormalFiles, ResultsTable},
     run_view::{Card, Doing, Notification, Progress, RunView},
+    start_view::BLOCK_SIZES,
     words::result as words,
 };
 
@@ -80,6 +82,13 @@ impl Bed {
             Card::Over(answer) => *answer,
             Card::Running(progress) => panic!("{progress:?}"),
         }
+    }
+
+    fn blocks(&self) -> BlockSizes {
+        let is_over = self.run.state().end.is_some();
+        RunView::of(&self.run, is_over, NOW_MS, true)
+            .block_sizes
+            .expect("the block sizes")
     }
 
     fn body(&self) -> String {
@@ -360,7 +369,7 @@ fn a_slow_drive_is_told_its_test_file() {
 #[test]
 fn a_stop_is_said_at_once() {
     let mut bed = bed(PlaceId::Home, usual_test(), History::Seeded);
-    bed.play(|player| begin(&RunScene::Running, player));
+    bed.play(|player| begin(&RunScene::Running(47), player));
     assert!(bed.progress().can_stop && bed.progress().spark.is_some());
     bed.run.ask_to_stop();
     let check = |page: &Progress| {
@@ -821,4 +830,207 @@ fn a_strip_is_as_wide_as_its_repeats_need() {
             assert!(!strip.has_new);
         }
     }
+}
+
+/// The cells of `blocks` in the order of a round: all reads, then all writes.
+fn in_round(blocks: &BlockSizes) -> Vec<&block_sizes::Cell> {
+    let reading = blocks.rows.iter().map(|row| &row.reading);
+    reading
+        .chain(blocks.rows.iter().map(|row| &row.writing))
+        .collect()
+}
+
+/// The page of block sizes from the start to the end: the size measured now is marked from the start of its step, the
+/// first one before there is any value, and the graph is another one with each measurement and only then.
+#[test]
+fn block_sizes_fill_in_as_their_measurements_finish() {
+    for place in testable() {
+        let name = place.id();
+        let mut bed = bed(place, BLOCK_SIZES, History::WithoutDrive(place));
+        let start = bed.progress();
+        assert_eq!(start.title, "Block Sizes");
+        assert!(start.caption.ends_with(" · 3 rounds"), "{}", start.caption);
+        let first = bed.blocks();
+        assert_eq!(first.rows.len(), 13);
+        assert!(in_round(&first).iter().all(|cell| cell.speed == "…"));
+        // The scale has room for what the drive may do.
+        assert_ne!(first.graph.scale[5].label, first.graph.scale[0].label);
+
+        let measured = |bed: &Bed| -> usize {
+            let values = bed.run.state().values.iter();
+            values.map(|value| value.repeats.len()).sum()
+        };
+        let (mut before, mut done) = (first, 0);
+        let mut marked: Vec<usize> = Vec::new();
+        let mut said = std::collections::BTreeSet::new();
+        while !bed.player.is_over() {
+            bed.play(|player| player.advance(QUARTER));
+            let (page, blocks, now_done) = (bed.progress(), bed.blocks(), measured(&bed));
+            assert!(now_done <= done + 1, "{name}: one at a time");
+            assert_eq!(blocks.graph != before.graph, now_done > done, "{name}");
+            let cells = in_round(&blocks);
+            let now: Vec<usize> = (0..cells.len())
+                .filter(|index| cells[*index].is_now)
+                .collect();
+            assert_eq!(now.len(), usize::from(page.doing == Doing::Measuring));
+            if let [now] = now[..] {
+                // Each has what is finished, and the marks go through them in their order.
+                assert_eq!(now, now_done % 26, "{name}");
+                let size = &blocks.rows[now % 13].size;
+                let direction = if now < 13 { "reading" } else { "writing" };
+                let round = now_done / 26 + 1;
+                assert_eq!(
+                    page.sentence,
+                    format!("Round {round} of 3: {size} blocks, {direction}.")
+                );
+                assert_eq!(page.now, format!("Now, {direction} {size}"));
+                assert_eq!(cells[now].has_value, round > 1);
+                if marked.last() != Some(&now) {
+                    marked.push(now);
+                }
+            }
+            if blocks == before {
+                assert_eq!(now_done, done);
+            }
+            said.insert(page.sentence);
+            (before, done) = (blocks, now_done);
+        }
+        assert_eq!(done, 78, "{name}");
+        let rounds: Vec<usize> = (0..3).flat_map(|_| 0..26).collect();
+        assert_eq!(marked, rounds, "{name}: every read, then every write");
+        assert!(said.iter().any(|sentence| {
+            sentence.starts_with("Round 2 of 3: writing a new ")
+                && sentence.ends_with(" test file.")
+        }));
+        assert_eq!(bed.answer().title, "Block Sizes Finished");
+        let blocks = bed.blocks();
+        assert!(in_round(&blocks).iter().all(|cell| {
+            cell.has_value && cell.line.as_deref().is_some_and(|line| line.contains('–'))
+        }));
+        assert_eq!(RunView::of(&bed.run, true, NOW_MS, true).table, None);
+    }
+}
+
+/// A stop in the second round: nothing is marked any more, and what was finished says how often it was measured.
+#[test]
+fn stopped_block_sizes_keep_their_values() {
+    let mut bed = bed(PlaceId::Stick, BLOCK_SIZES, History::Seeded);
+    let lines = |bed: &Bed| -> Vec<Option<String>> {
+        in_round(&bed.blocks())
+            .into_iter()
+            .map(|cell| cell.line.clone())
+            .collect()
+    };
+    bed.play(|player| {
+        // The write of 64 KiB.
+        player.go_to_step(0, |round, action| {
+            round == 2
+                && matches!(action, Action::Run(job) if job.shape.block_size == 64 << 10
+                    && matches!(job.work, Work::Write { .. }))
+        });
+    });
+    let expected: Vec<Option<String>> = (0..26)
+        .map(|index| {
+            let repeats = if index < 13 + 4 { 2 } else { 1 };
+            Some(format!("{repeats} of 3"))
+        })
+        .collect();
+    assert_eq!(lines(&bed), expected);
+    assert!(bed.blocks().rows[4].writing.is_now);
+    let graph = bed.blocks().graph;
+    bed.run.ask_to_stop();
+    bed.play(Player::stop);
+    let is_marked = |bed: &Bed| in_round(&bed.blocks()).iter().any(|cell| cell.is_now);
+    assert!(!is_marked(&bed) && bed.progress().doing == Doing::Stopping);
+    bed.play(Player::finish);
+    assert_eq!(bed.answer().title, "Stopped in Round 2 of 3");
+    assert_eq!(lines(&bed), expected);
+    assert!(!is_marked(&bed) && bed.blocks().graph == graph);
+
+    // In the first round there are sizes without a value.
+    let mut early = self::bed(PlaceId::Stick, BLOCK_SIZES, History::Seeded);
+    early.play(|player| {
+        player.go_to_step(
+            0,
+            |_, action| matches!(action, Action::Run(job) if job.shape.block_size == 8 << 10),
+        );
+    });
+    assert_eq!(early.blocks().rows[1].reading.speed, "…");
+    early.play(Player::stop);
+    early.play(Player::finish);
+    let blocks = early.blocks();
+    assert_eq!(blocks.rows[0].reading.line.as_deref(), Some("1 of 3"));
+    let missing = &blocks.rows[1].reading;
+    assert_eq!((missing.speed.as_str(), &missing.line), ("—", &None));
+    assert_eq!(missing.sentence, "Reading: Not measured.");
+
+    // Without any value there is nothing to show at the end.
+    let mut none = self::bed(PlaceId::Stick, BLOCK_SIZES, History::Seeded);
+    none.play(|player| {
+        player.advance(QUARTER);
+        player.stop();
+        player.finish();
+    });
+    assert_eq!(RunView::of(&none.run, true, NOW_MS, true).block_sizes, None);
+}
+
+/// A value that is not from the drive, one that could not be verified and one measured beside other programs say so,
+/// each with a glyph and in words.
+#[test]
+fn a_block_size_says_what_its_value_is() {
+    let finished = |place, evidence| {
+        let mut bed = bed(place, BLOCK_SIZES, History::Seeded);
+        bed.player = run(place, BLOCK_SIZES, evidence);
+        bed.play(Player::finish);
+        bed.blocks()
+    };
+    let marked = |blocks: &BlockSizes, mark| {
+        in_round(blocks)
+            .iter()
+            .filter(|cell| cell.marks.contains(&mark))
+            .count()
+    };
+    let shared = finished(PlaceId::Home, Evidence::Shared);
+    assert_eq!(marked(&shared, Mark::OtherActivity), 26);
+    let sentence = &shared.rows[0].reading.sentence;
+    assert!(
+        sentence.ends_with("other programs used the drive."),
+        "{sentence}"
+    );
+    let leads = |blocks: &BlockSizes| -> Vec<String> {
+        blocks
+            .notes
+            .iter()
+            .filter_map(|note| note.lead.clone())
+            .collect()
+    };
+    assert!(leads(&shared).contains(&"Other activity:".to_owned()));
+    let share = finished(PlaceId::FShare, Evidence::Counted);
+    assert_eq!(marked(&share, Mark::NotVerified), 26);
+
+    let mut memory = bed(PlaceId::Home, BLOCK_SIZES, History::Seeded);
+    memory.player.advance(Duration::ZERO);
+    while !memory.player.is_over() {
+        memory.player.advance(QUARTER);
+        let mut news = memory.player.news();
+        for event in &mut news {
+            if let EventKind::Measured(measurement) = &mut event.kind
+                && measurement.job.shape.block_size == 4 << 10
+                && matches!(measurement.job.work, Work::Read { .. })
+            {
+                measurement.check.trust = Trust::NotFromDrive;
+            }
+        }
+        memory.run.apply(&news);
+    }
+    let blocks = memory.blocks();
+    let cell = &blocks.rows[0].reading;
+    assert!(cell.is_struck && cell.marks[0] == Mark::NotFromDrive);
+    assert_eq!(cell.line.as_deref(), Some("Not from the drive"));
+    assert_eq!(leads(&blocks)[0], "Not from the drive:");
+    assert_eq!(
+        blocks.graph.series[0].points[0], None,
+        "it is no value there"
+    );
+    assert!(!blocks.rows[0].writing.is_struck);
 }
