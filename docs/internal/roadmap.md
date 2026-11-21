@@ -853,7 +853,11 @@ stands for the same checks as in M3.
      and the bold sizes appear only by the rule above, and the same in the window and on the command
      line; a damaged record that has all its values names no full speed anywhere; on Btrfs the note
      names the folder it ran in (rule 28); stopped, failed and not verified results say so; the state
-     27, `blocks-finished`, is in the demo and in the capture.
+     27, `blocks-finished`, is in the demo and in the capture. **Done** on 2026-11-21: all of it holds.
+     The end of a test has no toast in ui.md or in the application, for any test, so only the
+     notification names the full speed. The capture has 856 pictures. Of the older ones only the four
+     of the damaged history changed: its row says "Full speed not known" where it named a size.
+     The review of task 3 left three small notes, which are settled here.
 5. **(devices) Real block sizes from the window.** The SATA SSD of the development machine, the USB
    SSD on Btrfs, the stick and the hard disk, from a bundle; one stop and one close during a run, on
    the stick.

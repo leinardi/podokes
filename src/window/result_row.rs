@@ -156,9 +156,7 @@ impl ResultRow {
         imp.technical.set_label(&row.technical);
         imp.reading.show(&row.reading);
         imp.writing.show(&row.writing);
-        imp.meaning.set_visible(row.meaning.is_some());
-        imp.meaning
-            .set_label(row.meaning.as_deref().unwrap_or_default());
+        imp.meaning.set_label(&row.meaning);
         if imp.shown.borrow().as_ref().map(|old| &old.details) != Some(&row.details) {
             self.show_details(&row.details);
         }

@@ -169,10 +169,9 @@ impl RunView {
         let over = |answer| Card::Over(Box::new(answer));
         let is_of_block_sizes = run.test().kind == Kind::BlockSizes;
         let has_values = run.state().has_values();
-        let table = || ResultsTable::of(measured).filter(|_| !is_of_block_sizes);
-        let block_sizes = || {
+        let block_sizes = |found| {
             let fastest = run.fastest().bytes_per_second();
-            is_of_block_sizes.then(|| BlockSizes::of(measured, Some(fastest)))
+            is_of_block_sizes.then(|| BlockSizes::of(measured, fastest, found))
         };
         match run.without_end() {
             Some(WithoutEnd::NotBegun(why)) => {
@@ -185,8 +184,8 @@ impl RunView {
             Some(WithoutEnd::BrokenOff) => {
                 return Self {
                     card: over(Answer::broken_off(measured, moment)),
-                    table: table().filter(|_| has_values),
-                    block_sizes: block_sizes().filter(|_| has_values),
+                    table: ResultsTable::of(measured).filter(|_| has_values),
+                    block_sizes: block_sizes(None).filter(|_| has_values),
                 };
             }
             None => {}
@@ -196,11 +195,13 @@ impl RunView {
             _ => Card::Running(Box::new(progress(run))),
         };
         // They are there from the start, and go only from an answer without a value.
-        let has_cards = has_values || matches!(card, Card::Running(_));
+        let is_running = matches!(card, Card::Running(_));
+        // They name what the answer names, and not before it is there.
+        let found = measured.full_speeds().filter(|_| !is_running);
         Self {
             card,
-            table: table(),
-            block_sizes: block_sizes().filter(|_| has_cards),
+            table: ResultsTable::of(measured),
+            block_sizes: block_sizes(found).filter(|_| is_running || has_values),
         }
     }
 }
@@ -349,6 +350,26 @@ fn result(run: &LiveRun) -> Option<(String, Option<Doubt>)> {
     Some((clause, doubt))
 }
 
+/// What there is to say of block sizes that ended as `how` says; none for the other tests, and where the end alone
+/// says it.
+fn of_block_sizes(run: &LiveRun, how: &How) -> Option<String> {
+    if run.test().kind != Kind::BlockSizes {
+        return None;
+    }
+    let found = match how {
+        How::Finished => run.measured().full_speeds(),
+        How::Stopped => return Some(words::about(&run.subject.place, &words::stopped_early())),
+        How::LimitReached | How::Failed(_) => return None,
+    };
+    let clause = words::full_speed_found(found.map(|found| found.reading.from));
+    let has_doubt = found.is_some()
+        && run.state().results().values.iter().any(|value| {
+            value.id.direction == Direction::Reading && matches!(value.trust, Trust::NotVerified(_))
+        });
+    let doubt = has_doubt.then_some(Doubt::NotVerified);
+    said(&run.subject.place, Some(&(clause, doubt)))
+}
+
 /// The result of `subject` in a sentence, with the doubt there is.
 fn said(subject: &str, result: Option<&(String, Option<Doubt>)>) -> Option<String> {
     let (clause, doubt) = result?;
@@ -380,6 +401,7 @@ impl Notification {
         };
         let result = said(&subject, result(run).as_ref());
         let body = match &end.how {
+            how if let Some(body) = of_block_sizes(run, how) => body,
             How::Finished | How::LimitReached => {
                 result.unwrap_or_else(|| words::about(&subject, &run::title(test.kind, &end.how)))
             }

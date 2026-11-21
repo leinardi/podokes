@@ -27,7 +27,9 @@ mod imp {
     use adw::{prelude::*, subclass::prelude::*};
     use gtk::glib;
 
-    use super::super::{answer_card::AnswerCard, results_table::ResultsTable};
+    use super::super::{
+        answer_card::AnswerCard, block_sizes::BlockSizes, results_table::ResultsTable,
+    };
 
     #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
     #[template(resource = "/com/leinardi/Podokes/ui/result_dialog.ui")]
@@ -37,6 +39,8 @@ mod imp {
         pub answer: TemplateChild<AnswerCard>,
         #[template_child]
         pub table: TemplateChild<ResultsTable>,
+        #[template_child]
+        pub block_sizes: TemplateChild<BlockSizes>,
         /// Whether what is beside each other goes below each other.
         #[property(get, set = Self::set_narrow)]
         pub narrow: Cell<bool>,
@@ -47,6 +51,7 @@ mod imp {
             self.narrow.set(narrow);
             self.answer.set_narrow(narrow);
             self.table.set_narrow(narrow);
+            self.block_sizes.set_narrow(narrow);
         }
     }
 
@@ -58,6 +63,7 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             AnswerCard::ensure_type();
+            BlockSizes::ensure_type();
             ResultsTable::ensure_type();
             klass.bind_template();
         }
@@ -89,6 +95,7 @@ impl ResultDialog {
         imp.answer.hide_actions();
         imp.answer.show(&view.answer);
         imp.table.show(view.table);
+        imp.block_sizes.show(view.block_sizes.as_ref());
         dialog
     }
 }

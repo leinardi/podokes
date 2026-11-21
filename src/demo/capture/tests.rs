@@ -330,6 +330,39 @@ fn the_page_of_block_sizes_is_looked_for() {
     assert!(shows(wide, &still).is_err(), "it has no speed");
 }
 
+/// The answer of block sizes is told from that of a quick test and from their page before, and its parts are looked for.
+#[test]
+fn the_answer_of_block_sizes_is_looked_for() {
+    let on = On::Place(PlaceId::Stick);
+    let wide = shot(State::BlocksFinished, on, Width::Wide);
+    let full = |from| FullSpeed { highest: 0, from };
+    let mut content = texts(&["KINGSTON", "Block Sizes Finished", "Done", "Run Again"]);
+    content.push("KINGSTON · DataTraveler 2.0 · Today, 12:20 · 256 MiB test file".to_owned());
+    content.push(results::full_speeds(FullSpeeds {
+        reading: full(256 << 10),
+        writing: full(1 << 20),
+    }));
+    content.extend([Direction::Reading, Direction::Writing].map(results::at_most));
+    content.push(results::about_full_speed());
+    content.push("Verified. The drive’s own counters confirm it.".to_owned());
+    content.push("In bold: where reading and writing reach full speed.".to_owned());
+    content.extend(block_sizes().map(format::binary_size));
+    let with = |content: Vec<String>| Shown {
+        content,
+        ..stick(State::Ready)
+    };
+    assert_eq!(shows(wide, &with(content.clone())), Ok(()));
+    assert!(shows(wide, &answered(State::Finished)).is_err());
+    assert!(shows(wide, &tested_blocks()).is_err());
+    for part in 0..content.len() {
+        let mut without = content.clone();
+        let text = without.remove(part);
+        assert!(shows(wide, &with(without)).is_err(), "{text}");
+    }
+    content.push(NOTHING.to_owned());
+    assert!(shows(wide, &with(content)).is_err(), "a value is missing");
+}
+
 /// The answer of a test on the stick.
 fn answered(state: State) -> Shown {
     let title = if state == State::Stopped {

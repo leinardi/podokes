@@ -63,6 +63,7 @@ pub(crate) enum State {
     HistoryResult,
     BlocksStart,
     BlocksRunning,
+    BlocksFinished,
 }
 
 /// What a state is shown on.
@@ -96,7 +97,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 31] = [
+    pub(crate) const ALL: [Self; 32] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -128,6 +129,7 @@ impl State {
         Self::HistoryResult,
         Self::BlocksStart,
         Self::BlocksRunning,
+        Self::BlocksFinished,
     ];
 
     /// Its name on the command line and in the table of the roadmap.
@@ -164,6 +166,7 @@ impl State {
             Self::HistoryResult => "history-result",
             Self::BlocksStart => "blocks-start",
             Self::BlocksRunning => "blocks-running",
+            Self::BlocksFinished => "blocks-finished",
         }
     }
 
@@ -207,6 +210,7 @@ impl State {
             Self::HistoryResult => gettext("History · A result opened"),
             Self::BlocksStart => gettext("Block sizes · Before the start"),
             Self::BlocksRunning => gettext("Block sizes · Running"),
+            Self::BlocksFinished => gettext("Block sizes · Finished"),
         }
     }
 
@@ -285,7 +289,8 @@ impl State {
             | Self::FailedWrite
             | Self::FailedStart
             | Self::BlocksStart
-            | Self::BlocksRunning => Target::place(
+            | Self::BlocksRunning
+            | Self::BlocksFinished => Target::place(
                 asked
                     .place
                     .filter(|place| place.is_testable())
@@ -382,6 +387,10 @@ impl State {
             Self::BlocksRunning => Scene {
                 test: BLOCK_SIZES,
                 ..with_run(RunScene::Running(58))
+            },
+            Self::BlocksFinished => Scene {
+                test: BLOCK_SIZES,
+                ..with_run(RunScene::Finished)
             },
             Self::HistoryDamaged => Scene {
                 page: Page::History,

@@ -233,6 +233,7 @@ impl LiveRun {
             test: self.test(),
             state: &self.state,
             is_running: self.can_stop(),
+            is_damaged: false,
         }
     }
 

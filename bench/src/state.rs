@@ -22,9 +22,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    analysis::{Course, Summary, course, is_uneven, total},
-    event::{End, EventKind, Leftover, Measurement, RunEvent},
-    schedule::{Folder, Step, Work},
+    analysis::{Course, Summary, course, full_speed, is_uneven, total},
+    event::{End, EventKind, How, Leftover, Measurement, RunEvent},
+    schedule::{BLOCK_SIZE_ROUNDS, Folder, Step, Work, block_sizes},
     speed::Speed,
     test::{FileSize, Shape},
     verify::Trust,
@@ -274,6 +274,60 @@ pub struct Results {
     pub values: Vec<ValueResult>,
     /// What a sustained write showed.
     pub sustained: Option<Sustained>,
+}
+
+impl Results {
+    /// What a test of block sizes found, for everyone who says it. `None` unless the test, which ended as `how`
+    /// says, finished with three repeats of every size in both directions, none of them known not to come from the
+    /// drive. A record that `is_damaged` has nothing to say either, which its values alone do not show.
+    #[must_use]
+    pub fn full_speeds(&self, how: &How, is_damaged: bool) -> Option<FullSpeeds> {
+        if *how != How::Finished || is_damaged {
+            return None;
+        }
+        let of = |direction| {
+            let median = |size| {
+                let value = self.values.iter().find(|value| {
+                    value.id.folder == Folder::Drive
+                        && value.id.direction == direction
+                        && value.id.shape.block_size == size
+                })?;
+                let counts = value.summary.repeats == usize::from(BLOCK_SIZE_ROUNDS)
+                    && value.trust != Trust::NotFromDrive;
+                counts.then_some((size, value.summary.median))
+            };
+            let medians: Vec<(u64, u64)> = block_sizes()
+                .into_iter()
+                .map(median)
+                .collect::<Option<_>>()?;
+            Some(FullSpeed {
+                highest: medians.iter().map(|(_, median)| *median).max()?,
+                from: full_speed(&medians)?,
+            })
+        };
+        Some(FullSpeeds {
+            reading: of(Direction::Reading)?,
+            writing: of(Direction::Writing)?,
+        })
+    }
+}
+
+/// What a test of block sizes found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FullSpeeds {
+    /// Reading.
+    pub reading: FullSpeed,
+    /// Writing.
+    pub writing: FullSpeed,
+}
+
+/// The full speed of a direction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FullSpeed {
+    /// The highest median, in bytes per second.
+    pub highest: u64,
+    /// The smallest block size that reaches 90 % of it.
+    pub from: u64,
 }
 
 /// A value of a run without its repeats.

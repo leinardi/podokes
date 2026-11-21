@@ -19,7 +19,7 @@
 use bench::{
     analysis::Summary,
     event::Failure,
-    state::Direction,
+    state::{Direction, FullSpeeds},
     test::{Access, Shape, Workload},
 };
 use gettextrs::gettext;
@@ -203,6 +203,19 @@ pub(crate) fn sentence(of: Direction, parts: &[String]) -> String {
     )
 }
 
+/// The value of the blocks of `size` as one sentence.
+pub(crate) fn sentence_of_blocks(size: u64, of: Direction, parts: &[String]) -> String {
+    let size = binary_size(size);
+    let value = parts.join(", ");
+    let named = [("size", size.as_str()), ("value", &value)];
+    match of {
+        // Translators: {value} is what there is to say of the value of these blocks.
+        Direction::Reading => gettext_f("{size} blocks, reading: {value}.", &named),
+        // Translators: {value} is what there is to say of the value of these blocks.
+        Direction::Writing => gettext_f("{size} blocks, writing: {value}.", &named),
+    }
+}
+
 pub(crate) fn measuring_now(speed: &str) -> String {
     gettext_f("{speed} MB/s, measuring now", &[("speed", speed)])
 }
@@ -368,6 +381,16 @@ pub(crate) fn note_btrfs() -> (String, String) {
     )
 }
 
+/// The same for block sizes, which are written in one folder only.
+pub(crate) fn note_btrfs_folder() -> (String, String) {
+    (
+        "Btrfs:".to_owned(),
+        gettext(
+            "measured in a folder without copy-on-write, so the values are what the drive can do. Ordinary files are written in a way that costs speed on this filesystem.",
+        ),
+    )
+}
+
 pub(crate) fn note_smaller_file(size: u64) -> (String, String) {
     (
         gettext_f("Test file of {size}:", &[("size", &binary_size(size))]),
@@ -429,6 +452,66 @@ pub(crate) fn from_memory(count: usize) -> (String, String) {
             &[],
         ),
     )
+}
+
+/// Why block sizes with `count` values from memory name no full speed.
+pub(crate) fn no_full_speed(count: usize) -> String {
+    ngettext_f(
+        "No full speed is named, because it would rest on it.",
+        "No full speed is named, because it would rest on them.",
+        plural(count),
+        &[],
+    )
+}
+
+/// From which block size on the drive is at its full speed.
+pub(crate) fn full_speeds(found: FullSpeeds) -> String {
+    let (reading, writing) = (
+        binary_size(found.reading.from),
+        binary_size(found.writing.from),
+    );
+    if reading == writing {
+        gettext_f(
+            "Reading and writing reach full speed from {size} blocks.",
+            &[("size", &reading)],
+        )
+    } else {
+        gettext_f(
+            "Reading reaches full speed from {reading} blocks, writing from {writing}.",
+            &[("reading", &reading), ("writing", &writing)],
+        )
+    }
+}
+
+/// The label of the highest speed of all block sizes.
+pub(crate) fn at_most(direction: Direction) -> String {
+    match direction {
+        Direction::Reading => gettext("Reading, at most"),
+        Direction::Writing => gettext("Writing, at most"),
+    }
+}
+
+pub(crate) fn full_speed_from(size: u64) -> String {
+    gettext_f("Full speed from {size}", &[("size", &binary_size(size))])
+}
+
+pub(crate) fn about_full_speed() -> String {
+    gettext(
+        "“Full speed” is the smallest block size that reaches 90 % of the highest speed. Programs that use larger blocks don’t get faster on this drive.",
+    )
+}
+
+/// What the bold values of the table are.
+pub(crate) fn note_bold() -> (String, String) {
+    (
+        gettext("In bold:"),
+        gettext("where reading and writing reach full speed."),
+    )
+}
+
+/// The remark of such a value, within its sentence.
+pub(crate) fn is_full_speed() -> String {
+    gettext("full speed reached")
 }
 
 pub(crate) fn fewer_repeats(rounds: usize) -> (String, String) {

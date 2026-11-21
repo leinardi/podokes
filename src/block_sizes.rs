@@ -18,13 +18,13 @@
 
 use bench::{
     schedule::block_sizes,
-    state::{Direction, ValueResult},
+    state::{Direction, FullSpeeds, ValueResult},
     verify::Trust,
 };
 
 use crate::{
     graph::Graph,
-    note::Note,
+    note::{Glyph, Note, Tint},
     results_table::{Mark, Measured, notes},
     words::{
         format::{self, NOTHING},
@@ -41,22 +41,42 @@ pub(crate) struct Cell {
     /// The median, without its unit, or what stands for it.
     pub(crate) speed: String,
     pub(crate) has_value: bool,
-    /// Whether it did not come from the drive.
-    pub(crate) is_struck: bool,
     /// Whether it is measured now.
     pub(crate) is_now: bool,
+    /// Whether the drive reaches its full speed from this size on.
+    pub(crate) is_full_speed: bool,
     pub(crate) marks: Vec<Mark>,
     /// The range of its repeats, or why there is none.
     pub(crate) line: Option<String>,
-    /// All of it, for who does not see it.
-    pub(crate) sentence: String,
+    /// What there is to say of it to who does not see it.
+    said: Vec<String>,
+}
+
+impl Cell {
+    /// Whether its value did not come from the drive.
+    pub(crate) fn is_struck(&self) -> bool {
+        self.marks.contains(&Mark::NotFromDrive)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Row {
+    /// In bytes.
+    bytes: u64,
     pub(crate) size: String,
     pub(crate) reading: Cell,
     pub(crate) writing: Cell,
+}
+
+impl Row {
+    /// All of its value in `direction` as one sentence.
+    pub(crate) fn sentence(&self, direction: Direction) -> String {
+        let cell = match direction {
+            Direction::Reading => &self.reading,
+            Direction::Writing => &self.writing,
+        };
+        words::sentence_of_blocks(self.bytes, direction, &cell.said)
+    }
 }
 
 /// The cards. They change when a measurement begins or ends, and never with the speed of the moment.
@@ -69,21 +89,43 @@ pub(crate) struct BlockSizes {
 }
 
 impl BlockSizes {
-    /// The cards of `measured`. `expected` is how fast the drive may be, for the scale before any value.
-    pub(crate) fn of(measured: Measured<'_>, expected: Option<u64>) -> Self {
+    /// The cards of `measured`. `expected` is how fast the drive may be, for the scale before any value, and `found`
+    /// is what the answer above them says.
+    pub(crate) fn of(measured: Measured<'_>, expected: u64, found: Option<FullSpeeds>) -> Self {
         let values = measured.state.results().values;
-        let cell = |direction, size| cell(measured, &values, direction, size);
+        let full_speeds: Vec<(Direction, u64)> = found
+            .into_iter()
+            .flat_map(|found| {
+                [
+                    (Direction::Reading, found.reading.from),
+                    (Direction::Writing, found.writing.from),
+                ]
+            })
+            .collect();
+        let cell = |direction, size| {
+            let mut cell = cell(measured, &values, direction, size);
+            if full_speeds.contains(&(direction, size)) {
+                cell.is_full_speed = true;
+                cell.said.push(words::is_full_speed());
+            }
+            cell
+        };
+        let bold = found.map(|_| {
+            let (lead, text) = words::note_bold();
+            Note::led(Glyph::Info, Tint::Neutral, lead, text)
+        });
         Self {
-            graph: Graph::over_block_sizes(&values, expected, &[]),
+            graph: Graph::over_block_sizes(&values, Some(expected), &full_speeds),
             rows: block_sizes()
                 .into_iter()
                 .map(|size| Row {
+                    bytes: size,
                     size: format::binary_size(size),
                     reading: cell(Direction::Reading, size),
                     writing: cell(Direction::Writing, size),
                 })
                 .collect(),
-            notes: notes(measured),
+            notes: bold.into_iter().chain(notes(measured)).collect(),
         }
     }
 }
@@ -108,31 +150,30 @@ fn cell(measured: Measured<'_>, values: &[ValueResult], direction: Direction, si
         return Cell {
             speed: speed.to_owned(),
             has_value: false,
-            is_struck: false,
             is_now,
+            is_full_speed: false,
             marks: Vec::new(),
             line: None,
-            sentence: words::sentence(direction, &[now.unwrap_or(line)]),
+            said: vec![now.unwrap_or(line)],
         };
     };
     let summary = value.summary;
-    let is_struck = value.trust == Trust::NotFromDrive;
     let marks = Mark::of(value);
-    let mut parts = words::value(summary, None, &marks);
-    parts.extend(now);
+    let mut said = words::value(summary, None, &marks);
+    said.extend(now);
     Cell {
         speed: format::speed(summary.median),
         has_value: true,
-        is_struck,
         is_now,
-        line: Some(if is_struck {
+        is_full_speed: false,
+        line: Some(if value.trust == Trust::NotFromDrive {
             words::mark(Mark::NotFromDrive)
         } else if repeats < rounds {
             words::fewer_short(repeats, rounds)
         } else {
             format::left_to_right(&words::range(summary))
         }),
-        sentence: words::sentence(direction, &parts),
+        said,
         marks,
     }
 }

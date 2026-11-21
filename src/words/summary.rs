@@ -17,12 +17,12 @@
 //! what it wrote.
 
 use bench::{
-    analysis::{Summary, full_speed},
+    analysis::Summary,
     event::{End, How, Leftover},
     limit::Kept,
     runner::Finished,
     schedule::Folder,
-    state::{Direction, Results, ValueId, ValueResult},
+    state::{Direction, FullSpeeds, Results, ValueId, ValueResult},
     test::{Kind, Shape, Test},
     verify::Trust,
 };
@@ -95,8 +95,8 @@ fn measured(test: Test, results: &Results, end: &End) -> Vec<String> {
             }
         }
     }
-    if test.kind == Kind::BlockSizes && end.how == How::Finished {
-        lines.extend(full_speeds(&results.values));
+    if test.kind == Kind::BlockSizes {
+        lines.extend(results.full_speeds(&end.how, false).map(full_speeds));
     }
     lines
 }
@@ -193,25 +193,14 @@ fn row(name: &str, reading: &str, writing: &str) -> String {
     format!("{name:<names$}{reading:>cells$}{writing:>cells$}")
 }
 
-fn full_speeds(values: &[ValueResult]) -> Vec<String> {
-    let from = |direction| {
-        let medians: Vec<(u64, u64)> = values
-            .iter()
-            .filter(|value| value.id.direction == direction)
-            .map(|value| (value.id.shape.block_size, value.summary.median))
-            .collect();
-        full_speed(&medians).map(format::binary_size)
-    };
-    from(Direction::Reading)
-        .zip(from(Direction::Writing))
-        .map(|(reading, writing)| {
-            gettext_f(
-                "Full speed from {reading} (reading) and {writing} (writing).",
-                &[("reading", &reading), ("writing", &writing)],
-            )
-        })
-        .into_iter()
-        .collect()
+fn full_speeds(found: FullSpeeds) -> String {
+    gettext_f(
+        "Full speed from {reading} (reading) and {writing} (writing).",
+        &[
+            ("reading", &format::binary_size(found.reading.from)),
+            ("writing", &format::binary_size(found.writing.from)),
+        ],
+    )
 }
 
 /// Whether the values can be trusted, and what else there is to know of them.

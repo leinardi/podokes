@@ -426,7 +426,9 @@ Pure functions over what a job reported and what the drive counted:
   more than 5 %; values of different settings, of stopped runs or not from the drive are not
   comparable ([spike 4](internal/research/spikes/04-repeatability.md)). That is decided from the
   records of the two runs, before their values are compared.
-- **Block sizes**: full speed is the smallest size reaching 90 % of the highest median.
+- **Block sizes**: full speed is the smallest size reaching 90 % of the highest median. It is named
+  only for a test that finished with three repeats of all 13 sizes in both directions, with no value
+  known not to come from the drive, and whose record is not damaged.
 - **Sustained write**: a drop is a level, the median over 10 s, below 70 % of the best level so far,
   held for 20 s ([spike 5](internal/research/spikes/05-sustained-write.md)). A drop too late to
   hold for that long is told apart from none. A curve is uneven when its speeds swing around the

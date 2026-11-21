@@ -94,13 +94,22 @@ pub(crate) fn result_title(test: &str, day: &str) -> String {
 /// The note of a test whose record is damaged: `result` is what it wrote at its end, and the names are those of its
 /// values that did not come from the drive, and of those that nothing was verified of.
 pub(crate) fn damaged_result(
-    result: &str,
+    result: Option<&str>,
     from_memory: Option<&str>,
     not_verified: Option<&str>,
 ) -> (String, String) {
-    let mut sentences = vec![gettext_f(
-        "part of what this test measured cannot be read any more, and is missing here. At its end it had this result: {result}.",
-        &[("result", result)],
+    let mut sentences = vec![result.map_or_else(
+        || {
+            gettext(
+                "part of what this test measured cannot be read any more, or does not agree with what it wrote at its end. So no full speed is named.",
+            )
+        },
+        |result| {
+            gettext_f(
+                "part of what this test measured cannot be read any more, and is missing here. At its end it had this result: {result}.",
+                &[("result", result)],
+            )
+        },
     )];
     sentences.extend(from_memory.map(|values| {
         gettext_f(

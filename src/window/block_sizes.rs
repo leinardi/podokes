@@ -155,22 +155,23 @@ impl CellWidgets {
         }
     }
 
-    fn show(&self, direction: Direction, cell: &Cell) {
+    fn show(&self, direction: Direction, cell: &Cell, sentence: &str) {
         self.speed.set_label(&cell.speed);
-        set_class(&self.speed, "struck", cell.is_struck);
-        set_class(&self.speed, "dimmed", cell.is_struck || !cell.has_value);
+        set_class(&self.speed, "heading", cell.is_full_speed);
+        set_class(&self.speed, "struck", cell.is_struck());
+        set_class(&self.speed, "dimmed", cell.is_struck() || !cell.has_value);
         notes::fill_marks(&self.marks, &cell.marks);
         self.line.set_visible(cell.line.is_some());
         self.line
             .set_label(cell.line.as_deref().unwrap_or_default());
-        set_class(&self.line, "error", cell.is_struck);
-        set_class(&self.line, "dimmed", !cell.is_struck);
+        set_class(&self.line, "error", cell.is_struck());
+        set_class(&self.line, "dimmed", !cell.is_struck());
         set_class(&self.frame, "now", cell.is_now);
         let tooltip = (!cell.marks.is_empty())
             .then(|| words::tooltip(&words::direction(direction), &cell.marks));
         self.frame.set_tooltip_text(tooltip.as_deref());
         self.frame
-            .update_property(&[gtk::accessible::Property::Label(&cell.sentence)]);
+            .update_property(&[gtk::accessible::Property::Label(sentence)]);
     }
 }
 
@@ -205,10 +206,16 @@ impl BlockSizes {
             }
             widgets.size.set_label(&row.size);
             if old.map(|old| &old.reading) != Some(&row.reading) {
-                widgets.reading.show(Direction::Reading, &row.reading);
+                let sentence = row.sentence(Direction::Reading);
+                widgets
+                    .reading
+                    .show(Direction::Reading, &row.reading, &sentence);
             }
             if old.map(|old| &old.writing) != Some(&row.writing) {
-                widgets.writing.show(Direction::Writing, &row.writing);
+                let sentence = row.sentence(Direction::Writing);
+                widgets
+                    .writing
+                    .show(Direction::Writing, &row.writing, &sentence);
             }
         }
         if old.is_none_or(|old| old.notes != blocks.notes) {

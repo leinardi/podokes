@@ -16,10 +16,10 @@
 //! The sentences of the page of a place (ui.md, "The place page").
 
 use bench::{
-    analysis::{Warning, full_speed},
+    analysis::Warning,
     event::{Failure, How},
     schedule::Folder,
-    state::{Direction, ValueResult},
+    state::Direction,
     test::{Directions, FileSize, Kind, Workload, Workloads},
 };
 use gettextrs::gettext;
@@ -466,22 +466,16 @@ fn quick_result(past: &PastRun, workload: Workload) -> String {
 }
 
 fn full_speeds(past: &PastRun) -> String {
-    let from = |direction| {
-        let medians: Vec<(u64, u64)> = past
-            .results
-            .values
-            .iter()
-            .filter(|value: &&ValueResult| value.id.direction == direction)
-            .map(|value| (value.id.shape.block_size, value.summary.median))
-            .collect();
-        full_speed(&medians).map(binary_size)
-    };
-    match (from(Direction::Reading), from(Direction::Writing)) {
-        (Some(reading), Some(writing)) if past.ending == Ending::Finished => gettext_f(
+    match past.full_speeds() {
+        Some(found) => gettext_f(
             "Full speed from {reading} reading, {writing} writing",
-            &[("reading", &reading), ("writing", &writing)],
+            &[
+                ("reading", &binary_size(found.reading.from)),
+                ("writing", &binary_size(found.writing.from)),
+            ],
         ),
-        _ => gettext("Not finished"),
+        None if past.ending == Ending::Finished => gettext("Full speed not known"),
+        None => gettext("Not finished"),
     }
 }
 

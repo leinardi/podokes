@@ -389,6 +389,19 @@ pub(crate) fn about(subject: &str, what: &str) -> String {
     )
 }
 
+/// What block sizes found, within a sentence, or that they found nothing.
+pub(crate) fn full_speed_found(size: Option<u64>) -> String {
+    size.map_or_else(
+        || gettext("finished, but the full speed is not known"),
+        |size| {
+            gettext_f(
+                "reading reaches full speed from {size} blocks",
+                &[("size", &binary_size(size))],
+            )
+        },
+    )
+}
+
 pub(crate) fn stopped_early() -> String {
     gettext("stopped early")
 }

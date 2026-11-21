@@ -15,10 +15,14 @@
 
 use std::{fs, path::Path};
 
-use bench::record::load;
+use bench::{record::load, runner::Finished};
 
 use super::*;
-use crate::{answer::EndGlyph, results_table::Cell, test_records::copy_into};
+use crate::{
+    answer::EndGlyph,
+    test_records::copy_into,
+    words::{format::binary_size, summary::lines},
+};
 
 const NOW_MS: u64 = 1_798_000_000_000;
 
@@ -27,19 +31,41 @@ fn view(record: &Path) -> ResultView {
     ResultView::of(loaded, NOW_MS, true).expect("it has ended")
 }
 
-/// How many repeats the table counts in all, and how many values it has.
+/// How many values its table has.
 fn values(view: &ResultView) -> usize {
-    let has_value = |cell: &&Cell| cell.speed.is_some();
-    view.table
+    let rows = view.table.iter().flat_map(|table| &table.rows);
+    let cells = rows.flat_map(|row| [&row.reading, &row.writing]);
+    let blocks = view.block_sizes.iter().flat_map(|blocks| &blocks.rows);
+    let of_blocks = blocks.flat_map(|row| [&row.reading, &row.writing]);
+    cells.filter(|cell| cell.speed.is_some()).count()
+        + of_blocks.filter(|cell| cell.has_value).count()
+}
+
+/// Whether a full speed is named anywhere: the sentence, the figures, the rings and the bold values come together or
+/// not at all.
+fn names_full_speeds(view: &ResultView) -> bool {
+    let Some(blocks) = &view.block_sizes else {
+        assert_eq!(view.answer.sentence, None);
+        return false;
+    };
+    let cells = blocks
+        .rows
         .iter()
-        .flat_map(|table| &table.rows)
-        .map(|row| {
-            [&row.reading, &row.writing]
-                .iter()
-                .filter(|cell| has_value(cell))
-                .count()
-        })
-        .sum()
+        .flat_map(|row| [&row.reading, &row.writing]);
+    let bold = cells.filter(|cell| cell.is_full_speed).count();
+    let is_explained = blocks
+        .notes
+        .iter()
+        .any(|note| note.lead.as_deref() == Some("In bold:"));
+    let is_named = view.answer.sentence.is_some();
+    let count = 2 * usize::from(is_named);
+    assert_eq!(
+        (view.answer.figures.len(), blocks.graph.rings.len(), bold),
+        (count, count, count)
+    );
+    assert_eq!(is_explained, is_named);
+    assert_eq!(view.answer.about_figures.is_some(), is_named);
+    is_named
 }
 
 #[test]
@@ -64,7 +90,8 @@ fn a_result_has_its_day_its_kind_and_what_it_showed() {
         "{}",
         blocks.title
     );
-    assert!(blocks.table.is_some_and(|table| table.rows.len() > 4));
+    assert_eq!(values(&blocks), 26);
+    assert!(blocks.table.is_none() && names_full_speeds(&blocks));
     let sustained = view(&records["hdd-sustained"]);
     assert!(sustained.table.is_none() && sustained.answer.body.is_some());
 }
@@ -136,7 +163,13 @@ fn a_record_cut_at_any_line_opens() {
                 is_same || is_told && (shown.answer.body.is_none() || name == "stick-unplugged"),
                 "{name}, {cut}"
             );
-            assert!(is_told || shown.table == full.table, "{name}, {cut}");
+            assert!(is_told || shown == full, "{name}, {cut}");
+            let is_named = names_full_speeds(&shown);
+            assert_eq!(
+                is_named,
+                !is_told && name.ends_with("-blocks"),
+                "{name}, {cut}"
+            );
         }
 
         // Without it the test died, but for the last line, which is its end.
@@ -157,6 +190,11 @@ fn a_record_cut_at_any_line_opens() {
                 shown.answer.glyph == EndGlyph::Failed,
                 !has_end || name == "stick-unplugged"
             );
+            assert_eq!(
+                names_full_speeds(&shown),
+                has_end && name.ends_with("-blocks"),
+                "{name}, {cut}"
+            );
             let now = values(&shown);
             assert!(now >= before, "{name}, {cut}");
             before = now;
@@ -165,4 +203,148 @@ fn a_record_cut_at_any_line_opens() {
         fs::write(record.join("result.json"), result).expect("its end is back");
         assert_eq!(view(&record), full, "{name}");
     }
+}
+
+/// Changes the JSON file `path`.
+fn change(path: &Path, change: impl Fn(&mut serde_json::Value)) {
+    let text = fs::read(path).expect("a file of the record");
+    let mut json: serde_json::Value = serde_json::from_slice(&text).expect("JSON");
+    change(&mut json);
+    fs::write(path, json.to_string()).expect("the changed file");
+}
+
+/// The size that is at full speed by the medians of `result.json`, worked out here once more.
+fn full_speed_of(end: &serde_json::Value, direction: &str) -> u64 {
+    let values = end["results"]["values"].as_array().expect("the values");
+    let mut medians: Vec<(u64, u64)> = values
+        .iter()
+        .filter(|value| value["id"]["direction"] == direction)
+        .map(|value| {
+            let size = value["id"]["shape"]["block_size"].as_u64();
+            let median = value["summary"]["median"].as_u64();
+            size.zip(median).expect("a value")
+        })
+        .collect();
+    medians.sort_unstable();
+    let highest = medians.iter().map(|(_, median)| *median).max();
+    let highest = highest.expect("a value");
+    let full = medians
+        .iter()
+        .find(|(_, median)| *median * 10 >= highest * 9);
+    full.expect("the highest is one").0
+}
+
+/// What the row of the history says of `record`, which the page of a place has too.
+fn row(record: &Path) -> String {
+    main_result(&PastRun::of(load(record).expect("a record")).expect("it has ended"))
+}
+
+#[test]
+fn block_sizes_of_real_drives_name_their_full_speeds() {
+    let directory = tempfile::tempdir().expect("a directory");
+    let records = copy_into(directory.path());
+    for name in ["stick-blocks", "hdd-blocks"] {
+        let record = &records[name];
+        let text = fs::read(record.join("result.json")).expect("its end");
+        let end: serde_json::Value = serde_json::from_slice(&text).expect("an end");
+        let [reading, writing] =
+            ["reading", "writing"].map(|direction| binary_size(full_speed_of(&end, direction)));
+        let sentence = if reading == writing {
+            format!("Reading and writing reach full speed from {reading} blocks.")
+        } else {
+            format!("Reading reaches full speed from {reading} blocks, writing from {writing}.")
+        };
+        let shown = view(record);
+        assert_eq!(shown.answer.sentence, Some(sentence), "{name}");
+        assert!(names_full_speeds(&shown));
+        assert_eq!(
+            row(record),
+            format!("Full speed from {reading} reading, {writing} writing")
+        );
+        let blocks = shown.block_sizes.expect("its values");
+        for row in &blocks.rows {
+            assert_eq!(row.reading.is_full_speed, row.size == reading, "{name}");
+            assert_eq!(row.writing.is_full_speed, row.size == writing, "{name}");
+        }
+    }
+}
+
+/// A record whose journal is whole and says something else than its end: all values are there, and none of them says
+/// that they cannot be trusted.
+#[test]
+fn a_damaged_record_with_all_its_values_names_no_full_speed() {
+    let directory = tempfile::tempdir().expect("a directory");
+    let record = &copy_into(directory.path())["stick-blocks"];
+    assert!(names_full_speeds(&view(record)), "the control");
+    let whole = row(record);
+    change(&record.join("result.json"), |end| {
+        let before = full_speed_of(end, "reading");
+        // The smallest blocks were the fastest, by its end.
+        let value = &mut end["results"]["values"][0];
+        assert_eq!(value["id"]["shape"]["block_size"], 4096);
+        value["summary"]["median"] = 900_000_000_u64.into();
+        value["summary"]["highest"] = 900_000_000_u64.into();
+        assert_ne!(full_speed_of(end, "reading"), before);
+    });
+    let shown = view(record);
+    assert_eq!(values(&shown), 26);
+    assert!(!names_full_speeds(&shown));
+    let note = &shown.answer.notes[0];
+    assert_eq!(note.lead.as_deref(), Some("Damaged:"));
+    assert!(
+        note.text.ends_with("So no full speed is named."),
+        "{}",
+        note.text
+    );
+    assert!(whole.starts_with("Full speed from "));
+    assert_eq!(row(record), "Full speed not known");
+}
+
+/// One finished test with a value from memory names no full speed in the window nor on the command line.
+#[test]
+fn a_value_from_memory_takes_the_full_speeds_away_everywhere() {
+    let directory = tempfile::tempdir().expect("a directory");
+    let record = &copy_into(directory.path())["stick-blocks"];
+    let command_line = || {
+        let loaded = load(record).expect("a record");
+        assert!(!loaded.is_damaged);
+        let finished = Finished {
+            info: loaded.info,
+            state: loaded.state,
+            record: None,
+        };
+        let lines = lines(&finished, false);
+        lines.iter().any(|line| line.contains("Full speed"))
+    };
+    assert!(command_line() && names_full_speeds(&view(record)));
+
+    change(&record.join("result.json"), |end| {
+        end["results"]["values"][0]["trust"] = "not_from_drive".into();
+    });
+    let journal = record.join("journal.jsonl");
+    let text = fs::read_to_string(&journal).expect("its journal");
+    let lines: Vec<String> = text
+        .lines()
+        .map(|line| {
+            let mut event: serde_json::Value = serde_json::from_str(line).expect("a line");
+            if let Some(measured) = event.pointer_mut("/kind/measured")
+                && measured["job"]["shape"]["block_size"] == 4096
+                && measured["job"]["work"]["read"].is_object()
+            {
+                measured["check"]["trust"] = "not_from_drive".into();
+                return event.to_string();
+            }
+            line.to_owned()
+        })
+        .collect();
+    fs::write(&journal, lines.join("\n") + "\n").expect("the changed journal");
+    assert!(!command_line());
+    let shown = view(record);
+    assert!(!names_full_speeds(&shown));
+    assert_eq!(row(record), "Full speed not known");
+    let note = &shown.answer.notes[0].text;
+    assert!(
+        note.ends_with("No full speed is named, because it would rest on it."),
+        "{note}"
+    );
 }

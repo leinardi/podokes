@@ -20,7 +20,9 @@ use std::collections::BTreeMap;
 use bench::record::{Loaded, load};
 
 use super::*;
-use crate::{results_table::ResultsTable, subject::Subject, test_records::copy_into};
+use crate::{
+    block_sizes::BlockSizes, results_table::ResultsTable, subject::Subject, test_records::copy_into,
+};
 
 /// The records, each loaded from a folder that has the name of its run, as the history keeps it.
 fn records() -> BTreeMap<String, Loaded> {
@@ -28,6 +30,38 @@ fn records() -> BTreeMap<String, Loaded> {
     copy_into(directory.path())
         .into_iter()
         .map(|(name, copy)| (name, load(&copy).expect("a whole record")))
+        .collect()
+}
+
+/// The speeds in the table of `loaded`, or in that of its block sizes.
+fn speeds_in_table(loaded: &Loaded, table: Option<&ResultsTable>) -> Vec<String> {
+    if loaded.info.test.kind != Kind::BlockSizes {
+        let rows = table.iter().flat_map(|table| &table.rows);
+        let cells = rows.flat_map(|row| [&row.reading, &row.writing]);
+        return cells
+            .filter_map(|cell| {
+                assert_eq!(cell.speed.is_none(), cell.line == "Not measured");
+                assert!(!cell.is_now);
+                cell.speed.clone()
+            })
+            .collect();
+    }
+    let subject = Subject::of_record(&loaded.info);
+    let measured = Measured {
+        subject: &subject,
+        test: loaded.info.test,
+        state: &loaded.state,
+        is_running: false,
+        is_damaged: loaded.is_damaged,
+    };
+    let blocks = BlockSizes::of(measured, 1, None);
+    let cells = blocks
+        .rows
+        .iter()
+        .flat_map(|row| [&row.reading, &row.writing]);
+    cells
+        .filter(|cell| cell.has_value)
+        .map(|cell| cell.speed.clone())
         .collect()
 }
 
@@ -39,6 +73,7 @@ fn shown(loaded: &Loaded) -> (Answer, Option<ResultsTable>) {
         test: loaded.info.test,
         state: &loaded.state,
         is_running: false,
+        is_damaged: loaded.is_damaged,
     };
     let moment = Moment {
         started_ms: loaded.info.started_unix_ms,
@@ -64,15 +99,9 @@ fn every_record_is_shown_with_all_its_values() {
             .map(|value| speed(value.summary.median))
             .collect();
         let is_sustained = matches!(loaded.info.test.kind, Kind::SustainedWrite(_));
-        assert_eq!(table.is_none(), is_sustained, "{name}");
-        let mut in_table: Vec<String> = Vec::new();
-        for row in table.iter().flat_map(|table| &table.rows) {
-            for cell in [&row.reading, &row.writing] {
-                in_table.extend(cell.speed.clone());
-                assert_eq!(cell.speed.is_none(), cell.line == "Not measured", "{name}");
-                assert!(!cell.is_now, "{name}");
-            }
-        }
+        let is_quick = matches!(loaded.info.test.kind, Kind::Quick(_));
+        assert_eq!(table.is_some(), is_quick, "{name}");
+        let mut in_table = speeds_in_table(loaded, table.as_ref());
         let mut expected = if is_sustained {
             Vec::new()
         } else {
@@ -85,8 +114,9 @@ fn every_record_is_shown_with_all_its_values() {
         for figure in &answer.figures {
             assert!(speeds.contains(&figure.speed), "{name}");
         }
+        assert!(!answer.figures.is_empty(), "{name}");
         assert_eq!(
-            answer.figures.is_empty(),
+            answer.sentence.is_some(),
             loaded.info.test.kind == Kind::BlockSizes,
             "{name}"
         );

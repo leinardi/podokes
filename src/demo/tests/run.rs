@@ -20,6 +20,7 @@ use std::fs;
 use bench::{
     event::EventKind,
     schedule::{Action, Folder, Work},
+    state::Direction,
     test::{Directions, FileSizeSetting, Rounds, Workloads},
 };
 
@@ -867,7 +868,14 @@ fn block_sizes_fill_in_as_their_measurements_finish() {
             bed.play(|player| player.advance(QUARTER));
             let (page, blocks, now_done) = (bed.progress(), bed.blocks(), measured(&bed));
             assert!(now_done <= done + 1, "{name}: one at a time");
-            assert_eq!(blocks.graph != before.graph, now_done > done, "{name}");
+            // The rings come with the answer.
+            assert!(blocks.graph.rings.is_empty() || bed.player.is_over());
+            assert_eq!(
+                blocks.graph.series != before.graph.series,
+                now_done > done,
+                "{name}"
+            );
+            assert!(blocks.graph == before.graph || now_done > done || bed.player.is_over());
             let cells = in_round(&blocks);
             let now: Vec<usize> = (0..cells.len())
                 .filter(|index| cells[*index].is_now)
@@ -956,13 +964,20 @@ fn stopped_block_sizes_keep_their_values() {
         );
     });
     assert_eq!(early.blocks().rows[1].reading.speed, "…");
+    early.run.ask_to_stop();
+    assert_eq!(
+        early.blocks().rows[1].reading.speed,
+        "—",
+        "it will not come"
+    );
     early.play(Player::stop);
     early.play(Player::finish);
     let blocks = early.blocks();
     assert_eq!(blocks.rows[0].reading.line.as_deref(), Some("1 of 3"));
     let missing = &blocks.rows[1].reading;
     assert_eq!((missing.speed.as_str(), &missing.line), ("—", &None));
-    assert_eq!(missing.sentence, "Reading: Not measured.");
+    let sentence = blocks.rows[1].sentence(Direction::Reading);
+    assert_eq!(sentence, "8 KiB blocks, reading: Not measured.");
 
     // Without any value there is nothing to show at the end.
     let mut none = self::bed(PlaceId::Stick, BLOCK_SIZES, History::Seeded);
@@ -992,7 +1007,11 @@ fn a_block_size_says_what_its_value_is() {
     };
     let shared = finished(PlaceId::Home, Evidence::Shared);
     assert_eq!(marked(&shared, Mark::OtherActivity), 26);
-    let sentence = &shared.rows[0].reading.sentence;
+    let sentence = shared.rows[0].sentence(Direction::Writing);
+    assert!(
+        sentence.starts_with("4 KiB blocks, writing: "),
+        "{sentence}"
+    );
     assert!(
         sentence.ends_with("other programs used the drive."),
         "{sentence}"
@@ -1025,12 +1044,130 @@ fn a_block_size_says_what_its_value_is() {
     }
     let blocks = memory.blocks();
     let cell = &blocks.rows[0].reading;
-    assert!(cell.is_struck && cell.marks[0] == Mark::NotFromDrive);
+    assert!(cell.is_struck() && cell.marks[0] == Mark::NotFromDrive);
     assert_eq!(cell.line.as_deref(), Some("Not from the drive"));
     assert_eq!(leads(&blocks)[0], "Not from the drive:");
     assert_eq!(
         blocks.graph.series[0].points[0], None,
         "it is no value there"
     );
-    assert!(!blocks.rows[0].writing.is_struck);
+    assert!(!blocks.rows[0].writing.is_struck());
+}
+
+/// Which values of `bed` are bold, in the order of a round.
+fn bold(bed: &Bed) -> Vec<usize> {
+    let blocks = bed.blocks();
+    let cells = in_round(&blocks);
+    (0..cells.len())
+        .filter(|index| cells[*index].is_full_speed)
+        .collect()
+}
+
+/// What block sizes have found is in the sentence, the figures, the rings and the bold values, and in the
+/// notification.
+#[test]
+fn finished_block_sizes_name_the_full_speeds() {
+    let finished = |place, evidence| {
+        let mut bed = bed(place, BLOCK_SIZES, History::Seeded);
+        bed.player = run(place, BLOCK_SIZES, evidence);
+        bed.play(Player::finish);
+        bed
+    };
+    for place in testable() {
+        let name = place.id();
+        let bed = finished(place, Evidence::Counted);
+        let answer = bed.answer();
+        let sentence = answer.sentence.expect("what it found");
+        assert!(sentence.contains(" full speed from "), "{name}: {sentence}");
+        assert_eq!(answer.figures.len(), 2, "{name}");
+        assert_eq!(bed.blocks().graph.rings.len(), 2, "{name}");
+        let [reading, writing] = bold(&bed)[..] else {
+            panic!("{name}: one for each direction");
+        };
+        let blocks = bed.blocks();
+        let from = &blocks.rows[reading].size;
+        assert!(
+            answer.figures[0]
+                .line
+                .starts_with(&format!("Full speed from {from}"))
+        );
+        assert!(reading < 13 && writing >= 13);
+        assert_eq!(blocks.notes[0].lead.as_deref(), Some("In bold:"));
+
+        let subject = &bed.run.subject;
+        let doubt = if place.is_on_known_drive() {
+            ""
+        } else {
+            " Not verified."
+        };
+        assert_eq!(
+            answer.figures[0].line.ends_with(" · not verified"),
+            !doubt.is_empty()
+        );
+        let said = Notification::of(&bed.run);
+        assert_eq!(said.title, "Block Sizes Finished");
+        assert_eq!(
+            said.body,
+            format!(
+                "{}: reading reaches full speed from {from} blocks.{doubt}",
+                subject.place
+            )
+        );
+        let btrfs = blocks
+            .notes
+            .iter()
+            .find(|note| note.lead.as_deref() == Some("Btrfs:"));
+        assert_eq!(btrfs.is_some(), place == PlaceId::UsbSsd, "{name}");
+        assert!(btrfs.is_none_or(|note| note.text.contains("folder without copy-on-write")));
+    }
+}
+
+#[test]
+fn block_sizes_without_an_answer_name_no_full_speed() {
+    // It finished, and one value came from memory.
+    let mut memory = bed(PlaceId::Home, BLOCK_SIZES, History::Seeded);
+    memory.player.finish();
+    let mut news = memory.player.news();
+    for event in &mut news {
+        if let EventKind::Measured(measurement) = &mut event.kind
+            && measurement.job.shape.block_size == 4 << 10
+            && matches!(measurement.job.work, Work::Read { .. })
+        {
+            measurement.check.trust = Trust::NotFromDrive;
+        }
+    }
+    memory.run.apply(&news);
+    let answer = memory.answer();
+    assert_eq!((answer.sentence, answer.figures.len()), (None, 0));
+    assert!(bold(&memory).is_empty() && memory.blocks().graph.rings.is_empty());
+    assert_eq!(
+        answer.notes[0].lead.as_deref(),
+        Some("1 value did not come from the drive.")
+    );
+    assert!(
+        answer.notes[0]
+            .text
+            .ends_with("No full speed is named, because it would rest on it.")
+    );
+    assert_eq!(
+        Notification::of(&memory.run).body,
+        "Home: finished, but the full speed is not known."
+    );
+
+    let mut stopped = bed(PlaceId::Home, BLOCK_SIZES, History::Seeded);
+    stopped.play(|player| begin(&RunScene::Running(58), player));
+    stopped.play(Player::stop);
+    stopped.play(Player::finish);
+    let answer = stopped.answer();
+    assert_eq!((answer.sentence, answer.figures.len()), (None, 0));
+    assert!(bold(&stopped).is_empty() && stopped.blocks().graph.rings.is_empty());
+    assert_eq!(Notification::of(&stopped.run).body, "Home: stopped early.");
+    let mut failed = bed(PlaceId::Stick, BLOCK_SIZES, History::Seeded);
+    failed.play(|player| begin(&RunScene::Failed(Failure::Full, 90), player));
+    assert_eq!(failed.answer().sentence, None);
+    assert!(
+        Notification::of(&failed.run)
+            .body
+            .ends_with("the drive became full.")
+    );
 }

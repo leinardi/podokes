@@ -611,6 +611,15 @@ fn the_graph_is_drawn_for_a_measurement_and_nothing_else(demo: &Demo) {
     assert!(graph.drawings() - drawn > 5);
     demo.stage.controls.set_speed(1);
     settings.set_gtk_enable_animations(false);
+
+    // The answer has the readout, and names the full speeds.
+    demo.act("state", Some(State::BlocksFinished.id()));
+    demo.wait_for_wide(State::BlocksFinished, On::Place(PlaceId::Stick));
+    frames(demo, moment, || {});
+    let drawn = graph.drawings();
+    graph.move_pointer(Some(0.5));
+    frames(demo, moment, || {});
+    assert_eq!(graph.drawings() - drawn, 1, "the values below the pointer");
 }
 
 /// The warnings come up in the dialog that is open and leave it, also when the page behind it is of another drive.
@@ -668,6 +677,7 @@ fn every_result_of_the_history_opens(demo: &Demo) {
     demo.window.press_show_all();
     assert_eq!(listed + 1, demo.window.listed());
     assert_eq!(demo.window.listed(), demo.records());
+    let mut of_block_sizes = 0;
     for index in 0..demo.window.listed() {
         demo.window.press_listed(index);
         until("the result", || {
@@ -677,12 +687,19 @@ fn every_result_of_the_history_opens(demo: &Demo) {
             )
         });
         let shown = demo.window.shown().dialog;
-        assert!(!shown.iter().any(|text| text == "Run Again"), "{shown:?}");
+        let has = |what: &str| shown.iter().any(|text| text == what);
+        assert!(!has("Run Again"), "{shown:?}");
+        // Those of block sizes have their graph and their values.
+        let is_of_block_sizes = has("Block Sizes Finished");
+        assert_eq!(has("Speed by Block Size"), is_of_block_sizes, "{shown:?}");
+        assert_eq!(has("16 MiB"), is_of_block_sizes);
+        of_block_sizes += usize::from(is_of_block_sizes);
         demo.window.drop_result();
         until("the list again", || {
             check(!demo.window.has_dialog(), "no dialog is open")
         });
     }
+    assert_eq!(of_block_sizes, 2);
     demo.act("state", Some(State::HistoryResult.id()));
     demo.wait_for_wide(State::HistoryResult, on);
     demo.act("state", Some(State::HistoryEmpty.id()));

@@ -21,7 +21,7 @@ use std::path::Path;
 use bench::{
     fio::{TestFiles, snippet},
     schedule::{Action, BLOCK_SIZE_ROUNDS, Folder, Job},
-    state::{Direction, Phase, RunState, Value, ValueId, ValueResult},
+    state::{Direction, FullSpeeds, Phase, RunState, Value, ValueId, ValueResult},
     test::{Directions, FileSize, FileSizeSetting, Kind, Shape, Test, Workload, Workloads},
     verify::Trust,
 };
@@ -56,6 +56,8 @@ pub(crate) struct Measured<'run> {
     pub(crate) state: &'run RunState,
     /// Whether it goes on and more is to come: not while it stops.
     pub(crate) is_running: bool,
+    /// Whether part of its record cannot be read any more.
+    pub(crate) is_damaged: bool,
 }
 
 /// What there is to know of a value, beside it.
@@ -198,7 +200,7 @@ pub(crate) struct Row {
     pub(crate) technical: String,
     pub(crate) reading: Cell,
     pub(crate) writing: Cell,
-    pub(crate) meaning: Option<String>,
+    pub(crate) meaning: String,
     pub(crate) details: Vec<Detail>,
     pub(crate) commands: Option<Commands>,
 }
@@ -220,15 +222,11 @@ impl ResultsTable {
                 .map(|workload| {
                     let name = words::workload(workload);
                     let meaning = words::meaning(workload);
-                    measured.row(workload.shape(), name, Some(meaning))
+                    measured.row(workload.shape(), name, meaning)
                 })
                 .collect(),
-            Kind::BlockSizes => measured
-                .shapes()
-                .into_iter()
-                .map(|shape| measured.row(shape, format::binary_size(shape.block_size), None))
-                .collect(),
-            Kind::SustainedWrite(_) => Vec::new(),
+            // They have cards of their own.
+            Kind::BlockSizes | Kind::SustainedWrite(_) => Vec::new(),
         };
         let is_over = !measured.is_running && !measured.state.has_values();
         (!rows.is_empty() && !is_over).then(|| Self {
@@ -252,6 +250,17 @@ impl<'run> Measured<'run> {
     /// Whether writing is measured in two folders.
     fn has_two_folders(self) -> bool {
         self.subject.is_btrfs && self.is_quick() && !self.is_reading_only()
+    }
+
+    /// What block sizes have found; none while they are measured, and where that cannot be said.
+    pub(crate) fn full_speeds(self) -> Option<FullSpeeds> {
+        let how = &self.state.end.as_ref()?.how;
+        self.state.results().full_speeds(how, self.is_damaged)
+    }
+
+    /// Whether writing is measured only in the folder that is made for it on Btrfs.
+    fn is_without_normal_files(self) -> bool {
+        self.subject.is_btrfs && self.test.kind == Kind::BlockSizes
     }
 
     const fn is_quick(self) -> bool {
@@ -285,18 +294,6 @@ impl<'run> Measured<'run> {
         self.state
             .file_size
             .filter(|size| is_automatic && *size != FileSize::Gib1)
-    }
-
-    /// The shapes that were measured, in their order.
-    fn shapes(self) -> Vec<Shape> {
-        let mut shapes: Vec<Shape> = Vec::new();
-        for value in &self.state.values {
-            if !shapes.contains(&value.id.shape) {
-                shapes.push(value.id.shape);
-            }
-        }
-        shapes.sort_by_key(|shape| shape.block_size);
-        shapes
     }
 
     /// The value with its repeats, and what is said of it.
@@ -333,7 +330,7 @@ impl<'run> Measured<'run> {
         }
     }
 
-    fn row(self, shape: Shape, name: String, meaning: Option<String>) -> Row {
+    fn row(self, shape: Shape, name: String, meaning: String) -> Row {
         let of = |direction| ValueId {
             folder: Folder::Drive,
             shape,
@@ -587,6 +584,9 @@ pub(crate) fn notes(measured: Measured<'_>) -> Vec<Note> {
         measured
             .has_two_folders()
             .then(|| neutral(Glyph::FileSystem, words::note_btrfs())),
+        measured
+            .is_without_normal_files()
+            .then(|| neutral(Glyph::FileSystem, words::note_btrfs_folder())),
         measured
             .smaller_file()
             .map(|size| neutral(Glyph::File, words::note_smaller_file(size.bytes()))),

@@ -14,12 +14,15 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! What the dialog of a test of the past shows (ui.md, "Result dialog"), made from its record without GTK: the same
-//! answer and the same table as when the test ended.
+//! answer and the same values as when the test ended.
 
-use bench::{event::How, record::Loaded, verify::Trust};
+use bench::{event::How, record::Loaded, test::Kind, verify::Trust};
+use machine::Reading;
 
 use crate::{
     answer::{Answer, Moment},
+    block_sizes::BlockSizes,
+    expected::fastest_by,
     history::PastRun,
     note::{Glyph, Note, Tint},
     results_table::{Measured, ResultsTable},
@@ -37,6 +40,8 @@ pub(crate) struct ResultView {
     pub(crate) title: String,
     pub(crate) answer: Answer,
     pub(crate) table: Option<ResultsTable>,
+    /// The results of block sizes, which have cards of their own instead of the table.
+    pub(crate) block_sizes: Option<BlockSizes>,
 }
 
 impl ResultView {
@@ -48,6 +53,7 @@ impl ResultView {
             test: loaded.info.test,
             state: &loaded.state,
             is_running: false,
+            is_damaged: loaded.is_damaged,
         };
         let moment = Moment {
             started_ms: loaded.info.started_unix_ms,
@@ -58,6 +64,12 @@ impl ResultView {
         let mut answer = Answer::of(measured, end, moment);
         answer.caption = line(&[kind(loaded.info.test.kind), answer.caption]);
         let table = ResultsTable::of(measured).filter(|_| loaded.state.has_values());
+        let is_of_block_sizes = loaded.info.test.kind == Kind::BlockSizes;
+        let block_sizes = (is_of_block_sizes && loaded.state.has_values()).then(|| {
+            let link = loaded.info.drive.as_ref().map(|drive| &drive.link);
+            let fastest = fastest_by(link.and_then(Reading::value));
+            BlockSizes::of(measured, fastest, measured.full_speeds())
+        });
         let title = words::result_title(
             &live::name(loaded.info.test),
             &day(loaded.info.started_unix_ms),
@@ -79,8 +91,10 @@ impl ResultView {
                 // It speaks of the values that are left, and stands beside the speeds of all.
                 answer.notes.retain(|note| note.glyph != Glyph::Check);
             }
+            // A damaged record names no full speed, and that is all that block sizes would say.
+            let result = (!is_of_block_sizes).then(|| main_result(&run));
             let (lead, text) = words::damaged_result(
-                &main_result(&run),
+                result.as_deref(),
                 from_memory.as_deref(),
                 not_verified.as_deref(),
             );
@@ -92,6 +106,7 @@ impl ResultView {
             title,
             answer,
             table,
+            block_sizes,
         })
     }
 }

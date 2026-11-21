@@ -51,12 +51,8 @@ impl Expected {
         if let Some((writing, speeds)) = speeds(past, schedule.test()) {
             return Some(Self::Measured(*writing, speeds.clone()));
         }
-        let link = entry
-            .storage
-            .drive()
-            .and_then(|drive| drive.link.value())
-            .and_then(Link::megabytes)
-            .and_then(|megabytes| Speed::new(u64::from(megabytes) * 1_000_000));
+        let link = entry.storage.drive().and_then(|drive| drive.link.value());
+        let link = link.and_then(carried);
         let fast = link.or(Speed::new(FAST))?;
         Some(Self::Between {
             fast,
@@ -95,6 +91,16 @@ impl Expected {
             Self::Between { slow, .. } => Speeds::new(*slow),
         }
     }
+}
+
+/// The most that `link` carries.
+fn carried(link: &Link) -> Option<Speed> {
+    Speed::new(u64::from(link.megabytes()?) * 1_000_000)
+}
+
+/// How fast a drive may be at most that is connected by `link`, in bytes per second.
+pub(crate) fn fastest_by(link: Option<&Link>) -> u64 {
+    link.and_then(carried).map_or(FAST, Speed::bytes_per_second)
 }
 
 /// The middle of both.

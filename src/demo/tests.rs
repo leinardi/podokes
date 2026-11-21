@@ -244,7 +244,7 @@ fn value(state: &RunState, workload: Workload, direction: Direction) -> (Summary
 }
 
 #[test]
-fn every_drive_has_a_run_of_with_its_values() {
+fn every_drive_has_a_quick_test_with_its_values() {
     for place in PlaceId::ALL.into_iter().filter(|place| place.is_testable()) {
         let state = finished(place, Evidence::Counted);
         let end = state.end.as_ref().expect("an end");

@@ -62,7 +62,7 @@ impl EndGlyph {
 /// One of the large figures.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Figure {
-    /// "Reading" or "Writing".
+    /// What the speed is of: "Reading" or "Writing, at most".
     pub(crate) label: String,
     /// The speed, without its unit.
     pub(crate) speed: String,
@@ -79,6 +79,8 @@ pub(crate) struct Answer {
     pub(crate) glyph: EndGlyph,
     pub(crate) caption: String,
     pub(crate) title: String,
+    /// What block sizes have found, in a sentence.
+    pub(crate) sentence: Option<String>,
     /// What a stop or a failure means.
     pub(crate) body: Option<String>,
     pub(crate) figures: Vec<Figure>,
@@ -129,6 +131,7 @@ impl Answer {
             glyph,
             caption: caption(measured, moment),
             title,
+            sentence: measured.full_speeds().map(words::full_speeds),
             body,
             figures: figures(measured),
             about_figures: about_figures(measured),
@@ -150,6 +153,7 @@ impl Answer {
             glyph: EndGlyph::Failed,
             caption: caption(measured, moment),
             title: live::could_not_go_on(),
+            sentence: None,
             body: Some(body.join(" ")),
             figures: figures(measured),
             about_figures: about_figures(measured),
@@ -168,6 +172,7 @@ impl Answer {
             glyph: EndGlyph::NotStarted,
             caption: caption(measured, moment),
             title: words::could_not_start(),
+            sentence: None,
             body: Some(why.to_owned()),
             figures: Vec::new(),
             about_figures: None,
@@ -247,8 +252,39 @@ fn first_workload(measured: Measured<'_>) -> Option<Workload> {
 }
 
 fn about_figures(measured: Measured<'_>) -> Option<String> {
+    if measured.full_speeds().is_some() {
+        return Some(words::about_full_speed());
+    }
     let workload = first_workload(measured)?;
     (!figures(measured).is_empty()).then(|| words::about_figures(workload))
+}
+
+/// The highest speeds of block sizes, and from which size on the drive reaches them.
+fn full_speeds(measured: Measured<'_>) -> Vec<Figure> {
+    let Some(found) = measured.full_speeds() else {
+        return Vec::new();
+    };
+    let values = measured.state.results().values;
+    [
+        (Direction::Reading, found.reading),
+        (Direction::Writing, found.writing),
+    ]
+    .into_iter()
+    .map(|(direction, full)| {
+        let has_doubt = values.iter().any(|value| {
+            value.id.direction == direction && matches!(value.trust, Trust::NotVerified(_))
+        });
+        let mut parts = vec![words::full_speed_from(full.from)];
+        parts.extend(has_doubt.then(|| words::mark_in_sentence(Mark::NotVerified)));
+        Figure {
+            label: words::at_most(direction),
+            speed: speed(full.highest),
+            is_struck: false,
+            line: line(&parts),
+            normal_files: None,
+        }
+    })
+    .collect()
 }
 
 fn figures(measured: Measured<'_>) -> Vec<Figure> {
@@ -256,7 +292,7 @@ fn figures(measured: Measured<'_>) -> Vec<Figure> {
         Kind::Quick(_) => first_workload(measured).map(Workload::shape),
         // There is one value.
         Kind::SustainedWrite(_) => measured.state.values.first().map(|value| value.id.shape),
-        Kind::BlockSizes => None,
+        Kind::BlockSizes => return full_speeds(measured),
     };
     let Some(shape) = shape else {
         return Vec::new();
@@ -351,7 +387,11 @@ fn trust(measured: Measured<'_>, values: &[ValueResult]) -> Vec<Note> {
         .filter(|value| value.trust == Trust::NotFromDrive)
         .count();
     if from_memory > 0 {
-        let (lead, text) = words::from_memory(from_memory);
+        let (lead, mut text) = words::from_memory(from_memory);
+        let has_finished = matches!(&measured.state.end, Some(end) if end.how == How::Finished);
+        if kind == Kind::BlockSizes && has_finished {
+            text = format!("{text} {}", words::no_full_speed(from_memory));
+        }
         notes.push(Note::led(Glyph::Cross, Tint::Error, lead, text));
     }
     let not_verified = run::names(kind, values, |value| {

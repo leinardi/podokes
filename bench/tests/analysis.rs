@@ -19,9 +19,16 @@
 
 use std::{collections::BTreeMap, time::Duration};
 
-use bench::analysis::{
-    Course, Drop, Load, Power, Summary, Verdict, WATCHED, Warning, compare, course, full_speed,
-    is_uneven, warnings,
+use bench::{
+    analysis::{
+        Course, Drop, Load, Power, Summary, Verdict, WATCHED, Warning, compare, course, full_speed,
+        is_uneven, warnings,
+    },
+    event::{Failure, How},
+    schedule::{Folder, block_sizes},
+    state::{Direction, FullSpeed, FullSpeeds, Results, ValueId, ValueResult},
+    test::Shape,
+    verify::{Trust, Unverified},
 };
 use machine::{counters::Counters, load::CpuTimes, power::PowerSource};
 
@@ -290,4 +297,72 @@ fn what_cannot_be_read_warns_of_nothing() {
     let start = load(0, 0, 0);
     let at_once = warnings(start, load(99 * MB, 0, 1), Duration::ZERO, Power::default());
     assert_eq!(at_once, []);
+}
+
+/// The values of a finished test of block sizes, which reads and writes from 64 KiB on at full speed.
+fn block_size_values() -> Results {
+    let directions = [Direction::Reading, Direction::Writing];
+    let values = directions.into_iter().flat_map(|direction| {
+        block_sizes().map(|size| ValueResult {
+            id: ValueId {
+                folder: Folder::Drive,
+                shape: Shape::sequential(size, 8),
+                direction,
+            },
+            summary: summary(&[(size.min(64 << 10) >> 10) * MB; 3]),
+            trust: Trust::Verified,
+            varied_a_lot: false,
+            other_activity: false,
+            limited_by_processor: false,
+        })
+    });
+    Results {
+        values: values.collect(),
+        sustained: None,
+    }
+}
+
+/// Each of the things that take the full speeds away, alone.
+#[test]
+fn full_speeds_are_named_only_when_every_value_counts() {
+    let whole = block_size_values();
+    let full = FullSpeed {
+        highest: 64 * MB,
+        from: 64 << 10,
+    };
+    let found = Some(FullSpeeds {
+        reading: full,
+        writing: full,
+    });
+    assert_eq!(whole.full_speeds(&How::Finished, false), found);
+
+    assert_eq!(whole.full_speeds(&How::Finished, true), None, "damaged");
+    for how in [
+        How::Stopped,
+        How::LimitReached,
+        How::Failed(Failure::Unplugged),
+    ] {
+        assert_eq!(whole.full_speeds(&how, false), None, "{how:?}");
+    }
+    let changed = |change: &dyn Fn(&mut Vec<ValueResult>)| {
+        let mut results = whole.clone();
+        change(&mut results.values);
+        results.full_speeds(&How::Finished, false)
+    };
+    for index in [0, 12, 13, 25] {
+        let missing = changed(&|values| {
+            values.remove(index);
+        });
+        assert_eq!(missing, None, "{index} is missing");
+        let fewer = changed(&|values| values[index].summary.repeats = 2);
+        assert_eq!(fewer, None, "{index} has two repeats");
+        let from_memory = changed(&|values| values[index].trust = Trust::NotFromDrive);
+        assert_eq!(from_memory, None, "{index} is from memory");
+        let not_verified = changed(&|values| {
+            values[index].trust = Trust::NotVerified(Unverified::NoCounters);
+        });
+        assert_eq!(not_verified, found, "{index} is not verified");
+    }
+    // The order in which they were measured says nothing.
+    assert_eq!(changed(&|values| values.reverse()), found);
 }

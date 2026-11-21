@@ -36,7 +36,7 @@ use bench::{
     analysis::Warning,
     event::{Failure, How},
     schedule::block_sizes,
-    state::Direction,
+    state::{Direction, FullSpeed, FullSpeeds},
     test::{FileSize, GIB, Kind, MIB, Workload},
 };
 use gettextrs::gettext;
@@ -219,7 +219,8 @@ fn results(state: State, target: Target) -> usize {
         | State::HistoryDamaged
         | State::HistoryResult
         | State::BlocksStart
-        | State::BlocksRunning => all,
+        | State::BlocksRunning
+        | State::BlocksFinished => all,
     }
 }
 
@@ -341,6 +342,61 @@ fn page_of_block_sizes(place: PlaceId, shown: &Shown) -> Readiness {
     )
 }
 
+/// Whether `shown` is the answer of block sizes that were measured in `place`.
+fn answer_of_block_sizes(place: PlaceId, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    let starts = |text: &str| shown.content.iter().any(|label| label.starts_with(text));
+    selected(shown, place)?;
+    check(
+        has_text(&run::title(Kind::BlockSizes, &How::Finished))
+            && has_text(&place.name())
+            && starts(&sentences::line(&[place.name(), model(place)])),
+        "the answer has the title of the end, the place and the model of the drive",
+    )?;
+    check(
+        has_text(&gettext("Done")) && has_text(&gettext("Run Again")),
+        "the answer has its buttons",
+    )?;
+    let is_said = block_sizes().into_iter().any(|reading| {
+        block_sizes().into_iter().any(|writing| {
+            let full = |from| FullSpeed { highest: 0, from };
+            has_text(&results::full_speeds(FullSpeeds {
+                reading: full(reading),
+                writing: full(writing),
+            }))
+        })
+    });
+    check(
+        is_said
+            && [Direction::Reading, Direction::Writing]
+                .into_iter()
+                .all(|direction| has_text(&results::at_most(direction)))
+            && has_text(&results::about_full_speed()),
+        "the answer names the full speeds",
+    )?;
+    let trust = [
+        (
+            place.is_on_known_drive(),
+            results::verified(2 * block_sizes().len()).0,
+        ),
+        (!place.is_on_known_drive(), run::not_verified("").0),
+    ];
+    check(
+        trust
+            .iter()
+            .all(|(is_expected, lead)| starts(&format!("{lead} ")) == *is_expected),
+        "the answer says whether the values can be trusted, and nothing else",
+    )?;
+    check(
+        block_sizes()
+            .into_iter()
+            .all(|size| has_text(&format::binary_size(size)))
+            && starts(&results::note_bold().0)
+            && !has_text(NOTHING),
+        "the table has every value, and says what the bold ones are",
+    )
+}
+
 /// Whether `shown` is the page of the test in `place` as it is in `state`, one of those of a test that runs.
 fn page_of_test(state: State, place: PlaceId, shown: &Shown) -> Readiness {
     let has_text = |text: &str| shown.content.iter().any(|label| label == text);
@@ -423,7 +479,8 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::HistoryDamaged
         | State::HistoryResult
         | State::BlocksStart
-        | State::BlocksRunning => Vec::new(),
+        | State::BlocksRunning
+        | State::BlocksFinished => Vec::new(),
     }
 }
 
@@ -654,6 +711,7 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             page_of_test(shot.state, place, shown)?;
         }
         (State::BlocksRunning, Some(place)) => page_of_block_sizes(place, shown)?,
+        (State::BlocksFinished, Some(place)) => answer_of_block_sizes(place, shown)?,
         (
             State::Finished
             | State::NoBaseline
@@ -696,7 +754,8 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::FailedStart
             | State::Plugged
             | State::BlocksStart
-            | State::BlocksRunning,
+            | State::BlocksRunning
+            | State::BlocksFinished,
             _,
         ) => return Err("the capture knows what the state shows"),
     }

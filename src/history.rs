@@ -25,7 +25,7 @@ use bench::{
     files::CappedReadError,
     record::{self, DriveInfo, LoadError, Loaded, PlaceInfo, Status, known_identity_key},
     speed::Speed,
-    state::{Direction, Results},
+    state::{Direction, FullSpeeds, Results},
     test::{FileSize, FileSizeSetting, Kind, Test},
     verify::Trust,
 };
@@ -163,6 +163,14 @@ impl PastRun {
             .values
             .iter()
             .any(|value| value.trust == Trust::NotFromDrive)
+    }
+
+    /// What it found of block sizes, if it is a test of them and that can be said.
+    pub(crate) fn full_speeds(&self) -> Option<FullSpeeds> {
+        let has_finished = self.ending == Ending::Finished;
+        has_finished
+            .then(|| self.results.full_speeds(&How::Finished, self.is_damaged))
+            .flatten()
     }
 
     /// The size of its test files, once it was settled.

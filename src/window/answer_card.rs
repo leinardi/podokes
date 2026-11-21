@@ -43,6 +43,8 @@ mod imp {
         #[template_child]
         pub title: TemplateChild<gtk::Label>,
         #[template_child]
+        pub sentence: TemplateChild<gtk::Label>,
+        #[template_child]
         pub body: TemplateChild<gtk::Label>,
         #[template_child]
         pub measured: TemplateChild<gtk::Box>,
@@ -99,6 +101,9 @@ impl AnswerCard {
         set_class(&*imp.badge, "error", answer.glyph.is_error());
         imp.caption.set_label(&answer.caption);
         imp.title.set_label(&answer.title);
+        imp.sentence.set_visible(answer.sentence.is_some());
+        imp.sentence
+            .set_label(answer.sentence.as_deref().unwrap_or_default());
         imp.body.set_visible(answer.body.is_some());
         imp.body
             .set_label(&unbroken(answer.body.as_deref().unwrap_or_default()));

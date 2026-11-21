@@ -2058,6 +2058,27 @@ of three columns, 13 rows (RunView 120-130; Main 1098-1103):
 
 The table is the exact values of the graph and its text for a screen reader (Notes 64, 123).
 
+In the application (M4, task 4):
+
+- The page of the test and the dialog of the history have the same cards, made from the same values.
+  The baseline and its notes, the note of the user and "Compare With Baseline" come with M6.
+- The sentence stands between the title and the figures. "Verified." says how many values there are,
+  as for the quick test.
+- Where the values could not be verified, the line below each figure ends with "not verified", and
+  the notification with "Not verified.", as for the quick test. The notification names the place
+  alone, without its drive.
+- On Btrfs the values card has the note "Btrfs: measured in a folder without copy-on-write, so the
+  values are what the drive can do. Ordinary files are written in a way that costs speed on this
+  filesystem." (rule 28)
+- A bold value says "full speed reached" in its label for a screen reader, which names the block size
+  and the direction too.
+- The note of a damaged record reads "Damaged: part of what this test measured cannot be read any
+  more, or does not agree with what it wrote at its end. So no full speed is named."
+- In a result of the past that has no value from the drive left, the scale is that of the connection
+  in the record, else of 7,000 MB/s.
+- The table of the quick test no longer shows block sizes, so "Copy Command" and the single repeats
+  of a block size are gone from the dialog of the history.
+
 ### Sustained write while running
 
 **Header** (RunView 29-71; Main 1003-1007, 1021-1026):
@@ -2592,7 +2613,8 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
   capitals, "Quick Test, 20 Nov 2026". It reads the record again, off the main thread; one that is
   gone since is told in a toast, "This result can no longer be read", and leaves the list.
 - Block sizes and sustained writes, which `podokes run` can already make, open with their table or
-  their sentence; their graphs come with M4 and M5.
+  their sentence. Block sizes have their answer, their graph and their values since M4; the graph of
+  a sustained write comes with M5.
 
 ### Baselines
 
