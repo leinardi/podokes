@@ -223,6 +223,9 @@ it, with its evidence there.
   free space; the user can raise both. The result names the limit that came first, "No slowdown
   within 2 minutes (55 GB)", never that the drive does not slow down. (spike 5; the limit from the
   prototype review, 2026-10-03, because 20 GB takes 6 s on a fast drive, too short for the rule)
+  It ends once a drop is certain, since more writing would only wear the drive, and it is refused
+  where the drive's counters cannot be read, because the speed over time comes from them. (maintainer,
+  2026-11-21)
 - **The limit of a run**, `--limit <size>,<time>` of `podokes run`, is a budget for the whole run.
   (maintainer, 2026-10-29)
   - The size counts every byte the run writes, the application's test files and fio's writes

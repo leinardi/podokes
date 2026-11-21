@@ -904,6 +904,13 @@ real fio. Of the pictures of task 4 those of a place without earlier block sizes
 estimate is longer now. None of 102 identifiers read from the development machine and its drives is
 in the tree or in the history.
 
+Checked again on 2026-11-21, at `7278273`, before M5: `make verify`, `make check`, `make
+demo-check`, the six ignored tests with the real fio, `make smoke-test`, `make flatpak-build-stable`
+and `scripts/demo-capture.sh --never-ready` pass, and `make demo-capture` gives the same 856
+pictures, byte for byte. 59 identifiers of the development machine are neither in the tree, nor in
+any blob of the history, nor in a commit message; those of the laptops and of castor were not part
+of this check.
+
 ## M5: the sustained write
 
 - The start dialog with its limits, the live graph, the three endings, "Speed Every 10 Seconds".
@@ -913,48 +920,98 @@ and the target of a start, the Graph, the run page, the answer and the history a
 milestone adds the curve over time and what only this test has. DW stands for the same checks as in
 M3.
 
+**Settled before task 1**, on 2026-11-21. ui.md has the words (rules 28 to 31 and 39 to 43), and
+[architecture.md](../architecture.md#a-sustained-write-from-m5-on) what is recorded and how.
+
+- **No sustained write without the drive's counters** (maintainer): a pool, a share, a folder
+  reached through the system service. Whether they can be read is tried, by the reader of the
+  places, by the runner before it plans, and once more just before each start of fio.
+- **The test ends at one of three things**: a certain drop, the time, or the amount. More writing
+  after a drop would only wear the drive.
+- **The curve is made from the seconds**, live and in the history, not from the quarter seconds of
+  `trace.csv`, which stays a file for others.
+- **A gap in the counters is recorded**, and nothing is concluded across one that comes before the
+  runner asks fio to stop.
+- **Why the write ended is recorded** by the runner, from what fio and its guard say.
+- **Records get format 2**, and so does `podokes run --json`. Those of format 1 are still read.
+- **One function of `bench` says what a test found**, for the page, the dialog, the row, the
+  notification and `podokes run`.
+- **What the drive counted is of all programs**, and is never given as the test's own amount.
+- **A real drop cannot be promised.** The stick at hand wrote 14.5 GB at 121 MB/s in M2 without one.
+  It gets one long write. If it does not drop, the recorded curve of spike 5's stick shows the drop,
+  and a real one stays open in the [gate for `1.0.0`](#gate-for-100).
+
 1. **(code) The curve over time.** The Graph draws a second kind of value: the speed over time, as
    ui.md describes it, with its thin line and fill, the dashed box up to the limit, the shade and the
    two levels of a drop, and its readout.
    - The geometry is made without GTK, as for block sizes. A long run is thinned to 600 points, or
-     300 when narrow, so that no dip or peak is lost.
+     300 when narrow, so that no dip or peak is lost. The readout under the pointer is made when it
+     is shown.
    - Done when: DW, plus tests cover no sample, less than 10 s, four hours, a drop in the first 15 %
      and in the right 40 %; the drawing has its summary as its label and follows style, contrast and
      direction; the graph of block sizes is drawn as before.
 2. **(code) The start.** The row "Sustained Write" and its dialog: the two limits, their notes, the
-   estimate, and the button that names both.
+   estimate, and the button that names both. Before that, in `bench`: the refusal without counters,
+   the gaps, the request to stop, the reason of the end and format 2, since a test that starts from
+   the window has to leave a record of the new format.
    - The limits come from the schedule of `bench`, which keeps 10 % of the space free. The defaults
      are the settings, whose page in the Preferences comes with M6.
-   - On FAT the test is refused, since the filesystem fills the file with zeros first: the row says
-     so and cannot be used.
+   - On FAT the test is refused, since the filesystem fills the file with zeros first, and so it is
+     without counters and where less than 0.1 GB may be written: the row says so and cannot be used.
+   - "Run Again" opens the dialog with the time and the amount of that test, lowered to today's
+     limit.
    - Done when: DW, plus no amount can be started that is above the free space limit, also when the
      space shrank after the dialog opened; the wear note appears by its rule; the test runs only
-     where it was started, as for block sizes.
-3. **(code) While it runs.** The header with the time and the amount, and the live graph.
-   - Done when: DW, plus the page is drawn at most four times a second, also after an hour, which
-     `make demo-check` counts; the header names a drop once it is confirmed; the box ends at the
-     limit that comes first; a stop and closing the window end as for the other tests.
+     where it was started, as for block sizes; every ending is recorded as what it was, with a fake
+     fio, also when fio ends by itself, is killed or reports an error in the moment it is asked to
+     stop; a curve with a gap before that moment has no course, and the same curve without it has
+     its drop; the records of format 1 in the test data load as before.
+3. **(code) While it runs.** The header with the time and what the drive has written, and the live
+   graph.
+   - Done when: DW, plus the page is drawn at most four times a second and the graph once a second,
+     also after an hour, which `make demo-check` counts; the header names a drop once it is
+     confirmed; the box ends at the limit that comes first; a gap is open in the curve while it
+     lasts; a stop and closing the window end as for the other tests.
 4. **(code) The result.** The sentence for each ending, the three figures, the graph, "Speed Every 10
    Seconds" and the notes, on the page and in the dialog of the history, and the notification.
    - One function says what a test found, for the window, the history and `podokes run`. A damaged
-     record or a value from memory names neither a drop nor its absence.
+     record, a value from memory or a gap before the request to stop names neither a drop nor its
+     absence.
    - Done when: DW, plus every record of a sustained write in `bench/tests/testdata/records` is
      shown as its result, also when it is cut after any line; no sentence says that a drive does not
      slow down; a drop too late to confirm, an uneven curve and an amount lowered by the free space
      have their notes.
 5. **(devices) Real sustained writes from the window.** The stick, the SATA SSD, the USB SSD on Btrfs
    and the hard disk, from a bundle; one stop and one close during a run, on the stick.
-   - The stick at hand has FAT, where the test is refused, so it needs exFAT or ext4 first.
-   - Done when: DW, plus the condition of the milestone below holds; the drop and its levels are
-     those that a separate script computes from `trace.csv`; no run folder is left.
+   - The stick at hand has exFAT and ext4 now; the FAT stick shows the refusal.
+   - The amount is typed before each start and read back from the button. It is the size of the
+     file, so no run can write more: 60 GB for the long write on the stick, 5 GB each for its stop
+     and its close, 60 GB on the SATA SSD, 30 GB on the USB SSD, 15 GB on the hard disk, 175 GB in
+     all.
+   - Done when: DW, plus the condition of the milestone below holds; the course and its numbers are
+     exactly those that a separate script computes from the seconds of `journal.jsonl` up to the
+     request to stop, and `trace.csv` gives the bytes of the same seconds within 1 %; no run folder
+     is left.
 
-The states are 28 to 33 of [ui.md](ui.md#the-states-of-the-review-controls). Their pairs with the
-places are settled before task 2, in the form of the table of M4: 28, 30 and 33 for every place that
-can be tested, 29 where 15 % of the capacity fits the free space, and 31 and 32 by whether the made-up
-drive drops.
+**The pairs of state and place that M5 adds**, in the form of the table of M3. The states are 28 to
+33 of [ui.md](ui.md#the-states-of-the-review-controls):
 
-**Done when** every sustained-write state of ui.md can be shown in the demo mode, and a real
-sustained write finds the stick's drop and none on the SATA SSD within its limit.
+| State | ID | Places or machines | Task | Any other place |
+| --- | --- | --- | --- | --- |
+| Sustained Write, the start dialog (28) | `sustained-start` | `testable` but `f-pool`, `f-share`, `folder` | M5.2 | `b` |
+| Sustained Write, a very large write (29) | `sustained-large` | `b`, `c`, `d`, `e`, `h` | M5.2 | `b` |
+| Sustained Write, running (30) | `sustained-running` | `testable` but `f-pool`, `f-share`, `folder` | M5.3 | `b` |
+| Sustained Write, a drop found (31) | `sustained-drop` | `a-steam`, `d`, `h` | M5.4 | `d` |
+| Sustained Write, no slowdown (32) | `sustained-steady` | `a-home`, `b`, `c`, `e` | M5.4 | `b` |
+| Sustained Write, stopped (33) | `sustained-stopped` | `testable` but `f-pool`, `f-share`, `folder` | M5.4 | `b` |
+
+**Done when** `make demo-capture` shows every pair of the table above; the real writes of task 5
+agree with the separate script; the SATA SSD shows no drop within its limit; the drop is shown by a
+real drive, or by the recorded curve of spike 5's stick with the open point in the gate for `1.0.0`;
+and M6 has its task list.
+
+**By hand**: the stick, the USB SSD and the hard disk plugged in and mounted; a look at the
+screenshots. No drive is formatted.
 
 ## M6: comparison, sharing and the rest of History
 
@@ -986,6 +1043,8 @@ the command line opens, compares and shares in the window.
   a later one.
 - No open bug report from `0.9.0` that a user of the quick test would meet.
 - A crash during a test leaves no test file behind after the next start.
+- A sustained write has found the drop of a real drive. Until one has, the drop is shown by recorded
+  curves only (M5).
 - fio's licence is installed and named in the About dialog.
 - The decision on a Flathub submission is taken; if it is yes, the maintainer opens the submission.
 

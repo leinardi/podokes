@@ -172,21 +172,26 @@ and records the result in the research decisions.
     is bold only with the sentence (S10).
 28. **Trust and other activity apply to every test**; the counters are compared per job. On Btrfs,
     block sizes and the sustained write run in the folder without copy-on-write only, the drive's
-    result, and say so in a note (S15).
+    result, and say so in a note (S15). For a sustained write the mark for other activity needs the
+    report of fio; without one a note says that writes of other programs would be in the curve
+    (rule 42).
 29. **The dashed box** ends at the time limit, and moves to the estimated time of the amount limit,
-    from the speed so far, when that comes first (S2). A typed amount is kept within the limit,
-    never rounded above it; the free-space notes stay for space that shrank after the dialog opened,
-    checked again at the start (S5). The dialog's estimate uses the average speed of the place's
-    last sustained write, and says "Up to {minutes} min" without one (S20).
-30. **A drop too late to confirm** keeps "No slowdown within …" and adds "The speed fell in the last
-    seconds, too briefly to tell." when the last level was below 70 % of the best (S6).
+    from what the drive has written so far, when that comes first (S2). It is an estimate: it goes
+    back to the time limit when the test outlives it. A typed amount is kept within the limit, never
+    rounded above it; the free-space notes stay for space that shrank after the dialog opened,
+    checked again at the start (S5). The dialog's estimate uses the average speed of the drive's
+    last finished sustained write whose record is not damaged and whose value is not from memory,
+    and says "Up to {minutes} min" without one (S20).
+30. **A drop too late to confirm** keeps "No slowdown within …" and adds the note "The speed fell in
+    the last seconds, too briefly to tell." when the last level was below 70 % of the best (S6).
 31. **The note for uneven drives** appears when the 1-second speeds swing by more than 20 % around
     the level, *provisional*, with the general wording "the speed swings around its level" (S13).
     The swing is the distance from the lowest to the highest speed in 10 s, the middle one of all
     such stretches: 36 % on the stick and 25 % on the hard disk of spike 5, 10 % and 2 % on its two
     SSDs. In M2, 16 % on another stick and 6 % on a hard disk; no uneven drive was at hand, so the
     20 % stays provisional.
-    "Speed Every 10 Seconds" ends with a row for the remainder (S14). A failed sustained write has
+    "Speed Every 10 Seconds" ends with a row for the remainder (S14), and has "—" where the counters
+    could not be read (rule 41). A failed sustained write has
     no empty sentence row, and Share and hints as a stopped run (S7). While stopping, every test's
     live caption says "Stopping" (S8). The "no baseline" note is one string per kind (S3). The wear
     note speaks of flash memory on every drive, since the kernel's flag for a spinning disk is wrong
@@ -219,9 +224,34 @@ and records the result in the research decisions.
     legal section for fio and its licence, GPL-2.0, to be checked against the bundled source (H16).
 38. **Stale example texts** in the review panel and the design notes (W28, S19) and the demo's
     relaunch (W29) are fixed in the demo mode, not in the application.
-39. **A sustained write on FAT** cannot be started: Linux would first fill its file
-    with zeros, so the drive would not be fresh (research README, "The tests"). The place page says
-    so as for the other reasons a test cannot run; the quick test and block sizes run there.
+39. **A sustained write cannot be started on FAT**: Linux would first fill its file with zeros, so
+    the drive would not be fresh (research README, "The tests"). **Nor where the drive's counters
+    cannot be read**, as for a pool, a network share or a folder reached through the system service:
+    the speed over time comes from them (maintainer, 2026-11-21). That is tried, not concluded from
+    the kind of the place. The place page says so as for the other reasons a test cannot run; the
+    quick test and block sizes run there.
+
+### What a sustained write can say
+
+40. **A sustained write ends at one of three things**: a slowdown that is certain, the time, or the
+    amount. More writing after a certain slowdown would only wear the drive. The dialog says so
+    before the start, and the caption of the figures has a form for each, and a neutral one where it
+    is not known, or where the time and the amount were reached together.
+41. **Nothing is concluded across a gap.** Where the counters could not be read for a while, the
+    curve is open and the list has "—". When that was before the test was asked to stop, the result
+    names neither a slowdown nor its absence, on the page, in the history, in the notification and
+    in `podokes run`, and a note says for how long. What comes after that request, while fio
+    finishes its last requests, is drawn and listed but is no part of the conclusion, and a gap
+    there takes nothing away.
+42. **Every amount says whose it is.** "Average" and "Written" are the test's own, and only the
+    report of fio gives them; without one they are "—". The drive counts for every program, so its
+    count is never given as the test's: the readout, the list and the header while the test runs say
+    "the drive wrote" or "the drive has written". The curve, its levels and the amount at a drop
+    come from the same counters.
+43. **A result of an older version** did not record whether the counters could be read all the time.
+    It is shown with its course and a note that says so, unless its seconds themselves show a gap:
+    then rule 41 holds. Which limit ended it is said only when the report shows that one alone was
+    reached.
 
 ## The window and the desktop
 
@@ -484,7 +514,9 @@ brief 267-270)
     (see "Block-size result"); "{place}: stopped early." for a stopped test; and for one that finished
     without an answer "{place}: finished, but the full speed is not known."
   - Sustained write: "{place}: {the sentence of the result}", for example "KINGSTON: After about
-    180 MB the speed fell from 20.0 to 7.5 MB/s." (sentences in the sustained write's part).
+    180 MB the speed fell from 20.0 to 7.5 MB/s." (sentences in the sustained write's part). Where
+    nothing was found by the rule there: "{place}: finished, but whether the speed fell is not
+    known.", and "{place}: stopped early." for a stopped test.
 - The notification has no buttons. (Main 363-372)
 
 The prototype draws notifications as bubbles under a drawn top bar, at most three, newest first,
@@ -839,6 +871,12 @@ every Compare state goes back to "Start · Ready, with earlier results". (Main 1
 32. "Sustained · Finished, no slowdown within the limit": forced to B when the drive drops. (Main
     1213, 1266)
 33. "Sustained · Stopped": stopped at 40 % of its time. (Main 1267)
+
+In the application the pool, the share and the folder of the demo refuse this test (rule 39), so
+states 28, 29, 30, 32 and 33 are forced to B there, and 31 to D. A's "Home" can show 30, since it
+does not need a drop. A write that drops ends when that is certain (rule 40), so 30 and 33 are at 55
+% and 40 % of the time that this write takes, on D too, without the 12 % of the prototype. The table
+of the [roadmap](roadmap.md#m5-the-sustained-write) has the pairs.
 
 **History**
 
@@ -1750,6 +1788,7 @@ shown as for a stopped test, without the "Fewer repeats" note.
 | A read error | exclamation | "The Drive Reported a Read Error" | "The drive could not read back part of its test file. Drives report errors rarely, so take it seriously: if this drive holds files you need, copy them elsewhere. Podokes measures speed and can’t tell the cause." |
 | A write error | exclamation | "The Drive Reported a Write Error" | "The drive could not write part of its test file. Drives report errors rarely, so take it seriously: if this drive holds files you need, copy them elsewhere. Podokes measures speed and can’t tell the cause." |
 | The test could not start | cross | "The Test Could Not Start" | "Podokes could not find fio, the program it measures with. fio comes with Podokes, so this installation is incomplete; reinstalling Podokes should fix it. A support report helps the developer find out why." |
+| The drive's counters could not be read just before a sustained write began | exclamation | "The Test Could Not Go On" | "The drive’s own counters can’t be read any more, and the speed over time comes from them. Nothing was measured. The temporary file was removed." |
 
 - The badge has the error colour for every failure (css 112).
 - "Run Again" is absent after "unplugged" and present after the others (Main 1037).
@@ -1811,8 +1850,11 @@ AdwActionRow each, shown as navigation rows and insensitive while any test runs 
   file size of the drive: three files, and 128 MiB at each of the 13 sizes in each round, so 8.5 GB
   with files of 1 GiB. The 6 GB of the prototype (Main 1484) left out what the measurements write.
 - "Sustained Write", icon `document-save`, subtitle "Whether the drive slows down when a lot is
-  written, and when. Writes for {minutes} min, up to {amount}." with the default limit of this
-  place (Main 1485).
+  written, and when. Writes for {minutes} min, up to {amount}." with the default limit of this place
+  (Main 1485). Where the test cannot run the row is insensitive and its subtitle is the reason: the
+  one for FAT; "A sustained write can’t be measured here: the speed over time comes from the drive’s
+  own counters, and Podokes can’t read them for this place." (rule 39); or the space, where less
+  than 0.1 GB may be written.
 
 Activating a row opens the start dialog of that test; nothing starts without it. "Run Again" on a
 finished block-size result starts a new block-size run at once, without the dialog; "Run Again" on
@@ -1873,8 +1915,8 @@ In the application (M4, task 2):
 - Text: "Writes one long stream and shows the speed over time. Many drives write fast into a cache
   and slow down when it is full; the answer says when, and by how much." (Main 1683)
 
-**Group "Limit"**, description "It writes for this long, unless it reaches the amount first.
-Preferences set the default." (Main 167-170):
+**Group "Limit"**, description "It writes for this long, unless it reaches the amount first or a
+slowdown is certain. Preferences set the default." (Main 167-170; rule 40):
 
 | Row | Subtitle | Range and step | Starts at |
 | --- | --- | --- | --- |
@@ -1882,8 +1924,15 @@ Preferences set the default." (Main 167-170):
 | "Amount, at Most" | "GB" | 0.1 to the free-space limit; step 0.5 with one decimal when the amount in force is below 10 GB, else step 5 with no decimals | the default cap of this place |
 
 (Main 168-169, 1262, 1486, 1683-1684.) A typed amount below 10 GB keeps one decimal, from 10 GB up
-it is rounded to a whole GB (Main 1684), so the maximum 103.5 GB on A's Home is kept as 104 GB,
-above the free-space limit (gap S4 and S5).
+it is rounded down to a whole GB, so the maximum 103.5 GB on A's Home is 103 GB. The prototype
+kept it as 104 GB, above the free-space limit (Main 1684; gap S4 and S5). Both limits are rounded
+down to what their row can show.
+
+What was typed stays when the dialog is refreshed. The range is the one at opening; when the space
+shrinks below the amount asked for, note 2 below appears and the button names the lower amount. A
+typed number counts also when the button is pressed before its row has lost the focus. The test
+starts with exactly the amount that the button names; the runner reads the space once more and can
+only lower it.
 
 **The limit rule.** The test writes for the time, and stops earlier when the amount is reached
 (Main 642). The default amount, the cap, is the share of the drive's capacity set in Preferences
@@ -1913,7 +1962,7 @@ capacity) belongs to the Preferences part (Main 270-273).
 Your own files are not touched." (Main 1685). {estimate} is "Probably about {duration}, when the
 amount is reached" when this drive has a finished sustained write in History and the amount would
 be reached before the time, {duration} rounded to 10 s; otherwise "Up to {minutes} min" (Main 1682;
-gap S20). {amount} is the amount in
+rule 29; gap S20). {amount} is the amount in
 force, the smaller of the spin row and the free-space limit (Main 1677).
 
 **Button**: "Write for {minutes} min, up to {amount}", for example "Write for 2 min, up to 1.6 GB"
@@ -2086,28 +2135,35 @@ In the application (M4, task 4):
 
 - Title "Sustained Write".
 - Detail line: "{place} · {model} · for {minutes} min, up to {amount}" (Main 998).
-- State pill: "Measuring" with the run glyph; "Stopping" with the stop glyph. There is no test-file
-  phase.
-- Status line: "Writing one long stream: {amount} so far." followed, once the drop is confirmed, by
-  " The speed fell after about {amount at the drop}."; "Stopping. What was written so far is kept."
-  while stopping (Main 1005).
-- Progress labels: left "{elapsed} · {amount} written", right "Stops after {minutes} min, or at
-  {amount}" (empty while stopping) (Main 1006).
-- Progress: the larger of the share of the time and the share of the amount (Main 1007).
-- Live caption "Now, writing" and the live number in MB/s, "—" while stopping (Main 1007, 1023).
+- State pill: "Preparing" while the file is reserved, which writes nothing; "Measuring" with the run
+  glyph; "Stopping" with the stop glyph. There is no test-file phase.
+- Status line: "Writing one long stream. The drive has written {amount} so far." followed, once the
+  drop is confirmed, by " The speed fell after about {amount at the drop}."; "Stopping. What was
+  written so far is kept." while stopping (Main 1005). The test ends at a drop, so that sentence
+  stands there only while the last requests end.
+- Progress labels: left "{elapsed}", right "Stops after {minutes} min, or at {amount}" (empty while
+  stopping) (Main 1006). The limits are those the runner tells, which may have lowered the amount.
+- Progress: the share of the time. Only the drive's count is known while the test runs, and with
+  another program's writes in it the amount could seem reached too early (rule 42). So the test may
+  end before the bar is full. The prototype took the larger of the two shares (Main 1007).
+- Live caption "Now, writing", or "Stopping" (rule 31), and the live number in MB/s, "—" while
+  stopping (Main 1007, 1023).
 - No sparkline: the graph below shows the same (Main 1023; Notes 137).
 - At the end of the live row, in caption style, only when the free space lowered the amount: "At
   most {amount}, to keep 10 % of the free space" (Main 1025; RunView 63; gap S5).
 
-**The drop rule.** The level is the median speed over 10 s. A drop is a level below 70 % of the
-best level so far that stays below for 20 s more; it is dated half a window (5 s) before the first
-low level. So the header can name a drop only about 20 s after it began; shorter dips and declines
-of less than 30 % appear only in the graph (Main 647-657; Notes 73; research, "Sustained write").
+**The drop rule.** The level is the median speed over 10 s. A drop is a level below 70 % of the best
+level so far that stays below for 20 s more; it is dated half a window (5 s) before the first low
+level. So the header can name a drop only about 20 s after it began; shorter dips and declines of
+less than 30 % appear only in the graph (Main 647-657; Notes 73; research, "Sustained write"). The
+test then ends (rule 40). While the counters cannot be read, and after that, no drop is looked for,
+and the test goes on to its limit (rule 41).
 
 **Below the header**: the graph card "Speed Over Time" with the caption "The dashed box is what is
-left up to the limit", drawn as under "Speed over time" below, and the notes about uneven drives
-and the free space (Main 1105-1112). The list "Speed Every 10 Seconds" is not shown while running
-(Main 1112).
+left up to the limit", drawn as under "Speed over time" below, and the notes about uneven drives and
+the free space (Main 1105-1112). The graph changes once a second and has no readout while the test
+runs, as that of block sizes. The list "Speed Every 10 Seconds" is not shown while running (Main
+1112).
 
 **Stopping** keeps everything written up to the stop (Main 1316).
 
@@ -2118,6 +2174,9 @@ and the free space (Main 1105-1112). The list "Speed Every 10 Seconds" is not sh
 - Title: "Sustained Write Finished" with the check glyph, or in History with a note "“{note}”";
   stopped "Sustained Write Stopped" with the stop glyph and no text (Main 1032-1033). Failed: the
   failure's title and text, without the sentence about values below (Main 1036).
+- **What a test found** comes from one rule that `podokes run`, the history and the notification
+  share: nothing for a damaged record, for a value known not to come from the drive, and with a gap
+  before the request to stop (rule 41); otherwise the course, and what ended the write.
 - **Sentence**, by how the run ended (Main 681-686):
 
 | Ending | Sentence |
@@ -2125,12 +2184,18 @@ and the free space (Main 1105-1112). The list "Speed Every 10 Seconds" is not sh
 | A drop was confirmed | "After about {amount at the drop} the speed fell from {level before} to {level after} MB/s." |
 | No drop, the time ran out first | "No slowdown within {n} minute(s) ({amount written})." for example "No slowdown within 2 minutes (55 GB)." |
 | No drop, the amount ran out first | "No slowdown within {amount limit} ({duration})." for example "No slowdown within 51 GB (1 min 34 s)." |
+| No drop, and both ran out together, `--limit` ended it, or it is not known which limit did | "No slowdown within {duration} ({amount written})." |
+| Too short for a level | "The test was too short to see a slowdown." |
 | Stopped by the user | "Stopped after {duration} and {amount written}. " followed by the drop sentence when a drop was confirmed, else "No slowdown until then." |
 | Failed | the drop sentence when a drop was confirmed, else nothing (gap S7) |
+| Nothing found, by the rule above | none; the note says why |
 
-  {level before} is the best 10-second level before the drop; {level after} the median of every
-  sample from 10 s after the drop to the end (Main 677-679). The sentence never says that a drive
-  does not slow down (research, "Sustained write").
+  {level before} is the best 10-second level before the drop; {level after} the mean from the drop
+  to the end of the course, as `bench` computes both. The prototype took a median from 10 s after
+  the drop (Main 677-679), which leaves little of a test that ends about 20 s after it. Without a
+  report of fio the sentences have no amount written: "No slowdown within 2 minutes.", "Stopped
+  after 48 s. No slowdown until then." The sentence never says that a drive does not slow down
+  (research, "Sustained write").
 
 - **Figures**, three side by side (one column when narrow), 24 px (Main 1068-1070, 1075;
   podokes.css 244-246):
@@ -2138,12 +2203,16 @@ and the free space (Main 1105-1112). The list "Speed Every 10 Seconds" is not sh
     confirmed, else "Over the whole run".
   - "Written", "{number}" "{unit}" (for example "51" "GB"), line "Limit {amount}".
   - "Time", "{duration}" without a unit, line "Limit {minutes} min".
-- Caption under the figures, complete runs only: "The limit was {n} minute(s), up to {amount};
-  the amount came first." or "…; the time came first." (Main 1071). Stopped and failed runs show an
-  empty caption.
-- **Trust note**: "Not verified." "Podokes can’t see where this place’s data comes from. The values
-  may be right." on such a place, else "Verified." "The drive’s own counters confirm that the data
-  went to the drive." (Main 1072-1073).
+  - Without a report of fio "Average" and "Written" are "—", and "Time" is the one that the runner
+    took (rule 42).
+- Caption under the figures, complete runs only (Main 1071; rule 40): "The limit was {n} minute(s),
+  up to {amount}; the slowdown was certain first.", "…; the amount came first." or "…; the time came
+  first."; and "The limit was {n} minute(s), up to {amount}." where both were reached together,
+  where `--limit` ended the run, which has its own note, and where it is not known. Stopped and
+  failed runs have no caption.
+- **Trust note**: "Verified." "The drive’s own counters confirm that the data went to the drive."
+  (Main 1072-1073), or that the value did not come from the drive, or could not be verified, as in
+  the quick test. A test that failed has none of its own.
 - Baseline notes as for block sizes (Main 1077-1083).
 
 **Graph card** (accessible label "Speed over time"): heading "Speed Over Time" and the caption
@@ -2152,10 +2221,12 @@ then the Graph (RunView 135-137; Main 1111).
 
 **"Speed Every 10 Seconds"**: an AdwExpanderRow in a boxed list, closed at first, with the title
 "Speed Every 10 Seconds" and the subtitle "{n} value(s), the median of each 10 seconds"; one
-AdwPropertyRow (numeric) per whole 10 seconds, title "{duration} · {amount} written" (on B,
-"1 min 10 s · 31 GB written"), value "{speed} MB/s", the median of those 10 s (RunView 138-144;
-Main 1110-1112). Shown in a finished run with at least one whole 10 seconds (gap S14 on the last
-part-window). It is the text form of the graph (Notes 75, 123).
+AdwPropertyRow (numeric) per 10 seconds, title "{duration} · the drive wrote {amount}" (on B, "1 min
+10 s · the drive wrote 31 GB"; rule 42), value "{speed} MB/s", the median of those 10 s (RunView
+138-144; Main 1110-1112). The last row is the remainder, with its own time. A row that a gap touches
+has "—" for its speed, and from a gap whose bytes are not known on, the titles have no amount. Shown
+when a run has ended, however it ended, with at least one second. It is the text form of the graph
+(Notes 75, 123).
 
 **Notes under the graph**, live and finished (RunView 145-149; Main 1107-1108):
 
@@ -2165,7 +2236,20 @@ part-window). It is the text form of the graph (Notes 75, 123).
   sentence gives the level around which it moves." (hard disk). How the application decides that a
   curve is uneven is not in the prototype (gap S13).
 - When the free space lowered the amount, info glyph, "Limited by the free space:" and "{place} has
-  {free} free, so the test wrote at most {amount}, keeping 10 % of it free." (gap S5).
+  {free} free, so the test wrote at most {amount}, keeping 10 % of it free." (gap S5). The amount of
+  the job is compared with the one asked for, both in whole blocks.
+
+These too, when the test has ended:
+
+- A drop too late to confirm: "The speed fell in the last seconds, too briefly to tell." (rule 30)
+- A gap before the request to stop: "The drive’s counters could not be read for {n} second(s), so
+  whether the speed fell is not known." (rule 41)
+- A result of an older version: "This result is from an older version, which did not record whether
+  the drive’s counters could be read all the time." (rule 43)
+- Without a report of fio: "The drive counted {amount} in this time, from every program." and
+  "Writes of other programs would be in the curve." With a gap whose bytes are not known the first
+  is left out. (rule 42)
+- On Btrfs: that the test ran in the folder without copy-on-write (rule 28).
 
 ### The Graph component
 
@@ -2229,7 +2313,8 @@ Large text gets the room it needs around the plot (Main 796, 832, 860; podokes.c
 
 (Main 795-829.)
 
-- Summary: "Speed over time of the sustained write, {duration}, {amount} written. " followed, live,
+- Summary: "Speed over time of the sustained write, {duration}. The drive wrote {amount}. " (without
+  the amount when a gap hides it) followed, live,
   by "The speed fell after about {amount}." once a drop is confirmed, and, finished, by the
   sentence and " The speed every 10 seconds is listed below the graph." (Main 799).
 - Horizontal axis "Time": live, from 0 to the time the run will end (gap S2); finished, to the end
@@ -2238,8 +2323,11 @@ Large text gets the room it needs around the plot (Main 796, 832, 860; podokes.c
   labelled "{n} s", "{n} min" or "{n}½ min" (Main 790-791, 797, 801).
 - Scale: nice value above the highest speed so far × 1.12; live, of at least the first 10 s, so
   that the scale does not jump at the start (Main 797-798).
-- The raw speed every quarter second as a thin accent line (1.25) over a faint accent fill, with
-  its swings and pauses; thinned to at most 600 points (300 narrow) for drawing (Main 804-806).
+- The speed of each second as a thin accent line (1.25) over a faint accent fill, with its swings
+  and pauses; thinned to at most 600 points (300 narrow) for drawing, by the lowest and the highest
+  of each part, so that no dip or peak is lost (Main 804-806). The prototype drew quarter seconds.
+  From the seconds, the sentence, the figures and the list all come from the same numbers, and the
+  graph changes once a second. The line and the fill are open at a gap (rule 41).
 - **While running**: the rest of the time to the limit is a box with a dashed outline from now to
   the end; at its end a dashed vertical line, labelled "Limit" in dimmed text at the bottom
   (Main 803, 818-821; podokes.css 222, 225; gap S2).
@@ -2254,7 +2342,7 @@ Large text gets the room it needs around the plot (Main 796, 832, 860; podokes.c
     its right end.
 - No legend.
 - Readout: title the time ("1 min 10 s"), rows "Speed" "{speed} MB/s" (the mean of the last
-  second) and "Written" "{amount}" (Main 822-826).
+  second) and "The drive wrote" "{amount}" (Main 822-826; rule 42).
 
 #### Overlaid runs in a comparison
 
@@ -2284,7 +2372,8 @@ The small curve on the result card is drawn by the card's own code, in the shari
 
 With the default limit (2 min, at most 10 % of the capacity, keeping 10 % of the free space), the
 prototype gives these results; they show the rules above, not values to ship (Main 443-510,
-478-494, 637-646, computed from the model):
+478-494, 637-646, computed from the model). A write that drops ends when that is certain (rule 40),
+which the prototype did not do, so the level after it is over a shorter time than here:
 
 | Place | Capacity, free | Button | Ending | Sentence |
 | --- | --- | --- | --- | --- |
@@ -2294,17 +2383,19 @@ prototype gives these results; they show the rules above, not values to ship (Ma
 | C, Backup | 1 TB, 612 GB | "Write for 2 min, up to 100 GB" | time | "No slowdown within 2 minutes (55 GB)." |
 | D, KINGSTON | 16 GB, 9.8 GB | "Write for 2 min, up to 1.6 GB" | drop | "After about 180 MB the speed fell from 19.9 to 7.5 MB/s." |
 | E, Passport | 1 TB, 480 GB | "Write for 2 min, up to 100 GB" | time | "No slowdown within 2 minutes (12 GB)." |
-| F, tank | 8 TB, 3.1 TB | "Write for 2 min, up to 800 GB" | time | "No slowdown within 2 minutes (162 GB)." |
-| F, media on nas | 12 TB, 4.2 TB | "Write for 2 min, up to 1.2 TB" | time | "No slowdown within 2 minutes (13 GB)." |
-| H, Home | 512 GB, 211 GB | "Write for 2 min, up to 51 GB" | drop, then amount at 1 min 34 s | "After about 20 GB the speed fell from 1,602 to 380 MB/s." |
+| F, tank | 8 TB, 3.1 TB | none | refused: no counters (rule 39) | none |
+| F, media on nas | 12 TB, 4.2 TB | none | refused: no counters (rule 39) | none |
+| H, Home | 512 GB, 211 GB | "Write for 2 min, up to 51 GB" | drop | "After about 20 GB the speed fell from 1,602 to 380 MB/s." |
 
 - On A's Home the free-space limit (103 GB) ends the write before the drop at about 100 GB can be
   confirmed, so the result is "No slowdown within 103 GB", which is true; the examples with a drop
   use Steam (Main 1212; gap S6).
-- The stick's drop is confirmed about 20 s after it began, so 14.5 s into the run (the state
-  "Sustained · Running") the header still shows no drop ("Writing one long stream: 220 MB so far.").
-- Stopped at 40 % of the run, B reads "Stopped after 48 s and 21 GB. No slowdown until then.", the
-  stick "Stopped after 48 s and 460 MB. After about 180 MB the speed fell from 19.9 to 7.6 MB/s."
+- The stick drops after about 9 s, which is certain, and ends the write, at about 34 s. So at 55 %
+  of that time, 19 s into the run (the state "Sustained · Running"), the header still shows no drop
+  ("Writing one long stream. The drive has written 250 MB so far.").
+- Stopped at 40 % of the run, B reads "Stopped after 48 s and 21 GB. No slowdown until then." The
+  stick's write takes only until its drop is certain, so at 40 % of it no drop is certain yet
+  either.
 - The uneven-curve note appears for D and E. The wear note appears in "A very large write", for
   example on B: 10 min, up to 300 GB, "That is up to 15 % of this drive’s size, written in one go.
   …" (Main 1214, 1263).
@@ -2494,11 +2585,14 @@ An AdwActionRow, activatable, with a navigation arrow outside selection mode (Ma
     "Block-size result"); "Not finished" for a stopped test; and "Full speed not known" for one that
     finished without an answer, whose tag "Not from the drive" or "Damaged" says why. The note of a
     damaged test in its dialog then leaves out the result it had at its end.
-  - Sustained write: its ending sentence, for example "No slowdown within 2 minutes (55 GB)".
+  - Sustained write: its ending sentence, for example "No slowdown within 2 minutes (55 GB)"; and
+    "Slowdown not known" where nothing was found by the rule of "Sustained-write result", so also
+    for a damaged record. The note of a damaged one in its dialog leaves out the result it had at
+    its end.
 - **Tags** at the end, as small labels with style classes (Notes 149; css 173-174, 251-252), in this
   order when they apply: "Baseline" (accent tint), "Stopped" (neutral), "Failed" (error), "Indirect"
-  (warning tint, a run through a folder reached indirectly), "Not from the drive" (error, a quick
-  test or block sizes with values that came from memory).
+  (warning tint, a run through a folder reached indirectly), "Not from the drive" (error, a test of
+  any kind with values that came from memory).
 - **Activating** the row opens the result dialog; in selection mode it toggles the row's check
   button instead (Main 1530).
 
@@ -2595,13 +2689,14 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
   (rule 35).
 - The rows of Earlier Results and of History are the same, with an arrow, and open the result.
   Results that started at the same moment keep one order.
-- A record that lost part of its measurements has the tag "Damaged" and says in its row what the
-  test wrote at its end. Its dialog shows the values that can still be read, below the note
-  "Damaged: part of what this test measured cannot be read any more, and is missing here. At its end
-  it had this result: …". The note names the values that did not come from the drive or were not
-  verified, and "Verified." is then left out, since it would speak only of what is left. The
-  sentence on the course of a sustained write is left out too: a part of it can say something else
-  than the whole.
+- A record that lost part of its measurements has the tag "Damaged". For a quick test its row says
+  what the test wrote at its end; block sizes and a sustained write name no result there, nor in the
+  note below, since theirs rests on the whole test (see "A row"). Its dialog shows the values that
+  can still be read, below the note "Damaged: part of what this test measured cannot be read any
+  more, and is missing here. At its end it had this result: …". The note names the values that did
+  not come from the drive or were not verified, and "Verified." is then left out, since it would
+  speak only of what is left. The sentence on the course of a sustained write is left out too: a
+  part of it can say something else than the whole.
 - The history is read again when it is opened, when the window becomes the active one and when a
   test ends, so that what `podokes run` wrote meanwhile is there. Not while a test runs in the
   window.
@@ -2947,9 +3042,10 @@ An AdwPreferencesDialog with two pages, opened from the primary menu, with Ctrl+
 page's "Quick Test Settings…" (Main 262-284, 1442, 1473, 1608). Every change applies at once to the
 next test and to the estimates on the place page (Main 1742-1752).
 
-The application has the groups of the tests that are there: "Quick Test" since M3, with sizes in binary
-units (rule 3) and "Up to {amount} on a fast drive, shown before every start", computed from the
-schedule. "Sustained Write" comes in M5, the page "History" in M6.
+The application has the groups of the tests that are there: "Quick Test" since M3, with sizes in
+binary units (rule 3) and "Up to {amount} on a fast drive, shown before every start", computed from
+the schedule. The group "Sustained Write" and the page "History" come in M6; its two settings are
+there since M5, with their defaults.
 
 #### Page "Tests" (icon `preferences-system`)
 
@@ -2967,8 +3063,8 @@ schedule. "Sustained Write" comes in M5, the page "History" in M6.
   for "Automatic"), rounded, at least 1 (Main 268, 1717, 1750).
 
 **Group "Sustained Write"**, description "The default limit: it writes for this long, unless the
-amount is reached first. At least 10 % of the free space always remains. Both can be changed before
-each start." (Main 270-273):
+amount is reached first or a slowdown is certain. At least 10 % of the free space always remains.
+Both can be changed before each start." (Main 270-273; rule 40):
 
 - AdwSpinRow "Time", subtitle "Minutes", 1 to 240, step 1, default 2.
 - AdwSpinRow "Amount, at Most", subtitle "Percent of the drive’s capacity", 1 to 90, step 5,

@@ -387,6 +387,79 @@ on Btrfs after a sync of the filesystem too, which counts the space as free only
 - **Time** comes from an injected monotonic clock and wall clock; reading the time directly is
   banned by clippy, as in GX52.
 
+### A sustained write, from M5 on
+
+Settled on 2026-11-21, before M5, and built by its
+[tasks](internal/roadmap.md#m5-the-sustained-write). Until task 2 of M5 is in, the code does what
+the other sections say: it records none of this, and its records and its JSON have format 1.
+
+**The drive's counters are needed**, since the speed over time comes from them. That they can be
+read is tried, not concluded from what the inventory says:
+
+- The worker of the places tries it and gives the answer with the entry, so the main thread reads
+  nothing.
+- The runner tries it before it makes the schedule, which refuses with `Refusal::NoCounters`, beside
+  the refusal on FAT, in the window and in `podokes run`. A refusal leaves no trace.
+- The reading just before fio starts is the baseline of the job, for each attempt. Without it fio is
+  not started, and the test fails with `Failure::NoCounters`, or as unplugged when the drive is
+  gone. The reserved file is removed, and with nothing measured no record is kept. The other tests
+  go on without counters, not verified.
+
+**A gap** is a reading that failed, a counter that went back, or a second whose end was read more
+than 250 ms late. The seconds start anew with the next good reading; none is made up or shared out.
+
+- It is the event `Unseen`, with the time it took, told once for each second while the gap goes on,
+  and once for the rest when the counters are back or the job ends. Those that follow each other are
+  one gap, so a gap that never closes is in the journal as far as it got. The last one has the bytes
+  of the whole gap, only if they are known: not after a counter that went back, and not where the
+  counters never came back.
+- A gap before the first bytes were seen counts from the start of the job.
+
+**The request to stop** is the event `StopAsked`, with what it was asked for: a drop, the user, or
+the limit of the run. The course ends there, or with the job where there was none. What fio still
+finishes after it is drawn and listed, and is no part of the course. A gap before it leaves no
+course, and the runner then does not end the test for a drop; a gap after it takes nothing away.
+
+**Why the write ended** is an event of its own, with the time by the runner's clock, that needs no
+report of fio. It follows from what fio and its guard say, never from the request alone. The guard's
+last line says for this which signal it sent itself: none, SIGTERM or SIGKILL. In this order:
+
+| What is known | Ending |
+| --- | --- |
+| fio reports an error of a request, or the drive is gone | An error: the test fails, also if a drop was certain |
+| `Exited(128)` and the guard sent SIGTERM, or `Killed(9)` and the guard sent SIGKILL: the guard stopped fio | What the runner asked for, by the next three lines |
+| … asked for a drop | The drop, with or without a usable report; the test has finished |
+| … asked because the time of `--limit` was over | The limit of the run: `How::LimitReached`, status 3; the measurement counts if it is long enough |
+| … asked by the user | A stop |
+| `Exited(0)` with a report | The amount, if all was written before the time was over; the time, if it was over with less; both, if all was written and the time was over |
+| Anything else: a signal the guard did not send, another status, a guard that says nothing | Unknown: fio failed |
+
+The drive is looked for before a drop without a report is believed. Each attempt tells its own
+`Step`, with the limits it runs with; one with the number of the step before replaces it and what it
+gave.
+
+**Records and JSON have format 2.** The course in the results is optional: it is left out with a gap
+before the request to stop, and for a value known not to come from the drive. So `result.json`,
+`--json`, the text and the window agree by construction. `--json` has the reason of the end and the
+gaps too, and keeps what fio wrote apart from what the drive counted.
+
+A record of format 1 is still read, and whether it is damaged is decided by the rules of format 1.
+Then:
+
+- Several `second` events within half a second of each other are evidence of a gap: there is no
+  course. Without them it is not known whether there was one, and the course is shown with a note.
+  So the time up to the request is whole, with a gap, or not recorded.
+- Its limits are those of the measured job. A limit that the report alone shows as reached ended it;
+  every other ending, a drop included, is unknown.
+
+**A record is damaged** when its `result.json` cannot be parsed, or when its results or its ending
+differ from what the journal gives, for each kind of test. One without a `result.json` is not: the
+application died just before it was written, and the journal counts.
+
+**One function says what a test found**, from the state, how the test ended and whether the record
+is damaged: nothing for a damaged record or without a course, else the course and what ended the
+write.
+
 ### Starting and ending fio
 
 - fio is the one that `PATH` finds: the Flatpak's `/app/bin/fio`, or the distribution's. A

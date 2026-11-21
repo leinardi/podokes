@@ -257,6 +257,11 @@ fn the_tables_of_all_milestones_are_read_in_their_order() {
     let blocks = blocks.expect("the table of M4 is read");
     assert_eq!(task("M4.2"), Some(blocks.task));
     assert!(task("M3.8") < task("M4.2"));
+    let sustained = table.iter().find(|row| row.state == "sustained-start");
+    let sustained = sustained.expect("the table of M5 is read");
+    assert_eq!(task("M5.2"), Some(sustained.task));
+    assert!(!sustained.on.iter().any(|id| id == "f-pool"));
+    assert!(task("M4.4") < task("M5.2"));
     assert_eq!(task("8"), None);
 }
 
