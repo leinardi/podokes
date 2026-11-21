@@ -413,7 +413,11 @@ fn an_estimate_ends_where_the_bytes_of_the_limit_do() {
     // Writes that write nothing leave the bytes for the file of a second round. Its reads still run,
     // its writes have no byte left.
     let slow_round = 2 * SECOND + 4 * read + 4 * (5 * SECOND + overhead);
-    assert_eq!(estimate.longest, slow_round + 2 * SECOND + 4 * read);
+    // The requests that wait when the time of the four writes is over: 8 and 1 of 1 MiB, 32 and 1 of
+    // 4 KiB.
+    let waiting = Duration::from_secs_f64((9.0 + 33.0 / 256.0) / 512.0);
+    let longest = slow_round + waiting + 2 * SECOND + 4 * read;
+    assert!(estimate.longest.abs_diff(longest) < Duration::from_micros(1));
     // Once the speeds are seen, both ends are the first round.
     let mut speeds = speeds;
     for step in schedule.steps() {
@@ -587,6 +591,20 @@ fn an_estimate_counts_how_long_the_last_requests_took() {
 }
 
 #[test]
+fn block_sizes_on_a_slow_stick_count_the_requests_that_wait() {
+    // The slow stick in M4's task 5: its first file of 64 MiB took 11.29 s, and the test 375 s.
+    let writing = Speed::of(64 * MIB, Duration::from_millis(11_288)).expect("not zero");
+    let estimate = schedule(test(Kind::BlockSizes), &place("vfat"))
+        .settle(writing)
+        .estimate(&Speeds::new(writing));
+    let took = Duration::from_secs(375);
+    assert!(estimate.shortest <= estimate.longest);
+    for estimated in [estimate.shortest, estimate.longest] {
+        assert!(estimated.abs_diff(took) < took / 10, "{estimate:?}");
+    }
+}
+
+#[test]
 fn an_estimate_narrows_with_what_was_seen() {
     let schedule = schedule(quick(), &place("ext4"));
     let mut speeds = Speeds::new(mb_per_second(1000));
@@ -620,12 +638,14 @@ fn a_sustained_write_ends_at_its_amount_or_its_time() {
     );
     let mut speeds = Speeds::new(mb_per_second(100));
     let slow = schedule.estimate(&speeds);
-    // The job's time, and the start and end of fio.
+    // The job's time, the start and end of fio, and the 8 MiB that wait at the end.
     let whole = Duration::from_millis(120_400);
-    assert_eq!((slow.shortest, slow.longest), (whole, whole));
+    let waiting = |speed: Speed| speed.time_for(8 * MIB);
+    let slowest = whole + waiting(mb_per_second(100));
+    assert_eq!((slow.shortest, slow.longest), (slowest, slowest));
     // 50 GB in 10 s, if the drive keeps the speed.
     speeds.set_writing(mb_per_second(5000));
     let fast = schedule.estimate(&speeds);
     assert_eq!(fast.shortest.as_millis().div_ceil(1000), 11);
-    assert_eq!(fast.longest, whole);
+    assert_eq!(fast.longest, whole + waiting(mb_per_second(5000)));
 }

@@ -841,7 +841,7 @@ stands for the same checks as in M3.
      The review of task 2 left two notes, which are settled here: an open dialog keeps the warnings
      of its drive when another page comes up behind it, and `make demo-check` sees them come and go.
 4. **(code) The result.** The sentence, the figures, the graph with its rings, and the values, on
-   the page and in the dialog of the history, which shows only the table so far; the toast and the
+   the page and in the dialog of the history, which shows only the table so far; the
    notification of block sizes.
    - One function of `bench` says what a test found, for the window and for `podokes run`: nothing,
      unless it finished, all 13 sizes have three repeats in both directions, no value is known not to
@@ -863,7 +863,21 @@ stands for the same checks as in M3.
    the stick.
    - Done when: DW, plus the condition of the milestone below holds; the full speed the window names
      is the one that a separate script computes from `result.json`; the estimates before the start
-     and after the first file are compared with the time taken; no run folder is left.
+     and after the first file are compared with the time taken; no run folder is left. **Done** on
+     2026-11-21: all of it holds. The tests ran from a bundle, started and read in the window, and
+     every value was verified. Full speed, reading and writing: 16 KiB on the SATA SSD, 32 and 64
+     KiB on the USB SSD with Btrfs, 4 KiB on the hard disk, 512 KiB on the stick, each the same in
+     the separate script. The estimate before the start, the one after the first file and the time
+     taken: 2–4 min, 2 min 50 s and 2 min 14 s on the SATA SSD; 2–4 min, 2 min 50 s and 2 min 19 s
+     on the USB SSD; 2–4 min, 3 min 40 s and 3 min 16 s on the hard disk; 3–4 min, 3 min 40 s and 6
+     min 15 s on the stick. The last one was a defect, which is corrected: when the time of a write
+     is over, eight requests still wait, and those of 16 MiB take such a stick 20 s. The estimate
+     counts them now, and said "about 6 min" on the same stick 4 s after the start. Before the first
+     test on a drive so slow the dialog still says 3–4 min, since the connection does not tell;
+     after it, "About 6 min". A stop in round 1 was over in 3 s. The window closed while the stick
+     wrote blocks of 16 MiB was gone after 19 s, when the last requests had ended. Neither left a
+     file, and both runs are in the history as stopped, without a full speed. Pictures of the real
+     runs were looked at, light and dark, each wide and narrow.
 
 Baselines, comparing and sharing stay in M6, so the result has neither the notes about a baseline
 nor "Compare With Baseline". "Compare · Block sizes, overlaid" (45) and "Share · Block sizes" (48)
@@ -882,9 +896,62 @@ the development machine and on the stick, and M5 has its task list.
 
 **By hand**: the USB SSD, the stick and the hard disk plugged in; a look at the screenshots.
 
+**Done** on 2026-11-15: all of it holds (tasks 1 to 5), but for the maintainer's look at the
+pictures. Checked as a whole the same day: `make verify`, `make check`, `make demo-check` with its
+planted error, `make demo-capture` with its 856 pictures of 214 pairs, `scripts/demo-capture.sh
+--never-ready`, `make smoke-test`, `make flatpak-build-stable` and the six ignored tests with the
+real fio. Of the pictures of task 4 those of a place without earlier block sizes changed, whose
+estimate is longer now. None of 102 identifiers read from the development machine and its drives is
+in the tree or in the history.
+
 ## M5: the sustained write
 
 - The start dialog with its limits, the live graph, the three endings, "Speed Every 10 Seconds".
+
+Planned on 2026-11-21, at the end of M4. `bench` runs a sustained write and finds its drop since M2,
+and the target of a start, the Graph, the run page, the answer and the history are there, so the
+milestone adds the curve over time and what only this test has. DW stands for the same checks as in
+M3.
+
+1. **(code) The curve over time.** The Graph draws a second kind of value: the speed over time, as
+   ui.md describes it, with its thin line and fill, the dashed box up to the limit, the shade and the
+   two levels of a drop, and its readout.
+   - The geometry is made without GTK, as for block sizes. A long run is thinned to 600 points, or
+     300 when narrow, so that no dip or peak is lost.
+   - Done when: DW, plus tests cover no sample, less than 10 s, four hours, a drop in the first 15 %
+     and in the right 40 %; the drawing has its summary as its label and follows style, contrast and
+     direction; the graph of block sizes is drawn as before.
+2. **(code) The start.** The row "Sustained Write" and its dialog: the two limits, their notes, the
+   estimate, and the button that names both.
+   - The limits come from the schedule of `bench`, which keeps 10 % of the space free. The defaults
+     are the settings, whose page in the Preferences comes with M6.
+   - On FAT the test is refused, since the filesystem fills the file with zeros first: the row says
+     so and cannot be used.
+   - Done when: DW, plus no amount can be started that is above the free space limit, also when the
+     space shrank after the dialog opened; the wear note appears by its rule; the test runs only
+     where it was started, as for block sizes.
+3. **(code) While it runs.** The header with the time and the amount, and the live graph.
+   - Done when: DW, plus the page is drawn at most four times a second, also after an hour, which
+     `make demo-check` counts; the header names a drop once it is confirmed; the box ends at the
+     limit that comes first; a stop and closing the window end as for the other tests.
+4. **(code) The result.** The sentence for each ending, the three figures, the graph, "Speed Every 10
+   Seconds" and the notes, on the page and in the dialog of the history, and the notification.
+   - One function says what a test found, for the window, the history and `podokes run`. A damaged
+     record or a value from memory names neither a drop nor its absence.
+   - Done when: DW, plus every record of a sustained write in `bench/tests/testdata/records` is
+     shown as its result, also when it is cut after any line; no sentence says that a drive does not
+     slow down; a drop too late to confirm, an uneven curve and an amount lowered by the free space
+     have their notes.
+5. **(devices) Real sustained writes from the window.** The stick, the SATA SSD, the USB SSD on Btrfs
+   and the hard disk, from a bundle; one stop and one close during a run, on the stick.
+   - The stick at hand has FAT, where the test is refused, so it needs exFAT or ext4 first.
+   - Done when: DW, plus the condition of the milestone below holds; the drop and its levels are
+     those that a separate script computes from `trace.csv`; no run folder is left.
+
+The states are 28 to 33 of [ui.md](ui.md#the-states-of-the-review-controls). Their pairs with the
+places are settled before task 2, in the form of the table of M4: 28, 30 and 33 for every place that
+can be tested, 29 where 15 % of the capacity fits the free space, and 31 and 32 by whether the made-up
+drive drops.
 
 **Done when** every sustained-write state of ui.md can be shown in the demo mode, and a real
 sustained write finds the stick's drop and none on the SATA SSD within its limit.

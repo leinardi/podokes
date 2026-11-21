@@ -218,12 +218,12 @@ fn block_sizes_say_what_they_take_before_they_start() {
         (
             &new,
             PlaceId::Home,
-            "Estimated 1–4 min from its connection, writes up to 8.5 GB",
+            "Estimated 1–5 min from its connection, writes up to 8.5 GB",
         ),
         (
             &new,
             PlaceId::FShare,
-            "Estimated 1–4 min, writes up to 8.5 GB",
+            "Estimated 1–5 min, writes up to 8.5 GB",
         ),
     ] {
         let row = computers.page(place).block_sizes;

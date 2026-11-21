@@ -1022,9 +1022,9 @@ In the application, by the decisions above and what a real computer tells (M3, t
 - The estimate of a drive without a finished quick test ends with "from its connection" only when
   the rate of the connection is known, so never for a network share or a pool: "Estimated 1–5 min".
   Its two ends are the schedule at the speed of the connection and at that of a drive that writes 1
-  GiB in 15 s, which held the time of every drive of M3's task 9 but the slow stick, whose last
-  requests take longer than any estimate knows before its first run. The amount begins with "writes
-  up to" (rule 19).
+  GiB in 15 s, which held the time of every drive of M3's task 9 but the slow stick. The requests
+  that still wait at the end of a write are counted at these speeds; that a drive is slower than
+  both is not known before its first run. The amount begins with "writes up to" (rule 19).
 - When the settings ask for more than the place can take, or the runner refused the last start
   because of the place, the reason stands below the caption, in the sentence of the command line.
   The menu "More Ways to Test" stays open to the settings then, and a refusal that was about the
@@ -2073,7 +2073,8 @@ In the application (M4, task 4):
 - A bold value says "full speed reached" in its label for a screen reader, which names the block size
   and the direction too.
 - The note of a damaged record reads "Damaged: part of what this test measured cannot be read any
-  more, or does not agree with what it wrote at its end. So no full speed is named."
+  more, or does not agree with what it wrote at its end. So no full speed is named." Its last sentence
+  is left out for a test that broke off, which names none anyway.
 - In a result of the past that has no value from the drive left, the scale is that of the connection
   in the record, else of 7,000 MB/s.
 - The table of the quick test no longer shows block sizes, so "Copy Command" and the single repeats

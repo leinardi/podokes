@@ -86,6 +86,15 @@ impl Speeds {
         }
     }
 
+    /// A write that was not seen, as fast as the test file, which has `waiting` bytes left to write
+    /// when its time is over.
+    fn file_like(&self, waiting: u64) -> Seen {
+        Seen {
+            speed: self.writing,
+            beyond: JOB_OVERHEAD.saturating_add(self.writing.time_for(waiting)),
+        }
+    }
+
     fn of(&self, job: &Job) -> Option<Seen> {
         self.seen
             .iter()
@@ -99,7 +108,7 @@ impl Speeds {
 pub struct Estimate {
     /// If every write whose speed was not seen is as fast as writing a test file.
     pub shortest: Duration,
-    /// If every such write takes all its time and writes next to nothing.
+    /// If every such write takes all its time and writes next to nothing in it.
     pub longest: Duration,
 }
 
@@ -181,21 +190,31 @@ fn cost(action: Action, speeds: &Speeds, unseen: Unseen) -> (Duration, u64) {
                 0,
             ),
             Work::Write { amount, at_most } => {
-                let Seen { speed, beyond } = match (speeds.of(&job), unseen) {
-                    (Some(seen), _) => seen,
-                    (None, Unseen::AsFastAsTheFile) => Seen {
-                        speed: speeds.writing,
-                        beyond: JOB_OVERHEAD,
-                    },
+                let (Seen { speed, beyond }, waiting) = match (speeds.of(&job), unseen) {
+                    // What it took beyond its time has its last requests.
+                    (Some(seen), _) => (seen, 0),
+                    (None, Unseen::AsFastAsTheFile) => {
+                        let left = amount.saturating_sub(speeds.writing.bytes_in(at_most));
+                        let waiting = queue(&job.shape).min(left);
+                        (speeds.file_like(waiting), waiting)
+                    }
                     (None, Unseen::AsSlowAsItMay) => {
-                        return (JOB_OVERHEAD.saturating_add(at_most), 0);
+                        let Seen { beyond, .. } = speeds.file_like(queue(&job.shape).min(amount));
+                        return (beyond.saturating_add(at_most), 0);
                     }
                 };
                 (
                     beyond.saturating_add(speed.time_for(amount).min(at_most)),
-                    speed.bytes_in(at_most).min(amount),
+                    speed.bytes_in(at_most).saturating_add(waiting).min(amount),
                 )
             }
         },
     }
+}
+
+/// The bytes of the requests that wait at once. When the time of a write is over, fio begins no other
+/// request and lets these end: a stick that writes 6 MB/s needs 20 s more for eight of 16 MiB (M4,
+/// task 5).
+fn queue(shape: &Shape) -> u64 {
+    shape.block_size.saturating_mul(u64::from(shape.depth))
 }

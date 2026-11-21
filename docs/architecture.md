@@ -218,10 +218,11 @@ of the run below the test files of its first round.
   fit in what is left is not started, since no job can use a part of it.
 - **An estimate** has two ends: writes whose speed was not seen yet take between the time at the
   speed of writing the test file and their whole time. Every job adds the 0.4 s that fio takes to
-  start and end, and a read its warm-up twice, as real runs showed. A write that was seen, in this
-  run or in an earlier one on the drive, adds what it really took beyond its time: a slow drive can
-  need many seconds for its last requests. It narrows as the run sees them, and ends where the limit
-  of the run does.
+  start and end, and a read its warm-up twice, as real runs showed. A write that was not seen adds
+  the requests that still wait when its time is over, at the speed of the test file: eight of 16 MiB
+  are 20 s on a stick that writes 6 MB/s. A write that was seen, in this run or in an earlier one on
+  the drive, adds what it really took beyond its time: a slow drive can need many seconds for its
+  last requests. It narrows as the run sees them, and ends where the limit of the run does.
 
 ### The test file
 

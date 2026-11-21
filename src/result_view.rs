@@ -28,7 +28,8 @@ use crate::{
     results_table::{Measured, ResultsTable},
     subject::Subject,
     words::{
-        history as words, live,
+        history::{self as words, DamagedResult},
+        live,
         place::{day, kind, line, main_result},
         run::names,
     },
@@ -91,10 +92,13 @@ impl ResultView {
                 // It speaks of the values that are left, and stands beside the speeds of all.
                 answer.notes.retain(|note| note.glyph != Glyph::Check);
             }
-            // A damaged record names no full speed, and that is all that block sizes would say.
-            let result = (!is_of_block_sizes).then(|| main_result(&run));
+            let result = main_result(&run);
             let (lead, text) = words::damaged_result(
-                result.as_deref(),
+                match (is_of_block_sizes, has_ended_whole) {
+                    (false, _) => DamagedResult::Written(&result),
+                    (true, true) => DamagedResult::NoFullSpeed,
+                    (true, false) => DamagedResult::BrokeOff,
+                },
                 from_memory.as_deref(),
                 not_verified.as_deref(),
             );

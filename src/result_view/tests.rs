@@ -298,6 +298,26 @@ fn a_damaged_record_with_all_its_values_names_no_full_speed() {
     );
     assert!(whole.starts_with("Full speed from "));
     assert_eq!(row(record), "Full speed not known");
+
+    // One that was stopped would name none with a whole record either, so the damage is not the reason.
+    change(&record.join("result.json"), |end| {
+        end["end"]["how"] = "stopped".into();
+    });
+    let journal = record.join("journal.jsonl");
+    let text = fs::read_to_string(&journal).expect("its journal");
+    let (before, last) = text.trim_end().rsplit_once('\n').expect("some lines");
+    let mut last: serde_json::Value = serde_json::from_str(last).expect("its end");
+    last["kind"]["ended"]["how"] = "stopped".into();
+    fs::write(&journal, format!("{before}\n{last}\n")).expect("the changed journal");
+    let shown = view(record);
+    assert!(!names_full_speeds(&shown));
+    let note = &shown.answer.notes[0];
+    assert_eq!(note.lead.as_deref(), Some("Damaged:"));
+    assert!(
+        note.text.ends_with("what it wrote at its end."),
+        "{}",
+        note.text
+    );
 }
 
 /// One finished test with a value from memory names no full speed in the window nor on the command line.

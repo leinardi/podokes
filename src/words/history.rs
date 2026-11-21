@@ -91,26 +91,36 @@ pub(crate) fn result_title(test: &str, day: &str) -> String {
     gettext_f("{test}, {day}", &[("test", test), ("day", day)])
 }
 
-/// The note of a test whose record is damaged: `result` is what it wrote at its end, and the names are those of its
-/// values that did not come from the drive, and of those that nothing was verified of.
+/// What the note of a damaged record says of the result of its test.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DamagedResult<'a> {
+    /// What it wrote at its end.
+    Written(&'a str),
+    /// Block sizes that finished: the damage is why no full speed is named.
+    NoFullSpeed,
+    /// Block sizes that broke off, which name none anyway.
+    BrokeOff,
+}
+
+/// The note of a test whose record is damaged. The names are those of its values that did not come from the drive, and
+/// of those that nothing was verified of.
 pub(crate) fn damaged_result(
-    result: Option<&str>,
+    result: DamagedResult<'_>,
     from_memory: Option<&str>,
     not_verified: Option<&str>,
 ) -> (String, String) {
-    let mut sentences = vec![result.map_or_else(
-        || {
-            gettext(
-                "part of what this test measured cannot be read any more, or does not agree with what it wrote at its end. So no full speed is named.",
-            )
-        },
-        |result| {
-            gettext_f(
-                "part of what this test measured cannot be read any more, and is missing here. At its end it had this result: {result}.",
-                &[("result", result)],
-            )
-        },
-    )];
+    let mut sentences = vec![match result {
+        DamagedResult::Written(result) => gettext_f(
+            "part of what this test measured cannot be read any more, and is missing here. At its end it had this result: {result}.",
+            &[("result", result)],
+        ),
+        DamagedResult::NoFullSpeed => gettext(
+            "part of what this test measured cannot be read any more, or does not agree with what it wrote at its end. So no full speed is named.",
+        ),
+        DamagedResult::BrokeOff => gettext(
+            "part of what this test measured cannot be read any more, or does not agree with what it wrote at its end.",
+        ),
+    }];
     sentences.extend(from_memory.map(|values| {
         gettext_f(
             "These values did not come from the drive: {values}.",
