@@ -24,7 +24,7 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{gdk, glib, glib::clone, graphene, gsk, pango};
 
-use crate::graph::{self as model, GAP, Look, Marker, Plot, Point, Sample};
+use crate::graph::{self as model, Curve, GAP, Label, Look, Marker, Plot, Point, Sample};
 
 mod imp {
     use std::cell::{Cell, RefCell};
@@ -150,6 +150,14 @@ const AFTER_ITEM: f32 = 18.0;
 const PADDING: f32 = 8.0;
 const BETWEEN: f32 = 16.0;
 
+/// The line of a curve over time, and how opaque what is below it is.
+const CURVE: f32 = 1.25;
+const BELOW_CURVE: f32 = 0.12;
+/// The dashes of the box up to the limit, of the line of a drop, and of the levels.
+const BOX: [f32; 2] = [4.0, 4.0];
+const FALL: [f32; 2] = [6.0, 4.0];
+const LEVEL: [f32; 2] = [1.5, 3.5];
+
 /// How a text is set.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Text {
@@ -162,6 +170,8 @@ struct Inks {
     text: gdk::RGBA,
     dimmed: gdk::RGBA,
     grid: gdk::RGBA,
+    /// What lies over the time after a drop.
+    fallen: gdk::RGBA,
     accent: gdk::RGBA,
     readout: gdk::RGBA,
     readout_background: gdk::RGBA,
@@ -417,6 +427,25 @@ impl Graph {
         }
     }
 
+    /// A text that is not wider than the plot: a long one has more lines.
+    fn set_within(&self, text: &str, kind: Text, plot: Plot) -> Set {
+        let set = self.set(text, kind);
+        let room = plot.right - plot.left;
+        if set.width <= room {
+            return set;
+        }
+        #[expect(clippy::cast_possible_truncation, reason = "a width on the screen")]
+        set.layout.set_width(room as i32 * pango::SCALE);
+        set.layout.set_wrap(pango::WrapMode::WordChar);
+        let (width, height) = set.layout.pixel_size();
+        let size = |pixel: i32| pixels(usize::try_from(pixel).unwrap_or_default());
+        Set {
+            width: size(width),
+            height: size(height),
+            ..set
+        }
+    }
+
     fn arrange(&self, graph: &model::Graph, width: i32) -> Arrangement {
         let width = pixels(usize::try_from(width).unwrap_or_default());
         let small = |ticks: &[model::Tick]| -> Vec<Set> {
@@ -463,15 +492,16 @@ impl Graph {
         });
         let text = self.color();
         let is_high_contrast = adw::StyleManager::default().is_high_contrast();
-        let (dimmed, grid) = if is_high_contrast {
-            (0.9, 0.5)
+        let (dimmed, grid, fallen) = if is_high_contrast {
+            (0.9, 0.5, 0.15)
         } else {
-            (0.6, 0.12)
+            (0.6, 0.12, 0.06)
         };
         Inks {
             text,
             dimmed: faded(&text, dimmed),
             grid: faded(&text, grid),
+            fallen: faded(&text, fallen),
             accent,
             readout,
             readout_background,
@@ -489,6 +519,9 @@ impl Graph {
         let inks = self.inks();
         self.draw_frame(snapshot, graph, &parts, &inks);
         let plot = parts.plot;
+        if let Some(curve) = &graph.curve {
+            self.draw_curve(snapshot, curve, plot, &inks);
+        }
         let place = |point: &Point, height: f64| (plot.x(point.along), plot.y(height));
         for series in &graph.series {
             for run in series.runs().filter(|run| run.len() > 1) {
@@ -518,8 +551,101 @@ impl Graph {
             text.put(snapshot, left, middle - text.height / 2.0, &inks.dimmed);
         }
         let pointed = imp.pointed.get();
-        if let Some(readout) = pointed.and_then(|index| graph.readouts.get(index)) {
-            self.draw_readout(snapshot, readout, plot, &inks);
+        if let Some(readout) = pointed.and_then(|index| graph.readout(index)) {
+            self.draw_readout(snapshot, &readout, plot, &inks);
+        }
+    }
+
+    /// The speed over time, the box up to the limit, and a drop with its levels.
+    fn draw_curve(&self, snapshot: &gtk::Snapshot, curve: &Curve, plot: Plot, inks: &Inks) {
+        let area = |from: f64, to: f64| {
+            let (left, right) = (plot.x(from), plot.x(to));
+            graphene::Rect::new(left, plot.top, right - left, plot.bottom - plot.top)
+        };
+        if let Some(fall) = &curve.fall {
+            snapshot.append_color(&inks.fallen, &area(fall.at, curve.now));
+        }
+        for run in curve.lines(pixels(usize::try_from(self.width()).unwrap_or_default())) {
+            let spots = || {
+                run.iter()
+                    .map(|spot| (plot.x(spot.along), plot.y(spot.height)))
+            };
+            let ends = [run.last(), run.first()].into_iter().flatten();
+            let below = ends.map(|spot| (plot.x(spot.along), plot.bottom));
+            snapshot.append_fill(
+                &path(spots().chain(below), true),
+                gsk::FillRule::Winding,
+                &faded(&inks.accent, BELOW_CURVE),
+            );
+            let stroke = gsk::Stroke::new(CURVE);
+            stroke.set_line_join(gsk::LineJoin::Round);
+            snapshot.append_stroke(&path(spots(), false), &stroke, &inks.accent);
+        }
+        let dashed = |from: (f32, f32), to: (f32, f32), dash: &[f32], width, colour| {
+            let stroke = gsk::Stroke::new(width);
+            stroke.set_dash(dash);
+            snapshot.append_stroke(&path([from, to], false), &stroke, colour);
+        };
+        let upright = |along: f64, dash: &[f32], width, colour| {
+            let x = plot.x(along).round() + 0.5;
+            dashed((x, plot.top), (x, plot.bottom), dash, width, colour);
+        };
+        let level = |from: f64, to: f64, height: f64| {
+            let y = plot.y(height);
+            dashed((plot.x(from), y), (plot.x(to), y), &LEVEL, 1.5, &inks.text);
+        };
+        let mut labels = Vec::new();
+        if let Some(fall) = &curve.fall {
+            level(0.0, fall.at, fall.before.height);
+            level(fall.at, curve.now, fall.after.height);
+
+            let fell = self.set_within(&fall.label, Text::Bold, plot);
+            let left = model::beside_fall(fall.at, fell.width, &plot);
+            labels.push((fell, left, plot.top, &inks.text));
+            let before = self.set_within(&fall.before.label, Text::Small, plot);
+            let left = if fall.is_early() {
+                plot.x(fall.at) + 2.0 * GAP
+            } else {
+                plot.left + GAP
+            };
+            let top = plot.y(fall.before.height) - before.height;
+            labels.push((before, left, top, &inks.dimmed));
+            let after = self.set_within(&fall.after.label, Text::Small, plot);
+            let left = plot.x(curve.now) - GAP - after.width;
+            let top = plot.y(fall.after.height) - after.height;
+            labels.push((after, left, top, &inks.dimmed));
+        }
+        if let Some(limit) = &curve.limit {
+            if curve.now < 1.0 {
+                let y = plot.top.round() + 0.5;
+                let (from, to) = (plot.x(curve.now), plot.right);
+                dashed((from, y), (to, y), &BOX, 1.0, &inks.dimmed);
+                upright(curve.now, &BOX, 1.0, &inks.dimmed);
+            }
+            upright(1.0, &BOX, 1.5, &inks.dimmed);
+            let limit = self.set_within(limit, Text::Small, plot);
+            let left = plot.right - GAP - limit.width;
+            let top = plot.bottom - limit.height;
+            labels.push((limit, left, top, &inks.dimmed));
+        }
+        let wishes: Vec<Label> = labels
+            .iter()
+            .map(|(text, left, top, _)| Label {
+                left: *left,
+                top: *top,
+                width: text.width,
+                height: text.height,
+            })
+            .collect();
+        let places = model::apart(&wishes, &plot);
+        if let Some(fall) = &curve.fall {
+            let x = plot.x(fall.at).round() + 0.5;
+            for (from, to) in model::between(x, &places, &plot) {
+                dashed((x, from), (x, to), &FALL, 1.5, &inks.text);
+            }
+        }
+        for ((text, _, _, colour), place) in labels.iter().zip(places) {
+            text.put(snapshot, place.left, place.top, colour);
         }
     }
 

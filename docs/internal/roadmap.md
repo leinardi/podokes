@@ -949,7 +949,13 @@ M3.
      is shown.
    - Done when: DW, plus tests cover no sample, less than 10 s, four hours, a drop in the first 15 %
      and in the right 40 %; the drawing has its summary as its label and follows style, contrast and
-     direction; the graph of block sizes is drawn as before.
+     direction; the graph of block sizes is drawn as before. **Done** on 2026-11-28: all of it
+     holds. Of four hours with a dip and a peak of one second each, both are among the 600 points,
+     and among the 300. No two labels touch in three widths and three sizes of text, for drops from
+     the start to the end. `make demo-check` looks at the curve in both widths, styles, directions
+     and contrasts, and counts its drawings as those of block sizes. The pictures were looked at,
+     and showed the line of a drop going through its own label in a narrow graph, which is
+     corrected. The 856 pictures of the capture are unchanged. No page shows the curve until task 3.
 2. **(code) The start.** The row "Sustained Write" and its dialog: the two limits, their notes, the
    estimate, and the button that names both. Before that, in `bench`: the refusal without counters,
    the gaps, the request to stop, the reason of the end and format 2, since a test that starts from

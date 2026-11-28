@@ -2319,15 +2319,19 @@ Large text gets the room it needs around the plot (Main 796, 832, 860; podokes.c
   sentence and " The speed every 10 seconds is listed below the graph." (Main 799).
 - Horizontal axis "Time": live, from 0 to the time the run will end (gap S2); finished, to the end
   of the run.
-  Ticks at 5, 10, 15, 30 s, 1, 2, 3, 5, 10, 15 or 30 min, the smallest giving at most six steps,
-  labelled "{n} s", "{n} min" or "{n}½ min" (Main 790-791, 797, 801).
-- Scale: nice value above the highest speed so far × 1.12; live, of at least the first 10 s, so
-  that the scale does not jump at the start (Main 797-798).
+  Ticks at 1, 2, 5, 10, 15, 30 s, 1, 2, 3, 5, 10, 15, 30 or 60 min, the smallest giving at most six
+  steps, labelled as durations, and "{n}½ min" for steps of 30 s (Main 790-791, 797, 801). The
+  prototype had no step for a test of a few seconds or of four hours.
+- Scale: nice value above the highest speed so far × 1.12; before the first second, above the
+  drive's expected highest speed × 1.1, as for block sizes. The prototype knew the first 10 s in
+  advance (Main 797-798).
 - The speed of each second as a thin accent line (1.25) over a faint accent fill, with its swings
   and pauses; thinned to at most 600 points (300 narrow) for drawing, by the lowest and the highest
-  of each part, so that no dip or peak is lost (Main 804-806). The prototype drew quarter seconds.
-  From the seconds, the sentence, the figures and the list all come from the same numbers, and the
-  graph changes once a second. The line and the fill are open at a gap (rule 41).
+  of each part, so that no dip or peak is lost, and with the ends of each piece between two gaps, of
+  which many can make it a few more
+  (Main 804-806). The prototype drew quarter seconds. From the seconds, the sentence, the figures
+  and the list all come from the same numbers, and the graph changes once a second. The line and the
+  fill are open at a gap (rule 41).
 - **While running**: the rest of the time to the limit is a box with a dashed outline from now to
   the end; at its end a dashed vertical line, labelled "Limit" in dimmed text at the bottom
   (Main 803, 818-821; podokes.css 222, 225; gap S2).
@@ -2340,9 +2344,12 @@ Large text gets the room it needs around the plot (Main 796, 832, 860; podokes.c
     when the drop is in the first 15 %;
   - a dotted level line from the drop to the end at the level after, labelled "{speed} MB/s" at
     its right end.
+  - No two labels touch: one that would moves up or down. The line of the drop is broken where a
+    label stands on it, in a graph too narrow for the label beside it.
 - No legend.
 - Readout: title the time ("1 min 10 s"), rows "Speed" "{speed} MB/s" (the mean of the last
-  second) and "The drive wrote" "{amount}" (Main 822-826; rule 42).
+  second) and "The drive wrote" "{amount}" (Main 822-826; rule 42). In a gap the title is its time,
+  "12 s–17 s", and the speed is "—"; so is the amount from a gap whose bytes are not known on.
 
 #### Overlaid runs in a comparison
 

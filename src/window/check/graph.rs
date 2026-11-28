@@ -30,6 +30,7 @@ use gtk::{gdk, glib, graphene, gsk};
 use super::{super::graph::Graph, register_resources, until};
 use crate::graph::{
     self as model,
+    over_time::tests::{dropped, running, short},
     tests::{curve, value},
 };
 
@@ -146,7 +147,13 @@ fn the_graph_is_drawn_as_it_has_to_be() {
         }
     };
     let mut seen = Vec::new();
-    for (name, width) in WIDTHS {
+    // Block sizes, and a drop over time.
+    for ((what, value), (name, width)) in [("", full()), ("time-", dropped(60, 40))]
+        .into_iter()
+        .flat_map(|kind| WIDTHS.map(|width| (kind.clone(), width)))
+    {
+        graph.draw(value);
+        let name = format!("{what}{name}");
         window.set_default_size(width, 420);
         until("the width", || window.width() == width);
         for (scheme, look) in [
@@ -159,7 +166,7 @@ fn the_graph_is_drawn_as_it_has_to_be() {
             save(&format!("{name}-{look}"));
             let drawn = pixels(&picture(&graph));
             assert!(!seen.contains(&drawn), "{name} and {look} are of their own");
-            // As on a scale, the smallest size is on the left in every language.
+            // As on a scale, the smallest size and the start are on the left in every language.
             graph.set_direction(gtk::TextDirection::Rtl);
             settle();
             assert!(
@@ -177,13 +184,20 @@ fn the_graph_is_drawn_as_it_has_to_be() {
             graph.move_pointer(None);
         }
     }
-    it_is_drawn_when_something_changes(&graph);
+    it_is_drawn_when_something_changes(&graph, &full);
+    it_is_drawn_when_something_changes(&graph, &short);
     show_the_others(&graph, &save);
+    show_curves(&graph, &save);
+    window.set_default_size(820, 420);
+    until("the width", || window.width() == 820);
+    show_curves(&graph, &|name| save(&format!("{name}-wide")));
     window.destroy();
 }
 
-fn it_is_drawn_when_something_changes(graph: &Graph) {
-    assert_eq!(drawings(graph, || graph.draw(full())), 0, "the same graph");
+/// `make` gives a graph with a value every twelfth of its width, or more far apart.
+fn it_is_drawn_when_something_changes(graph: &Graph, make: &impl Fn() -> model::Graph) {
+    graph.draw(make());
+    assert_eq!(drawings(graph, || graph.draw(make())), 0, "the same graph");
     let point = |along| drawings(graph, || graph.move_pointer(Some(along)));
     assert_eq!(point(0.5), 1, "the pointer comes");
     assert_eq!(point(0.51), 0, "it stays at the same size");
@@ -217,4 +231,20 @@ fn show_the_others(graph: &Graph, save: &impl Fn(&str)) {
     let without = model::Graph::over_block_sizes(&memory, expected, &[]);
     assert_eq!(drawings(graph, || graph.draw(without)), 0, "it is no value");
     assert!(gap != nothing);
+}
+
+/// The speed over time: a write that goes on, with a gap, and drops near both ends.
+fn show_curves(graph: &Graph, save: &impl Fn(&str)) {
+    let mut seen = Vec::new();
+    for (name, value) in [
+        ("time-running", running()),
+        ("time-early", dropped(12, 100)),
+        ("time-late", dropped(100, 30)),
+    ] {
+        assert_eq!(drawings(graph, || graph.draw(value)), 1, "{name}");
+        save(name);
+        let drawn = pixels(&picture(graph));
+        assert!(!seen.contains(&drawn), "{name}");
+        seen.push(drawn);
+    }
 }

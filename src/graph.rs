@@ -27,6 +27,17 @@ use crate::words::{
     graph as words, result,
 };
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the page of a running sustained write, task 3 of M5, is the first to make one"
+    )
+)]
+pub(crate) mod over_time;
+
+pub(crate) use over_time::{Curve, Label, apart, beside_fall, between};
+
 /// The parts of the scale: a line is drawn at each end of one.
 const PARTS: u64 = 5;
 /// The room above the highest repeat, and above the speed that is expected, in percent.
@@ -137,7 +148,10 @@ pub(crate) struct Graph {
     pub(crate) series: Vec<Series>,
     pub(crate) rings: Vec<Point>,
     pub(crate) legend: Vec<(Sample, String)>,
+    /// Those of a curve are made when they are shown.
     pub(crate) readouts: Vec<Readout>,
+    /// The speed over time, which has no series.
+    pub(crate) curve: Option<Curve>,
 }
 
 /// `part` of `whole`, between 0 and 1.
@@ -283,17 +297,29 @@ impl Graph {
                         .collect(),
                 })
                 .collect(),
+            curve: None,
         }
     }
 
     /// The readout that is nearest to `at`, between 0 and 1.
     pub(crate) fn nearest(&self, at: f64) -> Option<usize> {
+        if let Some(curve) = &self.curve {
+            return curve.nearest(at);
+        }
         let distance = |readout: &Readout| (readout.at - at).abs();
         self.readouts
             .iter()
             .enumerate()
             .min_by(|(_, one), (_, other)| distance(one).total_cmp(&distance(other)))
             .map(|(index, _)| index)
+    }
+
+    /// The readout that [`Self::nearest`] found.
+    pub(crate) fn readout(&self, index: usize) -> Option<Readout> {
+        match &self.curve {
+            Some(curve) => curve.readout(index),
+            None => self.readouts.get(index).cloned(),
+        }
     }
 }
 

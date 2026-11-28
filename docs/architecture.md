@@ -639,7 +639,7 @@ The elements that are not stock widgets, from the design notes:
 
 | Element | Built as |
 | --- | --- |
-| Graph | One custom widget drawing with `GtkSnapshot` (`src/window/graph.rs`) what a plain value holds, whose scale and geometry are made without GTK (`src/graph.rs`): series reduced to the pixels shown, bands, markers by shape, rings, drop and level lines, the box to the limit, a readout under the pointer, a legend. Used by block sizes, the sustained write and comparisons |
+| Graph | One custom widget drawing with `GtkSnapshot` (`src/window/graph.rs`) what a plain value holds, whose scale and geometry are made without GTK (`src/graph.rs`, and `src/graph/over_time.rs` for a speed over time): series reduced to the pixels shown, bands, markers by shape, rings, drop and level lines, the box to the limit, a readout under the pointer, a legend. Used by block sizes, the sustained write and comparisons |
 | Live speed and sparkline, spread strip, marks | Small custom widgets, each drawing one value |
 | Result card | A custom drawing of 800 × 450, the same code on the screen and into the PNG |
 | Results, block-size and comparison tables | `GtkGrid` of labels, in a scrolled window where they may be wider than the window |

@@ -61,3 +61,59 @@ pub(crate) fn range_of_repeats() -> String {
         &[("count", &BLOCK_SIZE_ROUNDS.to_string())],
     )
 }
+
+/// The speed over time, for who does not see it: the first sentence, and those that can follow.
+pub(crate) fn over_time_summary(time: &str) -> String {
+    gettext_f(
+        "Speed over time of the sustained write, {time}.",
+        &[("time", time)],
+    )
+}
+
+pub(crate) fn the_drive_wrote_amount(amount: &str) -> String {
+    gettext_f("The drive wrote {amount}.", &[("amount", amount)])
+}
+
+pub(crate) fn the_speed_fell_after(amount: &str) -> String {
+    gettext_f(
+        "The speed fell after about {amount}.",
+        &[("amount", amount)],
+    )
+}
+
+pub(crate) fn seconds_are_listed() -> String {
+    gettext("The speed every 10 seconds is listed below the graph.")
+}
+
+pub(crate) fn time() -> String {
+    gettext("Time")
+}
+
+/// The end of the time that a write may take.
+pub(crate) fn limit() -> String {
+    gettext("Limit")
+}
+
+pub(crate) fn speed() -> String {
+    gettext("Speed")
+}
+
+/// The name of an amount: the count of the drive, for every program.
+pub(crate) fn the_drive_wrote() -> String {
+    gettext("The drive wrote")
+}
+
+/// The label at a drop.
+pub(crate) fn fell_after(amount: &str) -> String {
+    gettext_f("Fell after about {amount}", &[("amount", amount)])
+}
+
+/// The level before a drop, where it does not stand on the left of it.
+pub(crate) fn before(speed: &str) -> String {
+    gettext_f("Before: {speed}", &[("speed", speed)])
+}
+
+pub(crate) fn and_a_half_minutes(minutes: u64) -> String {
+    // Translators: a time on the axis of a graph, such as "1½ min".
+    gettext_f("{minutes}½ min", &[("minutes", &minutes.to_string())])
+}
