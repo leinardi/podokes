@@ -17,19 +17,23 @@ use std::{fs, io, path::Path, time::Duration};
 
 use serde::Deserialize;
 
-use super::{FORMAT, JOURNAL, LIVE, RESULT, RUN, ResultFile, RunInfo};
+use super::{FORMAT, FORMAT_1, JOURNAL, LIVE, RESULT, RUN, ResultFile, RunInfo};
 use crate::{
-    event::{End, EventKind, Failure, How, RunEvent, Written},
+    event::{End, EndedBy, EventKind, Failure, How, RunEvent, WriteEnd, Written},
     file::RunId,
     files::{CappedReadError, read_capped},
     lock::{ActiveRun, Lock},
-    state::{Results, RunState},
+    state::{Coverage, Results, RunState},
+    test::Kind,
 };
 
 /// The largest `run.json` or `result.json` that is read.
 const MAX_JSON: u64 = 1 << 20;
 /// The largest journal that is read. A block-size test writes 78 results of about 2 kB.
 const MAX_JOURNAL: u64 = 64 << 20;
+/// Two seconds that a runner of format 1 told in less than this were made up from one reading, after
+/// a time without any.
+const APART: Duration = Duration::from_millis(500);
 
 /// Why a record cannot be read. It is left as it is.
 #[derive(Debug, thiserror::Error)]
@@ -71,8 +75,9 @@ pub struct Loaded {
     /// What the history shows: what the run wrote at its end, or for one that wrote nothing what its
     /// journal gives.
     pub results: Results,
-    /// Whether the journal gives something else than the run wrote at its end: it is damaged, and
-    /// the values of `state` are not all there.
+    /// Whether what the run wrote at its end is not understood, or its journal gives other results or
+    /// another end: it is damaged, and the values of `state` may not be all there. One that wrote
+    /// nothing, because it died before, is not.
     pub is_damaged: bool,
 }
 
@@ -106,12 +111,14 @@ pub fn load(directory: &Path) -> Result<Loaded, LoadError> {
     {
         return Err(LoadError::AnotherRun);
     }
+    let mut is_damaged = false;
     let result = match read_capped(&directory.join(RESULT), MAX_JSON) {
         Ok(text) => match parse::<ResultFile>(&text) {
             Ok(result) => Some(result),
             Err(LoadError::Newer(format)) => return Err(LoadError::Newer(format)),
             Err(error) => {
                 tracing::warn!("The result of the run {} is not used: {error}", info.id);
+                is_damaged = true;
                 None
             }
         },
@@ -123,19 +130,14 @@ pub fn load(directory: &Path) -> Result<Loaded, LoadError> {
         Err(CappedReadError::Io(error)) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
         Err(error) => return Err(error.into()),
     };
-    let mut state = RunState::default();
-    let mut last = Duration::ZERO;
-    for line in journal.split_inclusive(|byte| *byte == b'\n') {
-        // A line is whole with its end only: a number that was cut is another number.
-        let Some(line) = line.strip_suffix(b"\n") else {
-            break;
-        };
-        let Ok(event) = serde_json::from_slice::<RunEvent>(line) else {
-            break;
-        };
-        last = event.at;
-        state.apply(&event);
-    }
+    let Replay {
+        mut state,
+        last,
+        has_shared_seconds,
+    } = replay(&journal);
+    is_damaged |= result
+        .as_ref()
+        .is_some_and(|result| state.end.as_ref() != Some(&result.end));
     let status = if is_live {
         Status::Live
     } else if state.end.is_some() || result.is_some() {
@@ -166,18 +168,84 @@ pub fn load(directory: &Path) -> Result<Loaded, LoadError> {
             kind: EventKind::Ended(end),
         });
     }
-    let replayed = state.results();
-    let is_damaged = results.as_ref().is_some_and(|results| *results != replayed);
+    let is_format_1 = info.format <= FORMAT_1;
+    let replayed = if is_format_1 {
+        state.results_of_format_1()
+    } else {
+        state.results()
+    };
+    is_damaged |= results.as_ref().is_some_and(|results| *results != replayed);
     if is_damaged {
-        tracing::warn!("The journal of the run {} is damaged", info.id);
+        tracing::warn!("The record of the run {} is damaged", info.id);
+    }
+    if is_format_1 && matches!(info.test.kind, Kind::SustainedWrite(_)) {
+        complete_format_1(&mut state, has_shared_seconds);
     }
     Ok(Loaded {
+        results: match results {
+            Some(results) if is_damaged => results,
+            Some(_) | None => state.results(),
+        },
         info,
         status,
         state,
-        results: results.unwrap_or(replayed),
         is_damaged,
     })
+}
+
+/// What a journal gives.
+struct Replay {
+    state: RunState,
+    /// The time of its last event.
+    last: Duration,
+    /// Whether some of the seconds of a sustained write came at once.
+    has_shared_seconds: bool,
+}
+
+/// Replays `journal` up to its first line that is not whole or not understood.
+fn replay(journal: &[u8]) -> Replay {
+    let mut replay = Replay {
+        state: RunState::default(),
+        last: Duration::ZERO,
+        has_shared_seconds: false,
+    };
+    let mut second: Option<Duration> = None;
+    for line in journal.split_inclusive(|byte| *byte == b'\n') {
+        // A line is whole with its end only: a number that was cut is another number.
+        let Some(line) = line.strip_suffix(b"\n") else {
+            break;
+        };
+        let Ok(event) = serde_json::from_slice::<RunEvent>(line) else {
+            break;
+        };
+        if let EventKind::Second(_) = event.kind {
+            let is_soon = |before| event.at.saturating_sub(before) < APART;
+            replay.has_shared_seconds |= second.is_some_and(is_soon);
+            second = Some(event.at);
+        }
+        replay.last = event.at;
+        replay.state.apply(&event);
+    }
+    replay
+}
+
+/// Adds what can still be told of a sustained write whose record has format 1: it says neither whether
+/// the counters were followed all the time nor what ended the write.
+fn complete_format_1(state: &mut RunState, has_shared_seconds: bool) {
+    state.coverage = if state.seconds.is_empty() {
+        Coverage::NotFollowed
+    } else if has_shared_seconds {
+        Coverage::WithGap
+    } else {
+        Coverage::NotRecorded
+    };
+    let measured = state.values.first().and_then(|value| value.repeats.first());
+    state.write_end = measured.map(|measured| WriteEnd {
+        by: EndedBy::limit_of(&measured.job, &measured.report).unwrap_or(EndedBy::Unknown),
+        after: measured
+            .counted
+            .map_or(measured.report.time, |counted| counted.elapsed),
+    });
 }
 
 /// Whether a live run holds the record in `directory`.

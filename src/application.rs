@@ -44,7 +44,7 @@ use crate::{
     run_worker::Bench,
     settings::{TEST_KEYS, TestSettings},
     shell::{Busy, Content, Seen, Shell},
-    start_view::StartView,
+    start_view::{Setup, StartView},
     window::Window,
 };
 
@@ -424,12 +424,12 @@ impl Application {
         selected(&self.shell())?.target()
     }
 
-    /// The dialog before the block sizes are measured at `target`; `None` when that is not there any more or cannot
-    /// be tested.
-    pub(crate) fn start_view(&self, target: &Target) -> Option<StartView> {
+    /// The dialog before the test of `setup` at `target`; `None` when that is not there any more or cannot be
+    /// tested.
+    pub(crate) fn start_view(&self, target: &Target, setup: Setup) -> Option<StartView> {
         let shell = self.shell();
         let entry = shell.target_now(target)?;
-        self.on_ground(&shell, entry, StartView::block_sizes)
+        self.on_ground(&shell, entry, |ground| StartView::of(ground, setup))
     }
 
     /// What `make` makes of everything that is known of `entry`, one of the places of `shell`.

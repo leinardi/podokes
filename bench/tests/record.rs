@@ -344,6 +344,53 @@ fn a_result_without_its_journal_still_has_the_end() {
     );
 }
 
+/// Every kind of test, with the same events.
+fn kinds() -> [Kind; 3] {
+    [
+        Kind::Quick(Quick::default()),
+        Kind::BlockSizes,
+        Kind::SustainedWrite(SustainedWrite::default()),
+    ]
+}
+
+#[test]
+fn a_result_that_is_missing_is_no_damage_and_one_that_is_not_right_is() {
+    let (_dir, runs) = runs();
+    for kind in kinds() {
+        let loaded = |change: &dyn Fn(&Path)| {
+            let (state, directory) = record(&runs, &info(kind, 1), &events(How::Finished));
+            change(&directory.join("result.json"));
+            let loaded = load(&directory).unwrap();
+            assert_eq!(loaded.state, state, "{kind:?}");
+            loaded
+        };
+        let with = |old: &'static str, new: &'static str| {
+            move |path: &Path| {
+                let text = fs::read_to_string(path).unwrap();
+                assert!(text.contains(old), "{text}");
+                fs::write(path, text.replacen(old, new, 1)).unwrap();
+            }
+        };
+        assert!(!loaded(&|_| ()).is_damaged, "{kind:?}");
+        // The application died just before it was written: the journal counts.
+        let absent = loaded(&|path| fs::remove_file(path).unwrap());
+        assert_eq!(
+            (absent.is_damaged, absent.status),
+            (false, Status::Ended),
+            "{kind:?}"
+        );
+        assert_eq!(absent.results, absent.state.results(), "{kind:?}");
+        let malformed = loaded(&|path| fs::write(path, "{\"format\": 2, ").unwrap());
+        assert!(malformed.is_damaged, "{kind:?}");
+        assert_eq!(malformed.results, malformed.state.results(), "{kind:?}");
+        let other_results = loaded(&with("\"repeats\": 2", "\"repeats\": 3"));
+        assert!(other_results.is_damaged, "{kind:?}");
+        let other_end = loaded(&with("\"how\": \"finished\"", "\"how\": \"stopped\""));
+        assert!(other_end.is_damaged, "{kind:?}");
+        assert_eq!(other_end.results, other_end.state.results(), "{kind:?}");
+    }
+}
+
 /// The second repeat cannot be verified. Without its line the first one would vouch for the value.
 #[test]
 fn a_damaged_journal_never_says_more_than_the_run_did() {
@@ -372,7 +419,7 @@ fn numbers_no_run_can_have_do_not_overflow() {
             kind: EventKind::Second(u64::MAX),
         });
     }
-    assert_eq!(state.results().sustained.unwrap().written, u64::MAX);
+    assert_eq!(state.results().sustained.unwrap().counted, u64::MAX);
 }
 
 #[test]

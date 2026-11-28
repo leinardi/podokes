@@ -35,7 +35,7 @@ use bench::{
     lock::{AcquireError, ActiveRun},
     record::{Status, load},
     runner::{self, Environment, Request, Stop},
-    schedule::{Folder, Job, PlaceFacts, Refusal, Schedule, Work},
+    schedule::{DriveCounters, Folder, Job, PlaceFacts, Refusal, Schedule, Work},
     speed::Speed,
     test::{Access, FileSize, FileSizeSetting, Kind, Quick, Test},
     time::{Clock as _, SystemClock},
@@ -234,7 +234,8 @@ fn find_place<'places>(
 fn look_at(wanted: &str) -> Result<(PlaceFacts, Location), HarnessError> {
     let places = read_places()?;
     let place = find_place(&places, wanted)?;
-    PlaceFacts::of(place, &[])
+    let counters = DriveCounters::try_read(&Root::live("/"), place);
+    PlaceFacts::of(place, &[], counters)
         .zip(Location::of(place))
         .ok_or(HarnessError::Run(runner::StartError::PlaceUnknown))
 }

@@ -36,20 +36,25 @@ use crate::{
     note::Glyph,
     place_view::{Ground, NotStarted, PlaceTag, PlaceView},
     settings::TestSettings,
-    start_view::StartView,
+    start_view::{Setup, StartView},
     test_machine::{STICK, volume},
     words::{place::Tag, run},
 };
 
+/// The dialog that starts block sizes at the place of `ground`.
+fn block_sizes_dialog(ground: Ground<'_>) -> Option<StartView> {
+    StartView::of(ground, Setup::BlockSizes)
+}
+
 /// The places of a computer, with the history of a state.
-struct Computers {
+pub(super) struct Computers {
     entries: Vec<PlaceEntry>,
     history: Past,
     _directory: tempfile::TempDir,
 }
 
 impl Computers {
-    fn new(computer: Computer, history: History) -> Self {
+    pub(super) fn new(computer: Computer, history: History) -> Self {
         let directory = tempfile::tempdir().expect("a directory");
         let paths = Paths {
             data: directory.path().join("data"),
@@ -64,7 +69,7 @@ impl Computers {
         }
     }
 
-    fn ground(&self, place: PlaceId) -> Ground<'_> {
+    pub(super) fn ground(&self, place: PlaceId) -> Ground<'_> {
         Ground {
             entry: self
                 .entries
@@ -82,7 +87,7 @@ impl Computers {
         }
     }
 
-    fn page(&self, place: PlaceId) -> PlaceView {
+    pub(super) fn page(&self, place: PlaceId) -> PlaceView {
         PlaceView::of(self.ground(place))
     }
 }
@@ -234,7 +239,7 @@ fn block_sizes_say_what_they_take_before_they_start() {
             place.id()
         );
         assert!(row.can_start);
-        let dialog = StartView::block_sizes(computers.ground(place)).expect("the dialog");
+        let dialog = block_sizes_dialog(computers.ground(place)).expect("the dialog");
         let caption = estimate.replace(", writes", " · writes");
         assert_eq!(
             dialog.caption,
@@ -257,13 +262,10 @@ fn block_sizes_say_what_they_take_before_they_start() {
         },
         ..ground
     };
-    assert_eq!(
-        StartView::block_sizes(short),
-        StartView::block_sizes(ground)
-    );
+    assert_eq!(block_sizes_dialog(short), block_sizes_dialog(ground));
 
     // A warning blocks nothing, and another test does.
-    let warned = StartView::block_sizes(Ground {
+    let warned = block_sizes_dialog(Ground {
         warnings: &[Warning::BusyDrive, Warning::OnBattery],
         ..ground
     })
@@ -274,7 +276,7 @@ fn block_sizes_say_what_they_take_before_they_start() {
         ..ground
     };
     assert!(!PlaceView::of(busy).block_sizes.can_start);
-    assert!(StartView::block_sizes(busy).is_some_and(|dialog| !dialog.can_start));
+    assert!(block_sizes_dialog(busy).is_some_and(|dialog| !dialog.can_start));
 
     // Where it does not fit there is no dialog, and the row has the reason.
     let full = Computers::new(Computer::None, History::Empty);
@@ -282,7 +284,7 @@ fn block_sizes_say_what_they_take_before_they_start() {
     let row = PlaceView::of(ground).block_sizes;
     assert!(row.subtitle.contains("600 MB free"), "{}", row.subtitle);
     assert!(!row.can_start);
-    assert_eq!(StartView::block_sizes(ground), None);
+    assert_eq!(block_sizes_dialog(ground), None);
 }
 
 #[test]
@@ -321,7 +323,7 @@ fn the_page_follows_the_settings() {
 fn with_folder(path: &str) -> PlaceEntry {
     let root = Hardware::new(Computer::Desktop).root();
     let folder = machine::places::read_folder(&root, path);
-    entries(&Snapshot::read(&root, OWN_STORAGE), folder.value())
+    entries(&root, &Snapshot::read(&root, OWN_STORAGE), folder.value())
         .into_iter()
         .find(|entry| entry.key == PlaceKey::Folder)
         .expect("the folder")
@@ -363,6 +365,7 @@ fn a_refusal_ends_with_what_it_was_about() {
         free: 1,
         needed: 2
     })));
+    assert!(!outlives(StartError::Refused(Refusal::NoCounters)));
     assert!(!outlives(StartError::PlaceUnknown));
     // The page shows what is there now, and not that nothing was tested.
     assert!(outlives(StartError::PlaceChanged));
@@ -393,7 +396,11 @@ fn a_drive_without_a_serial_number_has_results_by_place() {
             },
         ));
     }
-    let entries = entries(&Snapshot::read(&machine.root(), OWN_STORAGE), None);
+    let entries = entries(
+        &machine.root(),
+        &Snapshot::read(&machine.root(), OWN_STORAGE),
+        None,
+    );
     let directory = tempfile::tempdir().expect("a directory");
     let paths = Paths {
         data: directory.path().join("data"),

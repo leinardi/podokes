@@ -52,7 +52,7 @@ use crate::{
     fio::{Fio, VersionError},
     lock::{AcquireError, ActiveRun},
     record::{DriveInfo, PlaceInfo, Recorder, RunInfo, Timing, Versions, identity_key, prune},
-    schedule::{PlaceFacts, Refusal, Schedule, drive_behind},
+    schedule::{DriveCounters, PlaceFacts, Refusal, Schedule, drive_behind},
     state::RunState,
     terminal::TerminalKeys,
     test::Test,
@@ -220,7 +220,9 @@ pub fn run(
         Err(VersionError::Missing) => None,
         Err(error) => return Err(StartError::Fio(error)),
     };
-    let facts = PlaceFacts::of(&place, request.drives).ok_or(StartError::PlaceUnknown)?;
+    let counters_now = DriveCounters::try_read(environment.root, &place);
+    let facts =
+        PlaceFacts::of(&place, request.drives, counters_now).ok_or(StartError::PlaceUnknown)?;
     let schedule = Schedule::new(request.test, &facts, version)?;
 
     let info = RunInfo::new(
@@ -372,6 +374,17 @@ fn drive_name(behind: &Behind) -> Option<&str> {
 fn counters(root: &Root, behind: &Behind) -> Option<machine::counters::Counters> {
     let name = drive_name(behind)?;
     machine::counters::read(root, name).value().copied()
+}
+
+/// Whether the kernel does not know the drive any more. Counters that are there and cannot be read are
+/// something else.
+fn is_gone(root: &Root, behind: &Behind) -> bool {
+    let no_such_device = Errno::NODEV.raw_os_error();
+    drive_name(behind).is_some_and(|name| match machine::counters::read(root, name) {
+        Reading::NoValue(Reason::NoSuchFile) => true,
+        Reading::NoValue(Reason::Unreadable { errno }) => errno == Some(no_such_device),
+        Reading::NoValue(_) | Reading::Value(_) => false,
+    })
 }
 
 fn remove(folder: RunFolder, pending: &mut Pending<'_>) -> Leftover {

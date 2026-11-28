@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     fio::{Engine, Report},
     limit::Kept,
-    schedule::{Folder, Job, Step},
+    schedule::{Folder, Job, Step, Work},
     test::FileSize,
     verify::{Check, Counted, Unverified},
 };
@@ -55,6 +55,21 @@ pub enum EventKind {
     Live(Option<u64>),
     /// Another second of a sustained write is over, in which the drive counted this many bytes.
     Second(u64),
+    /// The counters of the drive could not be followed during a sustained write: a reading failed, one
+    /// went back, or the end of a second was read too late. It is told while that goes on, once for each
+    /// second, and once for the rest when the counters are back or the job ends. Those that come one
+    /// after the other are one gap.
+    Unseen {
+        /// The time since the last second, or since the last event of this kind.
+        time: Duration,
+        /// What the drive counted in the whole gap; only the last event of a gap has it, if it is known.
+        bytes: Option<u64>,
+    },
+    /// The runner asks fio to end a sustained write. What the drive counts from then on is no part of
+    /// its course.
+    StopAsked(StopFor),
+    /// A sustained write has ended.
+    WriteEnded(WriteEnd),
     /// The application has written a test file.
     FileWritten {
         /// Where.
@@ -79,6 +94,69 @@ pub enum EventKind {
     CleanedUp(Leftover),
     /// The run is over. Nothing comes after it.
     Ended(End),
+}
+
+/// What the runner asked a sustained write to end for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StopFor {
+    /// Its speed has dropped: there is nothing more to learn.
+    Drop,
+    /// The user stopped the run.
+    User,
+    /// The time of the limit of the run is over.
+    RunLimit,
+    /// fio did not end by itself.
+    Overtime,
+}
+
+/// The end of a sustained write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WriteEnd {
+    /// What ended it.
+    pub by: EndedBy,
+    /// How long it took, by the clock of the runner.
+    pub after: Duration,
+}
+
+/// What ended a sustained write, by what fio and its guard say of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EndedBy {
+    /// Its drop.
+    Drop,
+    /// All was written before the time was over.
+    Amount,
+    /// The time was over with less.
+    Time,
+    /// All was written, and the time was over.
+    AmountAndTime,
+    /// The limit of the run.
+    RunLimit,
+    /// The user.
+    User,
+    /// An error of the drive.
+    Error,
+    /// Something else, or it is not known.
+    Unknown,
+}
+
+impl EndedBy {
+    /// Which of its own limits ended `job`, by the `report` alone; `None` when that shows neither.
+    #[must_use]
+    pub fn limit_of(job: &Job, report: &Report) -> Option<Self> {
+        let Work::Write { amount, at_most } = job.work else {
+            return None;
+        };
+        // fio takes and gives whole milliseconds.
+        let is_over = report.time.as_millis() >= at_most.as_millis();
+        match (report.bytes >= amount, is_over) {
+            (true, true) => Some(Self::AmountAndTime),
+            (true, false) => Some(Self::Amount),
+            (false, true) => Some(Self::Time),
+            (false, false) => None,
+        }
+    }
 }
 
 /// The result of a job.
@@ -152,6 +230,8 @@ pub enum Failure {
     Folder(String),
     /// The drive was unplugged.
     Unplugged,
+    /// The drive's counters could not be read any more just before a sustained write, which needs them.
+    NoCounters,
     /// Something else filled the place.
     Full,
     /// The place became read-only.

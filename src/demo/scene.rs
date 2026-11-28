@@ -64,6 +64,8 @@ pub(crate) enum State {
     BlocksStart,
     BlocksRunning,
     BlocksFinished,
+    SustainedStart,
+    SustainedLarge,
 }
 
 /// What a state is shown on.
@@ -97,7 +99,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 32] = [
+    pub(crate) const ALL: [Self; 34] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -130,6 +132,8 @@ impl State {
         Self::BlocksStart,
         Self::BlocksRunning,
         Self::BlocksFinished,
+        Self::SustainedStart,
+        Self::SustainedLarge,
     ];
 
     /// Its name on the command line and in the table of the roadmap.
@@ -167,6 +171,8 @@ impl State {
             Self::BlocksStart => "blocks-start",
             Self::BlocksRunning => "blocks-running",
             Self::BlocksFinished => "blocks-finished",
+            Self::SustainedStart => "sustained-start",
+            Self::SustainedLarge => "sustained-large",
         }
     }
 
@@ -211,6 +217,8 @@ impl State {
             Self::BlocksStart => gettext("Block sizes · Before the start"),
             Self::BlocksRunning => gettext("Block sizes · Running"),
             Self::BlocksFinished => gettext("Block sizes · Finished"),
+            Self::SustainedStart => gettext("Sustained · Before the start"),
+            Self::SustainedLarge => gettext("Sustained · A very large write"),
         }
     }
 
@@ -275,6 +283,13 @@ impl State {
                 &[Home, Steam, SataSsd, UsbSsd, Stick, HardDisk, Laptop],
                 Home,
             ),
+            // It needs the counters of the drive.
+            Self::SustainedStart => one_of(
+                &[Home, Steam, SataSsd, UsbSsd, Stick, HardDisk, Laptop],
+                SataSsd,
+            ),
+            // Those with room for more than a tenth of the drive.
+            Self::SustainedLarge => one_of(&[SataSsd, UsbSsd, Stick, HardDisk, Laptop], SataSsd),
             Self::First
             | Self::ReadyNew
             | Self::Leftover
@@ -314,20 +329,18 @@ impl State {
         };
         // A target of these states has a place.
         let place = target.place.unwrap_or(PlaceId::Home);
+        let with_page = |page| Scene {
+            page,
+            ..base.clone()
+        };
         let with_run = |run| Scene {
             run: Some(run),
             ..base.clone()
         };
         match self {
             Self::Window | Self::None | Self::Untestable | Self::Ready | Self::Warnings => base,
-            Self::Loading => Scene {
-                page: Page::Loading,
-                ..base
-            },
-            Self::Gone => Scene {
-                page: Page::Unplugged,
-                ..base
-            },
+            Self::Loading => with_page(Page::Loading),
+            Self::Gone => with_page(Page::Unplugged),
             Self::First => Scene {
                 history: History::Empty,
                 ..base
@@ -372,18 +385,11 @@ impl State {
                 history: History::Empty,
                 ..base
             },
-            Self::History => Scene {
-                page: Page::History,
-                ..base
-            },
-            Self::HistoryResult => Scene {
-                page: Page::Result,
-                ..base
-            },
-            Self::BlocksStart => Scene {
-                page: Page::BlocksStart,
-                ..base
-            },
+            Self::History => with_page(Page::History),
+            Self::HistoryResult => with_page(Page::Result),
+            Self::BlocksStart => with_page(Page::Before(Before::BlockSizes)),
+            Self::SustainedStart => with_page(Page::Before(Before::SustainedWrite)),
+            Self::SustainedLarge => with_page(Page::Before(Before::LargeWrite)),
             Self::BlocksRunning => Scene {
                 test: BLOCK_SIZES,
                 ..with_run(RunScene::Running(58))
@@ -431,8 +437,18 @@ pub(crate) enum Page {
     History,
     /// The history, with its newest quick test opened.
     Result,
-    /// The page of the place, with the dialog before its block sizes are measured.
-    BlocksStart,
+    /// The page of the place, with the dialog before a test.
+    Before(Before),
+}
+
+/// The dialog before a test.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Before {
+    BlockSizes,
+    /// With the limits of the settings.
+    SustainedWrite,
+    /// With 10 minutes and 15 % of the drive.
+    LargeWrite,
 }
 
 /// What the history holds.

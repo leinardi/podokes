@@ -16,7 +16,7 @@
 //! The sentences of the preferences (ui.md, "Preferences dialog").
 
 use bench::{
-    schedule::{OLDEST_FIO, PlaceFacts, Schedule},
+    schedule::{DriveCounters, OLDEST_FIO, PlaceFacts, Schedule},
     test::{FileSizeSetting, Workloads},
 };
 use gettextrs::gettext;
@@ -52,6 +52,7 @@ pub(crate) fn written(settings: TestSettings) -> String {
         free_bytes: 1 << 50,
         drive_bytes: None,
         obstacle: None,
+        counters: DriveCounters::Unreadable,
     };
     let bytes = Schedule::new(
         settings.quick_test(Workloads::All),

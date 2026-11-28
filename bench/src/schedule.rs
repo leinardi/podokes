@@ -21,6 +21,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use machine::{
+    Root, counters,
     drives::{Behind, Drive},
     places::{MountedAt, Obstacle, Place},
 };
@@ -88,13 +89,41 @@ pub struct PlaceFacts {
     pub drive_bytes: Option<u64>,
     /// Why no test can run there, whatever the test.
     pub obstacle: Option<Obstacle>,
+    /// Whether the drive's counters can be read.
+    pub counters: DriveCounters,
+}
+
+/// Whether the counters of the drive behind a place can be read. That a drive is known does not mean
+/// it, so it is tried.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DriveCounters {
+    /// They were read.
+    Readable,
+    /// They were not, or there is no single drive behind the place.
+    Unreadable,
+}
+
+impl DriveCounters {
+    /// Tries to read those of the drive behind `place`, on the computer `root`.
+    #[must_use]
+    pub fn try_read(root: &Root, place: &Place) -> Self {
+        let behind = place.mount.value().map(|mount| &mount.behind);
+        if let Some(Behind::Drive { name, .. }) = behind
+            && counters::read(root, name).value().is_some()
+        {
+            Self::Readable
+        } else {
+            Self::Unreadable
+        }
+    }
 }
 
 impl PlaceFacts {
-    /// The facts of `place`, with `drives`, the drives of the computer; `None` when nothing is known
-    /// of its mount. Of a place that does not tell its space, nothing counts as free.
+    /// The facts of `place`, with `drives`, the drives of the computer, and whether the `counters` of
+    /// its drive could be read; `None` when nothing is known of its mount. Of a place that does not
+    /// tell its space, nothing counts as free.
     #[must_use]
-    pub fn of(place: &Place, drives: &[Drive]) -> Option<Self> {
+    pub fn of(place: &Place, drives: &[Drive], counters: DriveCounters) -> Option<Self> {
         let mount = place.mount.value()?;
         let space = mount.space.value();
         Some(Self {
@@ -103,6 +132,7 @@ impl PlaceFacts {
             free_bytes: space.map_or(0, |space| space.available),
             drive_bytes: drive_behind(mount, drives).and_then(|drive| drive.size.value().copied()),
             obstacle: mount.obstacle,
+            counters,
         })
     }
 
@@ -179,6 +209,9 @@ pub enum Refusal {
     /// would start on a drive that has just written all of it once.
     #[error("the filesystem would write the whole file once before the test")]
     FileFilledWithZeros,
+    /// The drive's counters cannot be read, and the speed of a sustained write over time comes from them.
+    #[error("the counters of the drive cannot be read")]
+    NoCounters,
     /// The limit of the run is smaller than the test files of the first round.
     #[error("the limit of the run is less than the {needed} bytes of the first test files")]
     LimitTooSmall {
@@ -536,6 +569,9 @@ fn sustained_limit(
 ) -> Result<SustainedLimit, Refusal> {
     if place.is_fat() {
         return Err(Refusal::FileFilledWithZeros);
+    }
+    if place.counters == DriveCounters::Unreadable {
+        return Err(Refusal::NoCounters);
     }
     let asked = match write.amount() {
         Amount::ShareOfCapacity(percent) => {

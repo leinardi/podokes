@@ -103,6 +103,9 @@ impl Player {
             EventKind::Step { .. }
             | EventKind::Live(_)
             | EventKind::Second(_)
+            | EventKind::Unseen { .. }
+            | EventKind::StopAsked(_)
+            | EventKind::WriteEnded(_)
             | EventKind::FileWritten { .. }
             | EventKind::Settling(_)
             | EventKind::SizeSettled(_)
@@ -182,6 +185,7 @@ impl Player {
             | Failure::Full
             | Failure::ReadError
             | Failure::WriteError
+            | Failure::NoCounters
             | Failure::Closed => Leftover::None,
         };
         let how = How::Failed(failure);

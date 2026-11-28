@@ -148,6 +148,9 @@ impl LiveRun {
                 }
                 EventKind::Stopping => self.is_stopping = true,
                 EventKind::Second(_)
+                | EventKind::Unseen { .. }
+                | EventKind::StopAsked(_)
+                | EventKind::WriteEnded(_)
                 | EventKind::CleaningUp
                 | EventKind::CleanedUp(_)
                 | EventKind::Ended(_) => {}

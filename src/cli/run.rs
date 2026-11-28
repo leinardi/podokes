@@ -56,7 +56,7 @@ use crate::{
 };
 
 /// The version of the JSON.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 
 /// Runs `podokes run` with `arguments` and gives the exit status.
 pub(super) fn run(arguments: &[String]) -> u8 {
@@ -191,6 +191,7 @@ pub(crate) fn start_on<Keys>(
         place: &place.path,
         has_begun: false,
         round: 0,
+        step: None,
     };
     let ran = runner::run(
         &Environment {
@@ -283,6 +284,8 @@ struct Progress<'run> {
     /// Whether the headline is told: a test that is refused has none.
     has_begun: bool,
     round: u8,
+    /// The number of the step that was told: another attempt at it is not told again.
+    step: Option<usize>,
 }
 
 impl Progress<'_> {
@@ -323,7 +326,8 @@ impl Progress<'_> {
             ));
         }
         match &event.kind {
-            EventKind::Step { step, .. } => {
+            EventKind::Step { number, step } => {
+                let is_new = self.step.replace(*number) != Some(*number);
                 let is_sustained = matches!(self.test.kind, Kind::SustainedWrite(_));
                 if step.round != self.round && !is_sustained {
                     self.round = step.round;
@@ -332,7 +336,7 @@ impl Progress<'_> {
                         &[("number", &step.round.to_string())],
                     ));
                 }
-                if let (Action::Run(_), true) = (step.action, is_sustained) {
+                if let (Action::Run(_), true) = (step.action, is_sustained && is_new) {
                     lines.push(gettext_f("Writing…", &[]));
                 }
             }
@@ -361,6 +365,9 @@ impl Progress<'_> {
             EventKind::Live(_)
             | EventKind::Settling(_)
             | EventKind::Second(_)
+            | EventKind::Unseen { .. }
+            | EventKind::StopAsked(_)
+            | EventKind::WriteEnded(_)
             | EventKind::CleaningUp
             | EventKind::CleanedUp(_)
             | EventKind::Ended(_) => {}
@@ -398,14 +405,14 @@ fn status_line(at: Duration, speed: u64) -> String {
 #[cfg(test)]
 mod tests {
     use bench::{
-        event::{End, Failure, Leftover, Written},
+        event::{End, EndedBy, Failure, Leftover, StopFor, WriteEnd, Written},
         file::RunId,
         fio::{Engine, Processor, Report},
         limit::RunLimit,
         record::{PlaceInfo, RunInfo, Versions},
         schedule::{Folder, Job, Refusal, Step, Work},
         state::RunState,
-        test::{MIB, Quick, Shape},
+        test::{MIB, Quick, Shape, SustainedWrite},
         verify::{Check, Unverified},
     };
     use machine::{
@@ -519,6 +526,7 @@ mod tests {
             place,
             has_begun: false,
             round: 0,
+            step: None,
         }
     }
 
@@ -557,7 +565,7 @@ mod tests {
                 panic!("{lines:?}");
             };
             let line = parsed(line);
-            assert_eq!(line["format"], 1);
+            assert_eq!(line["format"], 2);
             let end = &line["end"];
             let mut keys: Vec<&str> = end
                 .as_object()
@@ -622,10 +630,15 @@ mod tests {
                 4,
                 "refused",
             ),
+            (
+                refused(StartError::Refused(Refusal::NoCounters)),
+                4,
+                "refused",
+            ),
         ] {
             assert_eq!(reason.status, status, "{reason:?}");
             let line = parsed(&reason.json());
-            assert_eq!(line["format"], 1);
+            assert_eq!(line["format"], 2);
             assert_eq!(line[key], reason.reason);
             assert_eq!(line.as_object().unwrap().len(), 2, "{line}");
             assert_ne!(reason.message, "");
@@ -695,7 +708,91 @@ mod tests {
             panic!("{lines:?}");
         };
         let line = parsed(line);
-        assert_eq!(line["format"], 1);
+        assert_eq!(line["format"], 2);
         assert_eq!(line["event"]["kind"], "cleaning_up");
+    }
+
+    /// The job of a sustained write.
+    fn write(amount: u64, at_most: Duration) -> Job {
+        Job {
+            folder: Folder::Drive,
+            shape: Shape::sequential(MIB, 8),
+            file_bytes: amount,
+            work: Work::Write { amount, at_most },
+        }
+    }
+
+    /// The step of a sustained write that writes `amount`.
+    const fn writing(job: Job) -> EventKind {
+        EventKind::Step {
+            number: 1,
+            step: Step {
+                round: 1,
+                action: Action::Run(job),
+            },
+        }
+    }
+
+    /// A job that is started again with another engine is told once, and has no round.
+    #[test]
+    fn a_sustained_write_is_told_once_for_both_attempts() {
+        let mut progress = Progress {
+            test: Test {
+                kind: Kind::SustainedWrite(SustainedWrite::default()),
+                limit: None,
+            },
+            ..progress(Output::Text, "/mnt/share")
+        };
+        let mut tell = |kind| progress.lines(&RunEvent { at: SECOND, kind });
+        assert_eq!(
+            tell(writing(write(64 * MIB, 60 * SECOND))),
+            ["Sustained Write in /mnt/share", "Writing…"]
+        );
+        let again = writing(write(64 * MIB, 59 * SECOND));
+        assert_eq!(tell(again), Vec::<String>::new());
+        assert_eq!(
+            tell(EventKind::StopAsked(StopFor::RunLimit)),
+            Vec::<String>::new()
+        );
+    }
+
+    /// A limit of the run that interrupts the write: the run is not finished, and what ended the write is said.
+    #[test]
+    fn a_write_that_the_limit_of_the_run_ended_says_so() {
+        let mut finished = finished(How::LimitReached, Some("/runs/1"));
+        let job = write(1024 * MIB, 60 * SECOND);
+        let end = finished.state.end.clone().unwrap();
+        finished.state = RunState::default();
+        // Three seconds of which nothing is told, since fio was to end by then.
+        let seconds = |count| vec![EventKind::Second(20 * MIB); count];
+        let mut kinds = vec![writing(job)];
+        kinds.extend(seconds(30));
+        kinds.push(EventKind::StopAsked(StopFor::RunLimit));
+        kinds.extend(seconds(3));
+        kinds.extend([
+            EventKind::WriteEnded(WriteEnd {
+                by: EndedBy::RunLimit,
+                after: 2 * SECOND,
+            }),
+            EventKind::Ended(end),
+        ]);
+        for kind in kinds {
+            finished.state.apply(&RunEvent { at: SECOND, kind });
+        }
+        finished.info.test.kind = Kind::SustainedWrite(SustainedWrite::default());
+        assert_eq!(status_of(&finished), status::ENDED_EARLY);
+        let text = last_lines(&finished, Output::Text, 0, false);
+        assert!(
+            text.contains(&"No slowdown within 30 seconds.".to_owned()),
+            "{text:?}"
+        );
+        let lines = last_lines(&finished, Output::Json, 0, false);
+        let line = parsed(&lines[0]);
+        assert_eq!(line["end"]["end"]["how"], "limit_reached", "{line}");
+        let write = &line["end"]["results"]["sustained"];
+        assert_eq!(write["end"]["by"], "run_limit", "{line}");
+        assert_eq!(write["seconds"], 33);
+        assert_eq!(write["after_request"], 3);
+        assert_eq!(write["counted"], 33 * 20 * MIB);
     }
 }

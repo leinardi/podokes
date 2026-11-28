@@ -14,21 +14,25 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! What the counters of the drive say while a step runs: the live speed, and the seconds of a
-//! sustained write.
+//! sustained write with the gaps between them.
 
-use std::time::Duration;
+use std::{mem, time::Duration};
+
+use crate::event::EventKind;
 
 /// How often the live speed is told.
 const LIVE: Duration = Duration::from_millis(250);
 const SECOND: Duration = Duration::from_secs(1);
+/// How late the end of a second may be read. Later, what was counted is not that of the second.
+const LATE: Duration = Duration::from_millis(250);
 
 /// What a counter had at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Point {
+struct Point {
     /// When it was read.
-    pub(super) at: Duration,
+    at: Duration,
     /// The bytes it had.
-    pub(super) bytes: u64,
+    bytes: u64,
 }
 
 /// Follows one counter during a step, or the time alone where there is none.
@@ -42,22 +46,40 @@ pub(super) struct Watch {
 }
 
 /// The whole seconds of a write, from when its first bytes reached the drive.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Seconds {
-    /// Where the last whole second ended.
+    /// The last reading: at first, the one just before the job.
+    last: Point,
+    /// Where the last whole second or gap ended, or just before the first bytes. Until then the job
+    /// has no seconds: fio takes a moment to start, which is no part of the curve.
     since: Option<Point>,
+    /// Where the job starts.
+    start: Point,
+    /// The gap that is open, or that ended with no whole second since: another one goes on from it.
+    gap: Option<Gap>,
+}
+
+/// A time in which the counter could not be followed.
+#[derive(Debug)]
+struct Gap {
+    /// What the counter had where it starts; `None` once it went back.
+    from: Option<u64>,
+    /// Until when it was told.
+    told: Duration,
+    /// Whether it goes on.
+    is_open: bool,
 }
 
 /// What a look at the counter tells.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq)]
 pub(super) struct Seen {
     /// Whether it is time to tell the live speed.
     pub(super) is_due: bool,
     /// The speed since the last time it was told, in bytes per second. None if the counter does not
     /// say.
     pub(super) live: Option<u64>,
-    /// The bytes of each second that has ended since the last look.
-    pub(super) seconds: Vec<u64>,
+    /// The second that has ended since the last look, or what is to be told of a gap.
+    pub(super) seconds: Vec<EventKind>,
 }
 
 impl Watch {
@@ -70,28 +92,34 @@ impl Watch {
         }
     }
 
-    /// Follows the live speed and counts the seconds.
-    pub(super) fn with_seconds(at: Duration, bytes: Option<u64>) -> Self {
+    /// Follows the live speed and counts the seconds of a job that starts `at`, when the counter has
+    /// `bytes`.
+    pub(super) fn with_seconds(at: Duration, bytes: u64) -> Self {
+        let start = Point { at, bytes };
         Self {
-            seconds: Some(Seconds::default()),
-            ..Self::live(at, bytes)
+            seconds: Some(Seconds {
+                last: start,
+                since: None,
+                start,
+                gap: None,
+            }),
+            ..Self::live(at, Some(bytes))
         }
     }
 
     /// Whether there is something to tell `now`, so that the counter has to be read.
     pub(super) fn is_due(&self, now: Duration) -> bool {
-        let second = self.seconds.as_ref().and_then(|seconds| seconds.since);
+        let second = self.seconds.as_ref().and_then(Seconds::told);
         now.saturating_sub(self.told) >= LIVE
-            || second.is_some_and(|since| now.saturating_sub(since.at) >= SECOND)
+            || second.is_some_and(|told| now.saturating_sub(told) >= SECOND)
     }
 
     /// Takes the `bytes` that the counter has at `at`, if it can be read.
     pub(super) fn see(&mut self, at: Duration, bytes: Option<u64>) -> Seen {
-        let now = bytes.map(|bytes| Point { at, bytes });
-        let seconds = match (&mut self.seconds, self.last, now) {
-            (Some(seconds), Some(last), Some(now)) => seconds.see(last, now),
-            _ => Vec::new(),
-        };
+        let seconds = self
+            .seconds
+            .as_mut()
+            .map_or_default(|seconds| seconds.see(at, bytes));
         if at.saturating_sub(self.told) < LIVE {
             return Seen {
                 seconds,
@@ -99,6 +127,7 @@ impl Watch {
             };
         }
         self.told = at;
+        let now = bytes.map(|bytes| Point { at, bytes });
         let live = self.last.zip(now).and_then(|(last, now)| {
             let moved = now.bytes.checked_sub(last.bytes)?;
             per_second(moved, now.at.saturating_sub(last.at))
@@ -110,30 +139,105 @@ impl Watch {
             seconds,
         }
     }
+
+    /// What there is to tell of a gap that is open at `at`, so that it is known to have begun before
+    /// what comes next.
+    pub(super) fn tell_gap(&mut self, at: Duration) -> Option<EventKind> {
+        self.seconds.as_mut()?.tell_gap(at)
+    }
+
+    /// Takes the last reading of a job that ended `at`: what there is to tell of its seconds.
+    pub(super) fn end(&mut self, at: Duration, bytes: Option<u64>) -> Vec<EventKind> {
+        let mut told = self.see(at, bytes).seconds;
+        told.extend(self.tell_gap(at));
+        told
+    }
 }
 
 impl Seconds {
-    fn see(&mut self, last: Point, now: Point) -> Vec<u64> {
+    /// Until when the time was told, once there is something to tell.
+    fn told(&self) -> Option<Duration> {
+        let open = self.gap.as_ref().filter(|gap| gap.is_open);
+        open.map(|gap| gap.told)
+            .or_else(|| self.since.map(|since| since.at))
+    }
+
+    fn see(&mut self, at: Duration, bytes: Option<u64>) -> Vec<EventKind> {
+        let Some(bytes) = bytes else {
+            return self.miss(at);
+        };
+        let now = Point { at, bytes };
+        let last = mem::replace(&mut self.last, now);
+        if bytes < last.bytes {
+            self.open().from = None;
+        }
+        if self.gap.as_ref().is_some_and(|gap| gap.is_open) {
+            return vec![self.close(now)];
+        }
+        if self.since.is_none() && bytes > last.bytes {
+            self.since = Some(last);
+        }
         let Some(since) = self.since else {
-            // fio takes a moment to start, which is no part of the curve.
-            if now.bytes > last.bytes {
-                self.since = Some(last);
-            }
             return Vec::new();
         };
-        let whole = now.at.saturating_sub(since.at).as_secs();
-        if whole == 0 {
+        let time = at.saturating_sub(since.at);
+        if time < SECOND {
             return Vec::new();
         }
-        // More than one has passed only when this process was held up: they share what was written.
-        let written = now.bytes.saturating_sub(since.bytes);
+        if time > SECOND + LATE {
+            self.open();
+            return vec![self.close(now)];
+        }
+        self.gap = None;
+        // What was read late belongs to the next second, which does not move.
         self.since = Some(Point {
-            at: since.at + Duration::from_secs(whole),
-            bytes: now.bytes,
+            at: since.at + SECOND,
+            bytes,
         });
-        (0..whole)
-            .map(|second| written / whole + u64::from(second < written % whole))
-            .collect()
+        vec![EventKind::Second(bytes.saturating_sub(since.bytes))]
+    }
+
+    /// The counter could not be read at `at`: gives each second for which that goes on.
+    fn miss(&mut self, at: Duration) -> Vec<EventKind> {
+        let gap = self.open();
+        let mut seconds = Vec::new();
+        while at.saturating_sub(gap.told) >= SECOND {
+            gap.told += SECOND;
+            seconds.push(EventKind::Unseen {
+                time: SECOND,
+                bytes: None,
+            });
+        }
+        seconds
+    }
+
+    /// The gap that is open, from the end of the last second on.
+    fn open(&mut self) -> &mut Gap {
+        let from = self.since.unwrap_or(self.start);
+        let gap = self.gap.get_or_insert(Gap {
+            from: Some(from.bytes),
+            told: from.at,
+            is_open: true,
+        });
+        gap.is_open = true;
+        gap
+    }
+
+    /// Ends the gap with the reading `now`, from which the seconds start anew.
+    fn close(&mut self, now: Point) -> EventKind {
+        self.since = Some(now);
+        let gap = self.open();
+        gap.is_open = false;
+        EventKind::Unseen {
+            time: now.at.saturating_sub(mem::replace(&mut gap.told, now.at)),
+            bytes: gap.from.and_then(|from| now.bytes.checked_sub(from)),
+        }
+    }
+
+    fn tell_gap(&mut self, at: Duration) -> Option<EventKind> {
+        let gap = self.gap.as_mut().filter(|gap| gap.is_open)?;
+        let time = at.saturating_sub(mem::replace(&mut gap.told, at));
+        (!time.is_zero()).then_some(EventKind::Unseen { time, bytes: None })
     }
 }
 
@@ -148,6 +252,24 @@ mod tests {
 
     const fn at(milliseconds: u64) -> Duration {
         Duration::from_millis(milliseconds)
+    }
+
+    const fn unseen(milliseconds: u64, bytes: Option<u64>) -> EventKind {
+        EventKind::Unseen {
+            time: at(milliseconds),
+            bytes,
+        }
+    }
+
+    /// A write that has been followed for a second, with the first bytes right away.
+    fn followed() -> Watch {
+        let mut watch = Watch::with_seconds(at(0), 0);
+        assert_eq!(watch.see(at(250), Some(25)).seconds, []);
+        assert_eq!(
+            watch.see(at(1000), Some(100)).seconds,
+            [EventKind::Second(100)]
+        );
+        watch
     }
 
     #[test]
@@ -166,7 +288,7 @@ mod tests {
 
     #[test]
     fn it_is_time_four_times_a_second_without_a_counter() {
-        let mut watch = Watch::with_seconds(at(0), None);
+        let mut watch = Watch::live(at(0), None);
         assert!(!watch.is_due(at(249)));
         assert_eq!(watch.see(at(249), None), Seen::default());
         for look in 1..=8 {
@@ -186,20 +308,131 @@ mod tests {
 
     #[test]
     fn the_seconds_start_with_the_first_bytes_and_lose_none() {
-        let no_seconds: [u64; 0] = [];
-        let mut watch = Watch::with_seconds(at(0), Some(0));
-        assert_eq!(watch.see(at(250), Some(0)).seconds, no_seconds);
-        assert_eq!(watch.see(at(500), Some(0)).seconds, no_seconds);
+        let mut watch = Watch::with_seconds(at(0), 0);
+        assert_eq!(watch.see(at(250), Some(0)).seconds, []);
+        assert_eq!(watch.see(at(500), Some(0)).seconds, []);
         // The bytes came after 500 ms.
-        assert_eq!(watch.see(at(750), Some(25)).seconds, no_seconds);
-        assert_eq!(watch.see(at(1490), Some(90)).seconds, no_seconds);
+        assert_eq!(watch.see(at(750), Some(25)).seconds, []);
+        assert_eq!(watch.see(at(1490), Some(90)).seconds, []);
         assert!(watch.is_due(at(1500)));
-        assert_eq!(watch.see(at(1510), Some(100)).seconds, [100]);
+        assert_eq!(
+            watch.see(at(1510), Some(100)).seconds,
+            [EventKind::Second(100)]
+        );
         // Late by a little: the next second does not move.
         assert!(watch.is_due(at(2500)));
-        assert_eq!(watch.see(at(2500), Some(180)).seconds, [80]);
-        // Held up for three seconds.
-        assert_eq!(watch.see(at(5700), Some(190)).seconds, [4, 3, 3]);
-        assert_eq!(watch.see(at(6500), Some(191)).seconds, [1]);
+        assert_eq!(
+            watch.see(at(2500), Some(180)).seconds,
+            [EventKind::Second(80)]
+        );
+    }
+
+    #[test]
+    fn a_second_that_is_read_too_late_is_a_gap() {
+        let mut watch = followed();
+        assert_eq!(
+            watch.see(at(2200), Some(220)).seconds,
+            [EventKind::Second(120)]
+        );
+        // The next one ends at 3 s.
+        assert_eq!(
+            watch.see(at(3250), Some(300)).seconds,
+            [EventKind::Second(80)]
+        );
+        assert_eq!(
+            watch.see(at(4251), Some(400)).seconds,
+            [unseen(1251, Some(100))]
+        );
+        // The seconds start anew from there.
+        assert_eq!(watch.see(at(5250), Some(490)).seconds, []);
+        assert_eq!(
+            watch.see(at(5251), Some(500)).seconds,
+            [EventKind::Second(100)]
+        );
+        // Held up for three seconds: one gap, and nothing is shared out.
+        assert_eq!(
+            watch.see(at(8300), Some(800)).seconds,
+            [unseen(3049, Some(300))]
+        );
+    }
+
+    #[test]
+    fn a_gap_is_told_while_it_goes_on() {
+        let mut watch = followed();
+        assert_eq!(watch.see(at(1250), Some(125)).seconds, []);
+        assert_eq!(watch.see(at(1500), None).seconds, []);
+        assert_eq!(watch.see(at(1750), None).seconds, []);
+        assert!(watch.is_due(at(2000)));
+        assert_eq!(watch.see(at(2000), None).seconds, [unseen(1000, None)]);
+        assert!(!watch.is_due(at(2249)));
+        assert_eq!(watch.see(at(3010), None).seconds, [unseen(1000, None)]);
+        // All that was counted since the last whole second.
+        assert_eq!(
+            watch.see(at(3260), Some(326)).seconds,
+            [unseen(260, Some(226))]
+        );
+        // Another one with no second between goes on from it.
+        assert_eq!(watch.see(at(3500), None).seconds, []);
+        assert_eq!(
+            watch.see(at(3760), Some(376)).seconds,
+            [unseen(500, Some(276))]
+        );
+        assert_eq!(
+            watch.see(at(4760), Some(476)).seconds,
+            [EventKind::Second(100)]
+        );
+        // After a second it is a new one.
+        assert_eq!(watch.see(at(5000), None).seconds, []);
+        assert_eq!(
+            watch.see(at(5260), Some(526)).seconds,
+            [unseen(500, Some(50))]
+        );
+    }
+
+    #[test]
+    fn a_counter_that_went_back_leaves_a_gap_of_unknown_bytes() {
+        let mut watch = followed();
+        assert_eq!(watch.see(at(1250), Some(10)).seconds, [unseen(250, None)]);
+        // Still the same gap, so its bytes stay unknown.
+        assert_eq!(watch.see(at(1500), None).seconds, []);
+        assert_eq!(watch.see(at(1750), Some(60)).seconds, [unseen(500, None)]);
+        assert_eq!(
+            watch.see(at(2750), Some(160)).seconds,
+            [EventKind::Second(100)]
+        );
+    }
+
+    #[test]
+    fn a_gap_before_the_first_bytes_counts_from_the_start_of_the_job() {
+        let mut watch = Watch::with_seconds(at(0), 40);
+        assert_eq!(watch.see(at(250), Some(40)).seconds, []);
+        assert_eq!(watch.see(at(500), None).seconds, []);
+        assert_eq!(watch.see(at(1000), None).seconds, [unseen(1000, None)]);
+        assert_eq!(
+            watch.see(at(1250), Some(90)).seconds,
+            [unseen(250, Some(50))]
+        );
+    }
+
+    #[test]
+    fn a_gap_is_told_before_what_comes_next_and_at_the_end() {
+        let mut watch = followed();
+        assert_eq!(watch.tell_gap(at(1100)), None);
+        assert_eq!(watch.see(at(1250), None).seconds, []);
+        assert_eq!(watch.tell_gap(at(1250)), Some(unseen(250, None)));
+        assert_eq!(watch.tell_gap(at(1250)), None);
+        // The counters never came back.
+        assert_eq!(
+            watch.end(at(2400), None),
+            [unseen(1000, None), unseen(150, None)]
+        );
+        // They did for the last reading.
+        let mut watch = followed();
+        assert_eq!(watch.see(at(1250), None).seconds, []);
+        assert_eq!(watch.end(at(1400), Some(140)), [unseen(400, Some(40))]);
+        // Without a gap, a second that is over is told and a part of one is not.
+        let mut watch = followed();
+        assert_eq!(watch.end(at(2010), Some(200)), [EventKind::Second(100)]);
+        assert_eq!(watch.end(at(2500), Some(250)), []);
     }
 }

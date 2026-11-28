@@ -193,6 +193,7 @@ const fn is_of_installation(failure: &Failure) -> bool {
         | Failure::ReadOnly
         | Failure::ReadError
         | Failure::WriteError
+        | Failure::NoCounters
         | Failure::Closed => false,
     }
 }
@@ -222,7 +223,11 @@ fn caption(measured: Measured<'_>, moment: Moment) -> String {
 /// What a sustained write has shown.
 fn sustained(measured: Measured<'_>, how: &How) -> Option<String> {
     let sustained = measured.state.results().sustained?;
-    Some(run::course(sustained.course, sustained.seconds, how))
+    Some(run::course(
+        sustained.course?,
+        sustained.course_seconds(),
+        how,
+    ))
 }
 
 fn failure_body(measured: Measured<'_>, failure: &Failure, moment: Moment) -> String {

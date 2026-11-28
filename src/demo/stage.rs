@@ -42,7 +42,7 @@ use super::{
     controls::{Controls, plugged},
     hardware::{Computer, FOLDER, Hardware, Load, PlaceId, Usb},
     player::Player,
-    scene::{Page, RunScene, Scene, State, Target},
+    scene::{Before, Page, RunScene, Scene, State, Target},
     script::{AS_USUAL, Evidence},
     seed::{Ground, Seeder, TICK},
 };
@@ -52,7 +52,9 @@ use crate::{
     place_entry::PlaceEntry,
     places_worker::{PlacesWorker, Timing},
     shell::{Notice, Pick, Removed},
+    start_view::Setup,
     window::Window,
+    write_limit::WriteLimit,
 };
 
 /// How long "Looking for Drives" is shown.
@@ -67,6 +69,16 @@ const WATCHED: Duration = Duration::from_millis(200);
 /// GNOME's size of the text, in 1024ths of a dot per inch, and that of "Large Text".
 const TEXT: i32 = 96 * 1024;
 const LARGE_TEXT: i32 = 120 * 1024;
+
+/// The limits of a very large write on the drive of `entry`: 10 minutes, and 15 % of it.
+fn large_write(entry: &PlaceEntry) -> Option<WriteLimit> {
+    let size = *entry.storage.drive()?.size.value()?;
+    let limit = WriteLimit {
+        minutes: 10,
+        bytes: size / 100 * 15,
+    };
+    Some(limit.rounded())
+}
 
 /// The demo while the application runs.
 #[derive(Debug)]
@@ -499,7 +511,7 @@ impl Stage {
             window.show_content();
         }
         if scene.has_leftover
-            && let Some(entry) = entry
+            && let Some(entry) = &entry
         {
             window.tell(Notice::Removed(Removed {
                 bytes: if place == Some(PlaceId::Stick) {
@@ -507,7 +519,7 @@ impl Stage {
                 } else {
                     1_024 * MIB
                 },
-                place: entry.name,
+                place: entry.name.clone(),
             }));
         }
         if scene.run == Some(RunScene::Closing) {
@@ -517,8 +529,12 @@ impl Stage {
             && let Some(first) = app.newest_quick()
         {
             glib::spawn_future_local(async move { window.show_result(first).await });
-        } else if scene.page == Page::BlocksStart {
-            window.open_block_sizes();
+        } else if let Page::Before(before) = scene.page {
+            window.open_start(match before {
+                Before::BlockSizes => Setup::BlockSizes,
+                Before::SustainedWrite => Setup::SustainedWrite(None),
+                Before::LargeWrite => Setup::SustainedWrite(entry.as_ref().and_then(large_write)),
+            });
         }
     }
 

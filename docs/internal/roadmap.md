@@ -921,7 +921,7 @@ milestone adds the curve over time and what only this test has. DW stands for th
 M3.
 
 **Settled before task 1**, on 2026-11-21. ui.md has the words (rules 28 to 31 and 39 to 43), and
-[architecture.md](../architecture.md#a-sustained-write-from-m5-on) what is recorded and how.
+[architecture.md](../architecture.md#a-sustained-write) what is recorded and how.
 
 - **No sustained write without the drive's counters** (maintainer): a pool, a share, a folder
   reached through the system service. Whether they can be read is tried, by the reader of the
@@ -971,7 +971,14 @@ M3.
      where it was started, as for block sizes; every ending is recorded as what it was, with a fake
      fio, also when fio ends by itself, is killed or reports an error in the moment it is asked to
      stop; a curve with a gap before that moment has no course, and the same curve without it has
-     its drop; the records of format 1 in the test data load as before.
+     its drop; the records of format 1 in the test data load as before. **Done** on 2026-11-28: all
+     of it holds. The endings, the gaps and the requests to stop are tested with the fake fio, and
+     `make demo-check` types an amount and starts it in the window: it stays while the places are
+     read again, the space that shrank before the start lowers it, and so does the runner with what
+     it finds. The old check of `make smoke-test` was seen to fail with format 2 before it was
+     changed. The capture has 904 pictures. Of the 856 older ones 234 changed, all of them with the
+     page of a place, which has the new row. They were looked at: the very large write of the demo
+     was 13 % of the stick, not 15 %, which is corrected.
 3. **(code) While it runs.** The header with the time and what the drive has written, and the live
    graph.
    - Done when: DW, plus the page is drawn at most four times a second and the graph once a second,

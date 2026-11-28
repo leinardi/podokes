@@ -31,6 +31,7 @@ fn place(file_system: &str) -> PlaceFacts {
         free_bytes: 200 * GB,
         drive_bytes: Some(500 * GB),
         obstacle: None,
+        counters: DriveCounters::Readable,
     }
 }
 
@@ -468,6 +469,28 @@ fn a_fixed_size_does_not_follow_the_drive() {
             largest: 4095 * MIB
         })
     );
+}
+
+#[test]
+fn a_sustained_write_needs_the_counters_of_the_drive() {
+    let without = |file_system| PlaceFacts {
+        counters: DriveCounters::Unreadable,
+        ..place(file_system)
+    };
+    let refusal = |test, place: &PlaceFacts| Schedule::new(test, place, FIO).err();
+    let sustained = test(Kind::SustainedWrite(SustainedWrite::default()));
+    assert_eq!(
+        refusal(sustained, &without("ext4")),
+        Some(Refusal::NoCounters)
+    );
+    // Where it could not run in any case, that is what is said.
+    assert_eq!(
+        refusal(sustained, &without("vfat")),
+        Some(Refusal::FileFilledWithZeros)
+    );
+    // The other tests run without, and are not verified.
+    assert_eq!(refusal(quick(), &without("ext4")), None);
+    assert_eq!(refusal(test(Kind::BlockSizes), &without("ext4")), None);
 }
 
 #[test]

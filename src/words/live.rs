@@ -261,9 +261,11 @@ pub(crate) fn failed(failure: &Failure) -> String {
         Failure::ReadError => gettext("The Drive Reported a Read Error"),
         Failure::WriteError => gettext("The Drive Reported a Write Error"),
         Failure::Closed => gettext("Podokes Was Closed"),
-        Failure::FioMissing | Failure::FioFailed(_) | Failure::NoEngine | Failure::Folder(_) => {
-            could_not_go_on()
-        }
+        Failure::FioMissing
+        | Failure::FioFailed(_)
+        | Failure::NoEngine
+        | Failure::Folder(_)
+        | Failure::NoCounters => could_not_go_on(),
     }
 }
 
@@ -285,9 +287,11 @@ fn failed_in_sentence(failure: &Failure) -> String {
         Failure::ReadError => gettext("the drive reported a read error"),
         Failure::WriteError => gettext("the drive reported a write error"),
         Failure::Closed => gettext("Podokes was closed"),
-        Failure::FioMissing | Failure::FioFailed(_) | Failure::NoEngine | Failure::Folder(_) => {
-            gettext("the test could not go on")
-        }
+        Failure::FioMissing
+        | Failure::FioFailed(_)
+        | Failure::NoEngine
+        | Failure::Folder(_)
+        | Failure::NoCounters => gettext("the test could not go on"),
     }
 }
 

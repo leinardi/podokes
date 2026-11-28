@@ -123,11 +123,14 @@ impl Recorder {
             }
             EventKind::Live(None)
             | EventKind::Second(_)
+            | EventKind::Unseen { .. }
+            | EventKind::StopAsked(_)
             | EventKind::Settling(_)
             | EventKind::SizeSettled(_)
             | EventKind::Stopping => true,
             EventKind::FileWritten { .. }
             | EventKind::Measured(_)
+            | EventKind::WriteEnded(_)
             | EventKind::CleaningUp
             | EventKind::CleanedUp(_)
             | EventKind::Ended(_) => false,

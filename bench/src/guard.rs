@@ -25,7 +25,7 @@
 //! program, in a process group of its own and with its own standard input, output and errors: the
 //! input is the test file. On either signal it sends the program SIGTERM, and SIGKILL after 5 s, or after 2 s when its owner is gone. It
 //! reaps the program, gives back the lease, and says how it went in one last line on the standard
-//! error output.
+//! error output, with the last signal it sent itself.
 
 use std::{
     ffi::OsString,
@@ -74,10 +74,10 @@ const USAGE_ERROR: u8 = 2;
 /// How the program of a guard ended, or why it never started.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// It exited with this status.
-    Exited(i32),
-    /// This signal ended it.
-    Killed(i32),
+    /// It exited with this status, and the guard had sent it this.
+    Exited(i32, Sent),
+    /// This signal ended it, and the guard had sent it this.
+    Killed(i32, Sent),
     /// It could not be started: the error number of the system.
     NotStarted(i32),
     /// The lease could not be taken: the error number of the system.
@@ -86,12 +86,35 @@ pub enum Outcome {
     Stopped,
 }
 
+/// The last signal a guard sent to its program. Whoever else may have sent one is not known to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sent {
+    /// None.
+    Nothing,
+    /// SIGTERM.
+    Term,
+    /// SIGKILL, after SIGTERM.
+    Kill,
+}
+
+impl Sent {
+    const ALL: [Self; 3] = [Self::Nothing, Self::Term, Self::Kill];
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Nothing => "nothing",
+            Self::Term => "SIGTERM",
+            Self::Kill => "SIGKILL",
+        }
+    }
+}
+
 impl fmt::Display for Outcome {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{PROGRAM}: ")?;
         match self {
-            Self::Exited(status) => write!(formatter, "exited {status}"),
-            Self::Killed(signal) => write!(formatter, "killed {signal}"),
+            Self::Exited(status, sent) => write!(formatter, "exited {status} {}", sent.name()),
+            Self::Killed(signal, sent) => write!(formatter, "killed {signal} {}", sent.name()),
             Self::NotStarted(error) => write!(formatter, "not-started {error}"),
             Self::NoLease(error) => write!(formatter, "no-lease {error}"),
             Self::Stopped => formatter.write_str("stopped 0"),
@@ -103,26 +126,31 @@ impl Outcome {
     /// The outcome a line of the guard gives.
     #[must_use]
     pub fn parse(line: &str) -> Option<Self> {
-        let (kind, number) = line
-            .strip_prefix(PROGRAM)?
-            .strip_prefix(": ")?
-            .split_once(' ')?;
-        let number = number.parse().ok()?;
-        match kind {
-            "exited" => Some(Self::Exited(number)),
-            "killed" => Some(Self::Killed(number)),
-            "not-started" => Some(Self::NotStarted(number)),
-            "no-lease" => Some(Self::NoLease(number)),
-            "stopped" => Some(Self::Stopped),
-            _ => None,
+        let mut words = line.strip_prefix(PROGRAM)?.strip_prefix(": ")?.split(' ');
+        let kind = words.next()?;
+        let number = words.next()?.parse().ok()?;
+        let sent = match words.next() {
+            Some(word) => Some(Sent::ALL.into_iter().find(|sent| sent.name() == word)?),
+            None => None,
+        };
+        if words.next().is_some() {
+            return None;
+        }
+        match (kind, sent) {
+            ("exited", Some(sent)) => Some(Self::Exited(number, sent)),
+            ("killed", Some(sent)) => Some(Self::Killed(number, sent)),
+            ("not-started", None) => Some(Self::NotStarted(number)),
+            ("no-lease", None) => Some(Self::NoLease(number)),
+            ("stopped", None) => Some(Self::Stopped),
+            (_, _) => None,
         }
     }
 
-    fn of(status: ExitStatus) -> Self {
+    fn of(status: ExitStatus, sent: Sent) -> Self {
         status.signal().map_or_else(
             // On Linux a process that no signal ended has a status.
-            || Self::Exited(status.code().unwrap_or(-1)),
-            Self::Killed,
+            || Self::Exited(status.code().unwrap_or(-1), sent),
+            |signal| Self::Killed(signal, sent),
         )
     }
 }
@@ -212,7 +240,7 @@ fn run(arguments: &CommandLine, clock: &dyn Clock) -> io::Result<Outcome> {
     });
     // Only now, with the program reaped.
     drop(lease);
-    ended.map(Outcome::of)
+    ended.map(|(status, sent)| Outcome::of(status, sent))
 }
 
 /// Opens the lease without close-on-exec, so that the program holds it too should the guard itself be
@@ -223,12 +251,17 @@ fn take_lease(path: &Path) -> rustix::io::Result<OwnedFd> {
     Ok(lease)
 }
 
-/// Waits for the program to end, and ends it when a stop comes.
-fn supervise(child: &mut Child, stops: &mut Stops, clock: &dyn Clock) -> io::Result<ExitStatus> {
+/// Waits for the program to end, and ends it when a stop comes. Gives what was sent to it for that.
+fn supervise(
+    child: &mut Child,
+    stops: &mut Stops,
+    clock: &dyn Clock,
+) -> io::Result<(ExitStatus, Sent)> {
     // Not reaped before this function returns, so the number stays that of the program and its group.
     let pid = Pid::from_child(child);
     let handle = pidfd_open(pid, PidfdFlags::empty())?;
     let mut kill_at = None;
+    let mut sent = Sent::Nothing;
     loop {
         let timeout = kill_at.map(|at: Duration| at.saturating_sub(clock.now()));
         let timeout = timeout.map(Timespec::try_from).transpose();
@@ -243,11 +276,12 @@ fn supervise(child: &mut Child, stops: &mut Stops, clock: &dyn Clock) -> io::Res
             Err(error) => return Err(error.into()),
         }
         if let Some(status) = child.try_wait()? {
-            return Ok(status);
+            return Ok((status, sent));
         }
         if let Some(grace) = stops.came()? {
             if kill_at.is_none() {
                 kill_process_group(pid, Signal::TERM)?;
+                sent = Sent::Term;
             }
             // The owner's end during a stop shortens what is left of it.
             let at = clock.now().saturating_add(grace);
@@ -256,7 +290,7 @@ fn supervise(child: &mut Child, stops: &mut Stops, clock: &dyn Clock) -> io::Res
         if kill_at.is_some_and(|at| clock.now() >= at) {
             kill_process_group(pid, Signal::KILL)?;
             // The end is all there is to wait for.
-            return child.wait();
+            return Ok((child.wait()?, Sent::Kill));
         }
     }
 }
@@ -313,8 +347,9 @@ mod tests {
     #[test]
     fn every_outcome_reads_back() {
         for outcome in [
-            Outcome::Exited(128),
-            Outcome::Killed(9),
+            Outcome::Exited(0, Sent::Nothing),
+            Outcome::Exited(128, Sent::Term),
+            Outcome::Killed(9, Sent::Kill),
             Outcome::NotStarted(2),
             Outcome::NoLease(13),
             Outcome::Stopped,
@@ -326,6 +361,10 @@ mod tests {
             "exited 0",
             "podokes-fio-guard: exited",
             "podokes-fio-guard: left 0",
+            "podokes-fio-guard: exited 0",
+            "podokes-fio-guard: exited 0 SIGHUP",
+            "podokes-fio-guard: exited 0 nothing more",
+            "podokes-fio-guard: not-started 2 nothing",
         ] {
             assert_eq!(Outcome::parse(line), None, "{line}");
         }

@@ -39,7 +39,7 @@ use bench::{
     lock::ActiveRun,
     record::load,
     runner::{self, Environment, Request, Stop},
-    schedule::{FioVersion, Folder, Job, OLDEST_FIO, PlaceFacts, Schedule, Work},
+    schedule::{DriveCounters, FioVersion, Folder, Job, OLDEST_FIO, PlaceFacts, Schedule, Work},
     test::{
         Amount, Directions, FileSize, FileSizeSetting, Kind, MIB, Quick, Rounds, SustainedWrite,
         Test, Workload, Workloads,
@@ -149,6 +149,7 @@ fn fio_takes_every_job_of_the_three_tests() {
         free_bytes: 1 << 40,
         drive_bytes: None,
         obstacle: None,
+        counters: DriveCounters::Readable,
     };
     let quick = Quick {
         file_size: FileSizeSetting::Fixed(FileSize::Mib64),

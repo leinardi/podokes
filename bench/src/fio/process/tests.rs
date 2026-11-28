@@ -60,16 +60,45 @@ fn error(outcome: Option<Outcome>, answer: &str, messages: &str) -> String {
 #[test]
 fn a_job_that_ran_has_a_report() {
     for status in [0, STOPPED] {
-        let ended = ended(Some(Outcome::Exited(status)), ANSWER, "");
+        let ended = ended(Some(Outcome::Exited(status, Sent::Nothing)), ANSWER, "");
         let report = ended.report(&write(Workload::SmallMany), Engine::Libaio);
         assert_eq!(report.unwrap().bytes, 128 * MIB);
         assert_eq!(ended.was_stopped(), status == STOPPED);
+        assert!(!ended.was_stopped_by_guard());
     }
 }
 
 #[test]
+fn only_what_the_guard_sent_is_a_stop_by_the_guard() {
+    for (outcome, is_stop) in [
+        (Outcome::Exited(STOPPED, Sent::Term), true),
+        // It was ending when the other signal was sent.
+        (Outcome::Exited(STOPPED, Sent::Kill), true),
+        (Outcome::Killed(9, Sent::Kill), true),
+        (Outcome::Stopped, true),
+        // It was done by itself in that moment.
+        (Outcome::Exited(0, Sent::Term), false),
+        (Outcome::Exited(1, Sent::Term), false),
+        // Somebody else's signal, also after the guard's first one.
+        (Outcome::Exited(STOPPED, Sent::Nothing), false),
+        (Outcome::Killed(9, Sent::Nothing), false),
+        (Outcome::Killed(9, Sent::Term), false),
+        (Outcome::Killed(11, Sent::Kill), false),
+        (Outcome::NotStarted(2), false),
+    ] {
+        let ended = ended(Some(outcome), ANSWER, "");
+        assert_eq!(ended.was_stopped_by_guard(), is_stop, "{outcome:?}");
+    }
+    assert!(!ended(None, ANSWER, "").was_stopped_by_guard());
+}
+
+#[test]
 fn an_error_of_the_drive_is_told_by_its_number() {
-    let ended = ended(Some(Outcome::Exited(1)), ERROR, "fio: io_u error on file");
+    let ended = ended(
+        Some(Outcome::Exited(1, Sent::Nothing)),
+        ERROR,
+        "fio: io_u error on file",
+    );
     let report = ended.report(&write(Workload::LargeOne), Engine::IoUring);
     assert!(matches!(report, Err(JobError::Failed { error: 27, .. })));
 }
@@ -84,7 +113,7 @@ fn only_an_engine_that_cannot_be_set_up_is_refused() {
         ..write(Workload::LargeMany)
     };
     let told = |status, answer: &str| {
-        ended(Some(Outcome::Exited(status)), answer, "")
+        ended(Some(Outcome::Exited(status, Sent::Nothing)), answer, "")
             .report(&read, Engine::IoUring)
             .unwrap_err()
     };
@@ -105,7 +134,11 @@ fn only_an_engine_that_cannot_be_set_up_is_refused() {
     }
     // One that ran was not refused.
     let line = REFUSED[0].lines().next().unwrap();
-    let ran = ended(Some(Outcome::Exited(0)), &format!("{line}\n{ANSWER}"), "");
+    let ran = ended(
+        Some(Outcome::Exited(0, Sent::Nothing)),
+        &format!("{line}\n{ANSWER}"),
+        "",
+    );
     ran.report(&write(Workload::SmallMany), Engine::Libaio)
         .unwrap();
 }
@@ -113,7 +146,7 @@ fn only_an_engine_that_cannot_be_set_up_is_refused() {
 #[test]
 fn a_job_without_a_result_says_why() {
     assert_eq!(
-        error(Some(Outcome::Killed(9)), ANSWER, ""),
+        error(Some(Outcome::Killed(9, Sent::Nothing)), ANSWER, ""),
         "fio was ended by signal 9"
     );
     assert_eq!(error(None, ANSWER, ""), "the guard failed: None");
@@ -122,10 +155,17 @@ fn a_job_without_a_result_says_why() {
         "the guard failed: Some(NotStarted(2))"
     );
     assert_eq!(
-        error(Some(Outcome::Exited(1)), "", "\nfio: bad option\nmore"),
+        error(
+            Some(Outcome::Exited(1, Sent::Nothing)),
+            "",
+            "\nfio: bad option\nmore"
+        ),
         "fio refused the job: fio: bad option"
     );
     // A status without an error is not enough.
-    assert!(error(Some(Outcome::Exited(0)), "", "").contains("not understood"));
-    assert!(error(Some(Outcome::Exited(0)), &ANSWER[..3000], "").contains("not understood"));
+    assert!(error(Some(Outcome::Exited(0, Sent::Nothing)), "", "").contains("not understood"));
+    assert!(
+        error(Some(Outcome::Exited(0, Sent::Nothing)), &ANSWER[..3000], "")
+            .contains("not understood")
+    );
 }

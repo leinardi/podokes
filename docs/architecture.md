@@ -198,8 +198,8 @@ run a job) with what each writes, its limits and an estimate. Building it is a p
 
 A schedule also says when a test cannot run, and why: not enough free space, a read-only place, fio
 missing or too old, a fixed file size that the filesystem does not take (FAT: 4 GiB), a sustained
-write on FAT, where the kernel would fill the file with zeros before it is written in place, a limit
-of the run below the test files of its first round.
+write on FAT, where the kernel would fill the file with zeros before it is written in place, or
+without the drive's counters, a limit of the run below the test files of its first round.
 
 - **Order on Btrfs**: both test files of a round are written first, then all reads, the sequential
   writes in both folders, and the random writes in both folders. Reading only needs one file.
@@ -371,8 +371,9 @@ on Btrfs after a sync of the filesystem too, which counts the space as free only
   is written, and the later ones have that size.
 - **A sustained write** gets a file that is as long as its limit but not written: `fallocate`, and
   on exFAT, which has none, only the length, which writes nothing. The speed of each second comes
-  from the counters, from when the first bytes reach the drive; without a known drive there is no
-  course, only fio's mean. The runner stops it once the drop is confirmed.
+  from the counters, from when the first bytes reach the drive; without them the test is refused.
+  The runner stops it once the drop is confirmed. [A sustained write](#a-sustained-write) has the
+  gaps in the counters, the reasons of its end and what is recorded of them.
 - **A job that does not end** is given up 1 minute after its time (*provisional*). A guard that is
   itself killed leaves fio running until its time is over; the run fails with that reason instead of
   waiting, and the lease refuses the next run until that fio has ended.
@@ -387,11 +388,12 @@ on Btrfs after a sync of the filesystem too, which counts the space as free only
 - **Time** comes from an injected monotonic clock and wall clock; reading the time directly is
   banned by clippy, as in GX52.
 
-### A sustained write, from M5 on
+### A sustained write
 
-Settled on 2026-11-21, before M5, and built by its
-[tasks](internal/roadmap.md#m5-the-sustained-write). Until task 2 of M5 is in, the code does what
-the other sections say: it records none of this, and its records and its JSON have format 1.
+The start, the recording and the format are in place since task 2 of
+[M5](internal/roadmap.md#m5-the-sustained-write). The page of a run and the result of its tasks 3
+and 4 are not there yet: until then the window shows the speed while it writes, and the average
+afterwards.
 
 **The drive's counters are needed**, since the speed over time comes from them. That they can be
 read is tried, not concluded from what the inventory says:
@@ -432,6 +434,7 @@ last line says for this which signal it sent itself: none, SIGTERM or SIGKILL. I
 | … asked because the time of `--limit` was over | The limit of the run: `How::LimitReached`, status 3; the measurement counts if it is long enough |
 | … asked by the user | A stop |
 | `Exited(0)` with a report | The amount, if all was written before the time was over; the time, if it was over with less; both, if all was written and the time was over |
+| `Exited(0)` with a report of less than both limits | Unknown; the test has finished, since what fio measured is whole |
 | Anything else: a signal the guard did not send, another status, a guard that says nothing | Unknown: fio failed |
 
 The drive is looked for before a drop without a report is believed. Each attempt tells its own
@@ -441,14 +444,16 @@ gave.
 **Records and JSON have format 2.** The course in the results is optional: it is left out with a gap
 before the request to stop, and for a value known not to come from the drive. So `result.json`,
 `--json`, the text and the window agree by construction. `--json` has the reason of the end and the
-gaps too, and keeps what fio wrote apart from what the drive counted.
+gaps too, how many of the seconds came after the request to stop, and keeps what fio wrote apart from
+what the drive counted.
 
 A record of format 1 is still read, and whether it is damaged is decided by the rules of format 1.
 Then:
 
 - Several `second` events within half a second of each other are evidence of a gap: there is no
   course. Without them it is not known whether there was one, and the course is shown with a note.
-  So the time up to the request is whole, with a gap, or not recorded.
+  Without any second there was nothing to follow, as in a place without counters: there is no course.
+  So the time up to the request is whole, with a gap, not recorded, or not followed.
 - Its limits are those of the measured job. A limit that the report alone shows as reached ended it;
   every other ending, a drop included, is unknown.
 
@@ -476,8 +481,9 @@ write.
   a stop fio gets 5 s before SIGKILL, to finish what the drive still has and give its answer; after
   the application's death only 2 s, since nobody reads the answer. The lease never decides when to
   end: it says that nothing of the run is left.
-- **How fio ended** is the last line the guard writes to its standard error output: the exit status,
-  the signal that killed fio, or why fio was not started. Without that line the job has failed.
+- **How fio ended** is the last line the guard writes to its standard error output: the exit status
+  or the signal that killed fio, each with the last signal that the guard itself had sent (none,
+  SIGTERM or SIGKILL), or why fio was not started. Without that line the job has failed.
 - The kernel sends the SIGHUP when the *thread* that started the guard ends, so that thread has to
   live as long as the job. It is the `run` thread.
 
@@ -514,8 +520,9 @@ Pure functions over what a job reported and what the drive counted:
 ### Run state
 
 `RunState` is a plain value, changed only by `RunState::apply(&RunEvent)`: the phase, the step,
-every value with its repeats, trust and remarks, the live speed and, at the end, how the run ended:
-finished, stopped, failed with its reason. The same function serves the runner, the window showing a
+every value with its repeats, trust and remarks, the live speed, the seconds of a sustained write
+with their gaps and what ended it and, at the end, how the run ended: finished, stopped, at its
+limit, or failed with its reason. The same function serves the runner, the window showing a
 live run, and the history opening a past one by replaying its record, as in Cautes.
 
 ### The run record
@@ -526,7 +533,7 @@ evidence. One directory per run in `$XDG_DATA_HOME/podokes/runs/`:
 | File | Content | Written |
 | --- | --- | --- |
 | `run.json` | The test with its settings, the place and drive snapshot (no serial number), the versions of Podokes, fio and the kernel, the start time | Once, at the start |
-| `journal.jsonl` | `RunEvent`s, one per line: steps, each job's parsed result with its counters, each second of a sustained write, failures, the end | Appended; on the disk after every step |
+| `journal.jsonl` | `RunEvent`s, one per line: steps, each job's parsed result with its counters, each second of a sustained write, the gaps in its counters, the request to stop and why it ended, failures, the end | Appended; on the disk after every step |
 | `trace.csv` | The drive's speed four times a second, with the step it belongs to | Appended every 5 s and after every step |
 | `result.json` | How the run ended and the summary shown in History | Once, at the end |
 
@@ -609,6 +616,10 @@ run, the history index with notes and baselines, the preferences.
   function. The widgets show it and decide nothing. The estimate and the amount are those of
   `bench::schedule`: of the speed in the last finished test of the same kind on the drive, else of
   what the connection can carry.
+- **The dialog before a test is a value too**: `StartView`, made of the same as the page, with the
+  test that its button starts. The dialog keeps the place it was opened for and, for a sustained
+  write, what was typed; it is made again with every new reading, so its button names what can be
+  written now.
 - **The page of a test is a value too**: `LiveRun` follows the events, with the same `RunState` that
   replays a record, and keeps how long the test takes; `RunView` says what the page shows of it,
   running or ended, and `Notification` what the desktop is told. Neither uses GTK.
@@ -806,12 +817,13 @@ The tests of `src/window/check.rs` open the application itself. One starts a tes
 which writes nothing, and finds the reason in the answer. The others work on a made-up computer
 whose files are in a temporary directory, with the real runner and guard and a fio that follows a
 script: they stop a test, take its drive away, and close the window with a value measured and
-without one. The one of the graph (`src/window/check/graph.rs`) draws it wide and narrow, light and
-dark, in both directions of the text and in both contrasts, moves the pointer over it, and counts its
-drawings: `DEMO_CHECK_PICTURES=DIR scripts/demo-check.sh _build` keeps its pictures. A row of the
-table opens and gives its commands to the clipboard. One runs `podokes run` on the same files, and
-opens what it wrote from the history. The target runs the first check again with another page planted
-over that of a state, which has to fail.
+without one. The dialog of a sustained write is opened there too: what is typed stays, and no more
+is started than the place has room for. The one of the graph (`src/window/check/graph.rs`) draws it
+wide and narrow, light and dark, in both directions of the text and in both contrasts, moves the
+pointer over it, and counts its drawings: `DEMO_CHECK_PICTURES=DIR scripts/demo-check.sh _build`
+keeps its pictures. A row of the table opens and gives its commands to the clipboard. One runs
+`podokes run` on the same files, and opens what it wrote from the history. The target runs the first
+check again with another page planted over that of a state, which has to fail.
 
 ### The command line
 
@@ -847,8 +859,8 @@ Sizes are whole MiB or GiB, times whole seconds, minutes or hours.
 - **Ctrl+C** stops the test and keeps what was measured, as SIGINT and SIGTERM do. On a terminal it
   is read as a key (`bench::terminal`): under `flatpak run` a signal would end the wrapper of the
   sandbox too, and the shell would have the terminal back before the test has ended.
-- **JSON**: a line `{"format": 1, "event": …}` for each `RunEvent` but those of the moment, then
-  `{"format": 1, "end": …}` with the description of the run, the directory of its record, how it
+- **JSON**: a line `{"format": 2, "event": …}` for each `RunEvent` but those of the moment, then
+  `{"format": 2, "end": …}` with the description of the run, the directory of its record, how it
   ended, the results, and how many lines were left out. A test that does not begin gives one line
   with `refused` or `error`; a command line that is wrong gives text only.
 - **What comes from outside**, such as the path of a place, is written with its control and

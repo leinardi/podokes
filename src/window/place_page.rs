@@ -61,6 +61,8 @@ mod imp {
         #[template_child]
         pub block_sizes: TemplateChild<adw::ActionRow>,
         #[template_child]
+        pub sustained_write: TemplateChild<adw::ActionRow>,
+        #[template_child]
         pub start: TemplateChild<gtk::Button>,
         #[template_child]
         pub more: TemplateChild<gtk::MenuButton>,
@@ -145,6 +147,8 @@ impl PlacePage {
         // What it starts is disabled by itself; the settings are the way out of what they prevent.
         imp.more.set_sensitive(!view.is_testing);
         imp.block_sizes.set_subtitle(&view.block_sizes.subtitle);
+        imp.sustained_write
+            .set_subtitle(&view.sustained_write.subtitle);
         if old.is_none_or(|old| old.earlier != view.earlier) {
             self.show_earlier(view.earlier.as_ref());
         }

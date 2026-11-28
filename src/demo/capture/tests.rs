@@ -167,6 +167,7 @@ fn stick(state: State) -> Shown {
         "Start Quick Test",
         "More Tests",
         "Block Sizes",
+        "Sustained Write",
     ]);
     content.push(sentences::body(settings, is_new));
     if !is_new {
@@ -542,6 +543,48 @@ fn the_dialog_before_block_sizes_is_looked_for() {
         shows(shot(State::Ready, on, Width::Wide), &with(dialog)),
         missing
     );
+}
+
+/// The two states of the dialog before a sustained write are told apart, and from the page alone.
+#[test]
+fn the_dialog_before_a_sustained_write_is_looked_for() {
+    const GB: u64 = 1_000_000_000;
+    let on = On::Place(PlaceId::Stick);
+    let dialog = |minutes, bytes, wear: Option<u64>| {
+        let limit = WriteLimit { minutes, bytes };
+        let mut texts = texts(&["Sustained Write", "Limit", "Time", "Amount, at Most"]);
+        texts.extend([
+            start::sustained_text(),
+            start::cap(10, 1_600_000_000, 8 * GB),
+            start::start_sustained(limit),
+        ]);
+        texts.extend(wear.map(start::wear));
+        texts
+    };
+    let usual = dialog(2, 1_600_000_000, None);
+    let large = dialog(10, 2 * GB, Some(15));
+    let with = |dialog: &[String]| Shown {
+        dialog: dialog.to_vec(),
+        ..stick(State::SustainedStart)
+    };
+    let missing = Err("the dialog of the state is open, or none");
+    let start = shot(State::SustainedStart, on, Width::Wide);
+    let much = shot(State::SustainedLarge, on, Width::Wide);
+    assert_eq!(shows(start, &with(&usual)), Ok(()));
+    assert_eq!(shows(much, &with(&large)), Ok(()));
+    for (shot, other) in [(start, &large), (much, &usual)] {
+        assert_eq!(shows(shot, &with(other)), missing);
+        assert_eq!(shows(shot, &with(&[])), missing);
+    }
+    for (shot, dialog) in [(start, usual), (much, large)] {
+        for part in 0..dialog.len() {
+            let mut without = dialog.clone();
+            without.remove(part);
+            assert_eq!(shows(shot, &with(&without)), missing, "{part}");
+        }
+    }
+    let ready = shot(State::Ready, on, Width::Wide);
+    assert_eq!(shows(ready, &with(&dialog(2, GB, None))), missing);
 }
 
 #[test]

@@ -612,6 +612,7 @@ pub(crate) fn failure(failure: &Failure, subject: &Subject, is_flatpak: bool) ->
         | Failure::FioFailed(_)
         | Failure::NoEngine
         | Failure::Folder(_)
+        | Failure::NoCounters
         | Failure::Closed => run::failure(failure, is_flatpak),
     }
 }

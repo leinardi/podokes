@@ -17,11 +17,11 @@
 //! cannot be tested (ui.md, "Sidebar of places"). Made of what `machine` read, without GTK.
 
 use bench::{
-    schedule::{OLDEST_FIO, PlaceFacts, Refusal, Schedule},
+    schedule::{DriveCounters, OLDEST_FIO, PlaceFacts, Refusal, Schedule},
     test::{Kind, Quick, Test},
 };
 use machine::{
-    Snapshot,
+    Root, Snapshot,
     drives::{Behind, Drive, NotOneDrive, Use},
     places::{MountKey, MountedAt, Obstacle, Place, PlaceIdentity},
 };
@@ -254,10 +254,13 @@ pub(crate) struct PlaceEntry {
     pub(crate) blocked: Option<Blocked>,
     /// How it is reached, for a folder that was picked.
     pub(crate) folder: Option<Reach>,
+    /// Whether the counters of its drive could be read, which was tried.
+    pub(crate) counters: DriveCounters,
 }
 
 impl PlaceEntry {
-    fn of(place: &Place, drives: &[Drive]) -> Self {
+    fn of(root: &Root, place: &Place, drives: &[Drive]) -> Self {
+        let counters = DriveCounters::try_read(root, place);
         let mount = place.mount.value();
         let storage = mount.map_or(Storage::Unknown, |mount| Storage::behind(mount, drives));
         let key = if place.is_own_storage {
@@ -278,7 +281,8 @@ impl PlaceEntry {
             } else {
                 storage.section()
             },
-            blocked: blocked(place, drives),
+            blocked: blocked(place, drives, counters),
+            counters,
             place: Some(place.clone()),
             folder: None,
             storage,
@@ -287,7 +291,7 @@ impl PlaceEntry {
     }
 
     /// The entry of the folder `place`, which the user picked.
-    fn folder(place: &Place, drives: &[Drive]) -> Self {
+    fn folder(root: &Root, place: &Place, drives: &[Drive]) -> Self {
         let is_indirect = place
             .mount
             .value()
@@ -301,7 +305,7 @@ impl PlaceEntry {
             } else {
                 Reach::Direct
             }),
-            ..Self::of(place, drives)
+            ..Self::of(root, place, drives)
         }
     }
 
@@ -315,6 +319,7 @@ impl PlaceEntry {
             place: None,
             blocked: Some(Blocked::NotOpened),
             folder: None,
+            counters: DriveCounters::Unreadable,
             storage,
         }
     }
@@ -368,9 +373,10 @@ impl PlaceEntry {
     }
 }
 
-/// The entries of the machine in `snapshot`, with the `folder` that was picked: section by section, and in
-/// each the places in the order of the system before the drives that are not opened.
-pub(crate) fn entries(snapshot: &Snapshot, folder: Option<&Place>) -> Vec<PlaceEntry> {
+/// The entries of the machine at `root` as `snapshot` has it, with the `folder` that was picked: section by
+/// section, and in each the places in the order of the system before the drives that are not opened. It reads
+/// the counters of the drives, so it is not called on the main thread.
+pub(crate) fn entries(root: &Root, snapshot: &Snapshot, folder: Option<&Place>) -> Vec<PlaceEntry> {
     let places = snapshot.places.value().map_or(&[][..], Vec::as_slice);
     let drives = snapshot.drives.value().map_or(&[][..], Vec::as_slice);
     let not_opened = drives
@@ -388,9 +394,9 @@ pub(crate) fn entries(snapshot: &Snapshot, folder: Option<&Place>) -> Vec<PlaceE
     let mut entries: Vec<PlaceEntry> = places
         .iter()
         .filter(|place| place.is_own_storage || home != Some(place.path.as_str()))
-        .map(|place| PlaceEntry::of(place, drives))
+        .map(|place| PlaceEntry::of(root, place, drives))
         .chain(not_opened)
-        .chain(folder.map(|place| PlaceEntry::folder(place, drives)))
+        .chain(folder.map(|place| PlaceEntry::folder(root, place, drives)))
         .collect();
     entries.sort_by_key(|entry| entry.section);
     entries
@@ -423,8 +429,8 @@ pub(crate) fn last_component(path: &str) -> String {
 }
 
 /// Why no quick test with its usual settings can run in `place`.
-fn blocked(place: &Place, drives: &[Drive]) -> Option<Blocked> {
-    let Some(facts) = PlaceFacts::of(place, drives) else {
+fn blocked(place: &Place, drives: &[Drive], counters: DriveCounters) -> Option<Blocked> {
+    let Some(facts) = PlaceFacts::of(place, drives, counters) else {
         return Some(Blocked::Unreadable);
     };
     if let Some(obstacle) = facts.obstacle {
@@ -448,6 +454,7 @@ fn blocked(place: &Place, drives: &[Drive]) -> Option<Blocked> {
             | Refusal::FioTooOld(_)
             | Refusal::FileTooLarge { .. }
             | Refusal::FileFilledWithZeros
+            | Refusal::NoCounters
             | Refusal::LimitTooSmall { .. },
         ) => None,
     }

@@ -1970,6 +1970,18 @@ on the stick (Main 1686). The same pair names the limit everywhere else: the run
 line, the place line of the result card, and the figures and caption of the result (Main 998, 1125,
 1069-1071).
 
+In the application (M5, task 2):
+
+- The dialog belongs to the place it was opened for, as that of block sizes, and closes when the
+  test can no longer run there. "Run Again" does so too, and shows the page of the place, whose row
+  says why.
+- The amounts of the row, the notes and the button are the limit in whole or in tenths of a
+  gigabyte, rounded down before it is shown, so the test never writes more than they say.
+- The average for "Probably about" is that of the newest sustained write on the drive that finished,
+  whose record is whole and whose value came from the drive.
+- The time and the share of the capacity that the row starts with are the settings
+  `sustained-minutes` and `sustained-share`. Their rows in the Preferences come with M6.
+
 **Amounts** are written "{n} GB" with at most one decimal below 10 GB ("1.6 GB", "2 GB") and whole
 from 10 GB up ("400 GB"), and "{n} TB" with at most one decimal from 1,000 GB ("1.2 TB", "4 TB")
 (Main 579). Amounts measured

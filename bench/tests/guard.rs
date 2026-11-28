@@ -33,7 +33,7 @@ use std::{
 
 use bench::{
     fio::{Engine, Fio, Guarded, StartError},
-    guard::{GRACE, ORPHAN_GRACE, Outcome},
+    guard::{GRACE, ORPHAN_GRACE, Outcome, Sent},
     lock::{AcquireError, ActiveRun},
     schedule::{Folder, Job, Work},
     test::{MIB, Workload},
@@ -86,11 +86,11 @@ fn the_program_reads_the_file_and_its_end_is_told() {
     let ended = start(&run, &file, "cat /proc/self/fd/0; echo words >&2; exit 3")
         .wait()
         .unwrap();
-    assert_eq!(ended.outcome, Some(Outcome::Exited(3)));
+    assert_eq!(ended.outcome, Some(Outcome::Exited(3, Sent::Nothing)));
     assert_eq!(ended.answer, b"the test file");
     assert_eq!(ended.messages, "words");
     let ended = start(&run, &file, "kill -KILL $$").wait().unwrap();
-    assert_eq!(ended.outcome, Some(Outcome::Killed(9)));
+    assert_eq!(ended.outcome, Some(Outcome::Killed(9, Sent::Nothing)));
 }
 
 #[test]
@@ -108,8 +108,8 @@ fn a_program_that_does_not_exist_is_told() {
 fn a_stop_asks_first_and_kills_after_the_grace() {
     let clock = SystemClock::new();
     for (script, outcome, is_patient) in [
-        (OBEDIENT, Outcome::Exited(128), false),
-        (STUBBORN, Outcome::Killed(9), true),
+        (OBEDIENT, Outcome::Exited(128, Sent::Term), false),
+        (STUBBORN, Outcome::Killed(9, Sent::Kill), true),
     ] {
         let (_dir, run, file) = bed();
         let mut guarded = start(&run, &file, script);
@@ -134,7 +134,7 @@ fn an_answer_without_end_is_cut_and_does_not_block() {
     let ended = start(&run, &file, "head -c 5000000 /dev/zero")
         .wait()
         .unwrap();
-    assert_eq!(ended.outcome, Some(Outcome::Exited(0)));
+    assert_eq!(ended.outcome, Some(Outcome::Exited(0, Sent::Nothing)));
     assert_eq!(ended.answer.len(), (1 << 20) + 1);
 }
 

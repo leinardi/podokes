@@ -231,13 +231,13 @@ impl Eyes {
         }
         let read_folder = || self.read_folder(self.folder.as_deref()?);
         let mut folder = read_folder();
-        let mut found = entries(&snapshot, folder.as_ref());
+        let mut found = entries(&self.root, &snapshot, folder.as_ref());
         let removed = self.remove_leftovers(&snapshot, folder.as_ref(), &found);
         if !removed.is_empty() {
             // There is more free space now.
             snapshot = Snapshot::read(&self.root, &own_storage);
             folder = read_folder();
-            found = entries(&snapshot, folder.as_ref());
+            found = entries(&self.root, &snapshot, folder.as_ref());
         }
         Seen {
             entries: found,

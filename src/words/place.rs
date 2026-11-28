@@ -488,8 +488,13 @@ fn sustained(past: &PastRun) -> String {
     past.results.sustained.as_ref().map_or_else(
         || gettext("No values"),
         |shown| {
-            let sentence = run::course(shown.course, shown.seconds, &how);
-            sentence.trim_end_matches('.').to_owned()
+            let sentence = shown
+                .course
+                .map(|course| run::course(course, shown.course_seconds(), &how));
+            sentence.map_or_else(
+                || gettext("Slowdown not known"),
+                |sentence| sentence.trim_end_matches('.').to_owned(),
+            )
         },
     )
 }
@@ -503,9 +508,11 @@ fn failure_title(failure: &Failure) -> String {
         Failure::ReadError => gettext("Drive Reported a Read Error"),
         Failure::WriteError => gettext("Drive Reported a Write Error"),
         Failure::Closed => gettext("Podokes Was Closed"),
-        Failure::FioMissing | Failure::FioFailed(_) | Failure::NoEngine | Failure::Folder(_) => {
-            gettext("Test Could Not Go On")
-        }
+        Failure::FioMissing
+        | Failure::FioFailed(_)
+        | Failure::NoEngine
+        | Failure::Folder(_)
+        | Failure::NoCounters => gettext("Test Could Not Go On"),
     }
 }
 

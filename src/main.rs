@@ -54,6 +54,7 @@ mod test_machine;
 mod test_records;
 mod window;
 mod words;
+mod write_limit;
 
 use std::{
     env,

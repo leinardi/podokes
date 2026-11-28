@@ -281,6 +281,7 @@ impl Machine {
             }
         }
         self.disks.push(placed);
+        self.moved(self.disks.len() - 1, 0, 0);
     }
 
     /// Sets what the disk of the number `disk` has read and written since the start, in bytes.
@@ -294,6 +295,13 @@ impl Machine {
             &format!("{directory}/stat"),
             format!("1 0 {read} 0 1 0 {written} 0 0 0 0 0 0 0 0 0 0\n"),
         );
+    }
+
+    /// Takes the counters of the disk of the number `disk` away, so that they cannot be read.
+    pub fn no_counters(&mut self, disk: usize) {
+        if let Some(disk) = self.disks.get(disk) {
+            self.files.remove(&format!("{}/stat", disk.directory));
+        }
     }
 
     /// Sets how long the processor was busy and idle since the start, in the ticks of the kernel.

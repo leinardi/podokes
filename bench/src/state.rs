@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     analysis::{Course, Summary, course, full_speed, is_uneven, total},
-    event::{End, EventKind, How, Leftover, Measurement, RunEvent},
+    event::{End, EventKind, How, Leftover, Measurement, RunEvent, StopFor, WriteEnd},
     schedule::{BLOCK_SIZE_ROUNDS, Folder, Step, Work, block_sizes},
     speed::Speed,
     test::{FileSize, Shape},
@@ -155,6 +155,41 @@ pub struct CurrentStep {
     pub since: Duration,
 }
 
+/// A time in which the counters of the drive could not be followed during a sustained write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Gap {
+    /// How many whole seconds were counted before it.
+    pub after: usize,
+    /// How long it is, or was when the run or its journal ended.
+    pub time: Duration,
+    /// What the drive counted in it, if that is known.
+    pub bytes: Option<u64>,
+}
+
+/// Whether the counters of the drive were followed all the time of a sustained write, until the
+/// runner asked fio to end it or it ended by itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Coverage {
+    /// They were.
+    #[default]
+    Whole,
+    /// There is a gap.
+    WithGap,
+    /// A record of format 1 does not say.
+    NotRecorded,
+    /// They were not followed at all, as a record of format 1 of a place without counters shows.
+    NotFollowed,
+}
+
+/// The request of the runner that fio ends a sustained write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StopAsked {
+    /// What for.
+    pub what_for: StopFor,
+    /// How many whole seconds were counted before it.
+    pub after: usize,
+}
+
 /// A run, as far as it is known.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RunState {
@@ -172,8 +207,16 @@ pub struct RunState {
     pub written: u64,
     /// The values so far, in the order they were first measured.
     pub values: Vec<Value>,
-    /// What a sustained write wrote in each second so far.
+    /// What the drive counted in each second of a sustained write so far.
     pub seconds: Vec<u64>,
+    /// The gaps between them.
+    pub gaps: Vec<Gap>,
+    /// Whether there is a gap that keeps the seconds from having a course.
+    pub coverage: Coverage,
+    /// When a sustained write was asked to end, if it was.
+    pub stop_asked: Option<StopAsked>,
+    /// How a sustained write ended, once it has.
+    pub write_end: Option<WriteEnd>,
     /// How fast the drive is at the moment, in bytes per second.
     pub live: Option<u64>,
     /// What is left on the drive, once that is known.
@@ -193,6 +236,10 @@ impl RunState {
                 self.phase = Phase::Working;
                 self.round = step.round;
                 self.live = None;
+                // Another attempt at the same step replaces what the one before gave.
+                if self.step.is_some_and(|current| current.number == *number) {
+                    self.forget_write();
+                }
                 self.step = Some(CurrentStep {
                     number: *number,
                     step: *step,
@@ -201,6 +248,14 @@ impl RunState {
             }
             EventKind::Live(speed) => self.live = *speed,
             EventKind::Second(bytes) => self.seconds.push(*bytes),
+            EventKind::Unseen { time, bytes } => self.add_unseen(*time, *bytes),
+            EventKind::StopAsked(what_for) => {
+                self.stop_asked = Some(StopAsked {
+                    what_for: *what_for,
+                    after: self.seconds.len(),
+                });
+            }
+            EventKind::WriteEnded(end) => self.write_end = Some(*end),
             EventKind::FileWritten { bytes, time, .. } => {
                 self.live = None;
                 self.written = self.written.saturating_add(*bytes);
@@ -225,6 +280,28 @@ impl RunState {
                 self.live = None;
                 self.end = Some(end.clone());
             }
+        }
+    }
+
+    fn forget_write(&mut self) {
+        self.seconds.clear();
+        self.gaps.clear();
+        self.coverage = Coverage::default();
+        self.stop_asked = None;
+        self.write_end = None;
+    }
+
+    fn add_unseen(&mut self, time: Duration, bytes: Option<u64>) {
+        if self.stop_asked.is_none() {
+            self.coverage = Coverage::WithGap;
+        }
+        let after = self.seconds.len();
+        match self.gaps.last_mut() {
+            Some(gap) if gap.after == after => {
+                gap.time = gap.time.saturating_add(time);
+                gap.bytes = bytes;
+            }
+            Some(_) | None => self.gaps.push(Gap { after, time, bytes }),
         }
     }
 
@@ -253,17 +330,70 @@ impl RunState {
         !self.values.is_empty() || !self.seconds.is_empty()
     }
 
+    /// The seconds that a course is told of: those before the runner asked fio to end the write.
+    #[must_use]
+    pub fn course_seconds(&self) -> &[u64] {
+        let asked = self.stop_asked.map_or(usize::MAX, |asked| asked.after);
+        self.seconds.get(..asked).unwrap_or(&self.seconds)
+    }
+
+    /// What the seconds of a sustained write show so far; `None` when nothing can be told of them,
+    /// because of a gap or because the drive did not write what fio did.
+    #[must_use]
+    pub fn course(&self) -> Option<Course> {
+        let is_of_drive = self
+            .values
+            .iter()
+            .all(|value| value.trust() != Some(Trust::NotFromDrive));
+        let is_followed = match self.coverage {
+            Coverage::Whole | Coverage::NotRecorded => true,
+            Coverage::WithGap | Coverage::NotFollowed => false,
+        };
+        (is_followed && is_of_drive).then(|| course(self.course_seconds()))
+    }
+
     /// What the history shows of the run.
     #[must_use]
     pub fn results(&self) -> Results {
-        let values = self.values.iter().filter_map(Value::result).collect();
+        let was_followed =
+            !self.seconds.is_empty() || !self.gaps.is_empty() || self.write_end.is_some();
+        let sustained = was_followed.then(|| {
+            let course = self.course();
+            Sustained {
+                course,
+                is_uneven: course.is_some() && is_uneven(self.course_seconds()),
+                seconds: self.seconds.len(),
+                after_request: self.seconds.len() - self.course_seconds().len(),
+                counted: total(&self.seconds),
+                gaps: self.gaps.clone(),
+                end: self.write_end,
+            }
+        });
+        Results {
+            values: self.value_results(),
+            sustained,
+        }
+    }
+
+    /// What Podokes wrote of this run when its records had format 1: every curve had a course.
+    pub(crate) fn results_of_format_1(&self) -> Results {
         let sustained = (!self.seconds.is_empty()).then(|| Sustained {
-            course: course(&self.seconds),
+            course: Some(course(&self.seconds)),
             is_uneven: is_uneven(&self.seconds),
             seconds: self.seconds.len(),
-            written: total(&self.seconds),
+            after_request: 0,
+            counted: total(&self.seconds),
+            gaps: Vec::new(),
+            end: None,
         });
-        Results { values, sustained }
+        Results {
+            values: self.value_results(),
+            sustained,
+        }
+    }
+
+    fn value_results(&self) -> Vec<ValueResult> {
+        self.values.iter().filter_map(Value::result).collect()
     }
 }
 
@@ -312,6 +442,14 @@ impl Results {
     }
 }
 
+impl Sustained {
+    /// How many seconds its course is told of.
+    #[must_use]
+    pub const fn course_seconds(&self) -> usize {
+        self.seconds.saturating_sub(self.after_request)
+    }
+}
+
 /// What a test of block sizes found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FullSpeeds {
@@ -347,15 +485,27 @@ pub struct ValueResult {
     pub limited_by_processor: bool,
 }
 
-/// What a sustained write showed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// What a sustained write showed, all of it by the drive's counters, which count every program.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sustained {
-    /// Whether the speed dropped.
-    pub course: Course,
+    /// Whether the speed dropped; `None` when that cannot be told.
+    #[serde(default)]
+    pub course: Option<Course>,
     /// Whether it swings around its level.
     pub is_uneven: bool,
-    /// How many seconds were recorded.
+    /// How many seconds were counted.
     pub seconds: usize,
-    /// What was written in them, by the drive's counters.
-    pub written: u64,
+    /// How many of them came after the runner had asked fio to end the write: the course says nothing of
+    /// them.
+    #[serde(default)]
+    pub after_request: usize,
+    /// What the drive counted in them.
+    #[serde(alias = "written")]
+    pub counted: u64,
+    /// The gaps between them.
+    #[serde(default)]
+    pub gaps: Vec<Gap>,
+    /// How it ended; `None` when it has not, or in the results of format 1.
+    #[serde(default)]
+    pub end: Option<WriteEnd>,
 }

@@ -148,7 +148,7 @@ fn seconds(time: Duration) -> String {
 mod tests {
     use super::*;
     use crate::{
-        schedule::{FioVersion, Folder, PlaceFacts, Schedule},
+        schedule::{DriveCounters, FioVersion, Folder, PlaceFacts, Schedule},
         test::{Kind, Quick, SustainedWrite, Test},
     };
 
@@ -185,6 +185,7 @@ mod tests {
             free_bytes: 1 << 40,
             drive_bytes: Some(100 << 30),
             obstacle: None,
+            counters: DriveCounters::Readable,
         };
         let fio = Some(FioVersion {
             major: 3,

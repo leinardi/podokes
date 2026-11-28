@@ -20,7 +20,9 @@ use std::time::Duration;
 
 use bench::{
     analysis::{Course as Seen, course},
-    event::{End, EventKind, How, Leftover, Measurement, RunEvent, Written},
+    event::{
+        End, EndedBy, EventKind, How, Leftover, Measurement, RunEvent, StopFor, WriteEnd, Written,
+    },
     fio::{Engine, Processor, Report},
     schedule::{Action, FioVersion, Folder, Job, Schedule, ScheduledSize, Step, Work},
     speed::Speed,
@@ -149,6 +151,9 @@ fn written(events: &[RunEvent]) -> Written {
             | EventKind::Step { .. }
             | EventKind::Live(_)
             | EventKind::Second(_)
+            | EventKind::Unseen { .. }
+            | EventKind::StopAsked(_)
+            | EventKind::WriteEnded(_)
             | EventKind::Settling(_)
             | EventKind::SizeSettled(_)
             | EventKind::Stopping
@@ -278,6 +283,7 @@ impl Writer<'_> {
         };
         let (mut bytes, mut elapsed) = (0, Duration::ZERO);
         let mut seconds = Vec::new();
+        let mut has_dropped = false;
         while elapsed < at_most && bytes < amount {
             let speed = match self.script.performance.sustained {
                 Course::Drops(after, before, _) if bytes < after * 1_000_000 => before,
@@ -291,10 +297,19 @@ impl Writer<'_> {
             seconds.push(second);
             self.say(EventKind::Second(second));
             self.say_live(second);
-            if matches!(course(&seconds), Seen::Dropped(_)) {
+            has_dropped = matches!(course(&seconds), Seen::Dropped(_));
+            if has_dropped {
+                self.say(EventKind::StopAsked(StopFor::Drop));
                 break;
             }
         }
+        let by = match (has_dropped, bytes >= amount, elapsed >= at_most) {
+            (true, ..) => EndedBy::Drop,
+            (false, true, false) => EndedBy::Amount,
+            (false, true, true) => EndedBy::AmountAndTime,
+            (false, false, _) => EndedBy::Time,
+        };
+        self.say(EventKind::WriteEnded(WriteEnd { by, after: elapsed }));
         self.measured(round, job, bytes, elapsed, elapsed);
     }
 

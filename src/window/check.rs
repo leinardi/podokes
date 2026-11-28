@@ -35,14 +35,14 @@ use bench::{
     record,
     runner::{StartError, Stop},
     state::Value,
-    test::Kind,
+    test::{Amount, Kind, MIB, SustainedWrite},
 };
 use gtk::{gio, glib};
 use machine::{Reading, Root, places::PlaceIdentity, synthetic::Machine};
 
 mod graph;
 
-use super::{KEEP, STOP, Window};
+use super::{KEEP, STOP, Window, start_dialog::StartDialog};
 use crate::{
     application::Application,
     cli::{Options, start_on},
@@ -535,9 +535,20 @@ fn the_window_closes_after_block_sizes_and_their_values_are_kept() {
 
 /// Whether the dialog before block sizes is open.
 fn asks_before_block_sizes(window: &Window) -> bool {
-    let shown = window.shown().dialog;
-    shown.iter().any(|label| label == "Start Block Sizes")
+    asks_to(window, "Start Block Sizes")
 }
+
+/// Whether a dialog is open whose button says `start`, or begins with it.
+fn asks_to(window: &Window, start: &str) -> bool {
+    let shown = window.shown().dialog;
+    shown.iter().any(|label| label.starts_with(start))
+}
+
+/// The dialogs before a test: the action that opens each, and how its button begins.
+const DIALOGS: [(&str, &str); 2] = [
+    ("win.block-sizes", "Start Block Sizes"),
+    ("win.sustained-write", "Write for 2 min, up to "),
+];
 
 /// The row opens a dialog and starts nothing; its button starts the test, and "Run Again" starts it at once.
 #[test]
@@ -582,6 +593,123 @@ fn block_sizes_start_from_their_dialog_and_again_without_it() {
     bed.window.destroy();
 }
 
+/// The stick has `free` bytes left, as far as the window knows.
+fn with_free(app: &Application, free: u64) -> Seen {
+    changed(app, "KINGSTON", |entry| {
+        match entry.place.as_mut().map(|place| &mut place.mount) {
+            Some(Reading::Value(mount)) => match &mut mount.space {
+                Reading::Value(space) => space.available = free,
+                Reading::NoValue(reason) => panic!("its space is not known: {reason}"),
+            },
+            found => panic!("nothing is known of the place: {found:?}"),
+        }
+    })
+}
+
+/// Opens the dialog before a sustained write, whose button says `amount`.
+fn open_sustained(bed: &Bed, amount: &str) -> StartDialog {
+    act(&bed.window, "win.sustained-write");
+    let button = format!("Write for 2 min, up to {amount}");
+    until("the dialog", || asks_to(&bed.window, &button));
+    bed.window.start_dialog().expect("the dialog")
+}
+
+/// Checks that the test that runs is a sustained write of 2 min and `bytes`, and stops it.
+fn stop_sustained(bed: &Bed, bytes: u64) {
+    let write = SustainedWrite::new(Duration::from_secs(120), Amount::Bytes(bytes));
+    let write = write.expect("a test");
+    assert!(bed.app.is_testing());
+    assert_eq!(bed.app.test_kind(), Some(Kind::SustainedWrite(write)));
+    until("the job", || bed.path("fio/ready").exists());
+    act(&bed.window, "win.stop-test");
+    bed.release();
+    until("the end of the test", || !bed.app.is_testing());
+    assert!(bed.is_clean());
+}
+
+/// The size of the file of the only job, in MiB.
+fn size_of_job(bed: &Bed) -> u64 {
+    let calls = fs::read_to_string(bed.path("fio/calls")).expect("the job");
+    let [call] = calls.lines().collect::<Vec<_>>()[..] else {
+        panic!("{calls}");
+    };
+    let size = call.split(' ').find_map(|it| it.strip_prefix("--size="));
+    let size = size.and_then(|size| size.strip_suffix('m'));
+    size.expect("a size").parse().expect("a number")
+}
+
+/// What is typed stays when the places are read again, and counts when the test is started before its row has lost the
+/// focus: as far as the place has room for it then. "Run Again" opens the dialog with what fits.
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn a_sustained_write_starts_with_what_was_typed_and_fits() {
+    const GB: u64 = 1_000_000_000;
+    let bed = Bed::new(&held_after(0));
+    let dialog = open_sustained(&bed, "1.6 GB");
+    dialog.type_amount("3.47");
+    bed.app.places_seen(with_free(&bed.app, 9 * GB));
+    assert_eq!(dialog.shown_amount(), "3.47");
+    dialog.take_typed();
+    assert_eq!(dialog.shown_amount(), "3.4");
+    assert!(asks_to(&bed.window, "Write for 2 min, up to 3.4 GB"));
+
+    dialog.type_amount("4.2");
+    bed.app.places_seen(with_free(&bed.app, 4 * GB));
+    assert_eq!(dialog.shown_amount(), "4.2");
+    assert!(asks_to(&bed.window, "Write for 2 min, up to 3.4 GB"));
+    act(&bed.window, "win.begin-test");
+    stop_sustained(&bed, 3_600_000_000);
+    assert_eq!(size_of_job(&bed), 3_600_000_000 / MIB);
+
+    until("a test that can run again", || bed.app.can_run_again());
+    bed.app.places_seen(with_free(&bed.app, 2 * GB));
+    act(&bed.window, "win.run-again");
+    assert!(!bed.app.is_testing(), "it asks before");
+    until("the dialog", || {
+        asks_to(&bed.window, "Write for 2 min, up to 1.8 GB")
+    });
+    bed.window.drop_start();
+    until("the dialog closed", || !bed.window.has_dialog());
+
+    // Without room for any there is no dialog, and the page of the place says why.
+    bed.app.places_seen(with_free(&bed.app, GB / 10));
+    act(&bed.window, "win.run-again");
+    assert!(!bed.window.has_dialog() && !bed.app.is_testing());
+    assert!(says(&bed.window, "Start Quick Test"));
+    assert!(says(&bed.window, "100 MB free"), "{:?}", bed.window.shown());
+    bed.window.destroy();
+}
+
+/// The place has less room than the window knows of: the runner looks, and writes no more than fits.
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn a_sustained_write_takes_no_more_than_the_runner_finds() {
+    const GB: u64 = 1_000_000_000;
+    let bed = Bed::new(&held_after(0));
+    bed.app.places_seen(with_free(&bed.app, 14 * GB));
+    let dialog = open_sustained(&bed, "1.6 GB");
+    // From whole gigabytes to tenths and back, with another number half typed.
+    dialog.type_amount("11");
+    dialog.take_typed();
+    dialog.type_amount("6");
+    for (free, amount) in [(11 * GB, "9.9 GB"), (14 * GB, "11 GB")] {
+        bed.app.places_seen(with_free(&bed.app, free));
+        let button = format!("Write for 2 min, up to {amount}");
+        assert!(asks_to(&bed.window, &button), "{amount}");
+        assert_eq!(dialog.shown_amount(), "6");
+    }
+    // What was taken is rounded down, and the row, the button and the test say the same.
+    dialog.type_amount("12.7");
+    dialog.take_typed();
+    assert_eq!(dialog.shown_amount(), "12");
+    assert!(asks_to(&bed.window, "Write for 2 min, up to 12 GB"));
+    act(&bed.window, "win.begin-test");
+    stop_sustained(&bed, 12 * GB);
+    // Of the 10 GB there are.
+    assert_eq!(size_of_job(&bed), 9 * GB / MIB);
+    bed.window.destroy();
+}
+
 /// The dialog has all of itself on the screen, also where it is a sheet at the bottom of a narrow window. In the
 /// smallest window it scrolls, and GTK has nothing to complain about.
 #[test]
@@ -591,13 +719,15 @@ fn the_dialog_before_a_test_has_room_for_its_button() {
     gtk::Settings::default()
         .expect("the settings of GTK")
         .set_gtk_enable_animations(false);
-    for (width, height, has_room) in [(NEW_WIDTH, 820, true), (400, 820, true), (360, 294, false)] {
+    let sizes = [(NEW_WIDTH, 820, true), (400, 820, true), (360, 294, false)];
+    let each = sizes.map(|size| DIALOGS.map(|dialog| (size, dialog)));
+    for ((width, height, has_room), (open, button)) in each.into_iter().flatten() {
         bed.window.set_default_size(width, height);
         until("the window in its size", || {
             bed.window.width() == width && bed.window.height() == height
         });
-        act(&bed.window, "win.block-sizes");
-        until("the dialog", || asks_before_block_sizes(&bed.window));
+        act(&bed.window, open);
+        until("the dialog", || asks_to(&bed.window, button));
         let clock = bed.window.frame_clock().expect("a window on the screen");
         let first = clock.frame_counter();
         until("some frames", || {
@@ -609,7 +739,7 @@ fn the_dialog_before_a_test_has_room_for_its_button() {
         assert_eq!(
             room >= 24.0,
             has_room,
-            "{room} pixels at {width} × {height}"
+            "{open}: {room} pixels at {width} × {height}"
         );
         bed.window.drop_start();
         until("the dialog closed", || !bed.window.has_dialog());
@@ -673,16 +803,21 @@ fn a_dialog_starts_nothing_in_another_place() {
     cases.push(("KINGSTON", unplugged));
 
     for (name, then) in cases {
-        for is_refreshed in [true, false] {
+        for (is_refreshed, (open, button)) in [
+            (true, DIALOGS[0]),
+            (false, DIALOGS[0]),
+            (true, DIALOGS[1]),
+            (false, DIALOGS[1]),
+        ] {
             bed.app.places_seen(first.clone());
             let key = bed.key(name).expect("the place");
             assert!(bed.app.shell_mut(|shell| shell.select(&key)));
             bed.window.refresh();
-            act(&bed.window, "win.block-sizes");
-            until("the dialog", || asks_before_block_sizes(&bed.window));
+            act(&bed.window, open);
+            until("the dialog", || asks_to(&bed.window, button));
             // What changes nothing about the place leaves the dialog open.
             bed.app.places_seen(first.clone());
-            assert!(asks_before_block_sizes(&bed.window));
+            assert!(asks_to(&bed.window, button));
 
             if is_refreshed {
                 bed.app.places_seen(then.clone());
@@ -692,7 +827,7 @@ fn a_dialog_starts_nothing_in_another_place() {
                     dialog: true,
                 };
                 bed.app.shell_mut(|shell| shell.update(then.clone(), busy));
-                assert!(asks_before_block_sizes(&bed.window));
+                assert!(asks_to(&bed.window, button));
             }
             act(&bed.window, "win.begin-test");
             assert!(!bed.app.is_testing(), "{name}");
@@ -706,7 +841,7 @@ fn a_dialog_starts_nothing_in_another_place() {
 
 /// Another filesystem is mounted at the stick, which the window has not read yet, when `start` is pressed: in the
 /// dialog that `open` opens, or on the page. The worker sees it, nothing is written, and the page says why.
-fn start_on_another_filesystem(open: Option<&str>, start: &str) {
+fn start_on_another_filesystem(dialog: Option<(&str, &str)>, start: &str) {
     let why = not_started(&StartError::PlaceChanged, false);
     let bed = Bed::new(WORK);
     let udev = fs::read_dir(bed.path("computer/run/udev/data")).expect("the devices");
@@ -715,9 +850,9 @@ fn start_on_another_filesystem(open: Option<&str>, start: &str) {
         .find(|path| fs::read_to_string(path).is_ok_and(|text| text.contains("exfat")))
         .expect("the stick");
     fs::write(stick, "E:ID_FS_UUID=another\nE:ID_FS_TYPE=exfat\n").expect("the other one");
-    if let Some(open) = open {
+    if let Some((open, button)) = dialog {
         act(&bed.window, open);
-        until("the dialog", || asks_before_block_sizes(&bed.window));
+        until("the dialog", || asks_to(&bed.window, button));
     }
     act(&bed.window, start);
     assert!(bed.app.is_testing(), "the worker looks");
@@ -743,7 +878,13 @@ fn start_on_another_filesystem(open: Option<&str>, start: &str) {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn block_sizes_do_not_start_on_a_filesystem_that_was_not_shown() {
-    start_on_another_filesystem(Some("win.block-sizes"), "win.begin-test");
+    start_on_another_filesystem(Some(DIALOGS[0]), "win.begin-test");
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn a_sustained_write_does_not_start_on_a_filesystem_that_was_not_shown() {
+    start_on_another_filesystem(Some(DIALOGS[1]), "win.begin-test");
 }
 
 #[test]

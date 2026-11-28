@@ -33,5 +33,15 @@
       <default>false</default>
       <summary>Whether a quick test measures reading only</summary>
     </key>
+    <key name="sustained-minutes" type="i">
+      <range min="1" max="240"/>
+      <default>2</default>
+      <summary>How many minutes a sustained write writes at most</summary>
+    </key>
+    <key name="sustained-share" type="i">
+      <range min="1" max="90"/>
+      <default>10</default>
+      <summary>How much of the drive a sustained write writes at most, in percent</summary>
+    </key>
   </schema>
 </schemalist>

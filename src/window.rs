@@ -34,7 +34,7 @@ use crate::{
     place_entry::{PlaceKey, Target},
     settings::TestSettings,
     shell::{Content, Notice},
-    start_view::BLOCK_SIZES,
+    start_view::Setup,
     words::{format::NOTHING, history as history_words, places as words, window as window_words},
 };
 
@@ -77,7 +77,9 @@ mod imp {
         history_page::HistoryPage, place_page::PlacePage, result_dialog::ResultDialog, run_only,
         run_page::RunPage, sidebar::Rows, start_dialog::StartDialog,
     };
-    use crate::{closing::Close, config, place_entry::PlaceKey, words::result as results};
+    use crate::{
+        closing::Close, config, place_entry::PlaceKey, start_view::Setup, words::result as results,
+    };
 
     #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
     #[template(resource = "/com/leinardi/Podokes/ui/window.ui")]
@@ -189,7 +191,10 @@ mod imp {
                 window.start_quick_test(Workloads::All);
             });
             klass.install_action("win.block-sizes", None, |window, _, _| {
-                window.open_block_sizes();
+                window.open_start(Setup::BlockSizes);
+            });
+            klass.install_action("win.sustained-write", None, |window, _, _| {
+                window.open_start(Setup::SustainedWrite(None));
             });
             klass.install_action("win.begin-test", None, |window, _, _| {
                 window.begin_from_dialog();
@@ -226,7 +231,14 @@ mod imp {
                 if !window.has_dialog()
                     && let Some(app) = window.app()
                 {
-                    app.run_again();
+                    if !app.asks_before_again() {
+                        app.run_again();
+                    } else if let Some((target, setup)) = app.setup_again() {
+                        window.open_start_at(target, setup);
+                    } else {
+                        // The page of the place says why.
+                        app.leave_test();
+                    }
                 }
             });
             klass.install_action(
@@ -426,6 +438,10 @@ impl Window {
         self.action_set_enabled("win.run-only", can_start);
         let has_block_sizes = view.as_ref().is_some_and(|view| view.block_sizes.can_start);
         self.action_set_enabled("win.block-sizes", has_block_sizes);
+        let has_sustained = view
+            .as_ref()
+            .is_some_and(|view| view.sustained_write.can_start);
+        self.action_set_enabled("win.sustained-write", has_sustained);
         let Some(view) = view else {
             imp.shown_place.take();
             return false;
@@ -498,21 +514,34 @@ impl Window {
         self.imp().history.press_show_all();
     }
 
-    /// Opens the dialog before the block sizes of the place whose page is shown are measured. It keeps what is
-    /// mounted there now.
-    pub(crate) fn open_block_sizes(&self) {
+    /// Opens the dialog before the test of `setup` in the place whose page is shown. It keeps what is mounted there
+    /// now.
+    pub(crate) fn open_start(&self, setup: Setup) {
+        if let Some(target) = self.app().and_then(|app| app.selected_target()) {
+            self.open_start_at(target, setup);
+        }
+    }
+
+    /// Opens the dialog before the test of `setup` at `target`.
+    fn open_start_at(&self, target: Target, setup: Setup) {
         if self.has_dialog() {
             return;
         }
         let Some(app) = self.app() else {
             return;
         };
-        let Some(target) = app.selected_target() else {
-            return;
-        };
-        if let Some(view) = app.start_view(&target) {
+        if let Some(view) = app.start_view(&target, setup) {
             self.action_set_enabled("win.begin-test", view.can_start);
-            let dialog = StartDialog::new(target, view);
+            let dialog = StartDialog::new(target, setup, view);
+            dialog.connect_limit_changed(clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |_| {
+                    if let Some(app) = window.app() {
+                        window.update_start(&app);
+                    }
+                }
+            ));
             // Closed by the user, it starts nothing any more, whoever still holds it.
             dialog.connect_closed(clone!(
                 #[weak(rename_to = window)]
@@ -537,7 +566,11 @@ impl Window {
         let Some(dialog) = self.imp().start.upgrade() else {
             return;
         };
-        match dialog.target().and_then(|target| app.start_view(target)) {
+        let view = dialog
+            .target()
+            .zip(dialog.setup())
+            .and_then(|(target, setup)| app.start_view(target, setup));
+        match view {
             Some(view) => {
                 self.action_set_enabled("win.begin-test", view.can_start);
                 dialog.show(view);
@@ -553,14 +586,25 @@ impl Window {
 
     /// Starts the test of the dialog that is open, in the place it was opened for or nowhere.
     fn begin_from_dialog(&self) {
-        let dialog = self.imp().start.upgrade();
-        let Some((app, target)) = self.app().zip(dialog.and_then(|it| it.target().cloned())) else {
+        let Some((app, dialog)) = self.app().zip(self.imp().start.upgrade()) else {
             return;
         };
+        // A number that is typed counts, also while its row has the focus.
+        dialog.take_typed();
+        let Some((target, setup)) = dialog.target().cloned().zip(dialog.setup()) else {
+            return;
+        };
+        let test = app.start_view(&target, setup).map(|view| view.test);
         self.drop_start();
-        if !app.start_at(&target, BLOCK_SIZES) {
+        if !test.is_some_and(|test| app.start_at(&target, test)) {
             self.refresh();
         }
+    }
+
+    /// The dialog before a test, while it is open.
+    #[cfg(test)]
+    fn start_dialog(&self) -> Option<StartDialog> {
+        self.imp().start.upgrade()
     }
 
     /// How much room the dialog before a test has below its button, in pixels.

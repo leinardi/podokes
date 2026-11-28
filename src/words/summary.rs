@@ -82,7 +82,11 @@ fn measured(test: Test, results: &Results, end: &End) -> Vec<String> {
         Kind::Quick(_) | Kind::BlockSizes => lines.extend(table(test.kind, &results.values)),
         Kind::SustainedWrite(_) => {
             if let Some(sustained) = &results.sustained {
-                lines.push(words::course(sustained.course, sustained.seconds, &end.how));
+                let course = sustained.course;
+                lines.extend(
+                    course
+                        .map(|course| words::course(course, sustained.course_seconds(), &end.how)),
+                );
                 if sustained.is_uneven {
                     lines.push(gettext("The speed went up and down during the test."));
                 }

@@ -17,7 +17,7 @@ use std::{
     ffi::OsString,
     fs::File,
     io::{self, Read},
-    os::unix::process::CommandExt as _,
+    os::unix::process::{CommandExt as _, ExitStatusExt as _},
     path::{Path, PathBuf},
     process::{self, Child, Command, Stdio},
     thread::{self, JoinHandle},
@@ -32,7 +32,7 @@ use super::{
     version::ParseFioVersionError,
 };
 use crate::{
-    guard::Outcome,
+    guard::{Outcome, Sent},
     lock::ActiveRun,
     schedule::{FioVersion, Job},
     time::{Clock as _, SystemClock},
@@ -48,6 +48,8 @@ const ORPHAN_LOOK: Duration = Duration::from_millis(10);
 
 /// The status fio exits with after SIGTERM, with a complete answer.
 const STOPPED: i32 = 128;
+/// The signal that ends a program which does not heed SIGTERM.
+const KILLED: i32 = Signal::KILL.as_raw();
 
 /// The programs that run a job.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -290,7 +292,14 @@ impl Guarded {
         let answer = joined(self.answer)?;
         let messages = joined(self.messages)?;
         let messages = String::from_utf8_lossy(&messages);
-        let outcome = messages.lines().next_back().and_then(Outcome::parse);
+        let outcome = messages
+            .lines()
+            .next_back()
+            .and_then(Outcome::parse)
+            // It catches SIGTERM before it starts the program, so one that this signal ended had not.
+            .or_else(|| {
+                (status.signal() == Some(Signal::TERM.as_raw())).then_some(Outcome::Stopped)
+            });
         let messages: Vec<&str> = messages
             .lines()
             .filter(|line| Outcome::parse(line).is_none())
@@ -349,8 +358,8 @@ impl Ended {
     /// The job did not run or failed, or fio's answer cannot be used.
     pub fn report(&self, job: &Job, engine: Engine) -> Result<Report, JobError> {
         let status = match self.outcome {
-            Some(Outcome::Exited(status)) => status,
-            Some(Outcome::Killed(signal)) => return Err(JobError::Killed(signal)),
+            Some(Outcome::Exited(status, _)) => status,
+            Some(Outcome::Killed(signal, _)) => return Err(JobError::Killed(signal)),
             other @ (None
             | Some(Outcome::NotStarted(_) | Outcome::NoLease(_) | Outcome::Stopped)) => {
                 return Err(JobError::Guard(other));
@@ -374,10 +383,24 @@ impl Ended {
         }
     }
 
-    /// Whether fio ended because it was asked to.
+    /// Whether fio ended because it was asked to, whoever asked.
     #[must_use]
-    pub fn was_stopped(&self) -> bool {
-        self.outcome == Some(Outcome::Exited(STOPPED))
+    pub const fn was_stopped(&self) -> bool {
+        matches!(self.outcome, Some(Outcome::Exited(STOPPED, _)))
+    }
+
+    /// Whether it was the guard that ended fio, or kept it from starting: with a signal it says it sent,
+    /// and not one that somebody else did.
+    #[must_use]
+    pub const fn was_stopped_by_guard(&self) -> bool {
+        matches!(
+            self.outcome,
+            Some(
+                Outcome::Exited(STOPPED, Sent::Term | Sent::Kill)
+                    | Outcome::Killed(KILLED, Sent::Kill)
+                    | Outcome::Stopped
+            )
+        )
     }
 }
 

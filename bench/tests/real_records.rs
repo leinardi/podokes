@@ -31,11 +31,11 @@ use std::{
 use bench::{
     analysis::Course,
     estimate::Speeds,
-    event::{Failure, How},
+    event::{EndedBy, Failure, How},
     record::{Loaded, RunInfo, Status, load},
-    schedule::{FioVersion, PlaceFacts, Schedule},
+    schedule::{DriveCounters, FioVersion, PlaceFacts, Schedule},
     speed::Speed,
-    state::{Direction, ValueResult},
+    state::{Coverage, Direction, ValueResult},
     test::{Access, Kind},
     verify::Trust,
 };
@@ -57,6 +57,11 @@ fn names() -> Vec<String> {
 
 /// The record `name`, loaded from a folder that has the name of its run, as the history keeps it.
 fn loaded(name: &str) -> Loaded {
+    loaded_with(name, |_| ())
+}
+
+/// The same, once `change` has changed the copy in that folder.
+fn loaded_with(name: &str, change: impl Fn(&Path)) -> Loaded {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/testdata/records")
         .join(name);
@@ -69,6 +74,7 @@ fn loaded(name: &str) -> Loaded {
         let file = file.unwrap();
         fs::copy(file.path(), directory.join(file.file_name())).unwrap();
     }
+    change(&directory);
     let loaded = load(&directory).unwrap();
     assert_eq!(loaded.status, Status::Ended, "{name}");
     assert!(!loaded.is_damaged, "{name}");
@@ -127,10 +133,77 @@ fn the_sustained_writes_of_a_stick_and_a_hard_disk_neither_drop_nor_swing() {
         let loaded = loaded(name);
         assert_eq!(how(&loaded), How::Finished, "{name}");
         let sustained = loaded.results.sustained.unwrap();
-        assert_eq!(sustained.course, Course::NoDrop, "{name}");
+        assert_eq!(sustained.course, Some(Course::NoDrop), "{name}");
+        // They have format 1, which does not say whether the counters were followed all the time.
+        assert_eq!(loaded.state.coverage, Coverage::NotRecorded, "{name}");
+        assert_eq!(sustained.end.unwrap().by, EndedBy::Time, "{name}");
         assert!(!sustained.is_uneven, "{name}");
         assert_eq!(sustained.seconds, 120, "{name}");
     }
+}
+
+/// The runner of format 1 shared out what was counted after an outage: it told all its seconds at once.
+#[test]
+fn seconds_that_came_at_once_in_an_old_record_have_no_course() {
+    let with = |shared: usize| {
+        loaded_with("stick-sustained", |directory| {
+            let path = directory.join("journal.jsonl");
+            let journal = fs::read_to_string(&path).unwrap();
+            let mut at = Value::Null;
+            let mut seconds = 0;
+            let mut changed = String::new();
+            for line in journal.lines() {
+                let mut event: Value = serde_json::from_str(line).unwrap();
+                if event["kind"].get("second").is_some() {
+                    seconds += 1;
+                    if seconds == 50 {
+                        at = event["at"].clone();
+                    } else if (50..50 + shared).contains(&seconds) {
+                        event["at"] = at.clone();
+                    }
+                }
+                changed.push_str(&event.to_string());
+                changed.push('\n');
+            }
+            fs::write(path, changed).unwrap();
+        })
+    };
+    // The control: the journal is written again as it was.
+    let whole = with(1);
+    assert_eq!(whole.state.coverage, Coverage::NotRecorded);
+    assert_eq!(
+        whole.results.sustained.unwrap().course,
+        Some(Course::NoDrop)
+    );
+    let outage = with(5);
+    assert_eq!(outage.state.coverage, Coverage::WithGap);
+    let sustained = outage.results.sustained.unwrap();
+    assert_eq!((sustained.course, sustained.seconds), (None, 120));
+}
+
+/// In a place without counters a sustained write of format 1 ran all the same, and nothing followed it.
+#[test]
+fn an_old_record_without_a_second_has_no_course() {
+    let loaded = loaded_with("stick-sustained", |directory| {
+        let path = directory.join("journal.jsonl");
+        let journal = fs::read_to_string(&path).unwrap();
+        let without: Vec<&str> = journal
+            .split_inclusive('\n')
+            .filter(|line| !line.contains("\"second\""))
+            .collect();
+        assert_eq!(journal.lines().count(), without.len() + 120);
+        fs::write(path, without.concat()).unwrap();
+        let path = directory.join("result.json");
+        let mut result: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        result["results"]["sustained"] = Value::Null;
+        fs::write(path, result.to_string()).unwrap();
+    });
+    assert_eq!(how(&loaded), How::Finished);
+    assert_eq!(loaded.state.coverage, Coverage::NotFollowed);
+    assert_eq!(loaded.results.values.len(), 1);
+    let sustained = loaded.results.sustained.unwrap();
+    assert_eq!((sustained.course, sustained.seconds), (None, 0));
+    assert_eq!(sustained.end.unwrap().by, EndedBy::Time);
 }
 
 #[test]
@@ -295,6 +368,7 @@ fn estimate(name: &str) -> (Duration, Duration, Duration) {
             .as_ref()
             .and_then(|drive| drive.size.value().copied()),
         obstacle: None,
+        counters: DriveCounters::Readable,
     };
     let version = FioVersion {
         major: 3,

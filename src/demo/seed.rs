@@ -27,14 +27,10 @@ use bench::{
     file::RunId,
     lock::ActiveRun,
     record::{DriveInfo, PlaceInfo, Recorder, RunInfo, Timing, Versions, identity_key},
-    schedule::{PlaceFacts, Schedule},
+    schedule::Schedule,
     test::{FileSize, FileSizeSetting, Kind, Quick, SustainedWrite, Test},
 };
-use machine::{
-    Root, Snapshot,
-    drives::IdentityKey,
-    places::{Place, read_folder},
-};
+use machine::{Root, Snapshot, drives::IdentityKey, places::read_folder};
 
 use super::{
     hardware::{Computer, FOLDER, Hardware, OWN_STORAGE, PlaceId},
@@ -47,6 +43,7 @@ use crate::{
     config,
     paths::Paths,
     place_entry::{PlaceEntry, entries},
+    place_view::facts_of,
 };
 
 /// What the clocks of the demo show: Sunday 20 December 2026, 12:20 UTC.
@@ -153,28 +150,24 @@ const fn drive(place: PlaceId) -> char {
 /// What a test on a place of the demo is made from.
 #[derive(Debug)]
 pub(super) struct Ground {
-    snapshot: Snapshot,
-    folder: Option<Place>,
+    entries: Vec<PlaceEntry>,
 }
 
 impl Ground {
     pub(super) fn of(root: &Root) -> Self {
+        let folder = read_folder(root, FOLDER);
         Self {
-            snapshot: Snapshot::read(root, OWN_STORAGE),
-            folder: read_folder(root, FOLDER).value().cloned(),
+            entries: entries(root, &Snapshot::read(root, OWN_STORAGE), folder.value()),
         }
     }
 
-    fn entry(&self, place: PlaceId) -> Option<PlaceEntry> {
-        entries(&self.snapshot, self.folder.as_ref())
-            .into_iter()
-            .find(|entry| place.is(entry))
+    fn entry(&self, place: PlaceId) -> Option<&PlaceEntry> {
+        self.entries.iter().find(|entry| place.is(entry))
     }
 
     /// The schedule of `test` in `place`; `None` when it cannot run there.
     fn schedule(&self, place: PlaceId, test: Test) -> Option<Schedule> {
-        let drives = self.snapshot.drives.value().map_or(&[][..], Vec::as_slice);
-        let facts = PlaceFacts::of(self.entry(place)?.place.as_ref()?, drives)?;
+        let facts = facts_of(self.entry(place)?)?;
         Schedule::new(test, &facts, Some(FIO)).ok()
     }
 
@@ -283,7 +276,7 @@ pub(super) fn seed(paths: &Paths, computer: Computer, history: History) -> io::R
         }
         run.finish();
         let started = NOW_MS - past.days_ago * 24 * HOUR_MS - past.days_ago % 7 * HOUR_MS;
-        let info = info_of(&entry, &key, number, started, test)?;
+        let info = info_of(entry, &key, number, started, test)?;
         record(&directory, &info, run)?;
         if history == History::Damaged {
             damage(&directory.join(info.id.as_str()), number)?;

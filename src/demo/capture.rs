@@ -62,6 +62,7 @@ use crate::{
         place::{self as sentences, Tag},
         places as words, result as results, run, start, window as questions,
     },
+    write_limit::WriteLimit,
 };
 
 /// How long a shot may take to be ready.
@@ -220,7 +221,9 @@ fn results(state: State, target: Target) -> usize {
         | State::HistoryResult
         | State::BlocksStart
         | State::BlocksRunning
-        | State::BlocksFinished => all,
+        | State::BlocksFinished
+        | State::SustainedStart
+        | State::SustainedLarge => all,
     }
 }
 
@@ -254,11 +257,14 @@ fn page_of_place(state: State, place: PlaceId, shown: &Shown) -> Readiness {
         "the page has the button of the quick test",
     )?;
     let settings = TestSettings::default();
+    let sustained = Kind::SustainedWrite(settings.sustained_write());
     let is_new = matches!(state, State::First | State::ReadyNew)
         // It was never tested.
         || place == PlaceId::FShare;
     check(
-        has_text(&gettext("More Tests")) && has_text(&run::test(Kind::BlockSizes)),
+        has_text(&gettext("More Tests"))
+            && has_text(&run::test(Kind::BlockSizes))
+            && has_text(&run::test(sustained)),
         "the page has the other tests",
     )?;
     check(
@@ -291,6 +297,31 @@ fn is_before_block_sizes(shown: &Shown) -> bool {
         && has(&start::block_sizes_text())
         && has(&start::start_block_sizes())
         && ends("removed afterwards.")
+        && !has(&sentences::warning(Warning::BusyDrive))
+}
+
+/// Whether the dialog of `shown` is the one before a sustained write with the usual limits, or with those of a very
+/// large one.
+fn is_before_sustained_write(shown: &Shown, is_large: bool) -> bool {
+    let has = |text: &str| shown.dialog.iter().any(|label| label == text);
+    let starts = |text: &str| shown.dialog.iter().any(|label| label.starts_with(text));
+    let settings = TestSettings::default();
+    // Up to the numbers, which are those of the drive.
+    let minutes = if is_large { 10 } else { 2 };
+    let button = start::start_sustained(WriteLimit { minutes, bytes: 0 });
+    let button = button.split(',').next().unwrap_or_default();
+    let cap = start::cap(settings.sustained_share, 0, 0);
+    let cap = cap.split(':').next().unwrap_or_default();
+    let wear = start::wear(0);
+    let wear = wear.split('.').nth(1).unwrap_or_default();
+    has(&run::test(Kind::SustainedWrite(settings.sustained_write())))
+        && has(&start::sustained_text())
+        && has(&gettext("Limit"))
+        && has(&gettext("Time"))
+        && has(&gettext("Amount, at Most"))
+        && starts(button)
+        && starts(cap)
+        && shown.dialog.iter().any(|label| label.contains(wear)) == is_large
         && !has(&sentences::warning(Warning::BusyDrive))
 }
 
@@ -480,7 +511,9 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::HistoryResult
         | State::BlocksStart
         | State::BlocksRunning
-        | State::BlocksFinished => Vec::new(),
+        | State::BlocksFinished
+        | State::SustainedStart
+        | State::SustainedLarge => Vec::new(),
     }
 }
 
@@ -602,6 +635,8 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
             !is_asked
         } else if shot.state == State::BlocksStart {
             is_before_block_sizes(shown)
+        } else if matches!(shot.state, State::SustainedStart | State::SustainedLarge) {
+            is_before_sustained_write(shown, shot.state == State::SustainedLarge)
         } else {
             shown.dialog.is_empty()
         },
@@ -659,6 +694,20 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     )
 }
 
+/// Whether `shown` is the page of `place`, which cannot be tested.
+fn page_of_untestable(place: PlaceId, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    check(
+        title_of_untestable(place).is_some_and(|title| has_text(&title)),
+        "the page says why the place cannot be tested",
+    )?;
+    selected(shown, place)?;
+    check(
+        has_text(&place.name()),
+        "the page has the name of the place",
+    )
+}
+
 /// Whether the page of `shot` is shown, or only the sidebar.
 fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
     let target = shot.target();
@@ -679,17 +728,7 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
                 "the page of the unplugged drive is shown, with its place and its model",
             )?;
         }
-        (State::Untestable, Some(place)) => {
-            check(
-                title_of_untestable(place).is_some_and(|title| has_text(&title)),
-                "the page says why the place cannot be tested",
-            )?;
-            selected(shown, place)?;
-            check(
-                has_text(&place.name()),
-                "the page has the name of the place",
-            )?;
-        }
+        (State::Untestable, Some(place)) => page_of_untestable(place, shown)?,
         (State::Window, Some(place)) => {
             selected(shown, place)?;
             check(
@@ -704,7 +743,9 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::ReadyOther
             | State::Warnings
             | State::Leftover
-            | State::BlocksStart,
+            | State::BlocksStart
+            | State::SustainedStart
+            | State::SustainedLarge,
             Some(place),
         ) => page_of_place(shot.state, place, shown)?,
         (State::WritingFile | State::Running | State::Stopping | State::Closing, Some(place)) => {
@@ -755,7 +796,9 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::Plugged
             | State::BlocksStart
             | State::BlocksRunning
-            | State::BlocksFinished,
+            | State::BlocksFinished
+            | State::SustainedStart
+            | State::SustainedLarge,
             _,
         ) => return Err("the capture knows what the state shows"),
     }

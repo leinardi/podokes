@@ -119,6 +119,9 @@ pub(crate) fn failure(failure: &Failure, is_flatpak: bool) -> String {
         Failure::WriteError => gettext(
             "The drive reported a write error. Drives report errors rarely, so take it seriously: if this drive holds files you need, copy them elsewhere.",
         ),
+        Failure::NoCounters => gettext(
+            "The drive’s own counters can’t be read any more, and the speed over time comes from them. Nothing was measured.",
+        ),
         Failure::Closed => gettext("Podokes was closed during the test."),
     }
 }
@@ -163,6 +166,9 @@ pub(crate) fn refusal(refusal: &Refusal, is_flatpak: bool) -> String {
         ),
         Refusal::FileFilledWithZeros => gettext(
             "A sustained write can’t be measured on FAT: Linux first fills the whole file with zeros, so the drive would not be fresh.",
+        ),
+        Refusal::NoCounters => gettext(
+            "A sustained write can’t be measured here: the speed over time comes from the drive’s own counters, and Podokes can’t read them for this place.",
         ),
         Refusal::LimitTooSmall { needed } => gettext_f(
             "The limit is less than the {size} of the first test files.",

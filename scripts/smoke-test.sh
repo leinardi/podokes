@@ -193,7 +193,7 @@ import sys
 lines = [json.loads(line) for line in open(sys.argv[1])]
 replay = json.load(open(sys.argv[2]))
 end = lines[-1]["end"]
-assert all(line["format"] == 1 for line in lines)
+assert all(line["format"] == 2 for line in lines)
 assert end["end"]["how"] == "finished", end["end"]
 assert end["leftover"] == "none", end["leftover"]
 assert replay["ended"] and not replay["damaged"], replay

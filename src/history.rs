@@ -386,6 +386,19 @@ impl History {
     }
 }
 
+/// The mean speed of the newest sustained write of `runs` that has finished, whose record is whole and whose
+/// value is not from memory.
+pub(crate) fn written_at(runs: &[&PastRun]) -> Option<Speed> {
+    let run = runs.iter().find(|run| {
+        matches!(run.test.kind, Kind::SustainedWrite(_))
+            && run.ending == Ending::Finished
+            && !run.is_damaged
+            && !run.has_values_from_memory()
+            && !run.results.values.is_empty()
+    })?;
+    Speed::new(run.results.values.first()?.summary.median)
+}
+
 /// How fast the drive was written in the newest of `runs` that is finished and of the kind of `test`: a
 /// test file, and everything.
 pub(crate) fn speeds<'run>(runs: &[&'run PastRun], test: Test) -> Option<&'run (Speed, Speeds)> {

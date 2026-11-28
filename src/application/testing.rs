@@ -20,7 +20,11 @@
 //! the end while the window is not in front.
 
 use adw::{prelude::*, subclass::prelude::*};
-use bench::{event::RunEvent, runner::StartError, test::Test};
+use bench::{
+    event::RunEvent,
+    runner::StartError,
+    test::{Kind, Test},
+};
 use gettextrs::gettext;
 use gtk::{
     gio,
@@ -35,8 +39,11 @@ use crate::{
     place_view::{NotStarted, schedule},
     run_view::{Card, Notification, RunView},
     run_worker::{self, Ended, Told},
+    settings::TestSettings,
     shell::{Content, Shell},
+    start_view::Setup,
     words::{live as words, run},
+    write_limit::Offer,
 };
 
 /// The notification of the end of a test: a newer one takes its place.
@@ -81,6 +88,32 @@ impl Application {
         if let Some((entry, test)) = entry.zip(test) {
             self.start_in(entry, test);
         }
+    }
+
+    /// Whether the test that has ended is a sustained write, which is asked for again: its amount may be too much
+    /// for today.
+    pub(crate) fn asks_before_again(&self) -> bool {
+        let run = self.imp().run.borrow();
+        run.as_ref()
+            .is_some_and(|run| matches!(run.test().kind, Kind::SustainedWrite(_)))
+    }
+
+    /// The dialog that running a sustained write again opens, and where: with its time and its amount. `None` where
+    /// none can start.
+    pub(crate) fn setup_again(&self) -> Option<(Target, Setup)> {
+        if !self.can_run_again() {
+            return None;
+        }
+        let Kind::SustainedWrite(write) = self.imp().run.borrow().as_ref()?.test().kind else {
+            return None;
+        };
+        let shell = self.shell();
+        let entry = shell.tested_again()?;
+        let offer = Offer::of(entry, TestSettings::read(self.settings())).ok()?;
+        Some((
+            entry.target()?,
+            Setup::SustainedWrite(Some(offer.again(write))),
+        ))
     }
 
     fn start_in(&self, entry: PlaceEntry, test: Test) {

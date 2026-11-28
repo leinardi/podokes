@@ -55,7 +55,7 @@ fn end(bench: &Bench, paths: &Paths, target: &Target) -> StartError {
 fn seen(root: &Root, paths: &Paths, folder: &str) -> Vec<PlaceEntry> {
     let folder = read_folder(root, folder);
     let snapshot = Snapshot::read(root, &paths.own_storage.to_string_lossy());
-    entries(&snapshot, folder.value())
+    entries(root, &snapshot, folder.value())
 }
 
 fn target(seen: &[PlaceEntry], is_wanted: impl Fn(&PlaceKey) -> bool) -> Target {

@@ -42,6 +42,34 @@ template $PodokesStartDialog: Adw.Dialog {
           ]
         }
 
+        Adw.PreferencesGroup limit {
+          title: _("Limit");
+          description: _(
+            "It writes for this long, unless it reaches the amount first or a slowdown is certain. Preferences set the default."
+          );
+          visible: false;
+
+          Adw.SpinRow time {
+            title: _("Time");
+            subtitle: _("Minutes");
+            numeric: true;
+
+            adjustment: Adjustment {
+              step-increment: 1;
+              page-increment: 10;
+            };
+          }
+
+          Adw.SpinRow amount {
+            title: _("Amount, at Most");
+            subtitle: "GB";
+            // A numeric row takes no decimal point while it shows none.
+            numeric: false;
+
+            adjustment: Adjustment {};
+          }
+        }
+
         Box notes {
           orientation: vertical;
           spacing: 6;

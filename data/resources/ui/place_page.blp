@@ -219,6 +219,25 @@ template $PodokesPlacePage: Adw.Bin {
               accessible-role: presentation;
             }
           }
+
+          Adw.ActionRow sustained_write {
+            title: _("Sustained Write");
+            use-markup: false;
+            activatable: true;
+            action-name: "win.sustained-write";
+
+            [prefix]
+            Image {
+              icon-name: "document-save-symbolic";
+              accessible-role: presentation;
+            }
+
+            [suffix]
+            Image {
+              icon-name: "go-next-symbolic";
+              accessible-role: presentation;
+            }
+          }
         }
 
         Adw.PreferencesGroup earlier {

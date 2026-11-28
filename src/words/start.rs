@@ -16,13 +16,15 @@
 //! The words before a test that is started from "More Tests" (ui.md, "Where the two tests start" and "Start
 //! dialogs").
 
+use std::time::Duration;
+
 use gettextrs::gettext;
 
 use super::{
-    format::amount,
+    format::{amount, capacity_at_least, duration},
     place::{Length, length},
 };
-use crate::i18n::gettext_f;
+use crate::{i18n::gettext_f, write_limit::WriteLimit};
 
 /// What the row "Block Sizes" says: with how long the test takes and what it writes at most, once that is known.
 pub(crate) fn block_sizes_row(estimate: Option<(Length, u64)>) -> String {
@@ -44,6 +46,89 @@ pub(crate) fn block_sizes_text() -> String {
 
 pub(crate) fn start_block_sizes() -> String {
     gettext("Start Block Sizes")
+}
+
+/// What the row "Sustained Write" says, with its usual limits.
+pub(crate) fn sustained_row(limit: WriteLimit) -> String {
+    gettext_f(
+        "Whether the drive slows down when a lot is written, and when. Writes for {minutes} min, up to {amount}.",
+        &[
+            ("minutes", &limit.minutes.to_string()),
+            ("amount", &most(limit.bytes)),
+        ],
+    )
+}
+
+/// What a sustained write answers.
+pub(crate) fn sustained_text() -> String {
+    gettext(
+        "Writes one long stream and shows the speed over time. Many drives write fast into a cache and slow down when it is full; the answer says when, and by how much.",
+    )
+}
+
+pub(crate) fn start_sustained(limit: WriteLimit) -> String {
+    gettext_f(
+        "Write for {minutes} min, up to {amount}",
+        &[
+            ("minutes", &limit.minutes.to_string()),
+            ("amount", &most(limit.bytes)),
+        ],
+    )
+}
+
+/// The amount of a limit: a test writes no more than what it says.
+fn most(bytes: u64) -> String {
+    capacity_at_least(bytes)
+}
+
+/// How the usual amount, `usual`, comes about, and the `largest` there is.
+pub(crate) fn cap(percent: u8, usual: u64, largest: u64) -> String {
+    gettext_f(
+        "The amount is capped at {percent} % of the drive’s capacity and never leaves less than 10 % of the free space: {amount} here. You can raise it up to {most}.",
+        &[
+            ("percent", &percent.to_string()),
+            ("amount", &most(usual)),
+            ("most", &most(largest)),
+        ],
+    )
+}
+
+/// That `place` has only so much `free`.
+pub(crate) fn less_space(place: &str, free: &str, largest: u64) -> String {
+    gettext_f(
+        "{place} has {free} free, so the test writes at most {most}, keeping 10 % of it free.",
+        &[("place", place), ("free", free), ("most", &most(largest))],
+    )
+}
+
+/// That much of the drive is written.
+pub(crate) fn wear(percent: u64) -> String {
+    gettext_f(
+        "That is up to {percent} % of this drive’s size, written in one go. Writing wears flash memory slightly; the file is removed afterwards.",
+        &[("percent", &percent.to_string())],
+    )
+}
+
+/// How long a sustained write takes and what it writes: the `time` that the amount takes, if it is known and less
+/// than that of the limit.
+pub(crate) fn sustained_caption(time: Option<Duration>, limit: WriteLimit) -> String {
+    let amount = most(limit.bytes);
+    match time {
+        Some(time) => {
+            let tens = (time.as_secs() + 5) / 10;
+            gettext_f(
+                "Probably about {time}, when the amount is reached · writes up to {amount} to a temporary file, which is removed afterwards. Your own files are not touched.",
+                &[
+                    ("time", &duration(Duration::from_secs(tens.max(1) * 10))),
+                    ("amount", &amount),
+                ],
+            )
+        }
+        None => gettext_f(
+            "Up to {minutes} min · writes up to {amount} to a temporary file, which is removed afterwards. Your own files are not touched.",
+            &[("minutes", &limit.minutes.to_string()), ("amount", &amount)],
+        ),
+    }
 }
 
 /// How long the test takes and what it writes.

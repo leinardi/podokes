@@ -38,6 +38,7 @@ use crate::{
         place::{self as words, Length},
         places, run, start,
     },
+    write_limit::Offer,
 };
 
 /// How many of the earlier results are listed.
@@ -98,7 +99,8 @@ impl NotStarted {
                 | Refusal::NoAccess
                 | Refusal::NotEnoughSpace { .. }
                 | Refusal::FileTooLarge { .. }
-                | Refusal::FileFilledWithZeros => About::Place,
+                | Refusal::FileFilledWithZeros
+                | Refusal::NoCounters => About::Place,
                 Refusal::FioMissing | Refusal::FioTooOld(_) | Refusal::LimitTooSmall { .. } => {
                     About::Other
                 }
@@ -127,6 +129,7 @@ impl NotStarted {
                 | Refusal::NotEnoughSpace { .. }
                 | Refusal::FileTooLarge { .. }
                 | Refusal::FileFilledWithZeros
+                | Refusal::NoCounters
                 | Refusal::LimitTooSmall { .. },
             ) => false,
         }
@@ -198,6 +201,7 @@ pub(crate) struct PlaceView {
     /// Whether a test runs elsewhere.
     pub(crate) is_testing: bool,
     pub(crate) block_sizes: OtherTest,
+    pub(crate) sustained_write: OtherTest,
     pub(crate) earlier: Option<Earlier>,
 }
 
@@ -243,6 +247,7 @@ impl PlaceView {
             can_start: running.is_none() && schedule.is_ok(),
             is_testing: running.is_some(),
             block_sizes: block_sizes(ground, &past.runs),
+            sustained_write: sustained_write(ground),
             earlier: earlier(ground, &past),
         }
     }
@@ -250,13 +255,14 @@ impl PlaceView {
 
 /// The schedule of `test` in `entry`. That there is a fio is seen at the start.
 pub(crate) fn schedule(entry: &PlaceEntry, test: Test) -> Result<Schedule, Refusal> {
-    let drives = entry.storage.drive().map_or(&[][..], std::slice::from_ref);
-    let facts = entry
-        .place
-        .as_ref()
-        .and_then(|place| PlaceFacts::of(place, drives))
-        .ok_or(Refusal::NoAccess)?;
+    let facts = facts_of(entry).ok_or(Refusal::NoAccess)?;
     Schedule::new(test, &facts, Some(OLDEST_FIO))
+}
+
+/// What a schedule has to know of `entry`.
+pub(crate) fn facts_of(entry: &PlaceEntry) -> Option<PlaceFacts> {
+    let drives = entry.storage.drive().map_or(&[][..], std::slice::from_ref);
+    PlaceFacts::of(entry.place.as_ref()?, drives, entry.counters)
 }
 
 /// What may disturb a test, as notes.
@@ -275,6 +281,20 @@ fn block_sizes(ground: Ground<'_>, past: &[&PastRun]) -> OtherTest {
     match schedule(ground.entry, BLOCK_SIZES) {
         Ok(schedule) => OtherTest {
             subtitle: start::block_sizes_row(estimate(&schedule, ground.entry, past)),
+            can_start: ground.running.is_none(),
+        },
+        Err(refusal) => OtherTest {
+            subtitle: run::refusal(&refusal, ground.is_flatpak),
+            can_start: false,
+        },
+    }
+}
+
+/// The row "Sustained Write" of "More Tests".
+fn sustained_write(ground: Ground<'_>) -> OtherTest {
+    match Offer::of(ground.entry, ground.settings) {
+        Ok(offer) => OtherTest {
+            subtitle: start::sustained_row(offer.usual),
             can_start: ground.running.is_none(),
         },
         Err(refusal) => OtherTest {

@@ -137,7 +137,7 @@ fn a_capture_makes_its_folder_and_starts_as_no_state_was_asked_for() {
 fn entries_of(hardware: &Hardware) -> Vec<PlaceEntry> {
     let root = hardware.root();
     let folder = machine::places::read_folder(&root, hardware::FOLDER);
-    entries(&Snapshot::read(&root, OWN_STORAGE), folder.value())
+    entries(&root, &Snapshot::read(&root, OWN_STORAGE), folder.value())
 }
 
 #[test]
@@ -748,3 +748,4 @@ fn every_text_of_the_demo_can_be_translated() {
 
 mod page;
 mod run;
+mod start;

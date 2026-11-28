@@ -15,12 +15,15 @@
 
 //! The runner with a fio that follows a script (`testdata/fake-fio.sh`), the real guard and a clock
 //! that runs faster than the real one: every way a run ends, a stop in every kind of step, and the
-//! limit of a run.
+//! limit of a run. Those of a sustained write are in `runner/sustained.rs`.
 
 #![expect(
     clippy::unwrap_used,
     reason = "a helper has no #[test], and its failure is the test's"
 )]
+
+#[path = "runner/sustained.rs"]
+mod sustained;
 
 use std::{
     fs::{self, File},
@@ -1219,7 +1222,7 @@ fn a_sustained_write_ends_with_its_drop() {
             .all(|speed| is_near(*speed, 400_000_000)),
         "{seconds:?}"
     );
-    let Course::Dropped(drop) = finished.state.results().sustained.unwrap().course else {
+    let Some(Course::Dropped(drop)) = finished.state.results().sustained.unwrap().course else {
         panic!("{seconds:?}");
     };
     assert!(drop.after.abs_diff(20 * SECOND) <= SECOND, "{drop:?}");
@@ -1241,7 +1244,7 @@ fn a_drop_counts_without_the_answer_of_fio() {
     let results = finished.state.results();
     assert!(matches!(
         results.sustained.unwrap().course,
-        Course::Dropped(_)
+        Some(Course::Dropped(_))
     ));
     // The course is the drive's own count. What fio says is missing, and nothing takes its place.
     assert_eq!(results.values, []);
@@ -1255,7 +1258,7 @@ fn a_sustained_write_that_reaches_the_limit_keeps_its_course() {
     let (finished, _) = sustained_on(UNTIL_STOPPED, 1000, test);
     assert_eq!(how(&finished), How::LimitReached);
     let results = finished.state.results();
-    assert_eq!(results.sustained.unwrap().course, Course::NoDrop);
+    assert_eq!(results.sustained.unwrap().course, Some(Course::NoDrop));
     assert_eq!(results.values.len(), 1);
     // Those of the time until fio has ended are there too.
     assert!(finished.state.seconds.len() >= 28);
@@ -1281,6 +1284,19 @@ fn a_test_that_cannot_run_leaves_no_trace() {
         start(&bed, sustained()),
         StartError::Refused(Refusal::FileFilledWithZeros)
     ));
+    // The drive is listed, and its counters cannot be read.
+    for change in [
+        |stat: &Path| fs::remove_file(stat).unwrap(),
+        |stat: &Path| fs::write(stat, "something else\n").unwrap(),
+    ] {
+        let bed = Bed::new(WORK);
+        change(&bed.tree.path().join(STAT.trim_start_matches('/')));
+        assert!(matches!(
+            start(&bed, sustained()),
+            StartError::Refused(Refusal::NoCounters)
+        ));
+        assert_eq!(bed.calls(), [""; 0]);
+    }
     let mut bed = Bed::new(WORK);
     bed.place.mount = Reading::NoValue(machine::Reason::NoSuchFile);
     assert!(matches!(start(&bed, quick(1)), StartError::PlaceUnknown));

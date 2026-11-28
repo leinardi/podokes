@@ -43,9 +43,12 @@ readonly WINDOW_TESTS=(
 	block_sizes_that_are_stopped_in_round_2_keep_their_values
 	the_window_closes_after_block_sizes_and_their_values_are_kept
 	block_sizes_start_from_their_dialog_and_again_without_it
+	a_sustained_write_starts_with_what_was_typed_and_fits
+	a_sustained_write_takes_no_more_than_the_runner_finds
 	the_dialog_before_a_test_has_room_for_its_button
 	a_dialog_starts_nothing_in_another_place
 	block_sizes_do_not_start_on_a_filesystem_that_was_not_shown
+	a_sustained_write_does_not_start_on_a_filesystem_that_was_not_shown
 	a_quick_test_does_not_start_on_a_filesystem_that_was_not_shown
 )
 # The check of the look of the graph (src/window/check/graph.rs), which runs in both contrasts.

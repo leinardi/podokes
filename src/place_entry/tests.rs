@@ -32,7 +32,7 @@ const OWN_STORAGE: &str = "/home/alex/.local/share/podokes";
 
 /// The entries of the machine of `root`, as the sidebar says them: section, name, second line and tooltip.
 fn said(root: &Root, own_storage: &str) -> Vec<(Section, String, String, String)> {
-    entries(&Snapshot::read(root, own_storage), None)
+    entries(root, &Snapshot::read(root, own_storage), None)
         .iter()
         .map(|entry| {
             (
@@ -94,7 +94,11 @@ fn a_cloned_drive_is_a_place_of_its_own() {
         (host, &["Home", "System", "clone"][..]),
         (sandbox, &["Home", "again", "clone", "first"]),
     ] {
-        let entries = entries(&Snapshot::read(&machine.root(), OWN_STORAGE), None);
+        let entries = entries(
+            &machine.root(),
+            &Snapshot::read(&machine.root(), OWN_STORAGE),
+            None,
+        );
         let mut names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
         names.sort_unstable();
         assert_eq!(names, expected);
@@ -175,7 +179,11 @@ fn a_place_says_why_it_cannot_be_tested() {
             ..volume(&format!("/mnt/{name}"), share)
         });
     }
-    let entries = entries(&Snapshot::read(&machine.root(), OWN_STORAGE), None);
+    let entries = entries(
+        &machine.root(),
+        &Snapshot::read(&machine.root(), OWN_STORAGE),
+        None,
+    );
     let page = |name: &str| {
         let entry = entries
             .iter()
@@ -221,7 +229,7 @@ fn a_picked_folder_says_how_it_is_reached() {
         ("/srv/Videos", "Videos", "Internal", "Folder on Internal"),
     ] {
         let place = read_folder(&root, path);
-        let entries = entries(&snapshot, place.value());
+        let entries = entries(&root, &snapshot, place.value());
         let entry = entries.last().expect("the folder is the last one");
         assert_eq!(entry.key, PlaceKey::Folder);
         assert_eq!(entry.section, Section::OtherStorage);

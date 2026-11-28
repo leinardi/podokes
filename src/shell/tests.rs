@@ -36,7 +36,7 @@ const IDLE: Busy = Busy {
 fn seen(machine: &Machine) -> Seen {
     let snapshot = Snapshot::read(&machine.root(), OWN_STORAGE);
     Seen {
-        entries: entries(&snapshot, None),
+        entries: entries(&machine.root(), &snapshot, None),
         drives: snapshot
             .drives
             .value()
@@ -232,7 +232,7 @@ fn a_picked_folder_is_shown_and_one_that_cannot_be_read_is_told() {
     let folder = machine::places::read_folder(&root, "/srv/Videos");
     let alone = seen(&machine);
     let with_folder = Seen {
-        entries: entries(&Snapshot::read(&root, OWN_STORAGE), folder.value()),
+        entries: entries(&root, &Snapshot::read(&root, OWN_STORAGE), folder.value()),
         ..alone.clone()
     };
     let answer = Seen {
@@ -329,7 +329,7 @@ fn a_test_in_a_folder_is_not_that_of_the_next_folder() {
     let [first, second] = folders.map(|folder| {
         let place = machine::places::read_folder(&root, folder);
         Seen {
-            entries: entries(&Snapshot::read(&root, OWN_STORAGE), place.value()),
+            entries: entries(&root, &Snapshot::read(&root, OWN_STORAGE), place.value()),
             pick: Some(Pick::Read),
             ..seen(&machine)
         }
@@ -385,7 +385,7 @@ fn with_folders() -> [Seen; 2] {
     folders.map(|folder| {
         let place = machine::places::read_folder(&root, &folder);
         Seen {
-            entries: entries(&Snapshot::read(&root, OWN_STORAGE), place.value()),
+            entries: entries(&root, &Snapshot::read(&root, OWN_STORAGE), place.value()),
             ..seen(&machine)
         }
     })

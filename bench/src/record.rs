@@ -36,8 +36,11 @@ pub use self::{
     write::{Recorder, Timing},
 };
 
-/// The version of every file of a record.
-pub const FORMAT: u32 = 1;
+/// The version of every file of a record. Format 2 has the gaps, the request to stop and the end of a
+/// sustained write.
+pub const FORMAT: u32 = 2;
+/// The first version, which has none of them.
+const FORMAT_1: u32 = 1;
 
 /// What ran and on what, written once at the start.
 const RUN: &str = "run.json";
