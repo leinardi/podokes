@@ -331,6 +331,47 @@ fn the_page_of_block_sizes_is_looked_for() {
     assert!(shows(wide, &still).is_err(), "it has no speed");
 }
 
+/// The page of a sustained write on the stick, with its card.
+fn tested_write() -> Shown {
+    let mut content = texts(&["KINGSTON", "Sustained Write", "Measuring", "Stop", "21.1"]);
+    content.push("KINGSTON · DataTraveler 2.0 · for 2 min, up to 1.6 GB".to_owned());
+    content.push("Writing one long stream. The drive has written 200 MB so far.".to_owned());
+    content.push("Stops after 2 min, or at 1.6 GB".to_owned());
+    content.extend(texts(&[
+        "Speed Over Time",
+        "The dashed box is what is left up to the limit",
+    ]));
+    Shown {
+        content,
+        ..stick(State::Ready)
+    }
+}
+
+/// The sustained write that runs is told from the other tests and from its dialog, and each part of it is looked for.
+#[test]
+fn the_page_of_a_sustained_write_is_looked_for() {
+    let on = On::Place(PlaceId::Stick);
+    let wide = shot(State::SustainedRunning, on, Width::Wide);
+    assert_eq!(shows(wide, &tested_write()), Ok(()));
+    assert!(shows(wide, &tested_blocks()).is_err());
+    assert!(shows(wide, &stick(State::SustainedStart)).is_err());
+    let blocks = shot(State::BlocksRunning, on, Width::Wide);
+    assert!(shows(blocks, &tested_write()).is_err());
+    for part in 0..tested_write().content.len() {
+        let mut without = tested_write();
+        let text = without.content.remove(part);
+        // Of these any will do: the speed of the moment is a number like others.
+        assert_eq!(shows(wide, &without).is_ok(), text == "21.1", "{text}");
+    }
+    // The write on the stick has not gone on for long enough to call its curve uneven.
+    let uneven = "An uneven curve: the speed swings a lot from one second to the next.";
+    for more in [NOTHING, "The speed fell after about 180 MB.", uneven] {
+        let mut other = tested_write();
+        other.content.push(more.to_owned());
+        assert!(shows(wide, &other).is_err(), "{more}");
+    }
+}
+
 /// The answer of block sizes is told from that of a quick test and from their page before, and its parts are looked for.
 #[test]
 fn the_answer_of_block_sizes_is_looked_for() {

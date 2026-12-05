@@ -45,6 +45,8 @@ const LIVE: Duration = Duration::from_millis(250);
 const LAUNCH: Duration = Duration::from_millis(200);
 /// When the runner settles the size of the first test file.
 const SETTLE_AFTER: Duration = Duration::from_secs(3);
+/// How long fio still writes when it is asked to stop.
+const LAST_REQUESTS: Duration = Duration::from_millis(500);
 /// How long the folder of the run takes to be removed.
 const CLEAN_UP: Duration = Duration::from_millis(300);
 /// How the live value swings, in thousandths of the drive's swing.
@@ -277,6 +279,7 @@ impl Writer<'_> {
         repeats.of(round) * factor / 1_000
     }
 
+    /// The seconds are what the drive counts, also of other programs: without its counters there are none.
     fn sustained_write(&mut self, round: u8, job: Job) {
         let Work::Write { amount, at_most } = job.work else {
             return;
@@ -284,18 +287,27 @@ impl Writer<'_> {
         let (mut bytes, mut elapsed) = (0, Duration::ZERO);
         let mut seconds = Vec::new();
         let mut has_dropped = false;
+        let mut index = 0;
         while elapsed < at_most && bytes < amount {
             let speed = match self.script.performance.sustained {
                 Course::Drops(after, before, _) if bytes < after * 1_000_000 => before,
                 Course::Drops(_, _, speed) | Course::Steady(speed) => speed,
             };
-            let swing = SWINGS[seconds.len() % SWINGS.len()];
-            let second = sway(speed * 1_000, 30, swing).min(amount - bytes);
-            bytes += second;
+            let swing = SWINGS[index % SWINGS.len()];
+            let swinging = sway(speed * 1_000, self.script.performance.swing, swing);
+            let written = swinging.min(amount - bytes);
+            bytes += written;
+            index += 1;
             elapsed += Duration::from_secs(1);
             self.at += Duration::from_secs(1);
-            seconds.push(second);
-            self.say(EventKind::Second(second));
+            let second = match self.script.evidence {
+                Evidence::Shared => written + of_others(written),
+                Evidence::Counted | Evidence::SmallReadsFromMemory | Evidence::Unknown => written,
+            };
+            if self.script.evidence != Evidence::Unknown {
+                seconds.push(second);
+                self.say(EventKind::Second(second));
+            }
             self.say_live(second);
             has_dropped = matches!(course(&seconds), Seen::Dropped(_));
             if has_dropped {
@@ -309,6 +321,9 @@ impl Writer<'_> {
             (false, true, true) => EndedBy::AmountAndTime,
             (false, false, _) => EndedBy::Time,
         };
+        if has_dropped {
+            self.at += LAST_REQUESTS;
+        }
         self.say(EventKind::WriteEnded(WriteEnd { by, after: elapsed }));
         self.measured(round, job, bytes, elapsed, elapsed);
     }
@@ -365,7 +380,7 @@ impl Writer<'_> {
             Evidence::Unknown => return Err(Unverified::NoDrive),
             Evidence::SmallReadsFromMemory if is_small_read => (bytes / 50, 0),
             Evidence::Counted | Evidence::SmallReadsFromMemory => (bytes, 0),
-            Evidence::Shared => (bytes, bytes / 4),
+            Evidence::Shared => (bytes, of_others(bytes)),
         };
         let (read_bytes, written_bytes) = match Direction::of(job.work) {
             Direction::Reading => (own, others),
@@ -393,6 +408,11 @@ fn workload(job: &Job) -> Option<(usize, Workload)> {
     .into_iter()
     .enumerate()
     .find(|(_, workload)| workload.shape() == job.shape)
+}
+
+/// What other programs move beside `bytes` of the test.
+const fn of_others(bytes: u64) -> u64 {
+    bytes / 4
 }
 
 /// What is moved in `time` with `speed` bytes per second.

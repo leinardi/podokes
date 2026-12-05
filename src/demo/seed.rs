@@ -44,6 +44,8 @@ use crate::{
     paths::Paths,
     place_entry::{PlaceEntry, entries},
     place_view::facts_of,
+    settings::TestSettings,
+    write_limit::Offer,
 };
 
 /// What the clocks of the demo show: Sunday 20 December 2026, 12:20 UTC.
@@ -169,6 +171,17 @@ impl Ground {
     fn schedule(&self, place: PlaceId, test: Test) -> Option<Schedule> {
         let facts = facts_of(self.entry(place)?)?;
         Schedule::new(test, &facts, Some(FIO)).ok()
+    }
+
+    /// `test` as the window starts it in `place`: a sustained write with the amount that its dialog offers.
+    pub(super) fn asked(&self, place: PlaceId, test: Test) -> Option<Test> {
+        match test.kind {
+            Kind::SustainedWrite(_) => {
+                let offer = Offer::of(self.entry(place)?, TestSettings::default()).ok()?;
+                offer.usual.test()
+            }
+            Kind::Quick(_) | Kind::BlockSizes => Some(test),
+        }
     }
 
     /// The run of `test` in `place`, at its start.

@@ -11,6 +11,7 @@ data/resources/ui/results_table.blp
 data/resources/ui/run_page.blp
 data/resources/ui/start_dialog.blp
 data/resources/ui/window.blp
+data/resources/ui/write_curve.blp
 src/application/testing.rs
 src/cli/run.rs
 src/demo.rs

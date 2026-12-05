@@ -18,7 +18,7 @@
 
 use std::time::Duration;
 
-use bench::analysis::Drop;
+use bench::{analysis::Drop, state::Gap};
 
 use super::{GAP, Graph, NARROW, Plot, Readout, Tick, nice, scale, share, with_room};
 use crate::words::{
@@ -64,6 +64,31 @@ impl Stretch {
             Self::Gap { bytes, .. } => bytes,
         }
     }
+}
+
+/// The `seconds` of a write with the `gaps` between them.
+pub(crate) fn stretches(seconds: &[u64], gaps: &[Gap]) -> Vec<Stretch> {
+    let mut stretches = Vec::with_capacity(seconds.len() + gaps.len());
+    let mut counted = 0;
+    for gap in gaps {
+        let before = seconds.get(counted..gap.after).unwrap_or_default();
+        counted += before.len();
+        stretches.extend(before.iter().copied().map(Stretch::Second));
+        stretches.push(Stretch::Gap {
+            time: gap.time,
+            bytes: gap.bytes,
+        });
+    }
+    let rest = seconds.get(counted..).unwrap_or_default();
+    stretches.extend(rest.iter().copied().map(Stretch::Second));
+    stretches
+}
+
+/// What the drive counted in all of `stretches`, if that is known.
+pub(crate) fn written(stretches: &[Stretch]) -> Option<u64> {
+    stretches.iter().try_fold(0, |sum, stretch| {
+        stretch.bytes().map(|bytes| u64::saturating_add(sum, bytes))
+    })
 }
 
 /// Whether the write goes on.

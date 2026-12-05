@@ -391,9 +391,8 @@ on Btrfs after a sync of the filesystem too, which counts the space as free only
 ### A sustained write
 
 The start, the recording and the format are in place since task 2 of
-[M5](internal/roadmap.md#m5-the-sustained-write). The page of a run and the result of its tasks 3
-and 4 are not there yet: until then the window shows the speed while it writes, and the average
-afterwards.
+[M5](internal/roadmap.md#m5-the-sustained-write), and the page of a run since task 3. The result,
+task 4, is not there yet: until then the window shows only the average afterwards.
 
 **The drive's counters are needed**, since the speed over time comes from them. That they can be
 read is tried, not concluded from what the inventory says:
@@ -440,6 +439,14 @@ last line says for this which signal it sent itself: none, SIGTERM or SIGKILL. I
 The drive is looked for before a drop without a report is believed. Each attempt tells its own
 `Step`, with the limits it runs with; one with the number of the step before replaces it and what it
 gave.
+
+**While it runs** the window knows only what the drive counts, so the header gives the amount to the
+drive and the progress is the share of the time. The limits it shows are those of the last `Step`,
+which the runner may have lowered. The card with the curve, the drop and the notes comes from all the
+seconds, of which there can be 14,400, so `LiveWrite` keeps it and makes it anew once a second at
+most, for a `Second` or an `Unseen`: one that comes sooner waits for the next, and the end of the job
+shows whatever waited. The page, which is told something four times a second, compares the card by
+its address.
 
 **Records and JSON have format 2.** The course in the results is optional: it is left out with a gap
 before the request to stop, and for a value known not to come from the drive. So `result.json`,

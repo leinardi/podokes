@@ -49,7 +49,7 @@ use self::{
 use super::{
     hardware::{Computer, PlaceId},
     scene::{State, Target},
-    stage::{Stage, usual_test},
+    stage::{Stage, sustained_write, usual_test},
 };
 use crate::{
     application::Application,
@@ -58,7 +58,7 @@ use crate::{
     window::{Shown, Window},
     words::{
         format::{self, NOTHING},
-        history, live,
+        graph, history, live,
         place::{self as sentences, Tag},
         places as words, result as results, run, start, window as questions,
     },
@@ -223,7 +223,8 @@ fn results(state: State, target: Target) -> usize {
         | State::BlocksRunning
         | State::BlocksFinished
         | State::SustainedStart
-        | State::SustainedLarge => all,
+        | State::SustainedLarge
+        | State::SustainedRunning => all,
     }
 }
 
@@ -373,6 +374,41 @@ fn page_of_block_sizes(place: PlaceId, shown: &Shown) -> Readiness {
     )
 }
 
+/// Whether `shown` is the page of a sustained write in `place` that has not found a drop.
+fn page_of_sustained_write(place: PlaceId, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    let starts = |text: &str| shown.content.iter().any(|label| label.starts_with(text));
+    page_of_kind(sustained_write().kind, place, shown)?;
+    check(
+        has_text(&live::measuring()) && has_text(&live::stop()),
+        "the page says what the test does, and its button fits that",
+    )?;
+    // Up to the amounts, which are those of the drive.
+    let writes = live::write_sentence(Some(0), None);
+    let writes = writes.split("0 kB").next().unwrap_or_default();
+    let limits = live::stops_after(Duration::from_mins(2), 0);
+    let limits = limits.split(',').next().unwrap_or_default();
+    check(
+        starts(writes) && starts(limits),
+        "the page says what the drive has written, and what ends the test",
+    )?;
+    let fell = graph::the_speed_fell_after("");
+    let fell = fell.trim_end_matches('.');
+    check(
+        !shown.content.iter().any(|label| label.contains(fell)),
+        "the page names no drop",
+    )?;
+    check(
+        has_text(&gettext("Speed Over Time")) && has_text(&graph::up_to_the_limit()),
+        "the page has the card with the speed over time",
+    )?;
+    check(
+        starts(&live::uneven().0) == (place == PlaceId::HardDisk),
+        "the page says that the curve is uneven, where that is known",
+    )?;
+    check(!has_text(NOTHING), "the page has the speed of the moment")
+}
+
 /// Whether `shown` is the answer of block sizes that were measured in `place`.
 fn answer_of_block_sizes(place: PlaceId, shown: &Shown) -> Readiness {
     let has_text = |text: &str| shown.content.iter().any(|label| label == text);
@@ -513,7 +549,8 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::BlocksRunning
         | State::BlocksFinished
         | State::SustainedStart
-        | State::SustainedLarge => Vec::new(),
+        | State::SustainedLarge
+        | State::SustainedRunning => Vec::new(),
     }
 }
 
@@ -752,6 +789,7 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             page_of_test(shot.state, place, shown)?;
         }
         (State::BlocksRunning, Some(place)) => page_of_block_sizes(place, shown)?,
+        (State::SustainedRunning, Some(place)) => page_of_sustained_write(place, shown)?,
         (State::BlocksFinished, Some(place)) => answer_of_block_sizes(place, shown)?,
         (
             State::Finished
@@ -798,7 +836,8 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::BlocksRunning
             | State::BlocksFinished
             | State::SustainedStart
-            | State::SustainedLarge,
+            | State::SustainedLarge
+            | State::SustainedRunning,
             _,
         ) => return Err("the capture knows what the state shows"),
     }

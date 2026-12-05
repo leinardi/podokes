@@ -50,6 +50,9 @@ readonly WINDOW_TESTS=(
 	block_sizes_do_not_start_on_a_filesystem_that_was_not_shown
 	a_sustained_write_does_not_start_on_a_filesystem_that_was_not_shown
 	a_quick_test_does_not_start_on_a_filesystem_that_was_not_shown
+	write::the_graph_is_drawn_once_a_second_after_an_hour
+	write::a_sustained_write_that_is_stopped_keeps_its_seconds
+	write::the_window_closes_after_a_sustained_write_and_its_seconds_are_kept
 )
 # The check of the look of the graph (src/window/check/graph.rs), which runs in both contrasts.
 readonly GRAPH_TEST=graph::the_graph_is_drawn_as_it_has_to_be

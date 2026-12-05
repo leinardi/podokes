@@ -27,8 +27,9 @@ use bench::{
 use gettextrs::gettext;
 
 use super::{
-    format::{binary_size, duration, half_minutes, speed},
-    run,
+    format::{amount, binary_size, duration, half_minutes, speed},
+    graph, run,
+    start::most,
 };
 use crate::i18n::{gettext_f, ngettext_f};
 
@@ -100,6 +101,65 @@ pub(crate) fn finishing_sentence() -> String {
 
 pub(crate) fn stopping_sentence() -> String {
     gettext("Stopping. The values measured so far are kept.")
+}
+
+/// The limits of a sustained write in the line of its place.
+pub(crate) fn write_limits(time: Duration, bytes: u64) -> String {
+    gettext_f(
+        // Translators: {time} is "2 min", {amount} is "103 GB".
+        "for {time}, up to {amount}",
+        &[("time", &duration(time)), ("amount", &most(bytes))],
+    )
+}
+
+/// What ends a sustained write that runs, beside its progress.
+pub(crate) fn stops_after(time: Duration, bytes: u64) -> String {
+    gettext_f(
+        // Translators: {time} is "2 min", {amount} is "103 GB".
+        "Stops after {time}, or at {amount}",
+        &[("time", &duration(time)), ("amount", &most(bytes))],
+    )
+}
+
+/// A sustained write that runs: how much the drive has `written` and after how much its speed fell, as far as they are
+/// known.
+pub(crate) fn write_sentence(written: Option<u64>, fell_after: Option<u64>) -> String {
+    let mut sentences = vec![written.map_or_else(
+        || gettext("Writing one long stream."),
+        |bytes| {
+            gettext_f(
+                "Writing one long stream. The drive has written {amount} so far.",
+                &[("amount", &amount(bytes))],
+            )
+        },
+    )];
+    sentences.extend(fell_after.map(|bytes| graph::the_speed_fell_after(&amount(bytes))));
+    sentences.join(" ")
+}
+
+pub(crate) fn stopping_write_sentence() -> String {
+    gettext("Stopping. What was written so far is kept.")
+}
+
+/// That the free space has lowered the amount of a sustained write.
+pub(crate) fn at_most(bytes: u64) -> String {
+    gettext_f(
+        "At most {amount}, to keep 10 % of the free space",
+        &[("amount", &most(bytes))],
+    )
+}
+
+/// The words that the note on such an amount starts with.
+pub(crate) fn limited_by_space() -> String {
+    gettext("Limited by the free space:")
+}
+
+/// The note on a curve that swings, with the words it starts with.
+pub(crate) fn uneven() -> (String, String) {
+    (
+        gettext("An uneven curve:"),
+        gettext("the speed swings a lot from one second to the next."),
+    )
 }
 
 fn in_round(round: u8, rounds: u8) -> [(&'static str, String); 2] {

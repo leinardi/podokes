@@ -33,6 +33,7 @@ mod history;
 mod history_view;
 mod i18n;
 mod live_run;
+mod live_write;
 mod mount_watch;
 mod note;
 mod pacer;

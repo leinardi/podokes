@@ -16,6 +16,8 @@
 //! What the page of a test shows (ui.md, "The run view while a quick test runs"), and what the desktop is told
 //! when it ends, made from the test alone and without GTK.
 
+use std::rc::Rc;
+
 use bench::{
     event::How,
     schedule::{Action, Folder, ScheduledSize, Work},
@@ -28,6 +30,7 @@ use crate::{
     answer::{Answer, Moment},
     block_sizes::BlockSizes,
     live_run::{DRAWN, LiveRun, WithoutEnd},
+    live_write::{LiveWrite, WriteCurve},
     results_table::{ResultsTable, rounds},
     words::{
         format,
@@ -57,9 +60,10 @@ impl Doing {
             Phase::Stopping => Self::Stopping,
             Phase::CleaningUp | Phase::Over => Self::Finishing,
             Phase::Working => match run.state().step.map(|step| step.step.action) {
-                Some(Action::WriteFile { .. } | Action::ReserveFile { .. }) => Self::WritingFile,
+                Some(Action::WriteFile { .. }) => Self::WritingFile,
                 Some(Action::Run(_)) => Self::Measuring,
-                None => Self::Preparing,
+                // A file that is reserved is not written.
+                Some(Action::ReserveFile { .. }) | None => Self::Preparing,
             },
         }
     }
@@ -127,7 +131,7 @@ pub(crate) struct Progress {
     pub(crate) caption: String,
     pub(crate) sentence: String,
     pub(crate) elapsed: String,
-    /// The time that is left; empty when it is not known.
+    /// The time that is left, or what ends a sustained write; empty when neither is known.
     pub(crate) left: String,
     /// Between 0 and 1.
     pub(crate) fraction: f64,
@@ -137,7 +141,11 @@ pub(crate) struct Progress {
     pub(crate) now: String,
     /// The speed, without its unit.
     pub(crate) speed: Option<String>,
+    /// Whether the speeds of a measurement are drawn beside it. A sustained write has its own card for them.
+    pub(crate) has_sparkline: bool,
     pub(crate) spark: Option<Spark>,
+    /// That the free space has lowered the amount of a sustained write.
+    pub(crate) limited: Option<String>,
     pub(crate) note: Option<String>,
 }
 
@@ -148,6 +156,8 @@ pub(crate) struct RunView {
     pub(crate) table: Option<ResultsTable>,
     /// The results of block sizes, which have cards of their own instead of the table.
     pub(crate) block_sizes: Option<BlockSizes>,
+    /// The speed over time of a sustained write that runs.
+    pub(crate) write: Option<Rc<WriteCurve>>,
 }
 
 /// The card at the top of the page.
@@ -179,6 +189,7 @@ impl RunView {
                     card: over(Answer::not_started(measured, why, moment)),
                     table: None,
                     block_sizes: None,
+                    write: None,
                 };
             }
             Some(WithoutEnd::BrokenOff) => {
@@ -186,6 +197,7 @@ impl RunView {
                     card: over(Answer::broken_off(measured, moment)),
                     table: ResultsTable::of(measured).filter(|_| has_values),
                     block_sizes: block_sizes(None).filter(|_| has_values),
+                    write: None,
                 };
             }
             None => {}
@@ -202,11 +214,54 @@ impl RunView {
             card,
             table: ResultsTable::of(measured),
             block_sizes: block_sizes(found).filter(|_| is_running || has_values),
+            write: run.write().filter(|_| is_running).map(LiveWrite::curve),
         }
     }
 }
 
 fn progress(run: &LiveRun) -> Progress {
+    let progress = usual_progress(run);
+    match run.write() {
+        Some(write) => of_write(run, write, progress),
+        None => progress,
+    }
+}
+
+/// `usual` with what is said of `write`: its limits, and what the drive counts. The share of the time alone is its
+/// progress, since writes of other programs are in that count.
+fn of_write(run: &LiveRun, write: &LiveWrite, usual: Progress) -> Progress {
+    let limits = write.limits();
+    let elapsed = write.elapsed(run.now(), run.state());
+    let has_limits = matches!(usual.doing, Doing::Preparing | Doing::Measuring);
+    Progress {
+        caption: line(&[
+            run.subject.place.clone(),
+            run.subject.model.clone(),
+            words::write_limits(limits.time, limits.bytes),
+        ]),
+        sentence: match usual.doing {
+            Doing::Measuring => {
+                let (written, fell_after) = write.written();
+                words::write_sentence(written, fell_after)
+            }
+            Doing::Stopping => words::stopping_write_sentence(),
+            Doing::Preparing | Doing::WritingFile | Doing::Finishing => usual.sentence,
+        },
+        elapsed: format::duration(elapsed),
+        left: if has_limits {
+            words::stops_after(limits.time, limits.bytes)
+        } else {
+            String::new()
+        },
+        fraction: (elapsed.as_secs_f64() / limits.time.as_secs_f64().max(1.0)).min(1.0),
+        has_sparkline: false,
+        spark: None,
+        limited: write.is_limited().then(|| words::at_most(limits.bytes)),
+        ..usual
+    }
+}
+
+fn usual_progress(run: &LiveRun) -> Progress {
     let doing = Doing::of(run);
     let state = run.state();
     let test = run.test();
@@ -253,7 +308,9 @@ fn progress(run: &LiveRun) -> Progress {
             }
         },
         speed: state.live.filter(|_| is_working).map(format::speed),
+        has_sparkline: true,
         spark: is_working.then(|| Spark::of(run)).flatten(),
+        limited: None,
         note: settled
             .filter(|size| {
                 run.is_first_file()
@@ -295,7 +352,7 @@ fn sentence(run: &LiveRun, doing: Doing) -> String {
             let workload = Workload::ALL
                 .into_iter()
                 .find(|workload| workload.shape() == job.shape);
-            // A sustained write has a sentence of its own, which comes with its page.
+            // A sustained write has a sentence of its own.
             workload.map_or_else(words::preparing_sentence, |workload| {
                 words::measuring_sentence(
                     (run.round(), rounds),

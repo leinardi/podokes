@@ -2179,6 +2179,23 @@ runs, as that of block sizes. The list "Speed Every 10 Seconds" is not shown whi
 
 **Stopping** keeps everything written up to the stop (Main 1316).
 
+In the application (M5, task 3):
+
+- The times are written as durations, so that the limits of a second attempt fit too: "for 2 min, up
+  to 103 GB", "Stops after 2 min, or at 103 GB". An amount that the runner has lowered has one
+  decimal below 100 GB, and is never rounded down, as a limit.
+- Before the first second, and as long as a gap hides what was written, the status line is "Writing
+  one long stream." alone.
+- A curve is uneven by the rule of `bench`: in the middle one of all stretches of 10 s, the speed
+  swings by more than 20 % of its level (provisional). The live note waits for 30 s, since a fall of
+  the speed in the first seconds would pass for a swing, and has one text for every drive: "An
+  uneven curve: the speed swings a lot from one second to the next."
+- The live note on the free space is "Limited by the free space: {place} has {free} free, so the test
+  writes at most {amount}, keeping 10 % of it free.", where {free} follows from the amount.
+- When the test has ended the card goes, until task 4 brings the result.
+- In the demo, "Sustained · Running" is at 55 % of the time that the write of each drive takes, on
+  the stick too, and "Home" shows it with its own limit of 103 GB.
+
 ### Sustained-write result
 
 **Verdict card** (Main 1029-1038, 1066-1075):

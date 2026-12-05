@@ -209,6 +209,20 @@ template $PodokesRunPage: Adw.Bin {
 
               $PodokesSparkline sparkline {}
             }
+
+            Label limited {
+              visible: false;
+              wrap: true;
+              xalign: 1;
+              hexpand: true;
+              valign: end;
+
+              styles [
+                "caption",
+                "dimmed",
+                "numeric",
+              ]
+            }
           }
 
           Box note {
@@ -242,6 +256,10 @@ template $PodokesRunPage: Adw.Bin {
         }
 
         $PodokesBlockSizes block_sizes {
+          visible: false;
+        }
+
+        $PodokesWriteCurve write_curve {
           visible: false;
         }
       };

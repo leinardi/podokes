@@ -172,7 +172,8 @@ fn share(bytes: u64, percent: u8) -> u64 {
 }
 
 /// The free space a place needs so that `bytes` leave 10 % of it.
-fn free_space_for(bytes: u64) -> u64 {
+#[must_use]
+pub fn free_space_for(bytes: u64) -> u64 {
     u64::try_from((u128::from(bytes) * 10).div_ceil(9)).unwrap_or(u64::MAX)
 }
 

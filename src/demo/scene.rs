@@ -21,7 +21,7 @@ use gettextrs::gettext;
 
 use super::{
     hardware::{Computer, PlaceId, Usb},
-    stage::usual_test,
+    stage::{sustained_write, usual_test},
 };
 use crate::start_view::BLOCK_SIZES;
 
@@ -66,6 +66,7 @@ pub(crate) enum State {
     BlocksFinished,
     SustainedStart,
     SustainedLarge,
+    SustainedRunning,
 }
 
 /// What a state is shown on.
@@ -99,7 +100,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 34] = [
+    pub(crate) const ALL: [Self; 35] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -134,6 +135,7 @@ impl State {
         Self::BlocksFinished,
         Self::SustainedStart,
         Self::SustainedLarge,
+        Self::SustainedRunning,
     ];
 
     /// Its name on the command line and in the table of the roadmap.
@@ -173,6 +175,7 @@ impl State {
             Self::BlocksFinished => "blocks-finished",
             Self::SustainedStart => "sustained-start",
             Self::SustainedLarge => "sustained-large",
+            Self::SustainedRunning => "sustained-running",
         }
     }
 
@@ -219,6 +222,7 @@ impl State {
             Self::BlocksFinished => gettext("Block sizes · Finished"),
             Self::SustainedStart => gettext("Sustained · Before the start"),
             Self::SustainedLarge => gettext("Sustained · A very large write"),
+            Self::SustainedRunning => gettext("Sustained · Running"),
         }
     }
 
@@ -283,8 +287,8 @@ impl State {
                 &[Home, Steam, SataSsd, UsbSsd, Stick, HardDisk, Laptop],
                 Home,
             ),
-            // It needs the counters of the drive.
-            Self::SustainedStart => one_of(
+            // They need the counters of the drive.
+            Self::SustainedStart | Self::SustainedRunning => one_of(
                 &[Home, Steam, SataSsd, UsbSsd, Stick, HardDisk, Laptop],
                 SataSsd,
             ),
@@ -390,6 +394,10 @@ impl State {
             Self::BlocksStart => with_page(Page::Before(Before::BlockSizes)),
             Self::SustainedStart => with_page(Page::Before(Before::SustainedWrite)),
             Self::SustainedLarge => with_page(Page::Before(Before::LargeWrite)),
+            Self::SustainedRunning => Scene {
+                test: sustained_write(),
+                ..with_run(RunScene::Running(55))
+            },
             Self::BlocksRunning => Scene {
                 test: BLOCK_SIZES,
                 ..with_run(RunScene::Running(58))

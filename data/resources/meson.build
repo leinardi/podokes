@@ -13,6 +13,7 @@ blueprint_files = [
     'ui/run_page.blp',
     'ui/start_dialog.blp',
     'ui/window.blp',
+    'ui/write_curve.blp',
 ]
 
 ui_files = []

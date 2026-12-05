@@ -28,7 +28,7 @@ use bench::{
     event::Failure,
     runner::StartError,
     schedule::{Action, Refusal},
-    test::{Kind, MIB, Quick, Test},
+    test::{Kind, MIB, Quick, SustainedWrite, Test},
 };
 use gtk::{gio, glib};
 use machine::Root;
@@ -299,10 +299,14 @@ impl Stage {
 
     /// Goes through `scene`, until another state is put up.
     async fn play(self: Rc<Self>, app: &Application, scene: Scene, generation: u64) {
-        let run = self.prepare(&scene, generation).await;
+        let made = self.prepare(&scene, generation).await;
         if !self.is_current(generation) {
             return;
         }
+        let run = made.map(|(test, run)| {
+            self.test.set(test);
+            run
+        });
         app.load_history().await;
         if !self.is_current(generation) {
             return;
@@ -439,7 +443,7 @@ impl Stage {
     }
 
     /// Seeds the history and makes the run, off the main thread.
-    async fn prepare(&self, scene: &Scene, generation: u64) -> Option<Player> {
+    async fn prepare(&self, scene: &Scene, generation: u64) -> Option<(Test, Player)> {
         let paths = self.session.paths();
         let (computer, history) = (scene.target.computer, scene.history);
         let maker = Arc::clone(&self.seeder);
@@ -448,7 +452,11 @@ impl Stage {
         let evidence = self.evidence();
         let made = gio::spawn_blocking(move || {
             let seeded = maker.seed(&paths, generation, computer, history);
-            let run = place.and_then(|place| run_of(place, test, evidence));
+            let run = place.and_then(|place| {
+                let ground = Ground::of(&Hardware::new(place.computer()).root());
+                let test = ground.asked(place, test)?;
+                Some((test, ground.run(place, test, evidence, AS_USUAL)?))
+            });
             (seeded, run)
         })
         .await;
@@ -748,6 +756,14 @@ impl Stage {
 pub(super) fn usual_test() -> Test {
     Test {
         kind: Kind::Quick(Quick::default()),
+        limit: None,
+    }
+}
+
+/// The sustained write with its usual limits.
+pub(super) fn sustained_write() -> Test {
+    Test {
+        kind: Kind::SustainedWrite(SustainedWrite::default()),
         limit: None,
     }
 }

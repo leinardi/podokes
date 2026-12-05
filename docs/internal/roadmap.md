@@ -984,7 +984,15 @@ M3.
    - Done when: DW, plus the page is drawn at most four times a second and the graph once a second,
      also after an hour, which `make demo-check` counts; the header names a drop once it is
      confirmed; the box ends at the limit that comes first; a gap is open in the curve while it
-     lasts; a stop and closing the window end as for the other tests.
+     lasts; a stop and closing the window end as for the other tests. **Done** on 2026-12-05: all of
+     it holds. `make demo-check` tells the window an hour of a write, then 24 seconds more with their
+     live speeds and a pointer over the graph: each is drawn once and nothing else is, also when the
+     counters do not come back. With the readout on the graph follows the pointer, which is the
+     control. A stop and a close with the fake fio leave a record with the seconds of the page. The
+     demo now swings the seconds of a drive as far as its live speed, so the stick and the hard disk
+     have the note on an uneven curve; the pictures showed that a drop in the first seconds got it
+     too, so it waits for 30 s. The capture has 347 pictures. Of the 337 older ones 38 changed, all
+     with a sustained write in their history, whose speeds follow the new swing.
 4. **(code) The result.** The sentence for each ending, the three figures, the graph, "Speed Every 10
    Seconds" and the notes, on the page and in the dialog of the history, and the notification.
    - One function says what a test found, for the window, the history and `podokes run`. A damaged
@@ -1009,7 +1017,7 @@ M3.
 **Fewer pictures**, settled with the maintainer on 2026-12-05, after task 2: four pictures of each
 pair were 904, and nearly the same ones for most places. Every pair still has its picture, wide and
 light, whose text is checked. Only one pair of each state, and three whose page is built in another
-way, are taken narrow and dark too: 337 pictures now, and 4 for a new state with 1 for each further
+way, are taken narrow and dark too: 337 pictures then, and 4 for a new state with 1 for each further
 place. What this can miss is a mistake that shows only narrow or dark in one of the other places.
 
 **The pairs of state and place that M5 adds**, in the form of the table of M3. The states are 28 to

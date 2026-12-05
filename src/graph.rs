@@ -27,13 +27,6 @@ use crate::words::{
     graph as words, result,
 };
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the page of a running sustained write, task 3 of M5, is the first to make one"
-    )
-)]
 pub(crate) mod over_time;
 
 pub(crate) use over_time::{Curve, Label, apart, beside_fall, between};

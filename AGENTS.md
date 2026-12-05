@@ -13,12 +13,12 @@ work, the tasks of the current milestone and their results; what to build is in
 [`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
 why is in the [research](docs/internal/research/README.md).
 
-**State**: M0 to M4 are complete; M5 (the sustained write) is under way: it starts from the window,
-and its own page and result come with its tasks 3 and 4. In place are the tooling, the
+**State**: M0 to M4 are complete; M5 (the sustained write) is under way: it starts from the window
+and has its page while it runs, and its result comes with task 4. In place are the tooling, the
 Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI workflows, the `machine`
 crate with the recorded trees of four computers, the `bench` crate, which `podokes run` drives from
 the command line, with records of real drives as test data, and the window with its sidebar of
-places, the page of a place, those of a quick test and of block sizes while they run, their answers,
+places, the page of a place, those of the three tests while they run, the answers of two of them,
 the history at its simplest, and a demo mode. The workflows start by hand only and have not run yet:
 there is no GitHub repository until the maintainer creates it.
 

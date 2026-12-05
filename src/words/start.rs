@@ -77,7 +77,7 @@ pub(crate) fn start_sustained(limit: WriteLimit) -> String {
 }
 
 /// The amount of a limit: a test writes no more than what it says.
-fn most(bytes: u64) -> String {
+pub(super) fn most(bytes: u64) -> String {
     capacity_at_least(bytes)
 }
 

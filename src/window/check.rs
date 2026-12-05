@@ -34,13 +34,14 @@ use bench::{
     fio::Fio,
     record,
     runner::{StartError, Stop},
-    state::Value,
+    state::{RunState, Value},
     test::{Amount, Kind, MIB, SustainedWrite},
 };
 use gtk::{gio, glib};
 use machine::{Reading, Root, places::PlaceIdentity, synthetic::Machine};
 
 mod graph;
+mod write;
 
 use super::{KEEP, STOP, Window, start_dialog::StartDialog};
 use crate::{
@@ -287,13 +288,18 @@ impl Bed {
         assert!(self.app.is_testing());
     }
 
-    /// What is kept in the history.
-    fn records(&self) -> Vec<Vec<Value>> {
+    /// The runs that are kept in the history.
+    fn kept(&self) -> Vec<RunState> {
         let entries = record::list(&self.paths.runs()).expect("the records");
         entries
             .into_iter()
-            .map(|entry| entry.loaded.expect("a whole record").state.values)
+            .map(|entry| entry.loaded.expect("a whole record").state)
             .collect()
+    }
+
+    /// The values of each.
+    fn records(&self) -> Vec<Vec<Value>> {
+        self.kept().into_iter().map(|run| run.values).collect()
     }
 
     /// Whether the window has left its size to the settings, as it does when it closes.

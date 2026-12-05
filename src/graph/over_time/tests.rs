@@ -90,6 +90,42 @@ fn is_near(one: f64, other: f64) -> bool {
     (one - other).abs() < 1e-9
 }
 
+/// Gaps stand where they were: before the first second, between two and after the last.
+#[test]
+fn a_write_is_its_seconds_and_the_gaps_between_them() {
+    let gap = |after, bytes| Gap {
+        after,
+        time: Duration::from_millis(700),
+        bytes,
+    };
+    let as_gap = |bytes| Stretch::Gap {
+        time: Duration::from_millis(700),
+        bytes,
+    };
+    let known = [gap(0, Some(1)), gap(2, Some(2)), gap(3, Some(3))];
+    let all = stretches(&[10, 20, 30], &known);
+    assert_eq!(
+        all,
+        [
+            as_gap(Some(1)),
+            Stretch::Second(10),
+            Stretch::Second(20),
+            as_gap(Some(2)),
+            Stretch::Second(30),
+            as_gap(Some(3)),
+        ]
+    );
+    assert_eq!(written(&all), Some(66));
+    let all = stretches(&[10, 20], &[gap(1, None)]);
+    assert_eq!(
+        all,
+        [Stretch::Second(10), as_gap(None), Stretch::Second(20)]
+    );
+    assert_eq!(written(&all), None);
+    assert_eq!(stretches(&[], &[]), []);
+    assert_eq!(written(&[]), Some(0));
+}
+
 #[test]
 fn without_a_second_there_is_the_box_alone() {
     let graph = Graph::over_time(&[], None, limits(100_000 * MB));

@@ -58,6 +58,7 @@ mod sidebar;
 mod sparkline;
 mod spread_strip;
 mod start_dialog;
+mod write_curve;
 
 pub(crate) use self::shown::Shown;
 use self::{result_dialog::ResultDialog, start_dialog::StartDialog};
@@ -652,6 +653,12 @@ impl Window {
     #[cfg(test)]
     pub(crate) fn block_graph(&self) -> graph::Graph {
         self.imp().run.graph()
+    }
+
+    /// The graph of a sustained write on the page of a test.
+    #[cfg(test)]
+    pub(crate) fn write_graph(&self) -> graph::Graph {
+        self.imp().run.write_graph()
     }
 
     /// Presses the button of the row `index` of the results.

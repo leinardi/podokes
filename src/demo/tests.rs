@@ -33,7 +33,7 @@ use super::{
     scene::{History, RunScene},
     script::{AS_USUAL, Evidence},
     seed::{Ground, Seeder, seed},
-    stage::{begin, run_of, usual_test},
+    stage::{begin, run_of, sustained_write, usual_test},
     *,
 };
 use crate::{
@@ -749,3 +749,4 @@ fn every_text_of_the_demo_can_be_translated() {
 mod page;
 mod run;
 mod start;
+mod write;

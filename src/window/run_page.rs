@@ -36,7 +36,7 @@ mod imp {
 
     use super::super::{
         answer_card::AnswerCard, block_sizes::BlockSizes, results_table::ResultsTable,
-        sparkline::Sparkline,
+        sparkline::Sparkline, write_curve::WriteCurve,
     };
     use crate::run_view::RunView;
 
@@ -83,6 +83,8 @@ mod imp {
         #[template_child]
         pub sparkline: TemplateChild<Sparkline>,
         #[template_child]
+        pub limited: TemplateChild<gtk::Label>,
+        #[template_child]
         pub note: TemplateChild<gtk::Box>,
         #[template_child]
         pub note_text: TemplateChild<gtk::Label>,
@@ -92,6 +94,8 @@ mod imp {
         pub table: TemplateChild<ResultsTable>,
         #[template_child]
         pub block_sizes: TemplateChild<BlockSizes>,
+        #[template_child]
+        pub write_curve: TemplateChild<WriteCurve>,
         /// Whether what is beside each other goes below each other.
         #[property(get, set = Self::set_narrow)]
         pub narrow: Cell<bool>,
@@ -109,9 +113,12 @@ mod imp {
                     gtk::Orientation::Horizontal
                 });
             }
+            // At the end of the row, or below the speed.
+            self.limited.set_xalign(if narrow { 0.0 } else { 1.0 });
             self.answer.set_narrow(narrow);
             self.table.set_narrow(narrow);
             self.block_sizes.set_narrow(narrow);
+            self.write_curve.set_narrow(narrow);
         }
     }
 
@@ -126,6 +133,7 @@ mod imp {
             BlockSizes::ensure_type();
             ResultsTable::ensure_type();
             Sparkline::ensure_type();
+            WriteCurve::ensure_type();
             klass.bind_template();
         }
 
@@ -165,6 +173,8 @@ impl RunPage {
         // While a test runs the pointer must not make the window draw.
         imp.block_sizes.set_reads_out(!is_running);
         imp.block_sizes.show(view.block_sizes.as_ref());
+        imp.write_curve.set_reads_out(!is_running);
+        imp.write_curve.show(view.write.as_ref());
         imp.view.replace(Some(view));
     }
 
@@ -184,6 +194,7 @@ impl RunPage {
         imp.speed
             .set_label(progress.speed.as_deref().unwrap_or(NOTHING));
         imp.unit.set_visible(progress.speed.is_some());
+        imp.spark.set_visible(progress.has_sparkline);
         // It keeps its room, so that nothing jumps from one measurement to the next.
         imp.spark
             .set_opacity(if progress.spark.is_some() { 1.0 } else { 0.0 });
@@ -191,6 +202,9 @@ impl RunPage {
             imp.spark_caption.set_label(&unbroken(&spark.caption));
             imp.sparkline.draw(&spark.heights, spark.most);
         }
+        imp.limited.set_visible(progress.limited.is_some());
+        imp.limited
+            .set_label(progress.limited.as_deref().unwrap_or_default());
         imp.note.set_visible(progress.note.is_some());
         if let Some(note) = &progress.note {
             imp.note_text.set_label(note);
@@ -209,6 +223,12 @@ impl RunPage {
     #[cfg(test)]
     pub(super) fn graph(&self) -> super::graph::Graph {
         self.imp().block_sizes.graph()
+    }
+
+    /// The graph of a sustained write.
+    #[cfg(test)]
+    pub(super) fn write_graph(&self) -> super::graph::Graph {
+        self.imp().write_curve.graph()
     }
 
     /// The table of results.

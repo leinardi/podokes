@@ -31,6 +31,7 @@ use bench::{
 use crate::{
     expected::{Expected, middle},
     history::PastRun,
+    live_write::LiveWrite,
     pacer::INTERVAL,
     place_entry::PlaceEntry,
     place_view::schedule,
@@ -72,6 +73,8 @@ pub(crate) struct LiveRun {
     /// How fast the drive was since what runs began.
     speeds_now: Vec<u64>,
     is_stopping: bool,
+    /// What only a sustained write has.
+    write: Option<LiveWrite>,
 }
 
 impl LiveRun {
@@ -85,8 +88,10 @@ impl LiveRun {
     ) -> Option<Self> {
         let schedule = schedule(entry, test).ok()?;
         let expected = Expected::of(entry, past, &schedule)?;
+        let subject = Subject::of(entry);
         Some(Self {
-            subject: Subject::of(entry),
+            write: LiveWrite::new(&schedule, &subject.place, expected.fastest()),
+            subject,
             speeds: expected.speeds(),
             fastest: expected.fastest(),
             length: middle(expected.length(&schedule)),
@@ -103,10 +108,12 @@ impl LiveRun {
 
     /// Takes in what has happened.
     pub(crate) fn apply(&mut self, events: &[RunEvent]) {
+        let mut has_news = false;
         for event in events {
             let round = self.round();
             self.now = event.at;
             self.state.apply(event);
+            has_news |= self.write.as_mut().is_some_and(|write| write.see(event));
             match &event.kind {
                 EventKind::Step { number, step } => {
                     self.speeds_now.clear();
@@ -156,6 +163,9 @@ impl LiveRun {
                 | EventKind::Ended(_) => {}
             }
         }
+        if let Some(write) = self.write.as_mut().filter(|_| has_news) {
+            write.draw(&self.state);
+        }
     }
 
     /// The size of the test files is final.
@@ -189,6 +199,11 @@ impl LiveRun {
     /// What its events say.
     pub(crate) const fn state(&self) -> &RunState {
         &self.state
+    }
+
+    /// What only a sustained write has.
+    pub(crate) const fn write(&self) -> Option<&LiveWrite> {
+        self.write.as_ref()
     }
 
     pub(crate) const fn now(&self) -> Duration {

@@ -62,6 +62,11 @@ pub(crate) fn range_of_repeats() -> String {
     )
 }
 
+/// The caption of the speed over time while the test runs.
+pub(crate) fn up_to_the_limit() -> String {
+    gettext("The dashed box is what is left up to the limit")
+}
+
 /// The speed over time, for who does not see it: the first sentence, and those that can follow.
 pub(crate) fn over_time_summary(time: &str) -> String {
     gettext_f(

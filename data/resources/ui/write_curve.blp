@@ -1,0 +1,64 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesWriteCurve: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+    accessible-role: group;
+
+    accessibility {
+      label: _("Speed over time");
+    }
+
+    styles [
+      "card",
+    ]
+
+    Box {
+      orientation: vertical;
+      spacing: 18;
+
+      styles [
+        "run-top",
+      ]
+
+      Box head {
+        spacing: 6;
+
+        Label {
+          label: _("Speed Over Time");
+          wrap: true;
+          xalign: 0;
+          hexpand: true;
+          accessible-role: heading;
+
+          styles [
+            "heading",
+          ]
+        }
+
+        Label caption {
+          wrap: true;
+          xalign: 0;
+
+          styles [
+            "caption",
+            "dimmed",
+          ]
+        }
+      }
+
+      $PodokesGraph graph {}
+    }
+
+    Box notes {
+      orientation: vertical;
+      spacing: 9;
+      visible: false;
+
+      styles [
+        "result-notes",
+      ]
+    }
+  };
+}
