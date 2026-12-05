@@ -33,10 +33,10 @@ use std::{
 
 use adw::prelude::*;
 use bench::{
-    analysis::Warning,
-    event::{Failure, How},
+    analysis::{Course, Drop, Warning},
+    event::{EndedBy, Failure, How},
     schedule::block_sizes,
-    state::{Direction, FullSpeed, FullSpeeds},
+    state::{Direction, Finding, FullSpeed, FullSpeeds},
     test::{FileSize, GIB, Kind, MIB, Workload},
 };
 use gettextrs::gettext;
@@ -53,6 +53,7 @@ use super::{
 };
 use crate::{
     application::Application,
+    live_write::Limits,
     place_entry::Storage,
     settings::TestSettings,
     window::{Shown, Window},
@@ -60,9 +61,10 @@ use crate::{
         format::{self, NOTHING},
         graph, history, live,
         place::{self as sentences, Tag},
-        places as words, result as results, run, start, window as questions,
+        places as words, result as results, run, start, sustained, window as questions,
     },
     write_limit::WriteLimit,
+    write_result::WriteFacts,
 };
 
 /// How long a shot may take to be ready.
@@ -224,7 +226,10 @@ fn results(state: State, target: Target) -> usize {
         | State::BlocksFinished
         | State::SustainedStart
         | State::SustainedLarge
-        | State::SustainedRunning => all,
+        | State::SustainedRunning
+        | State::SustainedDrop
+        | State::SustainedSteady
+        | State::SustainedStopped => all,
     }
 }
 
@@ -409,6 +414,96 @@ fn page_of_sustained_write(place: PlaceId, shown: &Shown) -> Readiness {
     check(!has_text(NOTHING), "the page has the speed of the moment")
 }
 
+/// Whether `shown` is the answer of a sustained write in `place` that ended as in `state`.
+fn answer_of_sustained_write(state: State, place: PlaceId, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    let starts = |text: &str| shown.content.iter().any(|label| label.starts_with(text));
+    let is_stopped = state == State::SustainedStopped;
+    let how = if is_stopped {
+        How::Stopped
+    } else {
+        How::Finished
+    };
+    selected(shown, place)?;
+    check(
+        has_text(&run::title(sustained_write().kind, &how))
+            && has_text(&place.name())
+            && starts(&sentences::line(&[place.name(), model(place)])),
+        "the answer has the title of the end, the place and the model of the drive",
+    )?;
+    check(
+        has_text(&gettext("Done")) && has_text(&gettext("Run Again")),
+        "the answer has its buttons",
+    )?;
+    // Up to the first number, which is that of the drive.
+    let beginning = |sentence: String| {
+        let end = sentence.find(|letter: char| letter.is_ascii_digit());
+        sentence[..end.unwrap_or(sentence.len())].to_owned()
+    };
+    let said = |course, ended_by| {
+        let facts = WriteFacts {
+            limits: None,
+            written: None,
+            time: Duration::ZERO,
+        };
+        beginning(sustained::sentence(Finding { course, ended_by }, &facts))
+    };
+    let drop = Drop {
+        after: Duration::ZERO,
+        written: 0,
+        level_before: 0,
+        speed_after: 0,
+    };
+    let sentences = [
+        (
+            state == State::SustainedDrop,
+            said(Course::Dropped(drop), EndedBy::Drop),
+        ),
+        (
+            state == State::SustainedSteady,
+            said(Course::NoDrop, EndedBy::Time),
+        ),
+        (is_stopped, said(Course::NoDrop, EndedBy::User)),
+    ];
+    check(
+        sentences
+            .iter()
+            .all(|(is_expected, sentence)| starts(sentence) == *is_expected),
+        "the answer says what was found, and nothing else",
+    )?;
+    let limits = Limits {
+        time: Duration::from_mins(2),
+        bytes: 0,
+    };
+    check(
+        [
+            sustained::average(),
+            sustained::written(),
+            sustained::time(),
+            sustained::time_limit(limits),
+        ]
+        .iter()
+        .all(|text| has_text(text))
+            && starts(&beginning(sustained::about_figures(limits, None))) != is_stopped,
+        "the answer has its three figures, and the limits of a write that was not cut short",
+    )?;
+    check(
+        starts(&format!("{} ", sustained::verified().0)) && !has_text(NOTHING),
+        "the answer has every value, and says that it can be trusted",
+    )?;
+    check(
+        has_text(&gettext("Speed Over Time"))
+            && has_text(&sustained::caption(state == State::SustainedDrop))
+            && has_text(&gettext("Speed Every 10 Seconds")),
+        "the page has the card with the speed over time, and the list of the speeds",
+    )?;
+    let swings = matches!(place, PlaceId::Stick | PlaceId::HardDisk);
+    check(
+        starts(&live::uneven().0) == (swings && !(is_stopped && place == PlaceId::Stick)),
+        "the page says that the curve is uneven, where that is known",
+    )
+}
+
 /// Whether `shown` is the answer of block sizes that were measured in `place`.
 fn answer_of_block_sizes(place: PlaceId, shown: &Shown) -> Readiness {
     let has_text = |text: &str| shown.content.iter().any(|label| label == text);
@@ -462,6 +557,19 @@ fn answer_of_block_sizes(place: PlaceId, shown: &Shown) -> Readiness {
             && !has_text(NOTHING),
         "the table has every value, and says what the bold ones are",
     )
+}
+
+/// Whether `shown` is the page of a test with a graph, in `place` and as it is in `state`.
+fn page_with_graph(state: State, place: PlaceId, shown: &Shown) -> Readiness {
+    if state == State::BlocksRunning {
+        page_of_block_sizes(place, shown)
+    } else if state == State::BlocksFinished {
+        answer_of_block_sizes(place, shown)
+    } else if state == State::SustainedRunning {
+        page_of_sustained_write(place, shown)
+    } else {
+        answer_of_sustained_write(state, place, shown)
+    }
 }
 
 /// Whether `shown` is the page of the test in `place` as it is in `state`, one of those of a test that runs.
@@ -550,7 +658,10 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::BlocksFinished
         | State::SustainedStart
         | State::SustainedLarge
-        | State::SustainedRunning => Vec::new(),
+        | State::SustainedRunning
+        | State::SustainedDrop
+        | State::SustainedSteady
+        | State::SustainedStopped => Vec::new(),
     }
 }
 
@@ -745,6 +856,15 @@ fn page_of_untestable(place: PlaceId, shown: &Shown) -> Readiness {
     )
 }
 
+fn page_of_unplugged(place: PlaceId, shown: &Shown) -> Readiness {
+    let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    let page = words::unplugged(&place.name(), &place.model());
+    check(
+        has_text(&page.title) && has_text(&page.description),
+        "the page of the unplugged drive is shown, with its place and its model",
+    )
+}
+
 /// Whether the page of `shot` is shown, or only the sidebar.
 fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
     let target = shot.target();
@@ -758,13 +878,7 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             has_text(&words::none_testable().title),
             "the page of a computer without a drive to test is shown",
         )?,
-        (State::Gone, Some(place)) => {
-            let page = words::unplugged(&place.name(), &place.model());
-            check(
-                has_text(&page.title) && has_text(&page.description),
-                "the page of the unplugged drive is shown, with its place and its model",
-            )?;
-        }
+        (State::Gone, Some(place)) => page_of_unplugged(place, shown)?,
         (State::Untestable, Some(place)) => page_of_untestable(place, shown)?,
         (State::Window, Some(place)) => {
             selected(shown, place)?;
@@ -788,9 +902,15 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
         (State::WritingFile | State::Running | State::Stopping | State::Closing, Some(place)) => {
             page_of_test(shot.state, place, shown)?;
         }
-        (State::BlocksRunning, Some(place)) => page_of_block_sizes(place, shown)?,
-        (State::SustainedRunning, Some(place)) => page_of_sustained_write(place, shown)?,
-        (State::BlocksFinished, Some(place)) => answer_of_block_sizes(place, shown)?,
+        (
+            State::BlocksRunning
+            | State::BlocksFinished
+            | State::SustainedRunning
+            | State::SustainedDrop
+            | State::SustainedSteady
+            | State::SustainedStopped,
+            Some(place),
+        ) => page_with_graph(shot.state, place, shown)?,
         (
             State::Finished
             | State::NoBaseline
@@ -837,7 +957,10 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::BlocksFinished
             | State::SustainedStart
             | State::SustainedLarge
-            | State::SustainedRunning,
+            | State::SustainedRunning
+            | State::SustainedDrop
+            | State::SustainedSteady
+            | State::SustainedStopped,
             _,
         ) => return Err("the capture knows what the state shows"),
     }

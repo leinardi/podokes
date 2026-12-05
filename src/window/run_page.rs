@@ -231,6 +231,12 @@ impl RunPage {
         self.imp().write_curve.graph()
     }
 
+    /// Opens the list of the speeds of a sustained write, and gives how many rows it has.
+    #[cfg(test)]
+    pub(super) fn open_speeds(&self) -> usize {
+        self.imp().write_curve.open_list()
+    }
+
     /// The table of results.
     #[cfg(test)]
     pub(super) fn table(&self) -> &ResultsTable {

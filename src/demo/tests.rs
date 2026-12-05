@@ -350,7 +350,7 @@ fn every_scripted_run_can_be_shown() {
                 assert_eq!(how, Some(How::Finished));
                 Phase::Over
             }
-            RunScene::Stopped => {
+            RunScene::Stopped | RunScene::StoppedAt(_) => {
                 assert_eq!(how, Some(How::Stopped));
                 assert!(shown.has_values());
                 Phase::Over

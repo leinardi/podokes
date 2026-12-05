@@ -23,7 +23,8 @@ use crate::{
     answer::{Answer, Moment},
     block_sizes::BlockSizes,
     expected::fastest_by,
-    history::PastRun,
+    history::{Ending, PastRun},
+    live_write::WriteCurve,
     note::{Glyph, Note, Tint},
     results_table::{Measured, ResultsTable},
     subject::Subject,
@@ -33,6 +34,7 @@ use crate::{
         place::{day, kind, line, main_result},
         run::names,
     },
+    write_result::curve,
 };
 
 /// The dialog.
@@ -43,6 +45,8 @@ pub(crate) struct ResultView {
     pub(crate) table: Option<ResultsTable>,
     /// The results of block sizes, which have cards of their own instead of the table.
     pub(crate) block_sizes: Option<BlockSizes>,
+    /// The speed over time of a sustained write.
+    pub(crate) write: Option<WriteCurve>,
 }
 
 impl ResultView {
@@ -71,16 +75,13 @@ impl ResultView {
             let fastest = fastest_by(link.and_then(Reading::value));
             BlockSizes::of(measured, fastest, measured.full_speeds())
         });
+        let write = curve(measured);
         let title = words::result_title(
             &live::name(loaded.info.test),
             &day(loaded.info.started_unix_ms),
         );
         let has_ended_whole = matches!(end.how, How::Finished | How::LimitReached);
         if loaded.is_damaged {
-            if has_ended_whole {
-                // It was made of what is left, which can say something else than the whole did. The note has that.
-                answer.body = None;
-            }
             let kind = loaded.info.test.kind;
             let run = PastRun::of(loaded)?;
             let values = &run.results.values;
@@ -94,10 +95,13 @@ impl ResultView {
             }
             let result = main_result(&run);
             let (lead, text) = words::damaged_result(
-                match (is_of_block_sizes, has_ended_whole) {
-                    (false, _) => DamagedResult::Written(&result),
-                    (true, true) => DamagedResult::NoFullSpeed,
-                    (true, false) => DamagedResult::BrokeOff,
+                match kind {
+                    Kind::Quick(_) => DamagedResult::Written(&result),
+                    Kind::BlockSizes if has_ended_whole => DamagedResult::NoFullSpeed,
+                    Kind::SustainedWrite(_) if !matches!(run.ending, Ending::Failed(_)) => {
+                        DamagedResult::NoSlowdown
+                    }
+                    Kind::BlockSizes | Kind::SustainedWrite(_) => DamagedResult::BrokeOff,
                 },
                 from_memory.as_deref(),
                 not_verified.as_deref(),
@@ -111,6 +115,7 @@ impl ResultView {
             answer,
             table,
             block_sizes,
+            write,
         })
     }
 }

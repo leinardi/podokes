@@ -27,4 +27,5 @@ pub(crate) mod result;
 pub(crate) mod run;
 pub(crate) mod start;
 pub(crate) mod summary;
+pub(crate) mod sustained;
 pub(crate) mod window;

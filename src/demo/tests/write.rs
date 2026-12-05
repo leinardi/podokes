@@ -26,6 +26,7 @@ use bench::{
 
 use super::*;
 use crate::{
+    answer::Answer,
     history::History as Past,
     live_run::LiveRun,
     live_write::WriteCurve,
@@ -252,9 +253,82 @@ fn the_page_follows_a_sustained_write_to_its_end() {
         assert_eq!(curve(&run).graph.nearest(1.0), Some(seconds - 1));
         let is_uneven = matches!(place, PlaceId::Stick | PlaceId::HardDisk);
         assert_eq!(!curve(&run).notes.is_empty(), is_uneven, "{}", place.id());
-        assert!(RunView::of(&run, true, NOW_MS, true).write.is_none());
+        let after = RunView::of(&run, true, NOW_MS, true);
+        assert_eq!(
+            after.write.expect("its card").tens.len(),
+            seconds.div_ceil(10)
+        );
     }
     assert_eq!(with_drop, [PlaceId::Steam, PlaceId::Stick, PlaceId::Laptop]);
+}
+
+/// The answer of the write of the demo in `place` that `end` ends.
+fn answer(place: PlaceId, end: impl Fn(&mut Player)) -> (Answer, WriteCurve) {
+    let ground = Ground::of(&Hardware::new(place.computer()).root());
+    let test = ground.asked(place, sustained_write()).expect("a test");
+    let player = ground.run(place, test, Evidence::Counted, AS_USUAL);
+    let mut player = player.expect("a run");
+    end(&mut player);
+    player.finish();
+    let mut run = started(place, test);
+    run.apply(&player.news());
+    let page = RunView::of(&run, true, NOW_MS, true);
+    let Card::Over(answer) = page.card else {
+        panic!("it goes on");
+    };
+    (*answer, (*page.write.expect("its card")).clone())
+}
+
+/// Nearly what the examples of ui.md say of each drive, whose speeds swing here. A write that is cut short is told as the runner tells it.
+#[test]
+fn every_drive_has_its_answer() {
+    for (place, sentence) in [
+        (PlaceId::Home, "No slowdown within 103 GB (32 s)."),
+        (
+            PlaceId::Steam,
+            "After about 101 GB the speed fell from 3,390 to 1,550 MB/s.",
+        ),
+        (PlaceId::SataSsd, "No slowdown within 2 minutes (56 GB)."),
+        (PlaceId::UsbSsd, "No slowdown within 2 minutes (56 GB)."),
+        (
+            PlaceId::Stick,
+            "After about 200 MB the speed fell from 20.5 to 7.5 MB/s.",
+        ),
+        (PlaceId::HardDisk, "No slowdown within 2 minutes (13 GB)."),
+        (
+            PlaceId::Laptop,
+            "After about 21 GB the speed fell from 1,605 to 380 MB/s.",
+        ),
+    ] {
+        let (answer, card) = answer(place, |_| {});
+        assert_eq!(answer.sentence.as_deref(), Some(sentence), "{}", place.id());
+        let swings = matches!(place, PlaceId::Stick | PlaceId::HardDisk);
+        let is_btrfs = usize::from(place == PlaceId::UsbSsd);
+        assert_eq!(card.notes.len(), usize::from(swings) + is_btrfs);
+    }
+    let (stopped, card) = answer(PlaceId::SataSsd, |player| {
+        begin(&RunScene::StoppedAt(40), player);
+    });
+    assert_eq!(stopped.title, "Sustained Write Stopped");
+    assert_eq!(
+        stopped.sentence.as_deref(),
+        Some("Stopped after 48 s and 22 GB. No slowdown until then.")
+    );
+    assert_eq!(stopped.figures[0].line, "Over the whole run");
+    assert_eq!(card.tens.len(), 5);
+    let (failed, card) = answer(PlaceId::SataSsd, |player| {
+        player.go_to(40);
+        player.fail(Failure::Unplugged);
+    });
+    assert_eq!(failed.sentence, None);
+    assert_eq!(failed.figures[2].number, "48 s");
+    let [note] = &card.notes[..] else {
+        panic!("{:?}", card.notes);
+    };
+    assert!(
+        note.text
+            .starts_with("The drive counted 22 GB in this time")
+    );
 }
 
 /// The test of the demo has the amount that the dialog of the window offers, and it is not said to be lowered.

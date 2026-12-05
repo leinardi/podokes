@@ -25,7 +25,7 @@ use bench::{
     files::CappedReadError,
     record::{self, DriveInfo, LoadError, Loaded, PlaceInfo, Status, known_identity_key},
     speed::Speed,
-    state::{Direction, FullSpeeds, Results},
+    state::{Direction, Finding, FullSpeeds, Results},
     test::{FileSize, FileSizeSetting, Kind, Test},
     verify::Trust,
 };
@@ -37,6 +37,7 @@ use machine::{
 use crate::{
     paths::Paths,
     place_entry::{PORTAL, PlaceEntry, name_of},
+    write_result::WriteFacts,
 };
 
 /// How a test of the past ended.
@@ -64,6 +65,8 @@ pub(crate) struct PastRun {
     /// Whether part of its record cannot be read any more.
     pub(crate) is_damaged: bool,
     pub(crate) results: Results,
+    /// The numbers of a sustained write that the sentence on it has.
+    pub(crate) write: WriteFacts,
     /// The size of its test file, if it was an automatic one.
     pub(crate) file_size: Option<FileSize>,
     /// How fast the drive was written, for the estimate of the next test.
@@ -110,6 +113,7 @@ impl PastRun {
             ending,
             is_damaged: loaded.is_damaged,
             results: loaded.results,
+            write: WriteFacts::of(&loaded.state),
             file_size: loaded.state.file_size,
             speeds,
         })
@@ -171,6 +175,17 @@ impl PastRun {
         has_finished
             .then(|| self.results.full_speeds(&How::Finished, self.is_damaged))
             .flatten()
+    }
+
+    /// What it found, if it is a sustained write and that can be said.
+    pub(crate) fn finding(&self) -> Option<Finding> {
+        let how = match &self.ending {
+            Ending::Finished => How::Finished,
+            Ending::Stopped => How::Stopped,
+            Ending::AtLimit => How::LimitReached,
+            Ending::Failed(failure) => How::Failed(failure.clone()),
+        };
+        self.results.finding(&how, self.is_damaged)
     }
 
     /// The size of its test files, once it was settled.

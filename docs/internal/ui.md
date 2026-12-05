@@ -185,7 +185,8 @@ and records the result in the research decisions.
 30. **A drop too late to confirm** keeps "No slowdown within …" and adds the note "The speed fell in
     the last seconds, too briefly to tell." when the last level was below 70 % of the best (S6).
 31. **The note for uneven drives** appears when the 1-second speeds swing by more than 20 % around
-    the level, *provisional*, with the general wording "the speed swings around its level" (S13).
+    the level, *provisional*, with one general wording for every drive, and not before 30 s of the
+    curve, since a fall of the speed would pass for a swing (S13).
     The swing is the distance from the lowest to the highest speed in 10 s, the middle one of all
     such stretches: 36 % on the stick and 25 % on the hard disk of spike 5, 10 % and 2 % on its two
     SSDs. In M2, 16 % on another stick and 6 % on a hard disk; no uneven drive was at hand, so the
@@ -864,8 +865,8 @@ every Compare state goes back to "Start · Ready, with earlier results". (Main 1
 29. "Sustained · A very large write": the same dialog with 10 minutes and 15 % of the drive's
     capacity (within the free-space limit); forced to B when 15 % does not fit the free space.
     (Main 1214, 1263)
-30. "Sustained · Running": at 55 % of its time (12 % on D); A is forced to "Steam". (Main 1212,
-    1264)
+30. "Sustained · Running": at 55 % of its time; A is forced to "Steam". The prototype had 12 % on D.
+    (Main 1212, 1264)
 31. "Sustained · Finished, a drop found": forced to D unless the drive drops (A, D, H), A to
     "Steam". (Main 1211-1212, 1265)
 32. "Sustained · Finished, no slowdown within the limit": forced to B when the drive drops. (Main
@@ -2192,7 +2193,6 @@ In the application (M5, task 3):
   uneven curve: the speed swings a lot from one second to the next."
 - The live note on the free space is "Limited by the free space: {place} has {free} free, so the test
   writes at most {amount}, keeping 10 % of it free.", where {free} follows from the amount.
-- When the test has ended the card goes, until task 4 brings the result.
 - In the demo, "Sustained · Running" is at 55 % of the time that the write of each drive takes, on
   the stick too, and "Home" shows it with its own limit of 103 GB.
 
@@ -2215,10 +2215,11 @@ In the application (M5, task 3):
 | No drop, the amount ran out first | "No slowdown within {amount limit} ({duration})." for example "No slowdown within 51 GB (1 min 34 s)." |
 | No drop, and both ran out together, `--limit` ended it, or it is not known which limit did | "No slowdown within {duration} ({amount written})." |
 | Too short for a level | "The test was too short to see a slowdown." |
-| Stopped by the user | "Stopped after {duration} and {amount written}. " followed by the drop sentence when a drop was confirmed, else "No slowdown until then." |
+| Stopped by the user | "Stopped after {duration} and {amount written}. " followed by the drop sentence when a drop was confirmed, by the one above when it was too short for a level, else by "No slowdown until then." |
 | Failed | the drop sentence when a drop was confirmed, else nothing (gap S7) |
 | Nothing found, by the rule above | none; the note says why |
 
+  {duration} is the time by the report of fio, or by the clock of the runner without one.
   {level before} is the best 10-second level before the drop; {level after} the mean from the drop
   to the end of the course, as `bench` computes both. The prototype took a median from 10 s after
   the drop (Main 677-679), which leaves little of a test that ends about 20 s after it. Without a
@@ -2260,11 +2261,10 @@ when a run has ended, however it ended, with at least one second. It is the text
 **Notes under the graph**, live and finished (RunView 145-149; Main 1107-1108):
 
 - On a drive whose speed swings (the stick and the hard disk), wave glyph, "An uneven curve:" and
-  "the speed swings every few seconds and stands still for a moment now and then. The sentence
-  gives the level around which it moves." (stick) or "the speed swings by about a third. The
-  sentence gives the level around which it moves." (hard disk). How the application decides that a
-  curve is uneven is not in the prototype (gap S13).
-- When the free space lowered the amount, info glyph, "Limited by the free space:" and "{place} has
+  "the speed swings a lot from one second to the next."; when a drop was confirmed also "The
+  sentence gives the level around which it moves." The prototype had a text for each of the two
+  drives, and not how the application decides that a curve is uneven (rule 31).
+- When the free space lowered the amount, info glyph, "Limited by the free space:" and "{place} had
   {free} free, so the test wrote at most {amount}, keeping 10 % of it free." (gap S5). The amount of
   the job is compared with the one asked for, both in whole blocks.
 
@@ -2279,6 +2279,33 @@ These too, when the test has ended:
   "Writes of other programs would be in the curve." With a gap whose bytes are not known the first
   is left out. (rule 42)
 - On Btrfs: that the test ran in the folder without copy-on-write (rule 28).
+- That other programs used the drive, or that the processor was the limit, as for the other tests.
+
+A test that has a value but no whole second has no graph card. Its notes stand with the answer, after
+the trust note: when the counters could not be read from the start on, they say why nothing was found.
+
+In the application (M5, task 4):
+
+- The page of the test and the dialog of the history have the same cards, made from the same values.
+  The note of the user, the baseline and its notes come with M6.
+- Where the length of a gap is not recorded, as in a result of an older version, its note reads "The
+  drive’s counters could not be read all the time, so whether the speed fell is not known."
+- The clause of the caption that says what came first is left out where nothing was found by the rule
+  above, since one of them is a slowdown.
+- A value that did not come from the drive is struck through, with "Not from the drive" as its line,
+  and its note says "It is struck through and never compared, and whether the speed fell is not
+  known." The note of a value that could not be verified is that of the quick test, the line of
+  "Average" then ends with "not verified", and the notification with "Not verified."
+- A damaged record has its curve, without a drop and without the notes on gaps, on the report and on
+  an uneven curve. Its note reads "Damaged: part of what this test measured cannot be read any more,
+  or does not agree with what it wrote at its end. So whether the speed fell is not said." The last
+  sentence is left out for a test that failed.
+- `podokes run` prints the same sentence and the same notes on gaps, on the report and on a drop too
+  late to confirm; of an uneven curve it says "The speed went up and down during the test."
+- The rows of the list are made when it is opened, since there can be 1,440. After a gap the seconds
+  can lie across two rows: each counts in the one it ends in. Less than a second at the end is no row
+  of its own.
+- In the demo the seconds of a drive swing, so its numbers differ a little from the examples below.
 
 ### The Graph component
 
@@ -2468,7 +2495,7 @@ The review controls are not part of Podokes; they list the states to reproduce (
 | "Block sizes · Finished" | a complete run |
 | "Sustained · Before the start" | the Sustained Write dialog with the default limit |
 | "Sustained · A very large write" | the dialog at 10 min and 15 % of the capacity, rounded to a whole GB and at most the free-space limit (B when that limit is below 15 % of the capacity) |
-| "Sustained · Running" | a run at 55 % of its time (the stick at 12 %); A's Home moves to Steam |
+| "Sustained · Running" | a run at 55 % of its time (the prototype had the stick at 12 %); A's Home moves to Steam |
 | "Sustained · Finished, a drop found" | a complete run on a drive with a drop (else the stick; A's Home moves to Steam) |
 | "Sustained · Finished, no slowdown within the limit" | a complete run on a drive without a drop (else B) |
 | "Sustained · Stopped" | a run stopped at 40 % |
@@ -2744,9 +2771,8 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
 - The dialog has no note, no menu and no "Share": they come with M6. Its title is in header
   capitals, "Quick Test, 20 Nov 2026". It reads the record again, off the main thread; one that is
   gone since is told in a toast, "This result can no longer be read", and leaves the list.
-- Block sizes and sustained writes, which `podokes run` can already make, open with their table or
-  their sentence. Block sizes have their answer, their graph and their values since M4; the graph of
-  a sustained write comes with M5.
+- Block sizes and sustained writes open with the cards of their pages: their answer, their graph and
+  their values, block sizes since M4 and sustained writes since M5.
 
 ### Baselines
 

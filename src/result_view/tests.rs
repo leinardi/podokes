@@ -45,7 +45,8 @@ fn values(view: &ResultView) -> usize {
 /// not at all.
 fn names_full_speeds(view: &ResultView) -> bool {
     let Some(blocks) = &view.block_sizes else {
-        assert_eq!(view.answer.sentence, None);
+        // Only a sustained write has one too, which is checked with it.
+        assert!(view.answer.sentence.is_none() || view.write.is_some());
         return false;
     };
     let cells = blocks
@@ -93,7 +94,7 @@ fn a_result_has_its_day_its_kind_and_what_it_showed() {
     assert_eq!(values(&blocks), 26);
     assert!(blocks.table.is_none() && names_full_speeds(&blocks));
     let sustained = view(&records["hdd-sustained"]);
-    assert!(sustained.table.is_none() && sustained.answer.body.is_some());
+    assert!(sustained.table.is_none() && sustained.write.is_some());
 }
 
 /// The speeds of the end stand in the note with what is to be doubted of them, whatever is left of the measurements.
@@ -157,10 +158,9 @@ fn a_record_cut_at_any_line_opens() {
                 .notes
                 .iter()
                 .any(|note| note.lead.as_deref() == Some("Damaged:"));
-            // The course of a sustained write is not told from a part of it.
             let is_same = shown.answer.body == full.answer.body;
             assert!(
-                is_same || is_told && (shown.answer.body.is_none() || name == "stick-unplugged"),
+                is_same || is_told && name == "stick-unplugged",
                 "{name}, {cut}"
             );
             assert!(is_told || shown == full, "{name}, {cut}");

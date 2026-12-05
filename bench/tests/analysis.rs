@@ -21,12 +21,12 @@ use std::{collections::BTreeMap, time::Duration};
 
 use bench::{
     analysis::{
-        Course, Drop, Load, Power, Summary, Verdict, WATCHED, Warning, compare, course, full_speed,
-        is_uneven, warnings,
+        Course, Drop, JUDGED_FROM, Load, Power, Summary, Verdict, WATCHED, Warning, compare,
+        course, full_speed, is_uneven, warnings,
     },
-    event::{Failure, How},
+    event::{EndedBy, Failure, How, WriteEnd},
     schedule::{Folder, block_sizes},
-    state::{Direction, FullSpeed, FullSpeeds, Results, ValueId, ValueResult},
+    state::{Direction, Finding, FullSpeed, FullSpeeds, Results, Sustained, ValueId, ValueResult},
     test::Shape,
     verify::{Trust, Unverified},
 };
@@ -365,4 +365,72 @@ fn full_speeds_are_named_only_when_every_value_counts() {
     }
     // The order in which they were measured says nothing.
     assert_eq!(changed(&|values| values.reverse()), found);
+}
+
+/// What a sustained write found is not said of a damaged record, nor where its seconds have no course, and of one that
+/// failed only its drop.
+#[test]
+fn a_finding_needs_a_course_and_a_whole_record() {
+    let drop = Course::Dropped(Drop {
+        after: Duration::from_secs(30),
+        written: 30,
+        level_before: 3,
+        speed_after: 1,
+    });
+    let found = |course, how: &How, is_damaged| {
+        let results = Results {
+            values: Vec::new(),
+            sustained: Some(Sustained {
+                course,
+                is_uneven: true,
+                seconds: 40,
+                after_request: 11,
+                counted: 1,
+                gaps: Vec::new(),
+                end: Some(WriteEnd {
+                    by: EndedBy::Time,
+                    after: Duration::from_secs(40),
+                }),
+            }),
+        };
+        results.finding(how, is_damaged)
+    };
+    let failed = How::Failed(Failure::Unplugged);
+    for course in [drop, Course::NoDrop, Course::TooLate, Course::TooShort] {
+        let is_drop = course == drop;
+        for (how, ended_by) in [
+            (&How::Finished, Some(EndedBy::Time)),
+            (&How::LimitReached, Some(EndedBy::Time)),
+            (&How::Stopped, Some(EndedBy::User)),
+            (&failed, is_drop.then_some(EndedBy::Time)),
+        ] {
+            let expected = ended_by.map(|ended_by| Finding { course, ended_by });
+            assert_eq!(found(Some(course), how, false), expected, "{how:?}");
+            assert_eq!(found(Some(course), how, true), None, "damaged");
+            assert_eq!(found(None, how, false), None);
+        }
+        let finding = found(Some(course), &How::Finished, false).unwrap();
+        assert_eq!(finding.drop().is_some(), is_drop);
+    }
+    assert_eq!(Results::default().finding(&How::Finished, false), None);
+}
+
+/// A fall of the speed is in as many as nine stretches of 10 s, so a short curve is not said to swing.
+#[test]
+fn a_curve_swings_only_when_it_is_long_enough_to_tell() {
+    let swings = |seconds, after_request, is_uneven| {
+        Sustained {
+            course: Some(Course::NoDrop),
+            is_uneven,
+            seconds,
+            after_request,
+            counted: 0,
+            gaps: Vec::new(),
+            end: None,
+        }
+        .swings()
+    };
+    assert!(swings(JUDGED_FROM, 0, true));
+    assert!(!swings(JUDGED_FROM, 1, true));
+    assert!(!swings(JUDGED_FROM, 0, false));
 }

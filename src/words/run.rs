@@ -16,7 +16,6 @@
 //! What is said of a run, its values and its end. The words are those of docs/internal/ui.md.
 
 use bench::{
-    analysis::{Course, Drop},
     event::{Failure, How},
     lock::AcquireError,
     runner::StartError,
@@ -28,7 +27,7 @@ use gettextrs::gettext;
 use machine::drives::{Behind, NotOneDrive};
 
 use super::format;
-use crate::i18n::{gettext_f, ngettext_f};
+use crate::i18n::gettext_f;
 
 /// The name of a test.
 pub(crate) fn test(kind: Kind) -> String {
@@ -273,34 +272,4 @@ pub(crate) fn names(
         .map(|found| value(kind, found.id))
         .collect();
     (!names.is_empty()).then(|| names.join("; "))
-}
-
-/// What a sustained write showed.
-pub(crate) fn course(course: Course, seconds: usize, how: &How) -> String {
-    match course {
-        Course::Dropped(Drop {
-            written,
-            level_before,
-            speed_after,
-            ..
-        }) => gettext_f(
-            "After about {amount} the speed fell from {before} to {after} MB/s.",
-            &[
-                ("amount", &format::amount(written)),
-                ("before", &format::speed(level_before)),
-                ("after", &format::speed(speed_after)),
-            ],
-        ),
-        Course::TooLate => gettext(
-            "The speed fell shortly before the end. A longer test would show whether it stays there.",
-        ),
-        Course::TooShort => gettext("The test was too short to see a slowdown."),
-        Course::NoDrop if *how == How::Stopped => gettext("No slowdown until then."),
-        Course::NoDrop => ngettext_f(
-            "No slowdown within {count} second.",
-            "No slowdown within {count} seconds.",
-            u64::try_from(seconds).unwrap_or(u64::MAX),
-            &[("count", &seconds.to_string())],
-        ),
-    }
 }

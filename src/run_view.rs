@@ -36,8 +36,9 @@ use crate::{
         format,
         live::{self as words, Doubt},
         place::line,
-        run,
+        run, sustained,
     },
+    write_result::{WriteFacts, curve},
 };
 
 /// What a test does, with its glyph.
@@ -156,7 +157,7 @@ pub(crate) struct RunView {
     pub(crate) table: Option<ResultsTable>,
     /// The results of block sizes, which have cards of their own instead of the table.
     pub(crate) block_sizes: Option<BlockSizes>,
-    /// The speed over time of a sustained write that runs.
+    /// The speed over time of a sustained write.
     pub(crate) write: Option<Rc<WriteCurve>>,
 }
 
@@ -197,7 +198,7 @@ impl RunView {
                     card: over(Answer::broken_off(measured, moment)),
                     table: ResultsTable::of(measured).filter(|_| has_values),
                     block_sizes: block_sizes(None).filter(|_| has_values),
-                    write: None,
+                    write: curve(measured).map(Rc::new),
                 };
             }
             None => {}
@@ -214,7 +215,11 @@ impl RunView {
             card,
             table: ResultsTable::of(measured),
             block_sizes: block_sizes(found).filter(|_| is_running || has_values),
-            write: run.write().filter(|_| is_running).map(LiveWrite::curve),
+            write: if is_running {
+                run.write().map(LiveWrite::curve)
+            } else {
+                curve(measured).map(Rc::new)
+            },
         }
     }
 }
@@ -427,6 +432,23 @@ fn of_block_sizes(run: &LiveRun, how: &How) -> Option<String> {
     said(&run.subject.place, Some(&(clause, doubt)))
 }
 
+/// What there is to say of a sustained write that ended as `how` says; none for the other tests, and where the end
+/// alone says it.
+fn of_sustained(run: &LiveRun, how: &How) -> Option<String> {
+    if !matches!(run.test().kind, Kind::SustainedWrite(_)) || matches!(how, How::Failed(_)) {
+        return None;
+    }
+    let clause = match run.measured().finding() {
+        Some(finding) => sustained::clause(finding, &WriteFacts::of(run.state())),
+        None if *how == How::Stopped => words::stopped_early(),
+        None => sustained::not_known(),
+    };
+    let is_doubted = |value: &ValueResult| matches!(value.trust, Trust::NotVerified(_));
+    let has_doubt = run.state().results().values.iter().any(is_doubted);
+    let doubt = has_doubt.then_some(Doubt::NotVerified);
+    said(&run.subject.place, Some(&(clause, doubt)))
+}
+
 /// The result of `subject` in a sentence, with the doubt there is.
 fn said(subject: &str, result: Option<&(String, Option<Doubt>)>) -> Option<String> {
     let (clause, doubt) = result?;
@@ -458,7 +480,9 @@ impl Notification {
         };
         let result = said(&subject, result(run).as_ref());
         let body = match &end.how {
-            how if let Some(body) = of_block_sizes(run, how) => body,
+            how if let Some(body) = of_block_sizes(run, how).or_else(|| of_sustained(run, how)) => {
+                body
+            }
             How::Finished | How::LimitReached => {
                 result.unwrap_or_else(|| words::about(&subject, &run::title(test.kind, &end.how)))
             }

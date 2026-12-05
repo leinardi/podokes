@@ -661,6 +661,12 @@ impl Window {
         self.imp().run.write_graph()
     }
 
+    /// Opens the list of the speeds of a sustained write on the page of a test, and gives how many rows it has.
+    #[cfg(test)]
+    pub(crate) fn open_speeds(&self) -> usize {
+        self.imp().run.open_speeds()
+    }
+
     /// Presses the button of the row `index` of the results.
     #[cfg(test)]
     pub(crate) fn press_row(&self, index: usize) {

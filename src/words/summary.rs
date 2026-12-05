@@ -22,7 +22,7 @@ use bench::{
     limit::Kept,
     runner::Finished,
     schedule::Folder,
-    state::{Direction, FullSpeeds, Results, ValueId, ValueResult},
+    state::{Direction, FullSpeeds, Results, RunState, ValueId, ValueResult},
     test::{Kind, Shape, Test},
     verify::Trust,
 };
@@ -31,9 +31,12 @@ use machine::drives::Behind;
 
 use super::{
     format::{self, NOTHING},
-    run as words,
+    run as words, sustained,
 };
-use crate::i18n::{gettext_f, ngettext_f};
+use crate::{
+    i18n::{gettext_f, ngettext_f},
+    write_result::{WriteFacts, remarks as remarks_on_write},
+};
 
 /// The widths of the columns of a table: what was measured, and each direction.
 const COLUMNS: [usize; 2] = [30, 22];
@@ -49,7 +52,7 @@ pub(crate) fn lines(finished: &Finished, is_flatpak: bool) -> Vec<String> {
     if let How::Failed(failure) = &end.how {
         lines.push(words::failure(failure, is_flatpak));
     }
-    lines.extend(measured(test, &results, end));
+    lines.extend(measured(test, &finished.state, &results, end));
     lines.extend(remarks(
         test.kind,
         &finished.info.place.behind,
@@ -76,18 +79,22 @@ pub(crate) fn lines(finished: &Finished, is_flatpak: bool) -> Vec<String> {
 }
 
 /// The values: a table, or the sentence and the mean of a sustained write.
-fn measured(test: Test, results: &Results, end: &End) -> Vec<String> {
+fn measured(test: Test, state: &RunState, results: &Results, end: &End) -> Vec<String> {
     let mut lines = Vec::new();
     match test.kind {
         Kind::Quick(_) | Kind::BlockSizes => lines.extend(table(test.kind, &results.values)),
         Kind::SustainedWrite(_) => {
-            if let Some(sustained) = &results.sustained {
-                let course = sustained.course;
+            if let Some(write) = &results.sustained {
+                let finding = results.finding(&end.how, false);
                 lines.extend(
-                    course
-                        .map(|course| words::course(course, sustained.course_seconds(), &end.how)),
+                    finding.map(|finding| sustained::sentence(finding, &WriteFacts::of(state))),
                 );
-                if sustained.is_uneven {
+                lines.extend(
+                    remarks_on_write(state, finding)
+                        .into_iter()
+                        .map(|note| note.text),
+                );
+                if write.swings() {
                     lines.push(gettext("The speed went up and down during the test."));
                 }
             }

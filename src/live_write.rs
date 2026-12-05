@@ -20,18 +20,18 @@
 use std::{rc::Rc, time::Duration};
 
 use bench::{
-    analysis::{Course, is_uneven},
+    analysis::{Course, JUDGED_FROM, is_uneven},
     event::{EventKind, RunEvent},
-    schedule::{Action, Schedule, Work, free_space_for},
+    schedule::{Action, Job, Schedule, Work, free_space_for},
     speed::Speed,
     state::RunState,
-    test::{Amount, Kind, SustainedWrite},
+    test::{Amount, Kind, SustainedWrite, Test},
 };
 
 use crate::{
     graph::{
         Graph,
-        over_time::{Progress, stretches, written},
+        over_time::{Progress, Ten, stretches, written},
     },
     note::{Glyph, Note, Tint},
     words::{format, graph as words, live, start},
@@ -41,9 +41,6 @@ use crate::{
 const EVERY: Duration = Duration::from_secs(1);
 /// How late the end of a second can be read. Those that are not late come sooner after one that is.
 const LATE: Duration = Duration::from_millis(250);
-/// How many seconds there are before the curve is said to be uneven. A fall of the speed is in up to nine of the
-/// stretches of 10 s that this is judged by: with fewer of them it would pass for a swing.
-const JUDGED_FROM: usize = 30;
 
 /// The card with the speed over time, and the notes below the graph.
 #[derive(Clone, Debug, PartialEq)]
@@ -51,6 +48,8 @@ pub(crate) struct WriteCurve {
     pub(crate) caption: String,
     pub(crate) graph: Graph,
     pub(crate) notes: Vec<Note>,
+    /// The speed every 10 seconds, once the write has ended.
+    pub(crate) tens: Vec<Ten>,
 }
 
 /// What ends the write, if the speed does not drop before.
@@ -58,6 +57,31 @@ pub(crate) struct WriteCurve {
 pub(crate) struct Limits {
     pub(crate) time: Duration,
     pub(crate) bytes: u64,
+}
+
+impl Limits {
+    /// Those of `job`, if it writes.
+    pub(crate) const fn of(job: &Job) -> Option<Self> {
+        match job.work {
+            Work::Write { amount, at_most } => Some(Self {
+                time: at_most,
+                bytes: amount,
+            }),
+            Work::Read { .. } => None,
+        }
+    }
+}
+
+/// The amount that the sustained write `test` was asked for, in whole blocks; none for a share of the drive, which
+/// takes the free space into account.
+pub(crate) const fn asked(test: Test) -> Option<u64> {
+    match test.kind {
+        Kind::SustainedWrite(write) => match write.amount() {
+            Amount::Bytes(bytes) => Some(bytes - bytes % SustainedWrite::SHAPE.block_size),
+            Amount::ShareOfCapacity(_) => None,
+        },
+        Kind::Quick(_) | Kind::BlockSizes => None,
+    }
 }
 
 /// The write.
@@ -82,22 +106,14 @@ pub(crate) struct LiveWrite {
 impl LiveWrite {
     /// That of `schedule` in `place`, before it begins; none for another test.
     pub(crate) fn new(schedule: &Schedule, place: &str, expected: Speed) -> Option<Self> {
-        let Kind::SustainedWrite(write) = schedule.test().kind else {
-            return None;
-        };
         let limit = schedule.sustained_limit()?;
         let limits = Limits {
             time: limit.time,
             bytes: limit.bytes,
         };
-        let block = SustainedWrite::SHAPE.block_size;
-        let asked = match write.amount() {
-            Amount::Bytes(bytes) => Some(bytes - bytes % block),
-            Amount::ShareOfCapacity(_) => None,
-        };
         let mut write = Self {
             place: place.to_owned(),
-            asked,
+            asked: asked(schedule.test()),
             expected,
             limits,
             since: None,
@@ -108,6 +124,7 @@ impl LiveWrite {
                 caption: words::up_to_the_limit(),
                 graph: Graph::over_time(&[], None, Progress::Ended { sentence: "" }),
                 notes: Vec::new(),
+                tens: Vec::new(),
             }),
         };
         write.draw(&RunState::default());
@@ -123,12 +140,7 @@ impl LiveWrite {
                     true
                 }
                 Action::Run(job) => {
-                    if let Work::Write { amount, at_most } = job.work {
-                        self.limits = Limits {
-                            time: at_most,
-                            bytes: amount,
-                        };
-                    }
+                    self.limits = Limits::of(&job).unwrap_or(self.limits);
                     self.since = Some(event.at);
                     self.next = event.at + EVERY;
                     true
@@ -185,6 +197,7 @@ impl LiveWrite {
                 .into_iter()
                 .flatten()
                 .collect(),
+            tens: Vec::new(),
         });
     }
 
@@ -229,7 +242,8 @@ impl LiveWrite {
     }
 }
 
-fn uneven() -> Note {
+/// That the speed swings.
+pub(crate) fn uneven() -> Note {
     let (lead, text) = live::uneven();
     Note::led(Glyph::Varied, Tint::Neutral, lead, text)
 }

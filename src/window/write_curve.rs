@@ -13,7 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The speed over time of a sustained write as a card: the graph, and the notes below it.
+//! The speed over time of a sustained write as a card: the graph, and the notes below it. Once the write has ended
+//! there is a list of its speeds below the card, which is the text form of the graph.
 
 use std::rc::Rc;
 
@@ -21,13 +22,13 @@ use adw::{prelude::*, subclass::prelude::*};
 use gtk::glib;
 
 use super::notes;
-use crate::live_write as model;
+use crate::{live_write as model, words::sustained as words};
 
 mod imp {
     use std::{cell::RefCell, rc::Rc};
 
-    use adw::subclass::prelude::*;
-    use gtk::{glib, prelude::*};
+    use adw::{prelude::*, subclass::prelude::*};
+    use gtk::glib;
 
     use super::super::graph::Graph;
     use crate::live_write as model;
@@ -43,6 +44,12 @@ mod imp {
         pub graph: TemplateChild<Graph>,
         #[template_child]
         pub notes: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub list: TemplateChild<gtk::ListBox>,
+        #[template_child]
+        pub tens: TemplateChild<adw::ExpanderRow>,
+        /// Its rows, which are made when it is opened first: there can be more than a thousand.
+        pub(super) rows: RefCell<Vec<adw::ActionRow>>,
         /// What is shown.
         pub(super) shown: RefCell<Option<Rc<model::WriteCurve>>>,
     }
@@ -63,7 +70,17 @@ mod imp {
         }
     }
 
-    impl ObjectImpl for WriteCurve {}
+    impl ObjectImpl for WriteCurve {
+        fn constructed(&self) {
+            self.parent_constructed();
+            let card = self.obj().downgrade();
+            self.tens.connect_expanded_notify(move |_| {
+                if let Some(card) = card.upgrade() {
+                    card.fill_rows();
+                }
+            });
+        }
+    }
     impl WidgetImpl for WriteCurve {}
     impl BinImpl for WriteCurve {}
 }
@@ -80,10 +97,8 @@ impl WriteCurve {
     pub(super) fn show(&self, curve: Option<&Rc<model::WriteCurve>>) {
         let imp = self.imp();
         self.set_visible(curve.is_some());
-        let is_shown = |curve: &Rc<model::WriteCurve>| {
-            let shown = imp.shown.borrow();
-            shown.as_ref().is_some_and(|shown| Rc::ptr_eq(shown, curve))
-        };
+        // The card of a test that has ended is made anew for each view, with the same in it.
+        let is_shown = |curve: &Rc<model::WriteCurve>| imp.shown.borrow().as_ref() == Some(curve);
         let Some(curve) = curve.filter(|curve| !is_shown(curve)) else {
             return;
         };
@@ -93,6 +108,37 @@ impl WriteCurve {
         if old.is_none_or(|old| old.notes != curve.notes) {
             notes::fill(&imp.notes, curve.notes.iter());
         }
+        imp.tens.set_expanded(false);
+        for row in imp.rows.take() {
+            imp.tens.remove(&row);
+        }
+        imp.list.set_visible(!curve.tens.is_empty());
+        imp.tens.set_subtitle(&words::about_tens(curve.tens.len()));
+    }
+
+    /// Makes the rows of the list when it is open and has none.
+    fn fill_rows(&self) {
+        let imp = self.imp();
+        if !imp.tens.is_expanded() || !imp.rows.borrow().is_empty() {
+            return;
+        }
+        let shown = imp.shown.borrow().clone();
+        let tens = shown.iter().flat_map(|curve| &curve.tens);
+        let rows: Vec<adw::ActionRow> = tens
+            .map(|ten| {
+                let (title, speed) = words::ten(ten);
+                adw::ActionRow::builder()
+                    .title(title)
+                    .subtitle(speed)
+                    .css_classes(["property", "numeric"])
+                    .subtitle_selectable(true)
+                    .build()
+            })
+            .collect();
+        for row in &rows {
+            imp.tens.add_row(row);
+        }
+        imp.rows.replace(rows);
     }
 
     /// Whether the pointer shows the values of the graph below it.
@@ -106,6 +152,13 @@ impl WriteCurve {
         } else {
             gtk::Orientation::Horizontal
         });
+    }
+
+    /// Opens the list of the speeds, and gives how many rows it then has.
+    #[cfg(test)]
+    pub(super) fn open_list(&self) -> usize {
+        self.imp().tens.set_expanded(true);
+        self.imp().rows.borrow().len()
     }
 
     /// The graph.

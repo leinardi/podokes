@@ -274,6 +274,12 @@ fn last_lines(finished: &Finished, output: Output, dropped: u64, is_flatpak: boo
     }
 }
 
+/// The line of JSON at the end of `finished`.
+#[cfg(test)]
+pub(crate) fn last_line_of_json(finished: &Finished) -> String {
+    last_lines(finished, Output::Json, 0, false).concat()
+}
+
 /// What is told while the test runs.
 struct Progress<'run> {
     output: Output,
@@ -772,7 +778,7 @@ mod tests {
         kinds.extend([
             EventKind::WriteEnded(WriteEnd {
                 by: EndedBy::RunLimit,
-                after: 2 * SECOND,
+                after: 33 * SECOND,
             }),
             EventKind::Ended(end),
         ]);
@@ -783,7 +789,7 @@ mod tests {
         assert_eq!(status_of(&finished), status::ENDED_EARLY);
         let text = last_lines(&finished, Output::Text, 0, false);
         assert!(
-            text.contains(&"No slowdown within 30 seconds.".to_owned()),
+            text.contains(&"No slowdown within 33 s.".to_owned()),
             "{text:?}"
         );
         let lines = last_lines(&finished, Output::Json, 0, false);

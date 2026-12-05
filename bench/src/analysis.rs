@@ -23,7 +23,7 @@ mod warnings;
 
 pub(crate) use self::course::total;
 pub use self::{
-    course::{Course, Drop, course, is_uneven},
+    course::{Course, Drop, JUDGED_FROM, course, is_uneven},
     repeats::{Comparison, Summary, Verdict, compare, full_speed},
     warnings::{Load, Power, WATCHED, Warning, warnings},
 };

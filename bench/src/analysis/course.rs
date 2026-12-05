@@ -33,6 +33,10 @@ const HOLD: usize = 20;
 /// stick of spike 5 swings by 36 % and the hard disk by 25 %, the SATA and the USB SSD by 10 % and
 /// 2 %.
 const UNEVEN_PERCENT: u64 = 20;
+/// How many seconds there are before a curve is said to be uneven. A fall of the speed is in up to nine
+/// of the stretches of 10 s that this is judged by: with fewer of them it would pass for a swing.
+/// Provisional.
+pub const JUDGED_FROM: usize = 30;
 
 /// What a sustained write shows. `Course` is told of the speeds so far, so it can change until the
 /// end.

@@ -110,16 +110,13 @@ fn every_record_is_shown_with_all_its_values() {
         expected.sort();
         in_table.sort();
         assert_eq!(in_table, expected, "{name}");
-        // The large figures are values too, and the line of trust speaks of every one.
-        for figure in &answer.figures {
-            assert!(speeds.contains(&figure.speed), "{name}");
+        // The large figures are values too, and the line of trust speaks of every one. Those of a sustained write are
+        // its value, its amount and its time.
+        for figure in answer.figures.iter().take(if is_sustained { 1 } else { 2 }) {
+            assert!(speeds.contains(&figure.number), "{name}");
         }
         assert!(!answer.figures.is_empty(), "{name}");
-        assert_eq!(
-            answer.sentence.is_some(),
-            loaded.info.test.kind == Kind::BlockSizes,
-            "{name}"
-        );
+        assert_eq!(answer.sentence.is_some(), !is_quick, "{name}");
         let all_verified = values.iter().all(|value| value.trust == Trust::Verified);
         assert_eq!(
             answer.notes[0].lead.as_deref() == Some("Verified."),
@@ -167,7 +164,12 @@ fn a_record_says_what_there_is_to_say_of_its_drive() {
 
     let (answer, _) = shown(&records["hdd-sustained"]);
     assert_eq!(answer.title, "Sustained Write Finished");
-    assert!(answer.body.is_some_and(|body| body.contains("slowdown")));
+    assert!(
+        answer
+            .sentence
+            .is_some_and(|text| text.contains("slowdown"))
+    );
+    assert_eq!(answer.body, None);
 
     let remarks = |name: &str| -> Vec<String> {
         let (_, table) = shown(&records[name]);

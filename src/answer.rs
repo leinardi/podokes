@@ -25,14 +25,16 @@ use bench::{
 };
 
 use crate::{
+    live_write::Limits,
     note::{Glyph, Note, Tint},
     results_table::{Mark, Measured, NormalFiles},
     words::{
-        format::speed,
+        format::{NOTHING, amount, duration, speed},
         live,
         place::{line, when},
-        result as words, run, summary,
+        result as words, run, summary, sustained,
     },
+    write_result::{WriteFacts, notes_without_curve},
 };
 
 /// The shape of an end.
@@ -62,10 +64,12 @@ impl EndGlyph {
 /// One of the large figures.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Figure {
-    /// What the speed is of: "Reading" or "Writing, at most".
+    /// What the number is of: "Reading" or "Writing, at most".
     pub(crate) label: String,
-    /// The speed, without its unit.
-    pub(crate) speed: String,
+    /// The number, without its unit.
+    pub(crate) number: String,
+    /// The unit, where the number does not have it.
+    pub(crate) unit: Option<String>,
     /// Whether it did not come from the drive.
     pub(crate) is_struck: bool,
     /// Its repeats, and whether to doubt it.
@@ -79,7 +83,7 @@ pub(crate) struct Answer {
     pub(crate) glyph: EndGlyph,
     pub(crate) caption: String,
     pub(crate) title: String,
-    /// What block sizes have found, in a sentence.
+    /// What block sizes or a sustained write have found, in a sentence.
     pub(crate) sentence: Option<String>,
     /// What a stop or a failure means.
     pub(crate) body: Option<String>,
@@ -107,10 +111,14 @@ impl Answer {
         let Measured { test, state, .. } = measured;
         let has_values = state.has_values();
         let (glyph, title, body) = match &end.how {
-            How::Finished | How::LimitReached => (
-                EndGlyph::Finished,
+            How::Finished | How::LimitReached => {
+                (EndGlyph::Finished, run::title(test.kind, &end.how), None)
+            }
+            // It has no rounds, and its sentence says what was done until then.
+            How::Stopped if is_sustained(measured) => (
+                EndGlyph::Stopped,
                 run::title(test.kind, &end.how),
-                sustained(measured, &end.how),
+                (!has_values).then(|| live::stopped_body(false)),
             ),
             How::Stopped => (
                 EndGlyph::Stopped,
@@ -131,7 +139,7 @@ impl Answer {
             glyph,
             caption: caption(measured, moment),
             title,
-            sentence: measured.full_speeds().map(words::full_speeds),
+            sentence: sentence(measured),
             body,
             figures: figures(measured),
             about_figures: about_figures(measured),
@@ -220,14 +228,15 @@ fn caption(measured: Measured<'_>, moment: Moment) -> String {
     line(&parts)
 }
 
-/// What a sustained write has shown.
-fn sustained(measured: Measured<'_>, how: &How) -> Option<String> {
-    let sustained = measured.state.results().sustained?;
-    Some(run::course(
-        sustained.course?,
-        sustained.course_seconds(),
-        how,
-    ))
+const fn is_sustained(measured: Measured<'_>) -> bool {
+    matches!(measured.test.kind, Kind::SustainedWrite(_))
+}
+
+/// What the test has found.
+fn sentence(measured: Measured<'_>) -> Option<String> {
+    let of_a_write = |finding| sustained::sentence(finding, &WriteFacts::of(measured.state));
+    let full_speeds = measured.full_speeds().map(words::full_speeds);
+    full_speeds.or_else(|| measured.finding().map(of_a_write))
 }
 
 fn failure_body(measured: Measured<'_>, failure: &Failure, moment: Moment) -> String {
@@ -260,8 +269,88 @@ fn about_figures(measured: Measured<'_>) -> Option<String> {
     if measured.full_speeds().is_some() {
         return Some(words::about_full_speed());
     }
+    if is_sustained(measured) {
+        return about_sustained(measured);
+    }
     let workload = first_workload(measured)?;
     (!figures(measured).is_empty()).then(|| words::about_figures(workload))
+}
+
+/// The limits of a sustained write that was not cut short, and which of the ends came first. That is only said where
+/// the course is known too, since one of them is a drop.
+fn about_sustained(measured: Measured<'_>) -> Option<String> {
+    let is_whole = match measured.state.end.as_ref()?.how {
+        How::Finished | How::LimitReached => measured.state.has_values(),
+        How::Stopped | How::Failed(_) => false,
+    };
+    let limits = WriteFacts::of(measured.state).limits.filter(|_| is_whole)?;
+    let ended_by = measured.finding().map(|finding| finding.ended_by);
+    Some(sustained::about_figures(limits, ended_by))
+}
+
+/// The figures of a sustained write. The mean and the amount are the test's own, which only fio tells.
+fn of_sustained(measured: Measured<'_>) -> Vec<Figure> {
+    if !measured.state.has_values() {
+        return Vec::new();
+    }
+    let facts = WriteFacts::of(measured.state);
+    let values = measured.state.results().values;
+    let value = values.first();
+    let is_struck = value.is_some_and(|value| value.trust == Trust::NotFromDrive);
+    let average = match value {
+        None => String::new(),
+        Some(value) => {
+            let drop = measured.finding().and_then(|finding| finding.drop());
+            let levels =
+                drop.map_or_else(sustained::over_the_whole_run, sustained::before_and_after);
+            match value.trust {
+                Trust::Verified => levels,
+                Trust::NotFromDrive => words::mark(Mark::NotFromDrive),
+                Trust::NotVerified(_) => {
+                    line(&[levels, words::mark_in_sentence(Mark::NotVerified)])
+                }
+            }
+        }
+    };
+    // The two parts of an amount as it is written everywhere, such as "51 GB".
+    let written = facts.written.map(amount);
+    let (number, unit) = match written.as_deref().and_then(|text| text.split_once(' ')) {
+        Some((number, unit)) => (number.to_owned(), Some(unit.to_owned())),
+        None => (NOTHING.to_owned(), None),
+    };
+    let limit = |line: fn(Limits) -> String| facts.limits.map_or_default(line);
+    let figure = |label, number, unit, line| Figure {
+        label,
+        number,
+        unit,
+        is_struck: false,
+        line,
+        normal_files: None,
+    };
+    let mean = value.map(|value| speed(value.summary.median));
+    vec![
+        Figure {
+            is_struck,
+            ..figure(
+                sustained::average(),
+                mean.clone().unwrap_or_else(|| NOTHING.to_owned()),
+                mean.map(|_| words::unit()),
+                average,
+            )
+        },
+        figure(
+            sustained::written(),
+            number,
+            unit,
+            limit(sustained::amount_limit),
+        ),
+        figure(
+            sustained::time(),
+            duration(facts.time),
+            None,
+            limit(sustained::time_limit),
+        ),
+    ]
 }
 
 /// The highest speeds of block sizes, and from which size on the drive reaches them.
@@ -283,7 +372,8 @@ fn full_speeds(measured: Measured<'_>) -> Vec<Figure> {
         parts.extend(has_doubt.then(|| words::mark_in_sentence(Mark::NotVerified)));
         Figure {
             label: words::at_most(direction),
-            speed: speed(full.highest),
+            number: speed(full.highest),
+            unit: Some(words::unit()),
             is_struck: false,
             line: line(&parts),
             normal_files: None,
@@ -295,8 +385,7 @@ fn full_speeds(measured: Measured<'_>) -> Vec<Figure> {
 fn figures(measured: Measured<'_>) -> Vec<Figure> {
     let shape = match measured.test.kind {
         Kind::Quick(_) => first_workload(measured).map(Workload::shape),
-        // There is one value.
-        Kind::SustainedWrite(_) => measured.state.values.first().map(|value| value.id.shape),
+        Kind::SustainedWrite(_) => return of_sustained(measured),
         Kind::BlockSizes => return full_speeds(measured),
     };
     let Some(shape) = shape else {
@@ -313,7 +402,8 @@ fn figures(measured: Measured<'_>) -> Vec<Figure> {
             let (_, value) = measured.value(id)?;
             Some(Figure {
                 label: words::direction(direction),
-                speed: speed(value.summary.median),
+                number: speed(value.summary.median),
+                unit: Some(words::unit()),
                 is_struck: value.trust == Trust::NotFromDrive,
                 line: about(&value, measured.rounds()),
                 normal_files: measured.normal_files(id, &value),
@@ -349,7 +439,13 @@ fn notes(measured: Measured<'_>, end: Option<&End>) -> Vec<Note> {
     let subject = measured.subject;
     let values = measured.state.results().values;
     let led = |glyph, tint, (lead, text)| Note::led(glyph, tint, lead, text);
-    let mut notes = trust(measured, &values);
+    let has_failed = matches!(end.map(|end| &end.how), Some(How::Failed(_)));
+    let mut notes = if is_sustained(measured) && has_failed {
+        // Nothing that it says was checked at its end.
+        Vec::new()
+    } else {
+        trust(measured, &values)
+    };
     let rounds = measured.rounds();
     let is_whole = values.iter().all(|value| value.summary.repeats == rounds);
     let has_fewer = match end.map(|end| &end.how) {
@@ -375,6 +471,7 @@ fn notes(measured: Measured<'_>, end: Option<&End>) -> Vec<Note> {
             summary::written(measured.test, end).join(" "),
         ));
     }
+    notes.extend(notes_without_curve(measured));
     if subject.is_indirect {
         notes.push(led(Glyph::Indirect, Tint::Warning, words::indirect()));
     }
@@ -397,6 +494,9 @@ fn trust(measured: Measured<'_>, values: &[ValueResult]) -> Vec<Note> {
         if kind == Kind::BlockSizes && has_finished {
             text = format!("{text} {}", words::no_full_speed(from_memory));
         }
+        if is_sustained(measured) {
+            text = sustained::struck();
+        }
         notes.push(Note::led(Glyph::Cross, Tint::Error, lead, text));
     }
     let not_verified = run::names(kind, values, |value| {
@@ -412,7 +512,11 @@ fn trust(measured: Measured<'_>, values: &[ValueResult]) -> Vec<Note> {
         });
     }
     if notes.is_empty() && !values.is_empty() {
-        let (lead, text) = words::verified(values.len());
+        let (lead, text) = if is_sustained(measured) {
+            sustained::verified()
+        } else {
+            words::verified(values.len())
+        };
         notes.push(Note::led(Glyph::Check, Tint::Neutral, lead, text));
     }
     notes

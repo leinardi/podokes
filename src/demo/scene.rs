@@ -67,6 +67,9 @@ pub(crate) enum State {
     SustainedStart,
     SustainedLarge,
     SustainedRunning,
+    SustainedDrop,
+    SustainedSteady,
+    SustainedStopped,
 }
 
 /// What a state is shown on.
@@ -100,7 +103,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 35] = [
+    pub(crate) const ALL: [Self; 38] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -136,6 +139,9 @@ impl State {
         Self::SustainedStart,
         Self::SustainedLarge,
         Self::SustainedRunning,
+        Self::SustainedDrop,
+        Self::SustainedSteady,
+        Self::SustainedStopped,
     ];
 
     /// Its name on the command line and in the table of the roadmap.
@@ -176,6 +182,9 @@ impl State {
             Self::SustainedStart => "sustained-start",
             Self::SustainedLarge => "sustained-large",
             Self::SustainedRunning => "sustained-running",
+            Self::SustainedDrop => "sustained-drop",
+            Self::SustainedSteady => "sustained-steady",
+            Self::SustainedStopped => "sustained-stopped",
         }
     }
 
@@ -223,6 +232,9 @@ impl State {
             Self::SustainedStart => gettext("Sustained · Before the start"),
             Self::SustainedLarge => gettext("Sustained · A very large write"),
             Self::SustainedRunning => gettext("Sustained · Running"),
+            Self::SustainedDrop => gettext("Sustained · Finished, a drop found"),
+            Self::SustainedSteady => gettext("Sustained · Finished, no slowdown within the limit"),
+            Self::SustainedStopped => gettext("Sustained · Stopped"),
         }
     }
 
@@ -288,10 +300,13 @@ impl State {
                 Home,
             ),
             // They need the counters of the drive.
-            Self::SustainedStart | Self::SustainedRunning => one_of(
+            Self::SustainedStart | Self::SustainedRunning | Self::SustainedStopped => one_of(
                 &[Home, Steam, SataSsd, UsbSsd, Stick, HardDisk, Laptop],
                 SataSsd,
             ),
+            // The amount for the home folder is reached before the drop of its drive is certain.
+            Self::SustainedDrop => one_of(&[Steam, Stick, Laptop], Stick),
+            Self::SustainedSteady => one_of(&[Home, SataSsd, UsbSsd, HardDisk], SataSsd),
             // Those with room for more than a tenth of the drive.
             Self::SustainedLarge => one_of(&[SataSsd, UsbSsd, Stick, HardDisk, Laptop], SataSsd),
             Self::First
@@ -398,6 +413,14 @@ impl State {
                 test: sustained_write(),
                 ..with_run(RunScene::Running(55))
             },
+            Self::SustainedDrop | Self::SustainedSteady => Scene {
+                test: sustained_write(),
+                ..with_run(RunScene::Finished)
+            },
+            Self::SustainedStopped => Scene {
+                test: sustained_write(),
+                ..with_run(RunScene::StoppedAt(40))
+            },
             Self::BlocksRunning => Scene {
                 test: BLOCK_SIZES,
                 ..with_run(RunScene::Running(58))
@@ -487,6 +510,8 @@ pub(crate) enum RunScene {
     Finished,
     /// Stopped at half its time, at the start of a measurement.
     Stopped,
+    /// Stopped at so many percent of its time.
+    StoppedAt(u32),
     /// Failed at so many percent of its time.
     Failed(Failure, u32),
     /// Refused, because fio is missing.

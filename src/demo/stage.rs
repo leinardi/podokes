@@ -800,6 +800,11 @@ pub(super) fn begin(run: &RunScene, player: &mut Player) {
             player.stop();
             player.finish();
         }
+        RunScene::StoppedAt(percent) => {
+            player.go_to(*percent);
+            player.stop();
+            player.finish();
+        }
         RunScene::Failed(failure, percent) => {
             player.go_to(*percent);
             player.fail(failure.clone());

@@ -29,7 +29,10 @@ use std::{
 };
 
 #[cfg(test)]
-pub(crate) use self::{options::Options, run::start_on};
+pub(crate) use self::{
+    options::Options,
+    run::{last_line_of_json, start_on},
+};
 use crate::{config, words::cli as words};
 
 /// The exit statuses, those of Cautes.

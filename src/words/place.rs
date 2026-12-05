@@ -17,7 +17,7 @@
 
 use bench::{
     analysis::Warning,
-    event::{Failure, How},
+    event::Failure,
     schedule::Folder,
     state::Direction,
     test::{Directions, FileSize, Kind, Workload, Workloads},
@@ -31,7 +31,7 @@ use machine::{
 
 use super::{
     format::{amount, binary_size, printable, speed},
-    run,
+    run, sustained,
 };
 use crate::{
     history::{Ending, PastRun},
@@ -431,7 +431,7 @@ pub(crate) fn main_result(past: &PastRun) -> String {
             }
         }
         Kind::BlockSizes => full_speeds(past),
-        Kind::SustainedWrite(_) => sustained(past),
+        Kind::SustainedWrite(_) => sustained_write(past),
     }
 }
 
@@ -479,24 +479,14 @@ fn full_speeds(past: &PastRun) -> String {
     }
 }
 
-fn sustained(past: &PastRun) -> String {
-    let how = match &past.ending {
-        Ending::Stopped => How::Stopped,
-        Ending::AtLimit => How::LimitReached,
-        Ending::Finished | Ending::Failed(_) => How::Finished,
-    };
-    past.results.sustained.as_ref().map_or_else(
-        || gettext("No values"),
-        |shown| {
-            let sentence = shown
-                .course
-                .map(|course| run::course(course, shown.course_seconds(), &how));
-            sentence.map_or_else(
-                || gettext("Slowdown not known"),
-                |sentence| sentence.trim_end_matches('.').to_owned(),
-            )
-        },
-    )
+fn sustained_write(past: &PastRun) -> String {
+    if past.results.sustained.is_none() {
+        return gettext("No values");
+    }
+    past.finding()
+        .map_or_else(sustained::not_known_in_history, |finding| {
+            sustained::clause(finding, &past.write)
+        })
 }
 
 /// What ended a test, without an article.

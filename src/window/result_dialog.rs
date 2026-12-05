@@ -16,6 +16,8 @@
 //! `PodokesResultDialog`: a test of the past (ui.md, "Result dialog"), with the widgets of the page of a test. It
 //! shows a [`ResultView`].
 
+use std::rc::Rc;
+
 use adw::subclass::prelude::*;
 use gtk::glib;
 
@@ -29,6 +31,7 @@ mod imp {
 
     use super::super::{
         answer_card::AnswerCard, block_sizes::BlockSizes, results_table::ResultsTable,
+        write_curve::WriteCurve,
     };
 
     #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
@@ -41,6 +44,8 @@ mod imp {
         pub table: TemplateChild<ResultsTable>,
         #[template_child]
         pub block_sizes: TemplateChild<BlockSizes>,
+        #[template_child]
+        pub write_curve: TemplateChild<WriteCurve>,
         /// Whether what is beside each other goes below each other.
         #[property(get, set = Self::set_narrow)]
         pub narrow: Cell<bool>,
@@ -52,6 +57,7 @@ mod imp {
             self.answer.set_narrow(narrow);
             self.table.set_narrow(narrow);
             self.block_sizes.set_narrow(narrow);
+            self.write_curve.set_narrow(narrow);
         }
     }
 
@@ -65,6 +71,7 @@ mod imp {
             AnswerCard::ensure_type();
             BlockSizes::ensure_type();
             ResultsTable::ensure_type();
+            WriteCurve::ensure_type();
             klass.bind_template();
         }
 
@@ -96,6 +103,7 @@ impl ResultDialog {
         imp.answer.show(&view.answer);
         imp.table.show(view.table);
         imp.block_sizes.show(view.block_sizes.as_ref());
+        imp.write_curve.show(view.write.map(Rc::new).as_ref());
         dialog
     }
 }

@@ -103,7 +103,7 @@ impl AnswerCard {
         imp.title.set_label(&answer.title);
         imp.sentence.set_visible(answer.sentence.is_some());
         imp.sentence
-            .set_label(answer.sentence.as_deref().unwrap_or_default());
+            .set_label(&unbroken(answer.sentence.as_deref().unwrap_or_default()));
         imp.body.set_visible(answer.body.is_some());
         imp.body
             .set_label(&unbroken(answer.body.as_deref().unwrap_or_default()));
@@ -154,16 +154,15 @@ fn tile(figure: &Figure) -> gtk::Box {
             .css_classes(classes)
             .build()
     };
-    let speed = label(&figure.speed, &["title-1", "numeric"]);
-    set_class(&speed, "struck", figure.is_struck);
-    set_class(&speed, "dimmed", figure.is_struck);
-    let unit = label(&words::unit(), &["dimmed"]);
-    for widget in [&speed, &unit] {
-        widget.set_valign(gtk::Align::BaselineFill);
-    }
+    let value = label(&figure.number, &["title-1", "numeric"]);
+    set_class(&value, "struck", figure.is_struck);
+    set_class(&value, "dimmed", figure.is_struck);
+    let unit = figure.unit.as_ref().map(|unit| label(unit, &["dimmed"]));
     let number = gtk::Box::builder().spacing(6).build();
-    number.append(&speed);
-    number.append(&unit);
+    for widget in std::iter::once(&value).chain(&unit) {
+        widget.set_valign(gtk::Align::BaselineFill);
+        number.append(widget);
+    }
     let line = label(&unbroken(&figure.line), &["caption", "numeric"]);
     set_class(&line, "error", figure.is_struck);
     set_class(&line, "dimmed", !figure.is_struck);
@@ -174,6 +173,7 @@ fn tile(figure: &Figure) -> gtk::Box {
         .build();
     tile.append(&label(&figure.label, &["caption", "dimmed"]));
     tile.append(&number);
+    line.set_visible(!figure.line.is_empty());
     tile.append(&line);
     if let Some(normal) = &figure.normal_files {
         let line = label(

@@ -274,11 +274,12 @@ pub(super) fn seed(paths: &Paths, computer: Computer, history: History) -> io::R
         if is_left_out {
             continue;
         }
+        let refused = || io::Error::other(format!("no test in {}", past.place.id()));
         let test = Test {
             kind: past.kind,
             limit: None,
         };
-        let refused = || io::Error::other(format!("no test in {}", past.place.id()));
+        let test = ground.asked(past.place, test).ok_or_else(refused)?;
         let entry = ground.entry(past.place).ok_or_else(refused)?;
         let mut run = ground
             .run(past.place, test, Evidence::Counted, past.factors)

@@ -15,13 +15,17 @@
 
 //! A sustained write on the window while it runs: how often its graph is drawn, and what a stop and a close leave.
 
+use std::collections::BTreeMap;
+
 use bench::{
+    analysis::Course,
     event::{EndedBy, EventKind, RunEvent, WriteEnd},
     schedule::{Action, Folder, Job, Step, Work},
     test::Test,
 };
 
 use super::*;
+use crate::words::format::{amount, unbroken};
 
 const MB: u64 = 1_000_000;
 const TWO_HOURS: Duration = Duration::from_hours(2);
@@ -227,8 +231,77 @@ fn a_sustained_write_that_is_stopped_keeps_its_seconds() {
     ));
     assert!(!says(&bed.window, "Stops after"));
     until("the end of the test", || !bed.app.is_testing());
-    assert!(!says(&bed.window, "Speed Over Time"));
+    assert!(says(&bed.window, "Sustained Write Stopped"));
+    assert!(says(&bed.window, "Stopped after 3 s and 60 MB. "));
+    assert!(says(&bed.window, "Speed Over Time"));
+    assert_eq!(bed.window.open_speeds(), 1);
     assert_kept(&bed);
+    bed.window.destroy();
+}
+
+/// A fio that writes as the stick of spike 5 did: each second of the recorded curve in four parts.
+fn as_the_stick() -> String {
+    let curves = include_str!("../../../bench/tests/testdata/runs/curves.json");
+    let curves: BTreeMap<String, Vec<u64>> = serde_json::from_str(curves).expect("the curves");
+    let seconds: Vec<String> = curves["stick"].iter().map(u64::to_string).collect();
+    format!(
+        "total=0 quarters=0
+trap 'answer \"$total\" $((quarters * 250)); exit 128' TERM
+for second in {}; do
+	for _ in 1 2 3 4; do
+		count write $((second / 4))
+		total=$((total + second / 4)) quarters=$((quarters + 1))
+		sleep 0.24
+	done
+done",
+        seconds.join(" ")
+    )
+}
+
+/// The runner sees the drop of the curve and ends the write. The page, the history and the record say the same of it.
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn a_sustained_write_ends_with_its_drop() {
+    let bed = Bed::new(&as_the_stick());
+    open_sustained(&bed, "1.6 GB");
+    act(&bed.window, "win.begin-test");
+    let patience = Duration::from_secs(80);
+    until_within(patience, "the end of the test", || !bed.app.is_testing());
+    let run = bed.app.test_state().expect("the test");
+    assert_eq!(run.write_end.expect("its end").by, EndedBy::Drop);
+    let Some(Course::Dropped(drop)) = run.course() else {
+        panic!("{:?}", run.course());
+    };
+    // Nine seconds at 20 MB/s, by the recorded curve. The runner cuts them at other moments.
+    assert!((7..=11).contains(&drop.after.as_secs()), "{drop:?}");
+    assert!((18 * MB..=22 * MB).contains(&drop.level_before), "{drop:?}");
+    assert!((5 * MB..=9 * MB).contains(&drop.speed_after), "{drop:?}");
+
+    assert!(says(&bed.window, "Sustained Write Finished"));
+    let sentence = format!(
+        "After about {} the speed fell from {} to {} MB/s",
+        amount(drop.written),
+        speed(drop.level_before),
+        speed(drop.speed_after)
+    );
+    let sentence = unbroken(&sentence);
+    assert!(says(&bed.window, &sentence), "{:?}", bed.window.shown());
+    assert!(says(&bed.window, "the slowdown was certain first."));
+    assert!(says(&bed.window, "Shaded after the drop"));
+    assert_eq!(bed.window.open_speeds(), run.seconds.len().div_ceil(10));
+    assert_kept(&bed);
+
+    until("the result in the history", || bed.app.results() == 1);
+    act(&bed.window, "win.history");
+    until("its row", || bed.window.listed() == 1);
+    assert!(says(&bed.window, &sentence), "{:?}", bed.window.shown());
+    bed.window.press_listed(0);
+    let has = |text: &str| {
+        let shown = bed.window.shown().dialog;
+        shown.iter().any(|label| label.contains(text))
+    };
+    until("the result", || has("Sustained Write Finished"));
+    assert!(has(&sentence) && has("Shaded after the drop") && has("Speed Every 10 Seconds"));
     bed.window.destroy();
 }
 

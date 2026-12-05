@@ -98,7 +98,9 @@ pub(crate) enum DamagedResult<'a> {
     Written(&'a str),
     /// Block sizes that finished: the damage is why no full speed is named.
     NoFullSpeed,
-    /// Block sizes that broke off, which name none anyway.
+    /// A sustained write that did not fail: the damage is why nothing is said of a slowdown.
+    NoSlowdown,
+    /// Block sizes that broke off, or a sustained write that failed, which say nothing of it anyway.
     BrokeOff,
 }
 
@@ -116,6 +118,9 @@ pub(crate) fn damaged_result(
         ),
         DamagedResult::NoFullSpeed => gettext(
             "part of what this test measured cannot be read any more, or does not agree with what it wrote at its end. So no full speed is named.",
+        ),
+        DamagedResult::NoSlowdown => gettext(
+            "part of what this test measured cannot be read any more, or does not agree with what it wrote at its end. So whether the speed fell is not said.",
         ),
         DamagedResult::BrokeOff => gettext(
             "part of what this test measured cannot be read any more, or does not agree with what it wrote at its end.",

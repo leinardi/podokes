@@ -372,6 +372,64 @@ fn the_page_of_a_sustained_write_is_looked_for() {
     }
 }
 
+/// The answer of a sustained write on the stick as it is in `state`.
+fn answered_write(state: State) -> Shown {
+    let is_stopped = state == State::SustainedStopped;
+    let mut content = texts(&["KINGSTON", "Done", "Run Again", "Speed Over Time"]);
+    content.push("KINGSTON · DataTraveler 2.0 · Today, 12:20".to_owned());
+    content.push("Speed Every 10 Seconds".to_owned());
+    content.extend(texts(&["Average", "Written", "Time", "Limit 2 min"]));
+    content.push("Verified. The drive’s own counters confirm it.".to_owned());
+    if is_stopped {
+        content.push("Sustained Write Stopped".to_owned());
+        content.push("Stopped after 13 s and 200 MB. No slowdown until then.".to_owned());
+    } else {
+        content.push("Sustained Write Finished".to_owned());
+        content.push("The limit was 2 minutes, up to 1.6 GB; one came first.".to_owned());
+        content.push("An uneven curve: the speed swings.".to_owned());
+    }
+    if state == State::SustainedDrop {
+        content.push("After about 180 MB the speed fell from 20 to 7.5 MB/s.".to_owned());
+        content.push("Shaded after the drop".to_owned());
+    } else {
+        content.push("The speed as measured, with its swings".to_owned());
+    }
+    if state == State::SustainedSteady {
+        content.push("No slowdown within 2 minutes (1.5 GB).".to_owned());
+    }
+    Shown {
+        content,
+        ..stick(State::Ready)
+    }
+}
+
+/// The three ends of a sustained write are told from each other and from its page before, and every part is looked for.
+#[test]
+fn the_answers_of_a_sustained_write_are_looked_for() {
+    let states = [
+        State::SustainedDrop,
+        State::SustainedSteady,
+        State::SustainedStopped,
+    ];
+    for state in states {
+        let wide = shot(state, On::Place(PlaceId::Stick), Width::Wide);
+        for shown in states {
+            let is_ready = shows(wide, &answered_write(shown)).is_ok();
+            assert_eq!(is_ready, shown == state, "{} {}", state.id(), shown.id());
+        }
+        assert!(shows(wide, &tested_write()).is_err());
+        assert!(shows(wide, &answered(State::Finished)).is_err());
+        for part in 0..answered_write(state).content.len() {
+            let mut without = answered_write(state);
+            let text = without.content.remove(part);
+            assert!(shows(wide, &without).is_err(), "{text}");
+        }
+        let mut unknown = answered_write(state);
+        unknown.content.push(NOTHING.to_owned());
+        assert!(shows(wide, &unknown).is_err(), "a value is missing");
+    }
+}
+
 /// The answer of block sizes is told from that of a quick test and from their page before, and its parts are looked for.
 #[test]
 fn the_answer_of_block_sizes_is_looked_for() {

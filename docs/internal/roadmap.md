@@ -1001,7 +1001,18 @@ M3.
    - Done when: DW, plus every record of a sustained write in `bench/tests/testdata/records` is
      shown as its result, also when it is cut after any line; no sentence says that a drive does not
      slow down; a drop too late to confirm, an uneven curve and an amount lowered by the free space
-     have their notes.
+     have their notes. **Done** on 2026-12-05: all of it holds. Writes made from the recorded curves
+     give the same sentence on the page, in the dialog, in the row, in the notification, in the text
+     and in `--json`, for each way they can end; a value from memory or a gap before the request
+     takes it away from all of them, and the same write without it has it. Two records with a drop
+     and without were cut after every line and in the middle of each. In `make demo-check` a fake
+     fio writes as the stick of spike 5 did: the runner sees its drop and ends it after about 34 s,
+     and the page, the history and the record agree. A list of four hours, 1,443 rows, is made in
+     0.23 s when it is opened. That a short curve is not called uneven holds for results and
+     `podokes run` too since here. The capture has 370 pictures. Of the 347 older ones 13 changed,
+     all with a sustained write that ended at one of its limits in their history, whose row names
+     that limit now. The notes and the open list are below the edge of the pictures, so they were
+     looked at in taller ones.
 5. **(devices) Real sustained writes from the window.** The stick, the SATA SSD, the USB SSD on Btrfs
    and the hard disk, from a bundle; one stop and one close during a run, on the stick.
    - The stick at hand has exFAT and ext4 now; the FAT stick shows the refusal.

@@ -18,7 +18,10 @@
 
 use std::time::Duration;
 
-use bench::{analysis::Drop, state::Gap};
+use bench::{
+    analysis::{Drop, Summary},
+    state::Gap,
+};
 
 use super::{GAP, Graph, NARROW, Plot, Readout, Tick, nice, scale, share, with_room};
 use crate::words::{
@@ -51,6 +54,14 @@ pub(crate) enum Stretch {
 }
 
 impl Stretch {
+    /// How long it is.
+    pub(crate) const fn time(self) -> Duration {
+        match self {
+            Self::Second(_) => Duration::from_secs(1),
+            Self::Gap { time, .. } => time,
+        }
+    }
+
     fn milliseconds(self) -> u64 {
         match self {
             Self::Second(_) => 1_000,
@@ -89,6 +100,58 @@ pub(crate) fn written(stretches: &[Stretch]) -> Option<u64> {
     stretches.iter().try_fold(0, |sum, stretch| {
         stretch.bytes().map(|bytes| u64::saturating_add(sum, bytes))
     })
+}
+
+/// Ten seconds of a write, or what is left of it at its end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Ten {
+    /// The time that it ends at.
+    pub(crate) until: Duration,
+    /// The median speed of its seconds; none when a gap is in it.
+    pub(crate) speed: Option<u64>,
+    /// What the drive had written by then, if that is known.
+    pub(crate) written: Option<u64>,
+}
+
+/// `stretches` in tens of seconds, by the time since the write began. After a gap the seconds can lie across two of
+/// them: each belongs to the one it ends in.
+pub(crate) fn tens(stretches: &[Stretch]) -> Vec<Ten> {
+    const TEN: u64 = 10_000;
+    let moments = moments(stretches);
+    let Some(last) = moments.last() else {
+        return Vec::new();
+    };
+    // Less than a second at the end is no row of its own.
+    let count = last.to.saturating_sub(999).div_ceil(TEN).max(1);
+    let mut rest = moments.as_slice();
+    let mut written = Some(0);
+    let mut is_open = false;
+    (1..=count)
+        .map(|number| {
+            let end = if number == count {
+                last.to
+            } else {
+                number * TEN
+            };
+            let (ended, later) = rest.split_at(rest.partition_point(|moment| moment.to <= end));
+            rest = later;
+            let was_open = is_open;
+            // A gap goes on across the end of this row.
+            is_open = later
+                .first()
+                .is_some_and(|moment| moment.speed.is_none() && moment.from < end);
+            let has_gap = was_open || is_open || ended.iter().any(|moment| moment.speed.is_none());
+            let speeds: Vec<u64> = ended.iter().filter_map(|moment| moment.speed).collect();
+            written = ended.last().map_or(written, |moment| moment.written);
+            Ten {
+                until: Duration::from_millis(end),
+                speed: Summary::of(&speeds)
+                    .filter(|_| !has_gap)
+                    .map(|summary| summary.median),
+                written: written.filter(|_| !is_open),
+            }
+        })
+        .collect()
 }
 
 /// Whether the write goes on.

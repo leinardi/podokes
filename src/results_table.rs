@@ -21,7 +21,7 @@ use std::path::Path;
 use bench::{
     fio::{TestFiles, snippet},
     schedule::{Action, BLOCK_SIZE_ROUNDS, Folder, Job},
-    state::{Direction, FullSpeeds, Phase, RunState, Value, ValueId, ValueResult},
+    state::{Direction, Finding, FullSpeeds, Phase, RunState, Value, ValueId, ValueResult},
     test::{Directions, FileSize, FileSizeSetting, Kind, Shape, Test, Workload, Workloads},
     verify::Trust,
 };
@@ -256,6 +256,12 @@ impl<'run> Measured<'run> {
     pub(crate) fn full_speeds(self) -> Option<FullSpeeds> {
         let how = &self.state.end.as_ref()?.how;
         self.state.results().full_speeds(how, self.is_damaged)
+    }
+
+    /// What a sustained write has found; none while it runs, and where nothing can be said.
+    pub(crate) fn finding(self) -> Option<Finding> {
+        let how = &self.state.end.as_ref()?.how;
+        self.state.results().finding(how, self.is_damaged)
     }
 
     /// Whether writing is measured only in the folder that is made for it on Btrfs.
@@ -549,6 +555,29 @@ fn middle(values: impl Iterator<Item = f64>) -> Option<f64> {
     Some(lower.midpoint(upper))
 }
 
+fn limited_by_processor(kind: Kind, values: &[ValueResult]) -> Option<Note> {
+    let names = run::names(kind, values, |value| value.limited_by_processor)?;
+    let (lead, text) = run::limited_by_processor(&names);
+    Some(Note::led(Glyph::Processor, Tint::Neutral, lead, text))
+}
+
+fn other_activity(kind: Kind, values: &[ValueResult]) -> Option<Note> {
+    let names = run::names(kind, values, |value| value.other_activity)?;
+    let (lead, text) = run::other_activity(&names);
+    Some(Note::led(Glyph::Activity, Tint::Warning, lead, text))
+}
+
+/// What may have lowered the value of a test that has only one.
+pub(crate) fn notes_on_the_value(measured: Measured<'_>) -> Vec<Note> {
+    let kind = measured.test.kind;
+    let values = measured.state.results().values;
+    let notes = [
+        other_activity(kind, &values),
+        limited_by_processor(kind, &values),
+    ];
+    notes.into_iter().flatten().collect()
+}
+
 /// The notes below the rows, each when it applies.
 pub(crate) fn notes(measured: Measured<'_>) -> Vec<Note> {
     let kind = measured.test.kind;
@@ -575,12 +604,10 @@ pub(crate) fn notes(measured: Measured<'_>) -> Vec<Note> {
             .as_deref()
             .filter(|_| running)
             .map(|why| neutral(Glyph::Question, run::not_verified(why))),
-        named(|value| value.limited_by_processor)
-            .map(|(names, _)| neutral(Glyph::Processor, run::limited_by_processor(&names))),
+        limited_by_processor(kind, &values),
         named(|value| value.varied_a_lot)
             .map(|(names, count)| warning(Glyph::Varied, words::note_varied(&names, count))),
-        named(|value| value.other_activity)
-            .map(|(names, _)| warning(Glyph::Activity, run::other_activity(&names))),
+        other_activity(kind, &values),
         measured
             .has_two_folders()
             .then(|| neutral(Glyph::FileSystem, words::note_btrfs())),

@@ -62,12 +62,17 @@ const PATIENCE: Duration = Duration::from_secs(20);
 
 /// Lets the application run until `condition` holds.
 fn until(what: &str, condition: impl Fn() -> bool) {
+    until_within(PATIENCE, what, condition);
+}
+
+/// The same for what takes longer.
+fn until_within(patience: Duration, what: &str, condition: impl Fn() -> bool) {
     let context = glib::MainContext::default();
     let start = glib::monotonic_time();
     let pulse = glib::timeout_add_local(Duration::from_millis(10), || glib::ControlFlow::Continue);
     while !condition() {
         let waited = u64::try_from(glib::monotonic_time() - start).unwrap_or_default();
-        assert!(Duration::from_micros(waited) < PATIENCE, "never: {what}");
+        assert!(Duration::from_micros(waited) < patience, "never: {what}");
         context.iteration(true);
     }
     pulse.remove();

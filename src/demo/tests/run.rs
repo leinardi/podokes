@@ -613,7 +613,7 @@ fn the_table_says_what_each_value_is() {
     );
     let figures = home.answer().figures;
     assert_eq!(figures.len(), 2);
-    assert_eq!(Some(&figures[0].speed), first.reading.speed.as_ref());
+    assert_eq!(Some(&figures[0].number), first.reading.speed.as_ref());
     assert!(figures[0].line.starts_with("From ") && figures[0].line.contains(" in 5 repeats"));
     let commands = first.commands.as_ref().expect("the commands");
     assert_eq!(commands.count, 2);

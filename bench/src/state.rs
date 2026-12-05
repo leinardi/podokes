@@ -22,9 +22,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    analysis::{Course, Summary, course, full_speed, is_uneven, total},
-    event::{End, EventKind, How, Leftover, Measurement, RunEvent, StopFor, WriteEnd},
-    schedule::{BLOCK_SIZE_ROUNDS, Folder, Step, Work, block_sizes},
+    analysis::{Course, Drop, JUDGED_FROM, Summary, course, full_speed, is_uneven, total},
+    event::{End, EndedBy, EventKind, How, Leftover, Measurement, RunEvent, StopFor, WriteEnd},
+    schedule::{Action, BLOCK_SIZE_ROUNDS, Folder, Job, Step, Work, block_sizes},
     speed::Speed,
     test::{FileSize, Shape},
     verify::Trust,
@@ -197,6 +197,9 @@ pub struct RunState {
     pub phase: Phase,
     /// What runs.
     pub step: Option<CurrentStep>,
+    /// The last job that was started, which stays when nothing runs any more: its limits are those that
+    /// the runner gave it.
+    pub job: Option<Job>,
     /// The round it is in, or was in when it ended, from 1; 0 before the first step.
     pub round: u8,
     /// The size of the test file, once it is settled, if it is an automatic one.
@@ -213,6 +216,9 @@ pub struct RunState {
     pub gaps: Vec<Gap>,
     /// Whether there is a gap that keeps the seconds from having a course.
     pub coverage: Coverage,
+    /// How long the counters could not be followed before the runner asked fio to end the write. A gap
+    /// can go on after that.
+    pub unseen: Duration,
     /// When a sustained write was asked to end, if it was.
     pub stop_asked: Option<StopAsked>,
     /// How a sustained write ended, once it has.
@@ -239,6 +245,9 @@ impl RunState {
                 // Another attempt at the same step replaces what the one before gave.
                 if self.step.is_some_and(|current| current.number == *number) {
                     self.forget_write();
+                }
+                if let Action::Run(job) = step.action {
+                    self.job = Some(job);
                 }
                 self.step = Some(CurrentStep {
                     number: *number,
@@ -287,6 +296,7 @@ impl RunState {
         self.seconds.clear();
         self.gaps.clear();
         self.coverage = Coverage::default();
+        self.unseen = Duration::ZERO;
         self.stop_asked = None;
         self.write_end = None;
     }
@@ -294,6 +304,7 @@ impl RunState {
     fn add_unseen(&mut self, time: Duration, bytes: Option<u64>) {
         if self.stop_asked.is_none() {
             self.coverage = Coverage::WithGap;
+            self.unseen = self.unseen.saturating_add(time);
         }
         let after = self.seconds.len();
         match self.gaps.last_mut() {
@@ -440,9 +451,52 @@ impl Results {
             writing: of(Direction::Writing)?,
         })
     }
+
+    /// What a sustained write found, for everyone who says it. `None` where its seconds have no course, and for a
+    /// record that `is_damaged`. Of a test that failed only a drop is certain: that there was none until then says
+    /// nothing.
+    #[must_use]
+    pub fn finding(&self, how: &How, is_damaged: bool) -> Option<Finding> {
+        let sustained = self.sustained.as_ref().filter(|_| !is_damaged)?;
+        let course = sustained.course?;
+        let ended_by = match how {
+            How::Stopped => EndedBy::User,
+            How::Failed(_) if !matches!(course, Course::Dropped(_)) => return None,
+            How::Finished | How::LimitReached | How::Failed(_) => {
+                sustained.end.map_or(EndedBy::Unknown, |end| end.by)
+            }
+        };
+        Some(Finding { course, ended_by })
+    }
+}
+
+/// What a sustained write found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Finding {
+    /// Whether its speed dropped.
+    pub course: Course,
+    /// What ended it.
+    pub ended_by: EndedBy,
+}
+
+impl Finding {
+    /// The drop, if there was one.
+    #[must_use]
+    pub const fn drop(&self) -> Option<Drop> {
+        match self.course {
+            Course::Dropped(drop) => Some(drop),
+            Course::TooShort | Course::NoDrop | Course::TooLate => None,
+        }
+    }
 }
 
 impl Sustained {
+    /// Whether the text has to say that the speed swings: it does, for long enough to tell that from a fall.
+    #[must_use]
+    pub const fn swings(&self) -> bool {
+        self.is_uneven && self.course_seconds() >= JUDGED_FROM
+    }
+
     /// How many seconds its course is told of.
     #[must_use]
     pub const fn course_seconds(&self) -> usize {

@@ -357,5 +357,5 @@ fn a_state_is_taken_whole_once_and_its_other_places_wide_and_light() {
     for (state, on) in ALSO_WHOLE {
         assert_eq!(taken(state, on), whole, "{} is not taken", state.id());
     }
-    assert_eq!((pairs, MANIFEST.len(), shots.len()), (233, 35, 347));
+    assert_eq!((pairs, MANIFEST.len(), shots.len()), (247, 38, 370));
 }

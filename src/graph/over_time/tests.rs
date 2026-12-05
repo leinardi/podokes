@@ -456,3 +456,63 @@ fn the_line_of_a_drop_does_not_go_through_a_label() {
         [(plot.top + 14.0, 100.0), (114.0, plot.bottom)]
     );
 }
+
+/// The median of each 10 s, and a last row for what is left.
+#[test]
+fn the_list_has_a_row_for_every_ten_seconds() {
+    let row = |until, speed, written| Ten {
+        until: Duration::from_secs(until),
+        speed: Some(speed * MB),
+        written: Some(written * MB),
+    };
+    let speeds = [[10; 6].as_slice(), &[0; 4], &[20; 10], &[30, 50, 70]].concat();
+    assert_eq!(
+        tens(&seconds(&speeds)),
+        [row(10, 10, 60), row(20, 20, 260), row(23, 50, 410)]
+    );
+    assert_eq!(tens(&seconds(&[7])), [row(1, 7, 7)]);
+    assert_eq!(tens(&[]), []);
+    assert_eq!(tens(&seconds(&vec![1; 14_400])).len(), 1_440);
+}
+
+/// A row that a gap touches has no speed, and an amount only where all of it is known.
+#[test]
+fn a_gap_takes_the_speeds_of_the_rows_it_is_in() {
+    let with_gap = |bytes| {
+        let mut parts = seconds(&[10; 8]);
+        parts.push(Stretch::Gap {
+            time: Duration::from_millis(5_400),
+            bytes,
+        });
+        parts.extend(seconds(&[10; 20]));
+        let rows = tens(&parts);
+        assert_eq!(rows.last().expect("a row").until.as_millis(), 33_400);
+        let speeds: Vec<bool> = rows.iter().map(|row| row.speed.is_some()).collect();
+        assert_eq!(speeds, [false, false, true, true]);
+        rows.iter()
+            .map(|row| row.written.map(|bytes| bytes / MB))
+            .collect::<Vec<_>>()
+    };
+    // The first row ends within the gap. The third ends within a second, which counts in the next.
+    assert_eq!(
+        with_gap(Some(54 * MB)),
+        [
+            None,
+            Some(80 + 54 + 60),
+            Some(80 + 54 + 160),
+            Some(80 + 54 + 200)
+        ]
+    );
+    assert_eq!(with_gap(None), [None; 4]);
+
+    // Less than a second is no row of its own.
+    let mut parts = seconds(&[10; 20]);
+    parts.push(Stretch::Gap {
+        time: Duration::from_millis(400),
+        bytes: Some(MB),
+    });
+    let rows = tens(&parts);
+    let ends: Vec<u128> = rows.iter().map(|row| row.until.as_millis()).collect();
+    assert_eq!(ends, [10_000, 20_400]);
+    assert_eq!((rows[1].speed, rows[1].written), (None, Some(201 * MB)));
+}

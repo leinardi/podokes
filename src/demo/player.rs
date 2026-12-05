@@ -18,10 +18,13 @@
 use std::time::Duration;
 
 use bench::{
-    event::{EventKind, Failure, How, Leftover, RunEvent},
+    event::{EndedBy, EventKind, Failure, How, Leftover, Measurement, RunEvent, StopFor, WriteEnd},
     schedule::Action,
+    speed::Speed,
     state::{Phase, RunState},
+    verify::{Check, Counted},
 };
+use machine::counters::Counters;
 
 use super::script::close;
 
@@ -143,17 +146,12 @@ impl Player {
         if !self.goes_on() {
             return;
         }
-        let stopping = RunEvent {
+        let mut first = vec![RunEvent {
             at: self.now,
             kind: EventKind::Stopping,
-        };
-        self.end(
-            Some(stopping),
-            STOPPING,
-            REMOVING,
-            How::Stopped,
-            Leftover::None,
-        );
+        }];
+        first.extend(self.cut_write(EndedBy::User, self.now + STOPPING));
+        self.end(first, STOPPING, REMOVING, How::Stopped, Leftover::None);
     }
 
     /// Goes on as `other`, which is the same run in other conditions, unless it is ending already.
@@ -189,12 +187,82 @@ impl Player {
             | Failure::Closed => Leftover::None,
         };
         let how = How::Failed(failure);
-        self.end(None, Duration::ZERO, REMOVING_AFTER_FAILURE, how, leftover);
+        let first = self.cut_write(EndedBy::Error, self.now);
+        self.end(first, Duration::ZERO, REMOVING_AFTER_FAILURE, how, leftover);
+    }
+
+    /// What is told of a sustained write that is ended before its time, `by` the user or an error, and over `at` a
+    /// time; nothing for another test. Its value is that of the whole write, as far as it has come.
+    fn cut_write(&self, by: EndedBy, at: Duration) -> Vec<RunEvent> {
+        let is_end = |event: &RunEvent| matches!(event.kind, EventKind::WriteEnded(_));
+        if self.state.job.is_none() || !self.ahead.iter().any(is_end) {
+            return Vec::new();
+        }
+        let after = self
+            .state
+            .seconds
+            .iter()
+            .map(|_| Duration::from_secs(1))
+            .sum();
+        let ended = RunEvent {
+            at,
+            kind: EventKind::WriteEnded(WriteEnd { by, after }),
+        };
+        if by != EndedBy::User {
+            return vec![ended];
+        }
+        let asked = RunEvent {
+            at: self.now,
+            kind: EventKind::StopAsked(StopFor::User),
+        };
+        let measured = self.cut_value(after).map(|value| RunEvent {
+            at,
+            kind: EventKind::Measured(Box::new(value)),
+        });
+        [asked, ended].into_iter().chain(measured).collect()
+    }
+
+    /// The value of the sustained write that is played if it ends `after` a time.
+    fn cut_value(&self, after: Duration) -> Option<Measurement> {
+        let mut value = self.ahead.iter().find_map(|event| {
+            if let EventKind::Measured(value) = &event.kind {
+                Some(value.as_ref().clone())
+            } else {
+                None
+            }
+        })?;
+        let second = |event: &RunEvent| {
+            if let EventKind::Second(bytes) = event.kind {
+                bytes
+            } else {
+                0
+            }
+        };
+        let so_far: u64 = self.state.seconds.iter().sum();
+        let whole = so_far + self.ahead.iter().map(second).sum::<u64>();
+        let part = |bytes: u64| {
+            let part = u128::from(bytes) * u128::from(so_far) / u128::from(whole.max(1));
+            u64::try_from(part).unwrap_or(u64::MAX)
+        };
+        let block = value.job.shape.block_size;
+        value.report.bytes = part(value.report.bytes).next_multiple_of(block);
+        value.report.time = after;
+        value.report.bytes_per_second = Speed::of(value.report.bytes, after)?.bytes_per_second();
+        value.counted = value.counted.map(|counted| Counted {
+            moved: Counters {
+                read_bytes: part(counted.moved.read_bytes),
+                written_bytes: part(counted.moved.written_bytes),
+                ..counted.moved
+            },
+            elapsed: after,
+        });
+        value.check = Check::of(&value.job, &value.report, value.counted);
+        Some(value)
     }
 
     fn end(
         &mut self,
-        first: Option<RunEvent>,
+        first: Vec<RunEvent>,
         wait: Duration,
         time: Duration,
         how: How,

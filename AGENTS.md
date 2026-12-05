@@ -14,13 +14,13 @@ work, the tasks of the current milestone and their results; what to build is in
 why is in the [research](docs/internal/research/README.md).
 
 **State**: M0 to M4 are complete; M5 (the sustained write) is under way: it starts from the window
-and has its page while it runs, and its result comes with task 4. In place are the tooling, the
-Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI workflows, the `machine`
-crate with the recorded trees of four computers, the `bench` crate, which `podokes run` drives from
-the command line, with records of real drives as test data, and the window with its sidebar of
-places, the page of a place, those of the three tests while they run, the answers of two of them,
-the history at its simplest, and a demo mode. The workflows start by hand only and have not run yet:
-there is no GitHub repository until the maintainer creates it.
+and has its page and its result, and the runs on real drives come with task 5. In place are the
+tooling, the Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI workflows,
+the `machine` crate with the recorded trees of four computers, the `bench` crate, which `podokes
+run` drives from the command line, with records of real drives as test data, and the window with its
+sidebar of places, the page of a place, those of the three tests while they run and when they have
+ended, the history at its simplest, and a demo mode. The workflows start by hand only and have not
+run yet: there is no GitHub repository until the maintainer creates it.
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson

@@ -391,8 +391,8 @@ on Btrfs after a sync of the filesystem too, which counts the space as free only
 ### A sustained write
 
 The start, the recording and the format are in place since task 2 of
-[M5](internal/roadmap.md#m5-the-sustained-write), and the page of a run since task 3. The result,
-task 4, is not there yet: until then the window shows only the average afterwards.
+[M5](internal/roadmap.md#m5-the-sustained-write), the page of a run since task 3 and the result since
+task 4.
 
 **The drive's counters are needed**, since the speed over time comes from them. That they can be
 read is tried, not concluded from what the inventory says:
@@ -468,9 +468,12 @@ Then:
 differ from what the journal gives, for each kind of test. One without a `result.json` is not: the
 application died just before it was written, and the journal counts.
 
-**One function says what a test found**, from the state, how the test ended and whether the record
-is damaged: nothing for a damaged record or without a course, else the course and what ended the
-write.
+**One function says what a test found**, `Results::finding`, from the results, how the test ended and
+whether the record is damaged: nothing for a damaged record or without a course, else the course and
+what ended the write. Of a test that failed it gives a drop only: that there was none until then says
+nothing. The page, the dialog, the row of the history, the notification and `podokes run` all make
+their sentence from it with the same words (`src/words/sustained.rs`). The numbers in it that are the
+test's own, its limits, what fio wrote and its time, are `WriteFacts` (`src/write_result.rs`).
 
 ### Starting and ending fio
 
