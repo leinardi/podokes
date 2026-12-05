@@ -788,16 +788,18 @@ the roadmap, for [M3](internal/roadmap.md#m3-the-window-and-the-quick-test) and
 - Its words are translated like all others; the IDs are not.
 
 `podokes demo --capture DIR` (`src/demo/capture.rs`) takes a picture of every pair of state and
-place in its manifest, wide and narrow, light and dark, as `<state>-<place>-<width>-<style>.png`,
-and quits. A driver without GTK keeps the order: put the state up, look until it is ready, wait for
-the frames that draw it, look again, save. A picture is ready when the text on the screen is that of
-its state: its own page, the name of the place, the model of its drive, the places and the number of
-results in the sidebar, and the row that is selected there. What stands there is read from the
-widgets and compared with what the demo knows of its computers, never with the state the window was
-given. A state whose page the capture does not know is never ready, and a picture that is not ready
-in 20 s ends the capture with an error that names it and what was missing. `--never-ready` adds one,
-to see that; `--list-shots` prints the names of the files. A test compares the manifest with the
-tables of the roadmap, up to the last task whose pairs are due.
+place in its manifest, as `<state>-<place>-<width>-<style>.png`, and quits. Every pair is taken wide
+and light. One of each state is taken narrow and dark too, and so are the few whose page is built in
+another way (`ALSO_WHOLE`): stock widgets look the same in every place, so more pictures would show
+the same again. A driver without GTK keeps the order: put the state up, look until it is ready, wait
+for the frames that draw it, look again, save. A picture is ready when the text on the screen is
+that of its state: its own page, the name of the place, the model of its drive, the places and the
+number of results in the sidebar, and the row that is selected there. What stands there is read from
+the widgets and compared with what the demo knows of its computers, never with the state the window
+was given. A state whose page the capture does not know is never ready, and a picture that is not
+ready in 20 s ends the capture with an error that names it and what was missing. `--never-ready`
+adds one, to see that; `--list-shots` prints the names of the files. A test compares the manifest
+with the tables of the roadmap, up to the last task whose pairs are due.
 
 `make demo-capture` installs the Devel Flatpak and runs that in it on a headless compositor, in a
 D-Bus session, a runtime directory and an environment of its own, with the fonts, the scale and the

@@ -14,7 +14,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! What the capture takes: the pairs of state and place of the roadmap ("The pairs of state and place that M3
-//! shows" and the table of M4) that are due, each wide and narrow, light and dark. A test compares it with the table there.
+//! shows" and the tables of M4 and M5) that are due. A test compares it with the tables there. Every pair is taken wide
+//! and light; only one of each state, and the few of [`ALSO_WHOLE`], are taken narrow and dark too.
 
 use super::super::{
     hardware::{Computer, PlaceId},
@@ -60,7 +61,8 @@ impl On {
     }
 }
 
-/// The places or computers that a state is taken on.
+/// The places or computers that a state is taken on: the first one wide and narrow, light and dark, since a page is
+/// built the same way on all of them.
 #[derive(Debug)]
 pub(super) struct Entry {
     pub(super) state: State,
@@ -448,6 +450,14 @@ pub(super) const MANIFEST: &[Entry] = &[
     },
 ];
 
+/// The other pairs that are taken wide and narrow, light and dark, since their page is built in another way: one place
+/// has no sidebar, the hints of a folder are the longest, and Btrfs has two values in a cell.
+const ALSO_WHOLE: [(State, On); 3] = [
+    (State::Window, On::Computer(Computer::Laptop)),
+    (State::First, On::Place(PlaceId::Folder)),
+    (State::Finished, On::Place(PlaceId::UsbSsd)),
+];
+
 /// The computers with a history.
 const BOTH: [On; 2] = [
     On::Computer(Computer::Desktop),
@@ -529,13 +539,22 @@ impl Shot {
 pub(super) fn shots(manifest: &[Entry]) -> Vec<Shot> {
     let mut shots = Vec::new();
     for entry in manifest {
-        for on in entry.on {
+        for (number, on) in entry.on.iter().enumerate() {
+            let shot = Shot {
+                state: entry.state,
+                on: *on,
+                width: Width::Wide,
+                style: Style::Light,
+            };
+            if number > 0 && !ALSO_WHOLE.contains(&(entry.state, *on)) {
+                shots.push(shot);
+                continue;
+            }
             for width in Width::ALL {
                 shots.extend(Style::ALL.map(|style| Shot {
-                    state: entry.state,
-                    on: *on,
                     width,
                     style,
+                    ..shot
                 }));
             }
         }

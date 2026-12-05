@@ -319,7 +319,43 @@ fn every_shot_has_a_name_of_its_own() {
     let shots = shots(MANIFEST);
     let names: BTreeSet<String> = shots.iter().map(|shot| shot.name()).collect();
     assert_eq!(names.len(), shots.len());
-    assert_eq!(shots.len(), 226 * 4);
     assert!(names.contains("window-desktop-wide-light"));
     assert!(names.contains("untestable-g-full-narrow-dark"));
+}
+
+/// Every pair has its picture, and every state one in each width and style.
+#[test]
+fn a_state_is_taken_whole_once_and_its_other_places_wide_and_light() {
+    let shots = shots(MANIFEST);
+    let taken = |state: State, on: On| -> Vec<(Width, Style)> {
+        let of_pair = shots
+            .iter()
+            .filter(|shot| shot.state == state && shot.on == on);
+        of_pair.map(|shot| (shot.width, shot.style)).collect()
+    };
+    let whole = [
+        (Width::Wide, Style::Light),
+        (Width::Wide, Style::Dark),
+        (Width::Narrow, Style::Light),
+        (Width::Narrow, Style::Dark),
+    ];
+    let mut pairs = 0;
+    for entry in MANIFEST {
+        for (number, on) in entry.on.iter().enumerate() {
+            pairs += 1;
+            let is_whole = number == 0 || ALSO_WHOLE.contains(&(entry.state, *on));
+            let expected = if is_whole { &whole[..] } else { &whole[..1] };
+            assert_eq!(
+                taken(entry.state, *on),
+                expected,
+                "{} on {}",
+                entry.state.id(),
+                on.id()
+            );
+        }
+    }
+    for (state, on) in ALSO_WHOLE {
+        assert_eq!(taken(state, on), whole, "{} is not taken", state.id());
+    }
+    assert_eq!((pairs, MANIFEST.len(), shots.len()), (226, 34, 337));
 }

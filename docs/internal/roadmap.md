@@ -1006,6 +1006,12 @@ M3.
      request to stop, and `trace.csv` gives the bytes of the same seconds within 1 %; no run folder
      is left.
 
+**Fewer pictures**, settled with the maintainer on 2026-12-05, after task 2: four pictures of each
+pair were 904, and nearly the same ones for most places. Every pair still has its picture, wide and
+light, whose text is checked. Only one pair of each state, and three whose page is built in another
+way, are taken narrow and dark too: 337 pictures now, and 4 for a new state with 1 for each further
+place. What this can miss is a mistake that shows only narrow or dark in one of the other places.
+
 **The pairs of state and place that M5 adds**, in the form of the table of M3. The states are 28 to
 33 of [ui.md](ui.md#the-states-of-the-review-controls):
 
