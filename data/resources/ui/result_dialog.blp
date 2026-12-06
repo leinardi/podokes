@@ -6,6 +6,7 @@ template $PodokesResultDialog: Adw.Dialog {
   content-height: 720;
   width-request: 340;
   height-request: 200;
+  focus-widget: scroller;
 
   Adw.Breakpoint {
     condition ("max-width: 700sp")
@@ -19,7 +20,7 @@ template $PodokesResultDialog: Adw.Dialog {
     [top]
     Adw.HeaderBar {}
 
-    content: ScrolledWindow {
+    content: ScrolledWindow scroller {
       hscrollbar-policy: never;
 
       child: Box {

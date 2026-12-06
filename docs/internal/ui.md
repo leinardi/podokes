@@ -2715,6 +2715,8 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
 1. A boxed list with one AdwEntryRow titled "Note", holding the run's note. Every change is saved at
    once and appears in History and in the verdict's title (Main 187-189, 1433, 1731).
    The note can be emptied.
+   In the application (M5, task 5): the focus is on the content as a whole when the dialog opens, so
+   that it begins at its top. The first control in it can be the list below a graph.
 2. The run view in its finished form, as described in "The run and its result", with these
    differences in this dialog (Main 1029-1033, 1077-1083; RunView 104-111):
    - The caption above the verdict starts with the kind: "{Kind} · {place} · {model} · {date and

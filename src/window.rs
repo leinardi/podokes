@@ -509,6 +509,12 @@ impl Window {
         WidgetExt::activate(&self.imp().history.rows()[index]);
     }
 
+    /// How far the open result is scrolled down, and how much of it is outside of its dialog.
+    #[cfg(test)]
+    pub(crate) fn result_scrolled(&self) -> Option<(f64, f64)> {
+        self.imp().result.upgrade().map(|dialog| dialog.scrolled())
+    }
+
     /// Presses the first "Show All" of the history.
     #[cfg(test)]
     pub(crate) fn press_show_all(&self) {

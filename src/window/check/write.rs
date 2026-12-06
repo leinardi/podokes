@@ -302,6 +302,16 @@ fn a_sustained_write_ends_with_its_drop() {
     };
     until("the result", || has("Sustained Write Finished"));
     assert!(has(&sentence) && has("Shaded after the drop") && has("Speed Every 10 Seconds"));
+    // The first thing in it that takes the focus is that list, below the edge: the dialog does not begin there.
+    until("a result that is longer than its dialog", || {
+        bed.window
+            .result_scrolled()
+            .is_some_and(|(_, left)| left > 0.0)
+    });
+    let opened = glib::monotonic_time();
+    until("it to settle", || glib::monotonic_time() - opened > 700_000);
+    let (scrolled, _) = bed.window.result_scrolled().expect("the dialog");
+    assert!(scrolled.abs() < 1.0, "{scrolled}");
     bed.window.destroy();
 }
 

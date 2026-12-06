@@ -18,6 +18,8 @@
 
 use std::rc::Rc;
 
+#[cfg(test)]
+use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::glib;
 
@@ -38,6 +40,8 @@ mod imp {
     #[template(resource = "/com/leinardi/Podokes/ui/result_dialog.ui")]
     #[properties(wrapper_type = super::ResultDialog)]
     pub struct ResultDialog {
+        #[template_child]
+        pub scroller: TemplateChild<gtk::ScrolledWindow>,
         #[template_child]
         pub answer: TemplateChild<AnswerCard>,
         #[template_child]
@@ -105,5 +109,12 @@ impl ResultDialog {
         imp.block_sizes.show(view.block_sizes.as_ref());
         imp.write_curve.show(view.write.map(Rc::new).as_ref());
         dialog
+    }
+
+    /// How far it is scrolled down, and how much of it is outside.
+    #[cfg(test)]
+    pub(super) fn scrolled(&self) -> (f64, f64) {
+        let place = self.imp().scroller.vadjustment();
+        (place.value(), place.upper() - place.page_size())
     }
 }
