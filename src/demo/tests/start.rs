@@ -174,7 +174,7 @@ fn the_dialog_has_the_limits_and_what_comes_of_them() {
     assert_eq!(
         notes,
         [
-            "The amount is capped at 10 % of the drive’s capacity and never leaves less than 10 % of the free space: 103 GB here. You can raise it up to 103 GB."
+            "The amount is capped at 10 % of the drive’s capacity and never leaves less than 10 % of the free space: 103 GB here."
         ]
     );
 

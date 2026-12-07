@@ -81,16 +81,18 @@ pub(super) fn most(bytes: u64) -> String {
     capacity_at_least(bytes)
 }
 
-/// How the usual amount, `usual`, comes about, and the `largest` there is.
+/// How the usual amount, `usual`, comes about, and the `largest` there is, if that is another one.
 pub(crate) fn cap(percent: u8, usual: u64, largest: u64) -> String {
-    gettext_f(
-        "The amount is capped at {percent} % of the drive’s capacity and never leaves less than 10 % of the free space: {amount} here. You can raise it up to {most}.",
-        &[
-            ("percent", &percent.to_string()),
-            ("amount", &most(usual)),
-            ("most", &most(largest)),
-        ],
-    )
+    let (usual, largest) = (most(usual), most(largest));
+    let cap = gettext_f(
+        "The amount is capped at {percent} % of the drive’s capacity and never leaves less than 10 % of the free space: {amount} here.",
+        &[("percent", &percent.to_string()), ("amount", &usual)],
+    );
+    if usual == largest {
+        return cap;
+    }
+    let raise = gettext_f("You can raise it up to {most}.", &[("most", &largest)]);
+    format!("{cap} {raise}")
 }
 
 /// That `place` has only so much `free`.
@@ -145,6 +147,19 @@ mod tests {
 
     use super::*;
     use crate::words::format::binary_size;
+
+    #[test]
+    fn only_an_amount_that_can_be_raised_says_so() {
+        const GB: u64 = 1_000_000_000;
+        let raised = cap(10, 25 * GB, 83 * GB);
+        assert!(
+            raised.ends_with(": 25 GB here. You can raise it up to 83 GB."),
+            "{raised}"
+        );
+        // The two read the same, although they are not.
+        let same = cap(10, 35 * GB - 1, 35 * GB);
+        assert!(same.ends_with(": 35 GB here."), "{same}");
+    }
 
     /// The numbers of the sentence are those of the schedule.
     #[test]

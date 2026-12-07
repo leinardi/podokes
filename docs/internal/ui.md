@@ -1949,7 +1949,7 @@ capacity) belongs to the Preferences part (Main 270-273).
 1. Always, info glyph: "The amount is capped at {percent} % of the drive’s capacity and never leaves
    less than 10 % of the free space: {cap} here. You can raise it up to {free-space limit}."
    {percent} is the Preferences share, {cap} the default cap of this place, whatever the spin row
-   now holds.
+   now holds. The second sentence is left out when both amounts read the same.
 2. When the amount asked for is above the free-space limit, info glyph: "{place} has {free} free, so
    the test writes at most {limit}, keeping 10 % of it free." ({free} as the place lists it, for
    example "9.8 GB"). See gap S5.
