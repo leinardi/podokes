@@ -1023,7 +1023,22 @@ M3.
    - Done when: DW, plus the condition of the milestone below holds; the course and its numbers are
      exactly those that a separate script computes from the seconds of `journal.jsonl` up to the
      request to stop, and `trace.csv` gives the bytes of the same seconds within 1 %; no run folder
-     is left.
+     is left. **Done** on 2026-12-07: all of it holds, but no real drive dropped. The tests ran from
+     a bundle, started and read in the window, and every one was verified. No slowdown within 60 GB
+     on the stick (9 min 30 s at 105 MB/s), within 2 minutes on the SATA SSD (57 GB at 472 MB/s) and
+     on the hard disk (13 GB at 110 MB/s), and within 30 GB on the USB SSD with Btrfs (1 min 06 s at
+     455 MB/s). A single second at 46 MB/s on the SATA SSD, whose median is 494, was not taken for a
+     slowdown. A separate script finds the same course in all six records, and `trace.csv` gives
+     0.25 to 0.31 % more than the seconds. The stop on the stick was over in 3 s; the window closed
+     during a write was gone 4 s after Ctrl+W. Both runs are in the history as stopped, with "No
+     slowdown until then". Podokes wrote 164 GB: 64 GB on the stick (60.0 in the long write, 2.1 in
+     the one that was stopped, 2.0 in the one whose window was closed), 57 GB on the SATA SSD, 30 GB
+     on the USB SSD and 13 GB on the hard disk. No run folder was left, and the same look found it
+     on the stick and the two SSDs while their tests ran. The FAT stick refuses the test and says
+     why. Pictures of the real runs were looked at, light and dark, each wide and narrow. They
+     showed a defect, which is corrected: the dialog of a sustained write opened scrolled down to
+     the list below its graph, which took the focus, so its sentence was out of sight. It now begins
+     at its top, which `make demo-check` looks at.
 
 **Fewer pictures**, settled with the maintainer on 2026-12-05, after task 2: four pictures of each
 pair were 904, and nearly the same ones for most places. Every pair still has its picture, wide and
@@ -1051,6 +1066,16 @@ and M6 has its task list.
 **By hand**: the stick, the USB SSD and the hard disk plugged in and mounted; a look at the
 screenshots. No drive is formatted.
 
+**Done** on 2026-12-07: all of it holds (tasks 1 to 5), but for the maintainer's look at the
+pictures. The stick was the drive that could drop, and did not within 60 GB, so the drop is shown by
+the recorded curve of spike 5's stick, and a real one stays open in the [gate for
+`1.0.0`](#gate-for-100). Checked as a whole the same day: `make verify`, `make check`, `make
+meson-test`, `make demo-check` with its planted error, `make demo-capture` with its 370 pictures,
+`scripts/demo-capture.sh --never-ready`, `make smoke-test`, `make flatpak-build-stable` and the six
+ignored tests with the real fio. The pictures are those of task 4, byte for byte. None of 163
+identifiers read from the development machine and its drives is in the tree, in any object of the
+history or in a commit message.
+
 ## M6: comparison, sharing and the rest of History
 
 - History in full: search, filter, selection, deleting with Undo, notes, baselines, retention.
@@ -1059,8 +1084,94 @@ screenshots. No drive is formatted.
 - Preferences, the support report, the shortcuts and About dialogs.
 - The rest of the command line: `places`, `history`, `export`, `report`.
 
+Planned on 2026-12-07, at the end of M5. Every test has its page, its result and its record, so the
+milestone adds what is done with results afterwards. What belongs to a result but is not measured,
+its note and whether it is a baseline, comes first, since the history, the comparison and sharing
+all show it. DW stands for the same checks as in M3.
+
+**To settle before task 1**: the gaps of the part ["History, comparison, sharing and the
+dialogs"](ui.md#h-history-comparison-sharing-and-the-dialogs) of ui.md, each of which has a proposal
+there, with the maintainer where it is a choice; and how a shared result names fio and its version,
+as fio's licence asks ([research](research/README.md)). The rule for "faster" and "slower" in quick
+tests is that of spike 4.
+
+1. **(code) Notes, baselines and deleting.** `history.json` holds the notes and the baselines, one
+   baseline for each place and kind of test, beside the records, which stay as they are. Deleting
+   takes a record away and can be undone; retention spares the baselines.
+   - Done when: DW, plus a file that is damaged, missing or of a newer version loses no record; two
+     instances, or `podokes run` beside the window, lose no note; an undone deletion gives the same
+     bytes back; nothing of it reads or writes on the GTK main thread.
+2. **(code) The History page in full.** The search, the filter by drive, the selection and its
+   actions, Undo, and "Clear History".
+   - Done when: DW, plus hundreds of results open and are searched without a blocked main thread, in
+     a list that makes only the rows it shows; the focus stays where it was when results come or go;
+     the states 36, 37 and 38 are in the capture.
+3. **(code) What a result has beside its values.** The note, the menu and the baseline, in the
+   dialog and on the page of a test that has ended: the difference to the baseline, "Mark as
+   Baseline", and "Run Again" from the dialog.
+   - Done when: DW, plus only a whole and undamaged test can be a baseline; a difference is told
+     only between values that were measured in the same way, and never of one that did not come from
+     the drive; the states 13 and 14 are in the capture.
+4. **(code) Comparing quick tests.** The dialog, its reference, the strips on one scale and the
+   verdicts.
+   - Done when: DW, plus the verdicts come from one function of `bench`, whose tests have the pairs
+     of runs of the research; tests that cannot be compared say why; the states 40 to 44 are in the
+     capture.
+5. **(code) Comparing curves.** Block sizes and sustained writes, overlaid by the Graph, with the
+   values as text.
+   - Done when: DW, plus the lines differ by more than their colour; no text calls one of them
+     faster; the gap of one run hides nothing of another; the states 45 and 46 are in the capture.
+6. **(code) Sharing.** The result card as a picture, light and dark, the text for forums, and JSON
+   and CSV through the file chooser portal.
+   - Done when: DW, plus a test looks for the serial number, the names of the computer and of the
+     user, the folder paths and the name of the place in every form, and finds none; the note is
+     there only when it was asked for; what was not verified says so in each; the states 47 to 50
+     are in the capture.
+7. **(code) Preferences, the support report, the shortcuts and About.** The groups of the
+   Preferences that are missing, the report and where it is offered, and the licence of fio in the
+   About dialog.
+   - Done when: DW, plus every setting takes effect without a restart; the same test as for sharing
+     finds nothing private in the report; the states 51 to 54 are in the capture.
+8. **(code) The rest of the command line.** `places`, `history`, `export` and `report`, which use
+   what the window uses.
+   - Done when: DW, plus the text and the files are those of the window, byte for byte; each command
+     works in the Flatpak without a display.
+9. **(devices) Real results.** A run recorded by the command line is opened, noted, compared and
+   shared in the window, from a bundle, and the same drive is measured again and again to see how
+   often two equal runs are called different.
+   - Done when: DW, plus the condition of the milestone below holds, and M7 has its task list.
+
+**The pairs of state and place that M6 adds**, in the form of the table of M3:
+
+| State | ID | Places or machines | Task | Any other place |
+| --- | --- | --- | --- | --- |
+| History, hundreds of runs (36) | `history-many` | `desktop` | M6.2 | by its machine |
+| History, a search with no results (37) | `history-search` | `desktop`, `laptop` | M6.2 | by its machine |
+| History, selecting runs to compare (38) | `history-select` | `desktop`, `laptop` | M6.2 | by its machine |
+| Finished, compared with the baseline (13) | `baseline` | `a-home`, `d`, `e`, `h` | M6.3 | `a-home` |
+| Compare, nothing to compare (40) | `compare-nothing` | `a-home` | M6.4 | `a-home` |
+| Compare, no meaningful difference (41) | `compare-same` | `a-home` | M6.4 | `a-home` |
+| Compare, mixed results (42) | `compare-mixed` | `h` | M6.4 | `h` |
+| Compare, three runs (43) | `compare-three` | `e` | M6.4 | `e` |
+| Compare, not comparable (44) | `compare-unlike` | `d` | M6.4 | `d` |
+| Compare, block sizes overlaid (45) | `compare-blocks` | `a-home` | M6.5 | `a-home` |
+| Compare, sustained writes overlaid (46) | `compare-sustained` | `h` | M6.5 | `h` |
+| Share, a quick test (47) | `share-quick` | `a-home` | M6.6 | `a-home` |
+| Share, block sizes (48) | `share-blocks` | `a-home`, `h` | M6.6 | `a-home` |
+| Share, a sustained write (49) | `share-sustained` | `d`, `h` | M6.6 | `d` |
+| Share, text for forums (50) | `share-text` | `a-home` | M6.6 | `a-home` |
+| Preferences (51) | `preferences` | `desktop` | M6.7 | by its machine |
+| Support report (52) | `report` | `desktop` | M6.7 | by its machine |
+| Keyboard shortcuts (53) | `shortcuts` | `desktop` | M6.7 | by its machine |
+| About (54) | `about` | `desktop` | M6.7 | by its machine |
+
+The states 14 and 39 have their pairs since M3, and get what is new with task 3.
+
 **Done when** every remaining state of ui.md can be shown in the demo mode, and a run recorded by
 the command line opens, compares and shares in the window.
+
+**By hand**: the answers to the open points; the stick or the USB SSD plugged in for task 9; a look
+at the screenshots.
 
 ## M7: public, `0.9.0` and `1.0.0`
 
