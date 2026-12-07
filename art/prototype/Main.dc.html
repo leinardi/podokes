@@ -549,7 +549,7 @@ var PRESETS = [
   ['h-empty', 'History · Empty'], ['h-few', 'History · A few runs'], ['h-many', 'History · Hundreds of runs'], ['h-nomatch', 'History · A search with no results'], ['h-select', 'History · Selecting runs to compare'], ['h-open', 'History · A result opened'],
   ['c-empty', 'Compare · Nothing to compare'], ['c-same', 'Compare · No meaningful difference anywhere'], ['c-mixed', 'Compare · Mixed results'], ['c-three', 'Compare · Three runs'], ['c-not', 'Compare · Not comparable'],
   ['c-blocks', 'Compare · Block sizes, overlaid'], ['c-sust', 'Compare · Sustained writes, overlaid'],
-  ['share', 'Share · A quick test'], ['share-b', 'Share · Block sizes'], ['share-s', 'Share · A sustained write'], ['share-t', 'Share · Text for forums'],
+  ['share', 'Share · A quick test'], ['share-b', 'Share · Block sizes'], ['share-s', 'Share · A sustained write'], ['share-t', 'Share · Text for forums'], ['share-v', 'Share · fio version missing'],
   ['prefs', 'Dialogs · Preferences'], ['report', 'Dialogs · Support report'], ['keys', 'Dialogs · Keyboard shortcuts'], ['about', 'Dialogs · About']
 ];
 var SIZE_ITEMS = ['Automatic', '64 MB', '256 MB', '1 GB', '4 GB'];
@@ -901,6 +901,8 @@ function cardCurve(run) {
     var line = 'M' + pts.join('L'); out.lines.push({ d: line, cls: 'pk-gl r0 is-thin' }); out.areas.push({ d: line + 'L' + X2(T).toFixed(1) + ' ' + y0 + 'L' + x0 + ' ' + y0 + 'Z', cls: 'pk-ga is-speed' });
     if (I.seen) out.vlines.push({ x: X2(I.dropT).toFixed(1), cls: 'pk-gdrop' });
   }
+  /* a label that would run over the right edge (728) ends there instead */
+  out.xt.forEach(function (x) { var over = +x.x + x.label.length * 3.4 > 728; x.cls = 'pk-gtxt ' + (over ? 'is-end' : 'is-mid'); if (over) x.x = 728; });
   return out;
 }
 
@@ -1115,6 +1117,9 @@ function buildRV(s, run, mode, self) {
 }
 
 /* ---------- sharing ---------- */
+/* fio's licence asks that published results name it and its version; a result can lack the version */
+var FIO = '3.43';
+function fioLine(run) { var v = run.fioVer == null ? FIO : run.fioVer; return 'Measured with fio' + (v ? ' ' + v : ', version not recorded'); }
 function trustLine(run) {
   if (run.kind === 'quick' && run.mem) return { g: 'fail', t: 'Some values did not come from the drive; they are struck through' };
   if (run.unk) return { g: 'unk', t: 'Not verified: Podokes can’t see where this place’s data comes from' };
@@ -1125,7 +1130,7 @@ function placeLine(run) {
   return [d.conn, p.fs + (p.enc ? ', encrypted' : ''), run.kind === 'sust' ? 'for ' + run.limMin + ' min, up to ' + fmtGB(run.capGB) : run.fileLabel + ' test file'].concat(run.portal ? ['reached indirectly'] : []).join(' · ');
 }
 function buildCard(run, theme, withNote) {
-  var c = { theme: theme, kind: KIND[run.kind] + (run.end === 'stop' ? ', stopped' : ''), date: fmtDay(run.startedAt) + (withNote && run.note ? ' · “' + run.note + '”' : ''), drive: DRV[run.d].model, sub: placeLine(run), version: '0.1.0', isQuick: run.kind === 'quick', isCurve: run.kind !== 'quick', repeats: run.rounds };
+  var c = { theme: theme, kind: KIND[run.kind] + (run.end === 'stop' ? ', stopped' : ''), date: fmtDay(run.startedAt) + (withNote && run.note ? ' · “' + run.note + '”' : ''), drive: DRV[run.d].model, sub: placeLine(run), version: '0.1.0', fio: fioLine(run), isQuick: run.kind === 'quick', isCurve: run.kind !== 'quick', repeats: run.rounds };
   var tl = trustLine(run), G = gl(tl.g); c.trust = tl.t; c.trustGd = G.gd; c.trustGcls = G.gcls;
   if (run.kind === 'quick') {
     var res = resultsAt(run, run.t);
@@ -1168,7 +1173,7 @@ function shareText(run, withNote) {
     L.push(sustSentence(run, I));
     L.push('Average ' + fmtV(I.avg) + ' MB/s · ' + fmtAmt(I.mb) + ' written in ' + fmtDur(I.t) + '.');
   }
-  L.push('', trustLine(run).t + '.');
+  L.push('', trustLine(run).t + '.', fioLine(run) + '.');
   return L.join('\n');
 }
 
@@ -1277,6 +1282,7 @@ class Component extends DCLogic {
       case 'c-blocks': { var bb = p.hist.filter(function (h) { return h.d === 'A' && h.kind === 'blocks'; }); p.view = 'history'; p.cmp = { ids: [bb[1].id, bb[0].id], ref: bb[1].id, dir: 0 }; break; }
       case 'c-sust': { var ss = p.hist.filter(function (h) { return h.d === 'H' && h.kind === 'sust'; }); p.view = 'history'; p.cmp = { ids: [ss[0].id, ss[1].id], ref: ss[0].id, dir: 0 }; break; }
       case 'share': p.run = done(Q(1), 'complete'); p.shareId = p.run.id; break;
+      case 'share-v': p.run = done(Q(1), 'complete'); p.run.fioVer = ''; p.shareId = p.run.id; break;
       case 'share-t': p.run = done(Q(1), 'complete'); p.shareId = p.run.id; p.shareTab = 1; break;
       case 'share-b': { var sb = latest('blocks', function (h) { return h.d === p0.d; }); p.shareId = sb.id; p.view = 'history'; break; }
       case 'share-s': { var sss = latest('sust', function (h) { return h.d === p0.d; }); p.shareId = sss.id; p.view = 'history'; p.cardTheme = 'dark'; break; }
@@ -1738,7 +1744,7 @@ class Component extends DCLogic {
       repDrives: plural(places.length, 'place') + ' on ' + plural(Object.keys(places.reduce(function (o, x) { o[x.d] = 1; return o; }, {})).length, 'drive') + ': model, connection, filesystem and free space',
       repLast: lastRun ? KIND[lastRun.kind] + ' of ' + fmtDay(lastRun.startedAt) + (lastRun.end === 'fail' ? ', failed: ' + FAIL[lastRun.fail].title.toLowerCase() : '') + ': settings and fio’s output' : 'No test yet',
       repFive: last5.length ? last5.length + ' most recent: kind, date, drive, settings and values, without notes' : 'No results yet',
-      repText: 'Podokes 0.1.0 (Flatpak, io.github.leinardi.Podokes) · fio 3.38 · GNOME 51 · Linux 6.18 · Fedora 44\n' + places.map(function (x) { var d = DRV[x.d]; return x.name.replace(/./g, function (ch, i) { return i ? '*' : ch; }) + ' · ' + d.model + ' · ' + (d.conn || '') + ' · ' + (x.fs || '—'); }).join('\n') + '\n' + last5.map(function (h) { return KIND[h.kind] + ' · ' + fmtDay(h.startedAt) + ' · ' + DRV[h.d].model + ' · ' + self.runSummary(h); }).join('\n'),
+      repText: 'Podokes 0.1.0 (Flatpak, io.github.leinardi.Podokes) · fio ' + FIO + ' · GNOME 51 · Linux 6.18 · Fedora 44\n' + places.map(function (x) { var d = DRV[x.d]; return x.name.replace(/./g, function (ch, i) { return i ? '*' : ch; }) + ' · ' + d.model + ' · ' + (d.conn || '') + ' · ' + (x.fs || '—'); }).join('\n') + '\n' + last5.map(function (h) { return KIND[h.kind] + ' · ' + fmtDay(h.startedAt) + ' · ' + DRV[h.d].model + ' · ' + self.runSummary(h); }).join('\n'),
       prefsOpen: !!s.prefsOpen, closePrefs: function () { self.setState({ prefsOpen: false }); }, set: s.set,
       sizeItems: SIZE_ITEMS, sizeSub: s.set.size === 0 ? 'About 15 seconds of writing on each drive, from 64 MB to 1 GB' : 'The same size on every drive; results are compared only with the same size',
       onSize: function (i) { self.setState({ set: Object.assign({}, self.state.set, { size: i }) }); },

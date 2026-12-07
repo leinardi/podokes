@@ -279,6 +279,8 @@ p{margin:0}
 .pk-rc-head{display:flex;align-items:center;gap:12px}
 .pk-rc-head img{width:36px;height:36px}
 .pk-rc-app{font-weight:800;font-size:17px}
+.pk-rc-id{flex:none;display:flex;flex-direction:column;gap:1px}
+.pk-rc-fio{font-size:13px;color:var(--dimmed-fg-color)}
 .pk-rc-kind{margin-inline-start:auto;text-align:end;font-size:13px;color:var(--dimmed-fg-color);display:flex;flex-direction:column;gap:2px}
 .pk-rc-kind b{color:var(--window-fg-color);font-size:15px}
 .pk-rc-drive{display:flex;flex-direction:column;gap:3px}

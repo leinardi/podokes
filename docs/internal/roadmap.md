@@ -1076,6 +1076,13 @@ ignored tests with the real fio. The pictures are those of task 4, byte for byte
 identifiers read from the development machine and its drives is in the tree, in any object of the
 history or in a commit message.
 
+**Checked again** on 2026-12-07, before M6, at `7156a8a`: `make verify`, `make check`, `make
+demo-check`, the six ignored tests with the real fio, `make smoke-test`, `make flatpak-build-stable`
+and `scripts/demo-capture.sh --never-ready` pass, and `make demo-capture` gives the 370 pictures
+that were there, byte for byte. Of 114 identifiers of the development machine no serial number, UUID
+or name is in any object of the history; the only two hits are PCI addresses that USB root hubs give
+as their "serial".
+
 ## M6: comparison, sharing and the rest of History
 
 - History in full: search, filter, selection, deleting with Undo, notes, baselines, retention.
@@ -1089,29 +1096,45 @@ milestone adds what is done with results afterwards. What belongs to a result bu
 its note and whether it is a baseline, comes first, since the history, the comparison and sharing
 all show it. DW stands for the same checks as in M3.
 
-**To settle before task 1**: the gaps of the part ["History, comparison, sharing and the
-dialogs"](ui.md#h-history-comparison-sharing-and-the-dialogs) of ui.md, each of which has a proposal
-there, with the maintainer where it is a choice; and how a shared result names fio and its version,
-as fio's licence asks ([research](research/README.md)). The rule for "faster" and "slower" in quick
-tests is that of spike 4.
+**Settled before task 1**, on 2026-12-07. The rules are in [ui.md](ui.md#decisions-on-the-gaps) (32
+to 37 and 44, and the sections "In the application (M6)") and in
+[architecture.md](../architecture.md#notes-baselines-and-deleting):
+
+- Nothing changes the history while a test runs, and a lock excludes the two. (maintainer)
+- A shared result has the model of a real drive, as the drive reports it, and the note only when it
+  was asked for. Nothing else in it is a text of others. (maintainer)
+- A shared result names fio and its version, as fio's licence asks: "Measured with fio 3.43".
+  (Design, round 5 of the prototype)
+- The support report is an archive, and has no output of fio, which is not kept.
+- The rule for "faster" and "slower" in quick tests is that of spike 4. Curves get no verdict.
+- Task 9 makes ten quick tests on the SATA SSD, with at most 120 GB written by Podokes. (maintainer)
 
 1. **(code) Notes, baselines and deleting.** `history.json` holds the notes and the baselines, one
    baseline for each place and kind of test, beside the records, which stay as they are. Deleting
    takes a record away and can be undone; retention spares the baselines.
+   - Decided: `history.lock` excludes a test and a change; a deletion is a rename into a folder of
+     its own; `clearing.json` alone says that "Clear History" goes on, and the records it lists are
+     gone for every reader; "Keep Results" deletes only when it is certain which results are
+     baselines.
    - Done when: DW, plus a file that is damaged, missing or of a newer version loses no record; two
      instances, or `podokes run` beside the window, lose no note; an undone deletion gives the same
-     bytes back; nothing of it reads or writes on the GTK main thread.
+     bytes back; a crash after any step of a deletion, an undo or a clearing leaves every record
+     whole or gone, with its marks; nothing of it reads or writes on the GTK main thread.
 2. **(code) The History page in full.** The search, the filter by drive, the selection and its
    actions, Undo, and "Clear History".
    - Done when: DW, plus hundreds of results open and are searched without a blocked main thread, in
      a list that makes only the rows it shows; the focus stays where it was when results come or go;
      the states 36, 37 and 38 are in the capture.
+   - Decided: a list view with sections over spliced objects; what was read of a record that has
+     ended is kept in memory.
 3. **(code) What a result has beside its values.** The note, the menu and the baseline, in the
    dialog and on the page of a test that has ended: the difference to the baseline, "Mark as
    Baseline", and "Run Again" from the dialog.
    - Done when: DW, plus only a whole and undamaged test can be a baseline; a difference is told
      only between values that were measured in the same way, and never of one that did not come from
      the drive; the states 13 and 14 are in the capture.
+   - Decided: a draft of a note is never dropped silently; the function that compares two records is
+     made here, since the note on the answer needs it.
 4. **(code) Comparing quick tests.** The dialog, its reference, the strips on one scale and the
    verdicts.
    - Done when: DW, plus the verdicts come from one function of `bench`, whose tests have the pairs
@@ -1125,13 +1148,16 @@ tests is that of spike 4.
    and CSV through the file chooser portal.
    - Done when: DW, plus a test looks for the serial number, the names of the computer and of the
      user, the folder paths and the name of the place in every form, and finds none; the note is
-     there only when it was asked for; what was not verified says so in each; the states 47 to 50
-     are in the capture.
+     there only when it was asked for; what was not verified says so in each, and each names fio;
+     the states 47 to 50 and 55 are in the capture.
+   - Decided: one value filled field by field is all that is shared, and the model is left out when
+     a private name is in it or could not be looked for.
 7. **(code) Preferences, the support report, the shortcuts and About.** The groups of the
    Preferences that are missing, the report and where it is offered, and the licence of fio in the
    About dialog.
    - Done when: DW, plus every setting takes effect without a restart; the same test as for sharing
      finds nothing private in the report; the states 51 to 54 are in the capture.
+   - Decided: the report is adapted from Cautes, with `tar` and `flate2`.
 8. **(code) The rest of the command line.** `places`, `history`, `export` and `report`, which use
    what the window uses.
    - Done when: DW, plus the text and the files are those of the window, byte for byte; each command
@@ -1160,6 +1186,7 @@ tests is that of spike 4.
 | Share, block sizes (48) | `share-blocks` | `a-home`, `h` | M6.6 | `a-home` |
 | Share, a sustained write (49) | `share-sustained` | `d`, `h` | M6.6 | `d` |
 | Share, text for forums (50) | `share-text` | `a-home` | M6.6 | `a-home` |
+| Share, fio version missing (55) | `share-no-fio` | `a-home` | M6.6 | `a-home` |
 | Preferences (51) | `preferences` | `desktop` | M6.7 | by its machine |
 | Support report (52) | `report` | `desktop` | M6.7 | by its machine |
 | Keyboard shortcuts (53) | `shortcuts` | `desktop` | M6.7 | by its machine |
@@ -1167,11 +1194,12 @@ tests is that of spike 4.
 
 The states 14 and 39 have their pairs since M3, and get what is new with task 3.
 
-**Done when** every remaining state of ui.md can be shown in the demo mode, and a run recorded by
-the command line opens, compares and shares in the window.
+**Done when** every remaining state of ui.md can be shown in the demo mode, a run recorded by the
+command line opens, compares and shares in the window, and nothing that is known to be private is in
+what was shared, but a note that was asked for; the model is the text of the drive.
 
-**By hand**: the answers to the open points; the stick or the USB SSD plugged in for task 9; a look
-at the screenshots.
+**By hand**: the partition of the SATA SSD mounted for task 9, with 30 GB free; a look at the
+screenshots.
 
 ## M7: public, `0.9.0` and `1.0.0`
 

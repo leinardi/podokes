@@ -391,8 +391,8 @@ on Btrfs after a sync of the filesystem too, which counts the space as free only
 ### A sustained write
 
 The start, the recording and the format are in place since task 2 of
-[M5](internal/roadmap.md#m5-the-sustained-write), the page of a run since task 3 and the result since
-task 4.
+[M5](internal/roadmap.md#m5-the-sustained-write), the page of a run since task 3 and the result
+since task 4.
 
 **The drive's counters are needed**, since the speed over time comes from them. That they can be
 read is tried, not concluded from what the inventory says:
@@ -442,25 +442,25 @@ gave.
 
 **While it runs** the window knows only what the drive counts, so the header gives the amount to the
 drive and the progress is the share of the time. The limits it shows are those of the last `Step`,
-which the runner may have lowered. The card with the curve, the drop and the notes comes from all the
-seconds, of which there can be 14,400, so `LiveWrite` keeps it and makes it anew once a second at
-most, for a `Second` or an `Unseen`: one that comes sooner waits for the next, and the end of the job
-shows whatever waited. The page, which is told something four times a second, compares the card by
-its address.
+which the runner may have lowered. The card with the curve, the drop and the notes comes from all
+the seconds, of which there can be 14,400, so `LiveWrite` keeps it and makes it anew once a second
+at most, for a `Second` or an `Unseen`: one that comes sooner waits for the next, and the end of the
+job shows whatever waited. The page, which is told something four times a second, compares the card
+by its address.
 
 **Records and JSON have format 2.** The course in the results is optional: it is left out with a gap
 before the request to stop, and for a value known not to come from the drive. So `result.json`,
 `--json`, the text and the window agree by construction. `--json` has the reason of the end and the
-gaps too, how many of the seconds came after the request to stop, and keeps what fio wrote apart from
-what the drive counted.
+gaps too, how many of the seconds came after the request to stop, and keeps what fio wrote apart
+from what the drive counted.
 
 A record of format 1 is still read, and whether it is damaged is decided by the rules of format 1.
 Then:
 
 - Several `second` events within half a second of each other are evidence of a gap: there is no
   course. Without them it is not known whether there was one, and the course is shown with a note.
-  Without any second there was nothing to follow, as in a place without counters: there is no course.
-  So the time up to the request is whole, with a gap, not recorded, or not followed.
+  Without any second there was nothing to follow, as in a place without counters: there is no
+  course. So the time up to the request is whole, with a gap, not recorded, or not followed.
 - Its limits are those of the measured job. A limit that the report alone shows as reached ended it;
   every other ending, a drop included, is unknown.
 
@@ -468,12 +468,13 @@ Then:
 differ from what the journal gives, for each kind of test. One without a `result.json` is not: the
 application died just before it was written, and the journal counts.
 
-**One function says what a test found**, `Results::finding`, from the results, how the test ended and
-whether the record is damaged: nothing for a damaged record or without a course, else the course and
-what ended the write. Of a test that failed it gives a drop only: that there was none until then says
-nothing. The page, the dialog, the row of the history, the notification and `podokes run` all make
-their sentence from it with the same words (`src/words/sustained.rs`). The numbers in it that are the
-test's own, its limits, what fio wrote and its time, are `WriteFacts` (`src/write_result.rs`).
+**One function says what a test found**, `Results::finding`, from the results, how the test ended
+and whether the record is damaged: nothing for a damaged record or without a course, else the course
+and what ended the write. Of a test that failed it gives a drop only: that there was none until then
+says nothing. The page, the dialog, the row of the history, the notification and `podokes run` all
+make their sentence from it with the same words (`src/words/sustained.rs`). The numbers in it that
+are the test's own, its limits, what fio wrote and its time, are `WriteFacts`
+(`src/write_result.rs`).
 
 ### Starting and ending fio
 
@@ -563,6 +564,77 @@ of this installation, `identity.key`, which the first run makes. Notes and the b
 place are kept apart from the records, in `$XDG_DATA_HOME/podokes/history.json`, so that a record is
 never rewritten.
 
+### Notes, baselines and deleting
+
+This part is built by [M6](internal/roadmap.md#m6-comparison-sharing-and-the-rest-of-history),
+task 1, and shown from task 2 on.
+
+**`history.json`** (format 1, `bench::record::marks`) has the notes by run, and the baselines, each
+with its place, its kind of test and its run. The place is the identity of the filesystem, whether
+it is the application's own storage, and the folder where the portal is before it.
+
+- A change reads the file again under `history.lock`, changes its one entry and replaces the file,
+  so two processes lose nothing of each other.
+- A file that is damaged, too large or of a newer version is left as it is. Results are shown
+  without notes and baselines, and nothing changes them but "Clear History", which replaces the
+  file.
+- A missing file costs no result. Whether one was lost cannot be told, so the file says whether it
+  `knows_every_baseline`: only when it was made while there was no record, or when the user chose a
+  period of "Keep Results". "Keep Results" deletes only with that.
+- "Keep Results" never deletes a baseline, a run that goes on, or a record that cannot be read, a
+  damaged one or one of a newer format, whatever its age. A run that goes on is never deleted by
+  anything else either.
+
+**Nothing changes the history while a test runs.** Looking whether one runs leaves a moment between
+the look and the write, so a lock excludes the two, `history.lock` in the data directory:
+
+- A run takes it after `active-run.lock` and before it probes `fio.lock`, and holds it as long as it
+  lives. It waits for a writer for 5 s at most; then the start is refused with a reason of its own,
+  "Podokes is still saving".
+- A writer holds it from before its first byte until its last is synced, and probes `fio.lock` under
+  it, so the fio of a run whose parent died counts as a test too. It tries for 5 s, off the main
+  thread. When either is still taken it writes nothing.
+- It covers every write of the window: marks, deleting, undoing, the removal afterwards, "Clear
+  History", "Keep Results" and the files that the portal gave. `podokes report` takes it too.
+
+**Deleting is a rename** into a folder of its own, `runs/.deleted-<random>/`, which no list shows.
+"Undo" renames the records back, so their bytes are the same. The folder has:
+
+| File | Content |
+| --- | --- |
+| `ids` | The runs that go, written and synced before the first rename |
+| `undo.lock` | Held by the window as long as its toast can undo. Whoever finds the folder leaves it alone meanwhile; the kernel gives it back when that window dies |
+| `undone` | Made by "Undo" before its first rename |
+
+When the toast is gone, each step synced, go the marks of the listed runs that are not in `runs/`,
+then the records, then the folder. Marks that cannot be read or written do not hold up the records:
+the folder stays with its `ids` until they can. The next start of a window finishes what it finds
+unlocked: with `undone` it brings the rest back, without it it goes on with the removal. No command
+does either. A removal that was refused because of a test is tried again after it and at the next
+start.
+
+**"Clear History"** ends every pending Undo. `clearing.json` in the data directory is the only thing
+that says that a clearing goes on. Under `history.lock`, each step synced:
+
+1. `clearing.json` is written by an atomic replace: the IDs of all records, those that cannot be
+   read too, and the names of the deletion folders. From here on the history is cleared.
+2. The listed records are removed from `runs/`.
+3. `history.json` is replaced by an empty one that `knows_every_baseline`.
+4. The listed deletion folders are removed, whether their `undo.lock` is held or not.
+5. `clearing.json` is removed, last.
+
+A clearing that was cut off is finished first, from step 2, by the next start and by every change
+that a window makes. When it cannot be finished, or `clearing.json` cannot be read, nothing is
+changed and the page says why; "Clear History" can be tried again and replaces the file.
+
+**From `clearing.json` on, the listed records are gone for every reader.** `record::list` and
+`record::load` are the two ways into one `Runs`, which takes the ID of a run. After a record was
+read, two looks decide, in this order: is it in a `clearing.json`, and is its directory still in
+`runs/`? Only then is it given. A clearing that goes on shows in the first; one that began and ended
+during the read has removed the directory, which the second finds. A clearing or a deletion that
+begins after the looks does not call back what was given. With a `clearing.json` that cannot be
+read, no record is given, and the reason is. Readers take no lock and finish nothing.
+
 ## Processes, threads and data flow
 
 No tokio. The main thread runs the GLib main context; everything else is threads and `async-io`, as
@@ -575,7 +647,8 @@ in GX52 and Cautes.
 | `conditions` | always | Reads the counters of the drive on the page, the processor and the power supply every 5 s, for the warnings before a start; nothing while a test runs or another page is shown |
 | `run` | during a run | The runner: fio, the counters four times a second, the record. It reads the places again first and starts nothing where something else is mounted than the user was shown |
 | `run-events` | during a run | Takes what the runner tells and passes it on in batches, at least 250 ms apart |
-| blocking pool | on demand | `gio::spawn_blocking` for the history, export and the support report |
+| `history` | always | The one writer of the window: every change of the history and every saved file, in their order, under `history.lock`. The application holds itself until its queue is empty |
+| blocking pool | on demand | `gio::spawn_blocking` to read the history and to make the support report |
 
 - Workers send to the main thread over one `async_channel`, read in a `glib::spawn_future_local`
   loop. The main thread asks a run to stop through `bench::runner::Stop`, a shared flag, which never
@@ -587,19 +660,20 @@ in GX52 and Cautes.
   it waits until the changes stop for 250 ms, because one drive makes several, looks, and looks
   once more 1.5 s later for what the kernel settles afterwards. A look that finds nothing new is not
   sent.
-- **The warnings before a start** come from two looks of `conditions` that are 5 s apart. What it saw
-  carries the drive it is of, so that a page never warns of another drive. Whether the computer saves
-  power is the desktop's to say, and the main thread hears it from `GPowerProfileMonitor`.
+- **The warnings before a start** come from two looks of `conditions` that are 5 s apart. What it
+  saw carries the drive it is of, so that a page never warns of another drive. Whether the computer
+  saves power is the desktop's to say, and the main thread hears it from `GPowerProfileMonitor`.
 - The main thread reads no file in `/sys` and starts no process. The `main_thread` meta-test lists
   the sources of the application that may, with the reason of each.
 - **Where the records, the locks and `pending.json` are** is decided once, in `Paths`, and handed to
   whoever needs it, so that the demo mode brings folders of its own.
 - **A test runs only where it was started.** The page and the start dialog make a `Target` of the
   place they show (`src/place_entry.rs`): its key, its path, and what is mounted there, a
-  `machine::places::MountKey`. The dialog keeps the one it was opened for. Each reading of the places
-  and the start look that target up, the worker compares it with what it reads, and the runner looks
-  again before it writes. "Run Again" makes a new target, of a place with the same filesystem and the
-  same folder of it, because a drive that was plugged in again has another device number and mount ID.
+  `machine::places::MountKey`. The dialog keeps the one it was opened for. Each reading of the
+  places and the start look that target up, the worker compares it with what it reads, and the
+  runner looks again before it writes. "Run Again" makes a new target, of a place with the same
+  filesystem and the same folder of it, because a drive that was plugged in again has another device
+  number and mount ID.
 - **What a run tells** goes from the runner through `Pacer` (`src/pacer.rs`) to the main thread: the
   first event at once, then what gathered in 250 ms as one batch, in order and complete. The end
   follows when the worker has returned, with the test files gone and the record on the disk; until
@@ -675,6 +749,9 @@ A state is never told by colour alone: it is a word, a shape and a colour.
 | Window state and preferences (test file size, rounds, reading only, the sustained write's limits, how long results are kept) | GSettings, schema `com.leinardi.Podokes` (its own for `.Devel`) | keys |
 | Runs | `$XDG_DATA_HOME/podokes/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
 | Notes and baselines | `$XDG_DATA_HOME/podokes/history.json` | JSON |
+| What excludes a test and a change of the history | `$XDG_DATA_HOME/podokes/history.lock`, beside `active-run.lock` and `fio.lock` | empty |
+| Deleted results that can still come back | `$XDG_DATA_HOME/podokes/runs/.deleted-<random>/`, see [above](#notes-baselines-and-deleting) | records |
+| A "Clear History" that goes on | `$XDG_DATA_HOME/podokes/clearing.json` | JSON |
 | The key of the drives' hashes, random for each installation | `$XDG_DATA_HOME/podokes/identity.key` | 32 bytes |
 | Test directories still to remove | `$XDG_STATE_HOME/podokes/pending.json` | JSON |
 
@@ -682,8 +759,45 @@ A state is never told by colour alone: it is a word, a shape and a colour.
 - A file that does not parse is kept, reported once, and ignored; it is never overwritten by a
   default.
 - Formats carry a version number from the first release.
-- Shared results and exports are built from a run record and leave out serial numbers, the
-  computer's name, the user name and folder paths; the note only when the user includes it.
+- Shared results and exports are built from a run record, by the allowlist below.
+
+### What is shared
+
+The card, the text, JSON and CSV are made from one value (`src/share.rs`), filled field by field
+from the record. None of them sees the record.
+
+**Never in it**: the path, the label, the UUID, the server, share or dataset of the place, the
+serial number or its hash, the names of the computer and of the user, the ID of the run, the release
+of the kernel, the free text of a failure (its kind is there) and the time zone. **Two exceptions**
+are texts of others and can hold anything: the model of the drive and the note.
+
+A field that is allowed can still hold what is not, so the texts are checked:
+
+- The filesystem is one of the names that `words::place::file_system` knows, else "other".
+- The version of fio is made from its numbers. That of Podokes is one of the three forms that
+  `meson.build` makes, `X.Y.Z`, `X.Y.Z-devel` or `X.Y.Z-` with the short hash of a commit; the last
+  two are given as `X.Y.Z-devel`. Anything else is "version not recorded".
+- The model is given for NVMe, SATA, USB and SD or eMMC only, with at most 64 characters and no
+  control characters, and only when everything it is compared with is known. From the record: the
+  label, the path and its folders, the server or dataset, the UUID, and the words of the model,
+  hashed with the key of the installation, against the serial hash. From the computer: its name, the
+  login and the home folder of its user, and the identifiers of the drives that are there.
+  `Identity::read` and `Inventory::gather` say what they could not read; a file that does not exist
+  is not missing. A record without a serial hash is incomplete, unless its drive is there and has no
+  serial number.
+- With a hit, or with something missing, the model is "Drive". The dialog says why, and the commands
+  do on standard error. A name that the computer had once is not found, so nothing promises more
+  than that the model is shared as the drive reports it.
+- The note goes out as it was written, only with the switch of the dialog or `--note`.
+
+**JSON** has `"format": 1` of its own and everything that was measured: the kind and the settings,
+the fields `podokes` and `fio` with the versions that measured (null when not known), the start in
+UTC, each repeat with its job, counters and check, the seconds, the gaps and the end.
+
+**CSV** is in English, with fixed columns, decimal points and the quotes of RFC 4180. Its columns
+include `podokes_version` and `fio_version`; the seconds of a sustained write have
+`drive_wrote_bytes`. The note, when it is asked for, is the last column, and one that a spreadsheet
+would take for a formula gets an apostrophe before it.
 
 ## Desktop integration
 
@@ -720,12 +834,20 @@ can be wrong.
 
 ### The support report
 
-"Save Support Report…" and `podokes report` make one archive in English for whoever reads the issue,
-as in Cautes: the summary (versions of Podokes, fio, the runtime and the kernel, the architecture),
-the places and drives without serial numbers or place names, the recording of `machine`'s tree with
-the same redaction, the diagnostic log with the home directory written `~`, and the last five
-results read field by field into an allowlist, without notes. Every file is scanned for every
-private value before the archive is written; a hit refuses the report.
+"Save Support Report…" and `podokes report` make one archive in English,
+`podokes-report-<date>.tar.gz`, for whoever reads the issue, as in Cautes:
+
+- the summary, which "Show the Report" shows: the versions of Podokes, fio, the runtime and the
+  kernel, the architecture, and the places and drives without serial numbers or place names;
+- the recording of `machine`'s tree, by `machine::capture`, which checks itself;
+- the diagnostic log of the session, a ring that takes no free text. A test that could not start is
+  no record, so only this has it;
+- the last test with its settings, its values and how it ended, and the last five results, read
+  field by field into the allowlist of [what is shared](#what-is-shared), without notes. fio's own
+  output is not kept, so it is not there.
+
+Every file is searched for every private value before the archive is made; a hit refuses the
+report.
 
 ## Sandbox, distributions and architectures
 
@@ -751,8 +873,8 @@ private value before the archive is written; a hit refuses the report.
   those of the [native rule](#which-mounts-are-places).
 - **Architectures**: x86-64 and aarch64, both built and tested in CI on native runners, which run a
   short fio job on the runner's disk in the Flatpak. Until the first CI run, aarch64 is built on the
-  development machine under emulation (see the roadmap, M0). qemu has neither io_uring nor libaio, so
-  `fio-jobs` of `meson test`, the jobs through the guard, cannot pass there: it fails, it is not
+  development machine under emulation (see the roadmap, M0). qemu has neither io_uring nor libaio,
+  so `fio-jobs` of `meson test`, the jobs through the guard, cannot pass there: it fails, it is not
   skipped.
 
 ## Testing
@@ -822,8 +944,8 @@ dark, a test that starts takes the place of the one before, and a run follows th
 programs and for the memory and ends when its drive is unplugged. A test is started from the page of
 a place, which gives way to that of the test, and the others offer it in a banner; and the page
 follows the settings and the conditions. It looks with the rules of the capture. While a test runs
-it counts the frames the window draws: only a new value may cause one. Every result of a history with
-a damaged record and one that died is opened from its row.
+it counts the frames the window draws: only a new value may cause one. Every result of a history
+with a damaged record and one that died is opened from its row.
 
 The tests of `src/window/check.rs` open the application itself. One starts a test without a fio,
 which writes nothing, and finds the reason in the answer. The others work on a made-up computer
@@ -846,10 +968,20 @@ is not.
 - `podokes run TEST [OPTIONS]` runs a test as the window does, records it in the history, and prints
   its progress and results. TEST is `quick`, `block-sizes` or `sustained-write`.
 - `podokes help [COMMAND]` and `--help` print the options.
-- The rest comes with M6: `podokes places [--json]` lists the places with their drives and why one
-  cannot be tested; `podokes history [--json]` lists the results; `podokes history <id>` prints one
-  as the forum text; `podokes export <id> [--csv]` writes its JSON or CSV; `podokes report [-o
-  FILE]` saves the support report.
+- The rest comes with M6, task 8. None of these changes the history:
+  - `podokes places [--json]` lists the places with their drives and, for each test, whether it can
+    run there or why not, in the words of the window. It has no serial number.
+  - `podokes history [--json]` lists the results; `podokes history <id> [--note]` prints one as the
+    text for forums.
+  - `podokes export <id> [--csv] [--note]` prints its JSON or CSV to standard output, which works
+    from the Flatpak too.
+  - `podokes report [-o FILE]` saves the support report, without `-o` in the current directory, and
+    in the Flatpak in the application's data directory, whose path it prints. While a test runs it
+    ends with status 4 and writes nothing.
+  - The help of `history` and `export` says "The drive's model is shared as the drive reports it",
+    and that of `--note` "The note is shared as you wrote it".
+  - An ID can be shortened to 8 or more digits as long as only one result has it. One that fits two
+    names both, and ends with status 1, as one that is not found does.
 
 | Option of `run` | For | Meaning |
 | --- | --- | --- |
@@ -866,8 +998,9 @@ is not.
 Sizes are whole MiB or GiB, times whole seconds, minutes or hours.
 
 - **Exit statuses**: 0 every step ran; 1 something went wrong; 2 the test failed; 3 it was stopped,
-  or reached its limit before its last step; 4 it was refused, because another test runs or it
-  cannot run in that place; 5 its results were not recorded; 64 the command line is wrong.
+  or reached its limit before its last step; 4 it was refused, because another test runs, because
+  Podokes is still saving a change of the history, or because it cannot run in that place; 5 its
+  results were not recorded; 64 the command line is wrong.
 - **Ctrl+C** stops the test and keeps what was measured, as SIGINT and SIGTERM do. On a terminal it
   is read as a key (`bench::terminal`): under `flatpak run` a signal would end the wrapper of the
   sandbox too, and the shell would have the terminal back before the test has ended.

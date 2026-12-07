@@ -18,14 +18,14 @@ body{margin:0}
 <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
   <div class="adw-root pk-placeholder-art" style="width: 800px">
     <p class="title-3">Result card</p>
-    <p class="body">The image a result is shared as: always 800 × 450, in the light or dark style the user picks. Drive, connection, filesystem, the results, whether they could be verified, the date and the version of Podokes, and nothing private. One layout for each kind of test. Drawn with live data inside Main.</p>
+    <p class="body">The image a result is shared as: always 800 × 450, in the light or dark style the user picks. Drive, connection, filesystem, the results, whether they could be verified, the date and the versions of Podokes and fio, and nothing private. One layout for each kind of test. Drawn with live data inside Main.</p>
   </div>
 </sc-if>
 <sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
 <div class="adw-root pk-rc" data-theme="{{c.theme}}">
   <div class="pk-rc-head">
     <img src="assets/e0928fab1d8981bb3af512ed4541210c.svg" alt="">
-    <span class="pk-rc-app">Podokes</span>
+    <span class="pk-rc-id"><span class="pk-rc-app">Podokes</span><span class="pk-rc-fio">{{c.fio}}</span></span>
     <span class="pk-rc-kind"><b>{{c.kind}}</b><span>{{c.date}}</span></span>
   </div>
   <div class="pk-rc-drive"><b>{{c.drive}}</b><span>{{c.sub}}</span></div>
@@ -44,7 +44,7 @@ body{margin:0}
       <span class="pk-rc-sent">{{c.sentence}}</span>
       <svg class="pk-rc-svg" viewBox="0 0 728 170" aria-hidden="true">
         <sc-for list="{{c.grid}}" as="l" hint-placeholder-count="3"><line class="pk-ggrid" x1="44" x2="728" y1="{{l.y}}" y2="{{l.y}}"></line><text class="pk-gtxt is-end" x="38" y="{{l.ty}}">{{l.label}}</text></sc-for>
-        <sc-for list="{{c.xt}}" as="x" hint-placeholder-count="4"><text class="pk-gtxt is-mid" x="{{x.x}}" y="166">{{x.label}}</text></sc-for>
+        <sc-for list="{{c.xt}}" as="x" hint-placeholder-count="4"><text class="{{x.cls}}" x="{{x.x}}" y="166">{{x.label}}</text></sc-for>
         <sc-for list="{{c.areas}}" as="a" hint-placeholder-count="1"><path class="{{a.cls}}" d="{{a.d}}"></path></sc-for>
         <sc-for list="{{c.vlines}}" as="v" hint-placeholder-count="0"><line class="{{v.cls}}" x1="{{v.x}}" x2="{{v.x}}" y1="4" y2="150"></line></sc-for>
         <sc-for list="{{c.lines}}" as="l" hint-placeholder-count="1"><path class="{{l.cls}}" d="{{l.d}}"></path></sc-for>

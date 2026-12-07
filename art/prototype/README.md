@@ -13,7 +13,7 @@ What the review of the prototype settled is recorded under "Interface" in
 ## Contents
 
 - `Main.dc.html`: the artboard "Podokes, interactive prototype". The window is on the left, the
-  review controls on the right; they switch between the drives of the brief and about fifty states,
+  review controls on the right; they switch between the drives of the brief and 55 states,
   and simulate plugging drives in, failures, a narrow window, right-to-left, large text, the dark
   style and notifications. The review controls, the drawn top bar, the notification bubbles and the
   file chooser stand-in are not part of Podokes.
@@ -33,9 +33,15 @@ Each `.dc.html` file is a design component: an `<x-dc>` template followed by a s
 
 ## Export
 
-Exported on 2026-10-03 from the design canvas "Podokes prototype", after three review rounds. The
-files are byte-identical to the canvas, with one exception: `Main.dc.html` and `ResultCard.dc.html`
-refer to the icon placeholder as `assets/e0928fab1d8981bb3af512ed4541210c.svg`, where the canvas has
+First exported on 2026-10-03 from the design canvas "Podokes prototype", after three review rounds,
+and again on 2026-12-07, as of round 5 (version `1798111274-6ca0`), which names fio in every shared
+result. Only `Main.dc.html`, `ResultCard.dc.html`, `Notes.dc.html` and `podokes.css` changed with
+it. The files are replaced by a new export only, never edited by hand. The line numbers that
+[`ui.md`](../../docs/internal/ui.md) cites are those of the first export, which commit `bc1ae19`
+has: from line 903 of `Main.dc.html` on they have moved by up to 6.
+
+The files are byte-identical to the canvas, with one exception: `Main.dc.html` and
+`ResultCard.dc.html` refer to the icon placeholder as `assets/e0928fab1d8981bb3af512ed4541210c.svg`, where the canvas has
 `/_blob/e0928fab1d8981bb3af512ed4541210c` (four places). `support.js` is the runtime of the canvas
 under the name the pages load it by.
 

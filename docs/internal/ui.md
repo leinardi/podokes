@@ -14,7 +14,9 @@ index](research/README.md#interface), with every other decision behind it.
 
 The parts below were extracted from the prototype's source by one agent per area and checked string
 by string against it by a second; line references such as (Main 812-840) point into
-`art/prototype/Main.dc.html` and its sibling files, so any statement can be checked. Where the
+`art/prototype/Main.dc.html` and its sibling files as first exported, in commit `bc1ae19`, so any
+statement can be checked. The export of 2026-12-07, round 5, moved the lines of `Main.dc.html` from
+903 on by up to 6; the references were left as they are. Where the
 prototype was silent, inconsistent or a sample, the rules in [Decisions on the
 gaps](#decisions-on-the-gaps) apply and take precedence over the parts.
 
@@ -125,8 +127,8 @@ and records the result in the research decisions.
     ("…, writing, normal files"), and the second value has its count, range and remarks (Q3).
 18. **Copy Commands copies the exact jobs** the runner starts, built from the same definition,
     including warm-up, write limits, the engine actually used and both Btrfs folders (Q2). One
-    argument differs: the runner gives fio the open test file, and the copied commands name a file by
-    its path. fio does not create that file, and the one of the run is gone after it, so the text
+    argument differs: the runner gives fio the open test file, and the copied commands name a file
+    by its path. fio does not create that file, and the one of the run is gone after it, so the text
     starts with a line to set the path, and a comment says that the file has to exist, how large it
     has to be, and that its contents are overwritten. With both Btrfs folders there are two such
     lines, one for each folder, and the comment says which file needs the attribute against
@@ -200,29 +202,37 @@ and records the result in the research decisions.
 
 ### History, comparison, sharing and the dialogs
 
-32. **Comparisons**: the default reference is the oldest run unless a baseline is selected (H1).
-    Curves are compared four runs at most: Compare is insensitive with a tooltip beyond that, and
-    sizes without a value are left out of an overlay and show "—" (S11, H6, H8). The axis ends at
-    the next multiple of its tick step (S12). The sustained list says "a dash means that run had
-    already ended" (H7). "Nothing to Compare" appears only when a run of an open comparison
-    disappears (H12).
-33. **Undo puts back only the deleted results** (H2). Deleting the run shown on the place page
-    returns the page to its ready state (H22).
+32. **Comparisons** of quick tests have a verdict for each value, from one function; two that cannot
+    be compared say why (see "In the application (M6)" of the comparison). The default reference is
+    the oldest run unless a baseline is selected (H1). Curves are compared four runs at most:
+    Compare is insensitive with a tooltip beyond that, and sizes without a value are left out of an
+    overlay and show "—" (S11, H6, H8). The axis ends at the next multiple of its tick step (S12).
+    The sustained list says "a dash means that run had already ended" (H7). "Nothing to Compare"
+    appears only when a run of an open comparison disappears (H12).
+33. **Undo puts back only the deleted results** (H2), with their notes and baselines; a baseline
+    marked meanwhile wins over the one that comes back. Deleting the run shown on the place page
+    returns the page to its ready state (H22). "Clear History" ends every Undo, also that of another
+    window, since its alert says that nothing comes back.
 34. **Sharing**: a failed run's card and text say so, with the failure's title (H4); "not from the
     drive" is written the same everywhere (H5). Share is insensitive for a run without values (H9).
     The image style starts with the window's style, then keeps the choice (H23). "Include the Note"
     applies to the files too (H24). The forum text is translated, its columns sized to their longest
     cell plus two spaces, without trailing spaces (H25). Saving uses the portal's file chooser with
-    a suggested name and a toast naming the file written (H13).
+    a suggested name and a toast naming the file written (H13). Every shared result names fio and
+    its version. It has the model of a real drive, as the drive reports it, unless a private name is
+    found in it or could not be looked for; the note is in it only when it was asked for.
 35. **History**: two drives of one model add their capacity, or the place, in the filter and the
     group titles (H26). "Keep Results" deletes, at each start, the results older than the period,
-    never a baseline (H17).
+    never a baseline, a run that goes on or a record that cannot be read (H17), and nothing at all
+    while it is not certain which ones are baselines.
 36. **Preferences**: test file size "Automatic" (the default), "256 MiB", "1 GiB" or "4 GiB", and
     the number of repeats as in the prototype; other settings make runs not comparable with each
     other, as the comparison already says (H18).
-37. **The support report** follows the decisions (application ID, fio's minimum version); its full
-    text is defined in the architecture, the rows being its summary (H10, H11). **About** has a
-    legal section for fio and its licence, GPL-2.0, to be checked against the bundled source (H16).
+37. **The support report** follows the decisions (application ID, fio's minimum version). It is an
+    archive, whose files the architecture lists, the rows and "Show the Report" being its summary
+    (H10, H11). It has the last test's settings, its values and how it ended; fio's own output is
+    not kept, so it is not in it. **About** has legal sections for fio (GPL-2.0-only) and libaio
+    (LGPL-2.1) where they are bundled (H16).
 38. **Stale example texts** in the review panel and the design notes (W28, S19) and the demo's
     relaunch (W29) are fixed in the demo mode, not in the application.
 39. **A sustained write cannot be started on FAT**: Linux would first fill its file with zeros, so
@@ -231,6 +241,11 @@ and records the result in the research decisions.
     the speed over time comes from them (maintainer, 2026-11-21). That is tried, not concluded from
     the kind of the place. The place page says so as for the other reasons a test cannot run; the
     quick test and block sizes run there.
+
+44. **Nothing changes the history while a test runs.** The note, the baseline, deleting, "Clear
+    History", "Keep Results" and every "Save…" are insensitive, with the tooltip "Not while a test
+    runs", in a dialog that is open too, until the test has ended. Looking, searching, comparing and
+    copying work.
 
 ### What a sustained write can say
 
@@ -394,8 +409,8 @@ name. (Main 58-62, 516-521, 1648)
 Beyond the prototype: a place of which it cannot be read what it is on is "Unknown", with the page
 "Unknown Drive": "Podokes can’t tell what {place} is on, so it can’t test it." The amount to free is
 what the schedule needs, rounded up, and the sentence about a drive that is not opened names Windows
-only when its partitions are of Windows, and says in the Flatpak that a drive opened elsewhere is not
-seen.
+only when its partitions are of Windows, and says in the Flatpak that a drive opened elsewhere is
+not seen.
 
 Examples from the prototype: "Archive has 0.4 GB free. …"; "Photos is open for reading only, …";
 "This 2 TB drive (ST2000DM008-2FR102) has 4 partitions from Windows: …". "Open Files" opens the
@@ -479,10 +494,10 @@ research README 56-57)
 | "Stop the Test?" | "Podokes can’t keep testing with its window closed. What was measured so far is kept." | "Keep Testing"; "Stop and Close" (destructive) | "Keep Testing" | "Keep Testing" |
 
 "Keep Testing" changes nothing: a test that was stopping goes on stopping, and the window stays open
-after it. "Stop and Close" stops the test as Ctrl+. does: the window stays shown through the stopping
-state, and when the test has ended as stopped, its test file is removed and its values, if any were
-measured, are kept in History (rule 21), the window closes and Podokes quits. Closing again after
-"Stop and Close" does nothing: the question is not asked twice. (Main 1403-1405, 1306, 1326)
+after it. "Stop and Close" stops the test as Ctrl+. does: the window stays shown through the
+stopping state, and when the test has ended as stopped, its test file is removed and its values, if
+any were measured, are kept in History (rule 21), the window closes and Podokes quits. Closing again
+after "Stop and Close" does nothing: the question is not asked twice. (Main 1403-1405, 1306, 1326)
 
 **Dashed box (prototype only).** When the window is closed, the prototype draws a dashed box in
 its place with the application icon, the title "Podokes Is Not Running", the text "The window was
@@ -512,8 +527,8 @@ brief 267-270)
     stop. Example: "Home on Samsung SSD 990 PRO 4TB: large files read at 3,325 MB/s, written at
     3,532 MB/s."
   - Block sizes: "{place}: reading reaches full speed from {size} blocks." when there is an answer
-    (see "Block-size result"); "{place}: stopped early." for a stopped test; and for one that finished
-    without an answer "{place}: finished, but the full speed is not known."
+    (see "Block-size result"); "{place}: stopped early." for a stopped test; and for one that
+    finished without an answer "{place}: finished, but the full speed is not known."
   - Sustained write: "{place}: {the sentence of the result}", for example "KINGSTON: After about
     180 MB the speed fell from 20.0 to 7.5 MB/s." (sentences in the sustained write's part). Where
     nothing was found by the rule there: "{place}: finished, but whether the speed fell is not
@@ -546,18 +561,22 @@ action button, or when dismissed. (Main 309-313, 1409-1411)
 | "Reading and writing commands copied" | none | "Copy Commands" of a results row | Main 961 |
 | "Image copied" | none | "Copy Image" in Share | Main 1697 |
 | "Text copied" | none | "Copy Text" in Share | Main 1698 |
-| "Saved as podokes-{date}-{kind}.png" | none | "Save Image…" in Share | Main 1697 |
-| "Saved as podokes-{date}-{kind}.json" | none | "Save…" of JSON in Share | Main 1699 |
-| "Saved as podokes-{date}-{kind}.csv" | none | "Save…" of CSV in Share | Main 1700 |
-| "Saved as podokes-support-report.txt" | none | "Save…" of the support report | Main 1737 |
+| "Saved as {file}" | none | "Save Image…" or a "Save…" in Share, and "Save…" of the support report; {file} is the name of the file that was written | Main 1697-1700, 1737 |
+| "{file} could not be saved" | none | the file could not be written | not in the prototype |
+| "The history was cleared" | none | "Undo", after "Clear History" of this or another window | not in the prototype |
+| "The result could not be deleted" (ngettext) | none | a deletion that was refused or failed | not in the prototype |
+| "The history could not be changed" | none | any other change to it that was refused or failed | not in the prototype |
+| "This result was deleted" | none | the result of an open dialog was deleted elsewhere | not in the prototype |
 | "Test settings reset" | none | "Reset to Defaults" in Preferences | Main 1749 |
 
-In the file names, {date} is the run's day as "14-Apr-2026" and {kind} is "quick-test",
-"block-sizes" or "sustained-write", for example "podokes-14-Apr-2026-quick-test.png". (Main 1693)
+The suggested file names have the run's day as an ISO date (rule 4) and "quick-test", "block-sizes"
+or "sustained-write", for example "podokes-2026-03-14-quick-test.png"; the support report has the
+day it is made, "podokes-report-2026-03-14.tar.gz".
 
 Actions: "Show" selects the place of the drive that was connected and shows its page; it closes an
 open result, share, comparison or setup dialog and drops a finished test from the content (it
-stays in History). "Undo" restores the history as it was before the deletion. (Main 1412-1416)
+stays in History). A result dialog with a note that is not saved stays until that is settled (see
+"Result dialog"). "Undo" puts back the deleted results (rule 33). (Main 1412-1416)
 
 Two toasts are prototype only: "Prototype: on this system the drive appears after Podokes is
 started again" and "Prototype: Files opens". (Main 1368, 1648)
@@ -720,8 +739,8 @@ E, the pool and the share do not slow down. (Main 444-471, 478-494, 699-701)
 | any | "Projects", "Videos" or "Games" | A on the desktop, H on the laptop | Other Storage | ext4 | as the home drive | as the home drive | reached indirectly | /run/user/1000/doc/3f1a2b7c/{folder} |
 
 "Office" is not in the prototype: it is the sample place that rule 14 asks for, and belongs to the
-demo mode. There "tank" and "media on nas" are mounted below `/mnt`, where the Flatpak sees them (rule
-12), and "Projects" has a quick test of its own in the seeded history.
+demo mode. There "tank" and "media on nas" are mounted below `/mnt`, where the Flatpak sees them
+(rule 12), and "Projects" has a quick test of its own in the seeded history.
 
 **Seeded history** (Main 692-732), which the review descriptions refer to: on the desktop, A's
 "Home" has two quick tests ("New drive", the baseline, and "After the firmware update") and two
@@ -782,7 +801,7 @@ Notes 91)
 
 The review control "Show" (an AdwComboRow with a search field, in the group "State", with the
 description "Puts Podokes into a state of the brief, on this drive where it can. A test then goes
-on live. Comparisons use the drives that have the runs.") puts the prototype into one of 54
+on live. Comparisons use the drives that have the runs.") puts the prototype into one of 55
 states. (Main 335-336, 538-554, 1760)
 
 Every state starts from the same base: the place page of the drive chosen under "Drive", the
@@ -911,6 +930,8 @@ of the [roadmap](roadmap.md#m5-the-sustained-write) has the pairs.
 49. "Share · A sustained write": Share of the latest sustained write, on D or H, over History, with
     the dark card. (Main 1222, 1282)
 50. "Share · Text for forums": as state 47, on "Text". (Main 1280)
+55. "Share · fio version missing": as state 47, of a result that did not record the version of fio.
+    (since round 5)
 
 **Dialogs**
 
@@ -1051,8 +1072,8 @@ In the application, by the decisions above and what a real computer tells (M3, t
   holds this place, so it can’t check where the data came from. Its values are marked “Not
   verified”: they may be right."
 - The generation of PCI Express is what the drive and its slot can do together, not that of the
-  moment, which an idle drive lowers. A slot with fewer lanes than the drive has the hint "This drive
-  uses 4 PCIe lanes, but its slot only has 2. That limits it to about 2,000 MB/s."
+  moment, which an idle drive lowers. A slot with fewer lanes than the drive has the hint "This
+  drive uses 4 PCIe lanes, but its slot only has 2. That limits it to about 2,000 MB/s."
 - The path of a folder is shown only when it is reached directly: that of the system service says
   nothing. Its filesystem is left out for the same reason.
 - The battery and the power-saver mode are two warnings, each with its own sentence (rule 24): "This
@@ -1076,9 +1097,9 @@ In the application, by the decisions above and what a real computer tells (M3, t
 - Where the block sizes cannot be measured, because too little is free, their row is insensitive and
   its subtitle is the reason, in the sentence of the command line. The settings of the quick test do
   not count for it.
-- When something else is mounted at the place than the page showed, nothing starts, and the page says
-  so until the next start: "What is mounted at the place has changed since it was shown, so nothing
-  was tested. Check the place and start again."
+- When something else is mounted at the place than the page showed, nothing starts, and the page
+  says so until the next start: "What is mounted at the place has changed since it was shown, so
+  nothing was tested. Check the place and start again."
 
 #### Place card
 
@@ -1095,8 +1116,8 @@ Notes 134).
      - a place whose drives are unknown (ZFS pool, network share): "Cannot be verified", neutral
        tint, the question-mark glyph (see gap Q10);
      - otherwise no tag.
-   - Model: the drive's name as it reports it, for example "SanDisk SDSSDH32000G"; for a chosen folder
-     "Folder on {model}" (Main 1481).
+   - Model: the drive's name as it reports it, for example "SanDisk SDSSDH32000G"; for a chosen
+     folder "Folder on {model}" (Main 1481).
    - Facts, dimmed and separated by "·" (Main 1458-1459; css 58-60), in order:
      1. for a chosen folder only, its path, for example "~/Projects";
      2. the connection, for example "NVMe, PCIe 3.0", "SATA, 6 Gb/s", "USB, 5 Gb/s", "USB 2.0,
@@ -1847,9 +1868,10 @@ Both tests start from the group "More Tests" of the place page (described in its
 AdwActionRow each, shown as navigation rows and insensitive while any test runs (Main 105-108):
 
 - "Block Sizes", icon `view-list`, subtitle "At which block size the drive reaches its full speed.
-  {estimate}, writes up to {amount}." The amount is the most that the schedule can write with the test
-  file size of the drive: three files, and 128 MiB at each of the 13 sizes in each round, so 8.5 GB
-  with files of 1 GiB. The 6 GB of the prototype (Main 1484) left out what the measurements write.
+  {estimate}, writes up to {amount}." The amount is the most that the schedule can write with the
+  test file size of the drive: three files, and 128 MiB at each of the 13 sizes in each round, so
+  8.5 GB with files of 1 GiB. The 6 GB of the prototype (Main 1484) left out what the measurements
+  write.
 - "Sustained Write", icon `document-save`, subtitle "Whether the drive slows down when a lot is
   written, and when. Writes for {minutes} min, up to {amount}." with the default limit of this place
   (Main 1485). Where the test cannot run the row is insensitive and its subtitle is the reason: the
@@ -1899,16 +1921,16 @@ None of them blocks the start.
 - Caption: "{estimate} · writes up to {amount} to a temporary file, removed afterwards." with the
   amount of the row subtitle above (Main 1674).
 - Button: "Start Block Sizes" (Main 1675).
-- The dialog belongs to the place it was opened for: the filesystem, and the mount of it, that the page
-  showed. When that is no longer there, or can no longer be tested, the dialog closes, nothing starts,
-  and the page shows the place as it is now. The same is checked at the start.
+- The dialog belongs to the place it was opened for: the filesystem, and the mount of it, that the
+  page showed. When that is no longer there, or can no longer be tested, the dialog closes, nothing
+  starts, and the page shows the place as it is now. The same is checked at the start.
 
 In the application (M4, task 2):
 
 - The three warnings are the four of the place page, with its sentences, and come and go with them
   while the dialog is open.
-- The button has the focus when the dialog opens, and Enter presses it. A test that the runner refuses
-  says why on the page of the place.
+- The button has the focus when the dialog opens, and Enter presses it. A test that the runner
+  refuses says why on the page of the place.
 
 #### Sustained Write
 
@@ -1998,8 +2020,9 @@ The run takes the place of the place page, as every test does; the run header ca
 part, filled as follows (RunView 29-71; Main 1000-1026).
 
 **Schedule.** Three rounds; each writes a new test file of the drive's automatic size, then measures
-the 13 sizes 4, 8, 16, 32, 64, 128, 256, 512 KiB, 1, 2, 4, 8, 16 MiB, all of them reading and then all
-of them writing (rule 27). The prototype read and wrote at each size in turn (Main 626-633; gap S1).
+the 13 sizes 4, 8, 16, 32, 64, 128, 256, 512 KiB, 1, 2, 4, 8, 16 MiB, all of them reading and then
+all of them writing (rule 27). The prototype read and wrote at each size in turn (Main 626-633; gap
+S1).
 
 **Header**:
 
@@ -2028,8 +2051,8 @@ has the "now" style (rule 27), from the start of its step, and no size has it wh
 written, while stopping and at the end; a size measured once shows "1 of 3" in place of its range
 (Main 1099-1101). The note under the table is not shown while running (Main 1103).
 
-The graph and the table change when a measurement finishes, not with the live speed. The graph has no
-readout while the test runs, so that the pointer cannot make the window draw at the rate of the
+The graph and the table change when a measurement finishes, not with the live speed. The graph has
+no readout while the test runs, so that the pointer cannot make the window draw at the rate of the
 display; the table has the same values.
 
 **Stopping** keeps the values of finished measurements; the one under way is dropped
@@ -2039,15 +2062,15 @@ In the application (M4, task 3):
 
 - Before any value the scale has room for the fastest write of the drive's last finished block
   sizes, else for what its connection carries, else for 7,000 MB/s.
-- A value that will not come any more is "—" from the moment the test is asked to stop. The cards stay
-  until the test has ended, and go only when it ended without a value.
+- A value that will not come any more is "—" from the moment the test is asked to stop. The cards
+  stay until the test has ended, and go only when it ended without a value.
 - The marks of the quick test's table stand in the cells as glyphs, all five of them, and the notes
   of that table below the values say each in words and name the sizes. The tooltip and the label for
   a screen reader say them too. A value that is not from the drive has "Not from the drive" in place
   of its range.
 - The caption of the graph is below its heading in a narrow window.
-- The dialog before a test has the warnings of its own drive, also when a folder that was picked before
-  has brought up another page behind it.
+- The dialog before a test has the warnings of its own drive, also when a folder that was picked
+  before has brought up another page behind it.
 
 ### Block-size result
 
@@ -2065,8 +2088,8 @@ to the quick test's part):
 - **When there is an answer.** The sentence, the figures, the rings of the graph and the bold sizes
   come together, from one rule that `podokes run` shares: the test finished, all 13 sizes have three
   repeats in both directions, no value is known not to come from the drive, and the record is not
-  damaged. A value from memory takes them away, since the full speed would rest on it; "Not verified"
-  does not, and has its note.
+  damaged. A value from memory takes them away, since the full speed would rest on it; "Not
+  verified" does not, and has its note.
 - **Sentence** (22 px bold label, style .pk-sentence) (Main 689, 1058-1059; RunView 82):
   - same size for both: "Reading and writing reach full speed from {size} blocks."
   - else: "Reading reaches full speed from {reading size} blocks, writing from {writing size}."
@@ -2081,8 +2104,8 @@ to the quick test's part):
 - **Trust note**, when any value exists, that of the quick test ("Trust line"); the prototype had no
   case for a value from memory (Main 1064-1065):
   - "Verified." only when the counters confirm every value.
-  - With values from memory: "{n} value(s) did not come from the drive." "They are struck through and
-    never compared. The table says which." and, when the test finished, "No full speed is named,
+  - With values from memory: "{n} value(s) did not come from the drive." "They are struck through
+    and never compared. The table says which." and, when the test finished, "No full speed is named,
     because it would rest on them."
   - With values that could not be verified: "Not verified." and the reason. The answer stays.
 - **Baseline notes** (with M6): with a baseline of this place for block sizes, "Baseline:" "this
@@ -2104,17 +2127,18 @@ of three columns, 13 rows (RunView 120-130; Main 1098-1103):
 | "Reading, MB/s" | median, then in small dimmed text the range "{low}–{high}" |
 | "Writing, MB/s" | the same for writing |
 
-- A size with fewer than three repeats shows "{n} of 3" in place of the range; an unmeasured value is
-  "—" once the test has ended (Main 1100).
-- The reading and the writing cell of the full-speed size are bold (Main 1101), with the sentence only.
-- Under the table, when there are bold sizes, one note with the info glyph: "In bold:" "where reading
-  and writing reach full speed." (Main 1103).
+- A size with fewer than three repeats shows "{n} of 3" in place of the range; an unmeasured value
+  is "—" once the test has ended (Main 1100).
+- The reading and the writing cell of the full-speed size are bold (Main 1101), with the sentence
+  only.
+- Under the table, when there are bold sizes, one note with the info glyph: "In bold:" "where
+  reading and writing reach full speed." (Main 1103).
 - A cell also shows what rule 28 asks for, each with a glyph and words, not by colour alone: a value
-  that did not come from the drive is struck through, one that could not be verified and one measured
-  while other programs used the drive are marked.
+  that did not come from the drive is struck through, one that could not be verified and one
+  measured while other programs used the drive are marked.
 - Nothing opens in this table, and it has no "Copy Command" and no single repeats: `podokes run`
-  prints the medians, the ranges and the counts, and the journal of the record keeps every repeat. The
-  opening rows that the history showed for block sizes since M3 go with it.
+  prints the medians, the ranges and the counts, and the journal of the record keeps every repeat.
+  The opening rows that the history showed for block sizes since M3 go with it.
 - Numbers are tabular; ranges are isolated left to right in a right-to-left layout
   (podokes.css 237-241, 312-313).
 
@@ -2132,11 +2156,11 @@ In the application (M4, task 4):
 - On Btrfs the values card has the note "Btrfs: measured in a folder without copy-on-write, so the
   values are what the drive can do. Ordinary files are written in a way that costs speed on this
   filesystem." (rule 28)
-- A bold value says "full speed reached" in its label for a screen reader, which names the block size
-  and the direction too.
+- A bold value says "full speed reached" in its label for a screen reader, which names the block
+  size and the direction too.
 - The note of a damaged record reads "Damaged: part of what this test measured cannot be read any
-  more, or does not agree with what it wrote at its end. So no full speed is named." Its last sentence
-  is left out for a test that broke off, which names none anyway.
+  more, or does not agree with what it wrote at its end. So no full speed is named." Its last
+  sentence is left out for a test that broke off, which names none anyway.
 - In a result of the past that has no value from the drive left, the scale is that of the connection
   in the record, else of 7,000 MB/s.
 - The table of the quick test no longer shows block sizes, so "Copy Command" and the single repeats
@@ -2191,8 +2215,8 @@ In the application (M5, task 3):
   swings by more than 20 % of its level (provisional). The live note waits for 30 s, since a fall of
   the speed in the first seconds would pass for a swing, and has one text for every drive: "An
   uneven curve: the speed swings a lot from one second to the next."
-- The live note on the free space is "Limited by the free space: {place} has {free} free, so the test
-  writes at most {amount}, keeping 10 % of it free.", where {free} follows from the amount.
+- The live note on the free space is "Limited by the free space: {place} has {free} free, so the
+  test writes at most {amount}, keeping 10 % of it free.", where {free} follows from the amount.
 - In the demo, "Sustained · Running" is at 55 % of the time that the write of each drive takes, on
   the stick too, and "Home" shows it with its own limit of 103 GB.
 
@@ -2281,8 +2305,9 @@ These too, when the test has ended:
 - On Btrfs: that the test ran in the folder without copy-on-write (rule 28).
 - That other programs used the drive, or that the processor was the limit, as for the other tests.
 
-A test that has a value but no whole second has no graph card. Its notes stand with the answer, after
-the trust note: when the counters could not be read from the start on, they say why nothing was found.
+A test that has a value but no whole second has no graph card. Its notes stand with the answer,
+after the trust note: when the counters could not be read from the start on, they say why nothing
+was found.
 
 In the application (M5, task 4):
 
@@ -2290,8 +2315,8 @@ In the application (M5, task 4):
   The note of the user, the baseline and its notes come with M6.
 - Where the length of a gap is not recorded, as in a result of an older version, its note reads "The
   drive’s counters could not be read all the time, so whether the speed fell is not known."
-- The clause of the caption that says what came first is left out where nothing was found by the rule
-  above, since one of them is a slowdown.
+- The clause of the caption that says what came first is left out where nothing was found by the
+  rule above, since one of them is a slowdown.
 - A value that did not come from the drive is struck through, with "Not from the drive" as its line,
   and its note says "It is struck through and never compared, and whether the speed fell is not
   known." The note of a value that could not be verified is that of the quick test, the line of
@@ -2303,16 +2328,16 @@ In the application (M5, task 4):
 - `podokes run` prints the same sentence and the same notes on gaps, on the report and on a drop too
   late to confirm; of an uneven curve it says "The speed went up and down during the test."
 - The rows of the list are made when it is opened, since there can be 1,440. After a gap the seconds
-  can lie across two rows: each counts in the one it ends in. Less than a second at the end is no row
-  of its own.
+  can lie across two rows: each counts in the one it ends in. Less than a second at the end is no
+  row of its own.
 - In the demo the seconds of a drive swing, so its numbers differ a little from the examples below.
 
 ### The Graph component
 
-One custom widget for every curve (Notes 142), `PodokesGraph`, which draws itself, the readout and the
-legend with GtkSnapshot; the prototype had a GtkDrawingArea (Graph 26-65). It takes the width of its
-card and is not scaled: 300 px high above its legend, and 260 px when it is less than 600 px wide.
-Large text gets the room it needs around the plot (Main 796, 832, 860; podokes.css 194-195).
+One custom widget for every curve (Notes 142), `PodokesGraph`, which draws itself, the readout and
+the legend with GtkSnapshot; the prototype had a GtkDrawingArea (Graph 26-65). It takes the width of
+its card and is not scaled: 300 px high above its legend, and 260 px when it is less than 600 px
+wide. Large text gets the room it needs around the plot (Main 796, 832, 860; podokes.css 194-195).
 
 **Common parts** (Main 774-792; Graph 27-46):
 
@@ -2335,8 +2360,8 @@ Large text gets the room it needs around the plot (Main 796, 832, 860; podokes.c
   leaves; it has no keyboard form, since the same values are in the table or the list
   (Main 792, 1434-1437; Graph 44-52; podokes.css 226-230; Notes 123). It has no transition, and is
   switched off while a test runs.
-- **Gaps**: a series can lack a value at a point. Its line and its band stop there, and a point between
-  two gaps is a marker alone.
+- **Gaps**: a series can lack a value at a point. Its line and its band stop there, and a point
+  between two gaps is a marker alone.
 - **Legend** under the drawing, wrapping: per item a 30 × 12 sample of the line with its marker,
   and the label (Graph 53-64).
 
@@ -2351,9 +2376,9 @@ Large text gets the room it needs around the plot (Main 796, 832, 860; podokes.c
   with large text, so that they do not touch.
 - Scale: from 0 to the nice value above the highest single repeat × 1.08; before any value, above
   the drive's expected highest speed × 1.1.
-- A value known not to come from the drive does not exist in the graph: a gap in its line and its band,
-  no marker, "—" in the readout, and no part in the scale. With no value left, the scale is the one
-  before any value. The table shows the value and why it does not count.
+- A value known not to come from the drive does not exist in the graph: a gap in its line and its
+  band, no marker, "—" in the readout, and no part in the scale. With no value left, the scale is
+  the one before any value. The table shows the value and why it does not count.
 - Per direction: a marker at each median, from the first on; and once two neighbouring sizes have a
   value, a band between the lowest and highest repeat of each size (reading 18 %, writing 9 % of the
   accent colour) and the line through the medians. Reading: solid accent line, filled circles.
@@ -2682,6 +2707,23 @@ An AdwActionRow, activatable, with a navigation arrow outside selection mode (Ma
   otherwise "{n} results deleted", with the button "Undo" (Main 1420-1424).
 - "Undo" puts the history back as it was before the deletion (Main 1415, 1422; gap H2).
 
+#### In the application (M6)
+
+- The list makes only the rows in sight. "Show All" is an item of its group, and the focus and the
+  scroll position stay when a result comes, goes or is undone. A selection loses what was deleted
+  elsewhere.
+- Two drives of one model have their size, or their place, in the filter too (rule 35).
+- "Compare" is insensitive with more than four block-size tests or
+  sustained writes, with the tooltip "Up to four results of this kind can be compared".
+- The checks, "Compare" and the search work while a test runs; the delete button does not (rule 44).
+- Above the groups there is a note when the notes and baselines cannot be read, "Notes and baselines
+  cannot be read:", with the reason: the file is damaged, too large, not readable, or "of a newer
+  version of Podokes". The results are shown without them, and what would change them is
+  insensitive, but for "Clear History", which makes a new file.
+- When a "Clear History" was cut off and cannot be finished, a note says "The history could not be
+  cleared completely:" and why. Nothing else can be changed until it is finished; "Clear History"
+  can be tried again.
+
 #### Narrow window
 
 The History view keeps one column at 360 px: the search entry and the drive filter wrap onto two
@@ -2770,11 +2812,34 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
 - Records that cannot be read at all are counted in a last group "Results That Cannot Be Read":
   those of a newer version, with "Update Podokes to see them again.", and damaged ones, with
   "Podokes leaves their files as they are." They are not in the count of the results.
-- The dialog has no note, no menu and no "Share": they come with M6. Its title is in header
+- The note, the menu and "Share" come with M6, see below. The title of the dialog is in header
   capitals, "Quick Test, 20 Nov 2026". It reads the record again, off the main thread; one that is
   gone since is told in a toast, "This result can no longer be read", and leaves the list.
 - Block sizes and sustained writes open with the cards of their pages: their answer, their graph and
   their values, block sizes since M4 and sustained writes since M5.
+
+#### In the application (M6)
+
+- **The note** has one line of at most 500 characters, without control and direction characters. It
+  is saved 500 ms after the last key. "Every change is saved at once" above means this.
+- **A draft that is not saved is never dropped silently.** Whatever closes the dialog saves it
+  first: Escape, the close button, "Run Again", "Compare With Baseline", "Delete", "Show" of a
+  toast, and closing the window or quitting, which wait. The field says "Saving…" meanwhile, and the
+  dialog closes when the note is written.
+- When it could not be saved, the dialog stays with the text, and an AdwAlertDialog asks:
+
+| Heading | Body | Responses, in order | Default | Close (Escape) |
+| --- | --- | --- | --- | --- |
+| "The Note Is Not Saved" | the reason, for example "A test is running, and nothing is written while it does." | "Keep Editing"; "Try Again"; "Discard" (destructive) | "Keep Editing" | "Keep Editing" |
+
+  "Keep Editing" also ends a wish to quit.
+
+- **A result deleted elsewhere** closes its dialog with the toast "This result was deleted". With a
+  draft the dialog stays and says "This result was deleted. Its note can still be copied."
+- **"Run Again"** finds the place as after a drive was plugged in again: the same filesystem and the
+  same folder of it. It uses the settings of the run (rule 20), and opens the start dialog for a
+  sustained write.
+- While a test runs, the note, "Mark as Baseline" and "Delete" are insensitive (rule 44).
 
 ### Baselines
 
@@ -2797,6 +2862,18 @@ One baseline per place and kind of test, because two places on one drive can dif
   Baseline" (Main 1083).
 - Baselines are kept whatever "Keep Results" says, and "Clear History" deletes them
   (Main 280, 1752).
+
+#### In the application (M6)
+
+- A baseline is a finished test with all its workloads whose record is not damaged and which has no
+  value from memory. A sustained write also needs its finding: a slowdown, or that there was none.
+- Its place is the filesystem, whether it is the application's own storage, and the folder where a
+  folder was reached indirectly.
+- The note on a later quick test is the summary of the comparison, or why there is none. On block
+  sizes and sustained writes it is "The baseline of {day}: {its result}.", and nothing is called
+  faster or slower.
+- A test whose results could not be recorded cannot be a baseline: "This result was not saved:" "it
+  is not in the history, and cannot be a baseline."
 
 ### Comparison dialog
 
@@ -2944,6 +3021,30 @@ row by row", Compare 73-84):
 - Column widths: the first column at least 110 px (block sizes) or 90 px (sustained writes), run
   columns at least 130 px, or 150 px and 96 px narrow for sustained writes (Main 1581, 1593).
 
+#### In the application (M6)
+
+- **The reasons for the whole run** are, in this order: "They are different kinds of test."; "One
+  result is damaged."; "One run was stopped.", "One run failed." or "One run ended at its limit.";
+  "Different test file sizes, {size} and {size}."; "Different numbers of repeats."; "One run
+  measured reading only."; "One run went through a folder reached indirectly.", or "The runs went
+  through different folders reached indirectly."
+- **Those for one value** are: "One of the two was not measured."; "One value is not from the
+  drive."; "One value has fewer than {n} repeats."; "The two were not measured in the same way.",
+  when the jobs or the engines of the repeats differ.
+- A value that is not verified is compared, and its cell says "Not verified". Only the drive's
+  values are compared, so there are eight on Btrfs too, and the caption adds "The values of normal
+  files on Btrfs are not compared."
+- Two runs of one day have their time in the label, and runs of two drives their models.
+- The records are read again when the dialog opens. One that is gone since is left out, and with
+  fewer than two there is "Nothing to Compare".
+- **Overlaid sustained writes** have the axis "The drive wrote, GB", since the seconds come from the
+  drive's counters (rule 42). A gap whose bytes are known is an open piece of the line. After one
+  whose bytes are not known the line ends, "—" follows in the list, and a line below the graph says
+  "{run label}: the counters could not be read for a while, so where its curve goes on is not
+  known." The other runs are drawn whole. What came after the request to stop is left out.
+- The caption of the list ends with "a dash means that run had already ended, or that its course is
+  not known there."
+
 ### Share dialog
 
 An AdwDialog, content width 620, titled "Share Result", with an AdwHeaderBar (Main 196-222). It
@@ -2957,8 +3058,10 @@ Content, top to bottom:
    "Image", "Text", "Files" (Main 199, 1732).
 2. The tab's content (below).
 3. A note row with the icon `channel-secure`: "A shared result leaves out the drive’s serial number,
-   the computer’s name, your user name and folder paths. The note stays out too, unless you include
-   it." (Main 216).
+   the computer’s name, your user name and folder paths. The drive’s model is shared as the drive
+   reports it. The note stays out, unless you include it." With "Include the Note" on, the last
+   sentence is "The note is shared as you wrote it." (Main 216, with the model since M6). When the
+   model was left out, another row says why, see "What a shared result leaves out".
 4. A boxed list with an AdwSwitchRow "Include the Note", off, with the subtitle "“{note}”", or "This
    result has no note" and insensitive when there is none (Main 217-219, 1702). It adds the note to
    the card and the text at once.
@@ -2970,8 +3073,8 @@ Content, top to bottom:
 - The preview: the result card scaled to the dialog's width (572 px, 312 px in a narrow window),
   with a 1 px border and 12 px rounded corners (Main 202, 1693, 1696; css 273-274; Notes 147).
 - End-aligned buttons "Save Image…" and "Copy Image" (suggested). The prototype only shows the
-  toasts "Saved as podokes-{D-Mmm-YYYY}-{kind}.png", for example "Saved as
-  podokes-14-Mar-2026-quick-test.png", and "Image copied" (Main 203, 1693, 1697; gap H13).
+  toasts "Saved as {file}", for example "Saved as podokes-2026-03-14-quick-test.png", and "Image
+  copied" (Main 203, 1693, 1697, there with another form of the date; gap H13, rule 34).
 
 #### Tab "Text"
 
@@ -2986,10 +3089,11 @@ Content, top to bottom:
 A boxed list of two AdwActionRows, each with a "Save…" button as suffix (Main 210-215, 1699-1701):
 
 - "JSON", subtitle "Everything this run measured, with its settings, for other programs". Toast:
-  "Saved as podokes-{D-Mmm-YYYY}-{kind}.json".
+  "Saved as {file}", suggested as "podokes-2026-03-14-{kind}.json".
 - "CSV", subtitle by kind: "The table: every workload, reading and writing, with each repeat" (quick
   test); "The values at each block size, with each repeat" (block sizes); "The speed and the amount
-  written, every second" (sustained write). Toast: "Saved as podokes-{D-Mmm-YYYY}-{kind}.csv".
+  written, every second" (sustained write). Toast: "Saved as {file}", suggested as
+  "podokes-2026-03-14-{kind}.csv".
 
 {kind} in the file names is "quick-test", "block-sizes" or "sustained-write" (Main 1693). The
 prototype shows neither a file chooser nor the content of the files (gap H13).
@@ -2997,8 +3101,23 @@ prototype shows neither a file chooser nor the content of the files (gap H13).
 #### What a shared result leaves out
 
 The drive's serial number, the computer's name, the user name and folder paths are never in the
-card, the text or the files; the note only with "Include the Note" (Main 216; research Decisions,
-"Sharing"; brief 10). The card and the text name the drive by its model and the place by its
+card, the text or the files, with two exceptions, the model and the note, which are texts of others
+(Main 216; research Decisions, "Sharing"; brief 10).
+
+- **The model** is what the drive says of itself. It is given for NVMe, SATA, USB and SD or eMMC
+  drives only, and only when it was compared with every private name that is known: those of the
+  record (label, path, server or dataset, UUID, serial number) and those of the computer (its name,
+  the user's login and home folder, the identifiers of its drives). Otherwise the drive is "Drive",
+  and a row in the dialog says why: "The drive’s model is left out: a private name was found in
+  it.", "The drive’s model is left out: Podokes could not read everything it has to be compared
+  with." or, for a virtual drive and any other, "The drive’s model is left out: this is not a kind
+  of drive whose model is known to be one." Nothing brings it back. A name that the computer had
+  once, and that somebody gave to a drive, is not found: that is why the row on privacy says that
+  the model is shared as the drive reports it.
+- **The note** is the user's own text and goes out as it was written, only with "Include the Note".
+
+Nor is the time zone in them, the release of the kernel, the ID of the run, or the free text of a
+failure, whose kind is named. The card and the text name the drive by its model and the place by its
 connection and filesystem, never by its name or mount point (Main 1123-1128, 1146-1149). The fio
 command with the real folder path is not part of sharing (research Interface).
 
@@ -3009,7 +3128,9 @@ style, drawn by the same code on screen and into the PNG (ResultCard 25-61; Main
 278-300; Notes 108, 146). Its graph keeps left to right in a mirrored layout (css 308). Its text is
 translated (brief 15). Parts, top to bottom:
 
-1. **Head**: the application icon (36 px), "Podokes" in heavy type, and at the end the kind in bold,
+1. **Head**: the application icon (36 px), "Podokes" in heavy type and below it, dimmed at 13 px,
+   "Measured with fio {version}", or "Measured with fio, version not recorded" where the result has
+   no version (since round 5; fio's MORAL-LICENSE asks for it), and at the end the kind in bold,
    "{Kind}" or "{Kind}, stopped" ("Quick test", "Sustained write, stopped"), above the day, followed
    by " · “{note}”" when the note is included (Main 1128).
 2. **Drive**: the model in large heavy type, and a dimmed line "{connection} · {filesystem}" plus ",
@@ -3043,7 +3164,15 @@ translated (brief 15). Parts, top to bottom:
    - question mark: "Not verified: Podokes can’t see where this place’s data comes from" (a place
      with unknown drives).
 
-A failed run that has values can be shared, and its card does not say that it failed (gap H4).
+A label of the graph's axis that would run over the right edge of the graph ends there instead of
+being centred on its tick (since round 5).
+
+A failed run that has values can be shared. Its card says ", failed" after the kind, and the title
+of the failure (rule 34); the prototype's did not (gap H4).
+
+A long model or note is cut with an ellipsis. The versions of Podokes and fio are those that
+measured, from the record; one that is not of a form that Podokes gives itself is "version not
+recorded".
 
 ### Text for forums
 
@@ -3066,7 +3195,9 @@ columns are made with spaces for a monospace code block:
      line and "Full speed from {size} (reading) and {size} (writing)." when found.
    - **Sustained write**: the ending sentence; then "Average {v} MB/s · {amount} written in
      {duration}."
-5. An empty line and the trust line followed by a full stop, as on the card.
+5. An empty line, the trust line followed by a full stop, as on the card, and as the last line how
+   it was measured: "Measured with fio {version}." or "Measured with fio, version not recorded."
+   (since round 5)
 
 #### Example
 
@@ -3089,6 +3220,7 @@ Small pieces, one at a time     69.3 (67.2–70.5)       156 (154–160)
   RND 4 KiB Q1
 
 Verified with the drive’s own counters.
+Measured with fio 3.43.
 ```
 
 A sustained write on drive B ends with:
@@ -3098,6 +3230,7 @@ No slowdown within 2 minutes (55 GB).
 Average 455 MB/s · 55 GB written in 2 min.
 
 Verified with the drive’s own counters.
+Measured with fio 3.43.
 ```
 
 ### Preferences dialog
@@ -3151,6 +3284,18 @@ reset" (Main 274-276, 1749).
   "Clear History" (destructive). On "Clear History" every result is deleted and the toast "History
   cleared" appears, without "Undo" (Main 160, 281, 1403-1407, 1752; Notes 84).
 
+In the application (M6):
+
+- "Keep Results" deletes at each start what is older than 365 or 91 days, never a baseline, a run
+  that goes on or a record that cannot be read, whose files stay as they are. It deletes nothing
+  while it is not certain which results are baselines, because the file that has them is missing, or
+  was made anew beside older results. Its subtitle then is "Nothing is deleted: Podokes does not
+  know every baseline. Choose the period again to start." and choosing one settles it.
+- The body of the alert is "Every earlier result is deleted, with its notes and baselines, and what
+  Undo could still bring back. This can’t be undone." When the notes and baselines could not be read
+  it adds "The file with them is replaced."
+- Both rows are insensitive while a test runs (rule 44).
+
 ### Support report
 
 An AdwDialog, content width 540, titled "Save Support Report", opened from the primary menu and from
@@ -3167,15 +3312,20 @@ Notes 117). Content:
      ("11 places on 10 drives"), then ": model, connection, filesystem and free space". The places
      counted include those that cannot be tested.
    - icon `dialog-information`, "Last Test": "{Kind} of {day}" plus ", failed: {failure title in
-     lower case}" for a failed run ("…, failed: the drive was unplugged"), then ": settings and
-     fio’s output"; "No test yet" without a result.
+     lower case}" for a failed run ("…, failed: the drive was unplugged"), then ": settings, values
+     and how it ended"; "No test yet" without a result. The prototype promised fio's output, which
+     Podokes does not keep.
    - icon `document-open-recent`, "Last Five Results": "{k} most recent: kind, date, drive, settings
      and values, without notes" ({k} up to 5); "No results yet" without a result.
-   - "Show the Report", expanding to the report's text in monospace.
+   - "Show the Report", expanding to the report's summary in monospace.
 3. A note row with the icon `channel-secure`: "Left out: serial numbers, the computer’s name, your
    user name, folder paths and your notes." (Main 256).
 4. An end-aligned button "Save…" (suggested), which closes the dialog and shows the toast "Saved as
-   podokes-support-report.txt" (Main 257, 1737).
+   {file}" (Main 257, 1737). The report is an archive, "podokes-report-2026-03-14.tar.gz": [the
+   architecture](../architecture.md#the-support-report) says what is in it. When a private value is
+   found in one of its files it is not saved: "The report is not saved: it still had something
+   private in it." A test that could not start is no record, so only the report of that session has
+   it.
 
 The text in the prototype (Main 1741): a first line "Podokes 0.1.0 (Flatpak, io.github.leinardi.
 Podokes) · fio 3.38 · GNOME 51 · Linux 6.18 · Fedora 44"; one line per place, "{place name with

@@ -30,7 +30,7 @@ body{margin:0}
 <div class="adw-root nt">
   <div style="display: flex; flex-direction: column; gap: 8px">
     <h1>Design notes</h1>
-    <p class="dim">The whole design as of round 4, final apart from the app icon, which is a placeholder and designed separately. The prototype is the artboard “Podokes, interactive prototype”: the window on the left, the review controls on the right. The review controls switch between the drives of the brief and about fifty states, grouped as Start, Quick, Failure, Window, Block sizes, Sustained, History, Compare, Share and Dialogs. <span class="new">New</span> marks what round 4 changed.</p>
+    <p class="dim">The whole design as of round 5, final apart from the app icon, which is a placeholder and designed separately. The prototype is the artboard “Podokes, interactive prototype”: the window on the left, the review controls on the right. The review controls switch between the drives of the brief and about fifty states, grouped as Start, Quick, Failure, Window, Block sizes, Sustained, History, Compare, Share and Dialogs. <span class="new">New</span> marks what round 5 changed.</p>
   </div>
 
   <h2>Structure</h2>
@@ -67,14 +67,14 @@ body{margin:0}
 
   <h2>Sustained write</h2>
   <ul>
-    <li><b>The limit</b> <span class="new">New</span> is a time with a cap on the amount: by default it writes for 2 minutes, but never more than 10 % of the drive’s capacity, and never so much that less than 10 % of the free space would remain. The start dialog has two spin rows, Time and Amount, at Most, preset from that rule and raisable up to the free-space limit; Preferences set the time and the share of the capacity. The dialog says what the cap is here, and the button names both: “Write for 2 min, up to 103 GB”.</li>
+    <li><b>The limit</b> is a time with a cap on the amount: by default it writes for 2 minutes, but never more than 10 % of the drive’s capacity, and never so much that less than 10 % of the free space would remain. The start dialog has two spin rows, Time and Amount, at Most, preset from that rule and raisable up to the free-space limit; Preferences set the time and the share of the capacity. The dialog says what the cap is here, and the button names both: “Write for 2 min, up to 103 GB”.</li>
     <li><b>A very large write</b> needs nothing more than the amount on the button. When the user raises it above 10 % of the drive’s size, a note gives the share and says that writing wears flash memory slightly. There is no confirmation.</li>
     <li><b>During the test</b>: the graph fills from left to right towards a dashed box that is the rest of the time to the limit; the header says how much is written and, once seen, where the speed fell.</li>
     <li><b>The drop rule</b>: the level is the median speed over 10 seconds; a drop is a level below 70 % of the best level so far that holds for at least 20 seconds. The live header says “The speed fell after about 180 MB” about 20 seconds after it happened, naming the amount written when it began. Shorter dips and declines of less than 30 % are only in the graph.</li>
     <li><b>The three endings</b> are sentences: “After about 180 MB the speed fell from 20.0 to 7.5 MB/s.” · “No slowdown within 2 minutes (77 GB).” (or, when the amount ends it first, “No slowdown within 51 GB (1 min 35 s).”) · “Stopped after 4 min and 1.8 GB. No slowdown until then.” Figures: average, amount written, time.</li>
     <li><b>As text</b>: under the finished graph, “Speed Every 10 Seconds” lists the time, the amount written and the median speed of each 10 seconds.</li>
     <li><b>The graph</b> shows the raw speed with its swings and pauses; after a drop it is shaded, with a dashed line at the drop and dotted lines at the two levels. For uneven drives a note says that the sentence gives the level.</li>
-    <li><b>Compared</b> runs are overlaid against the amount written, so a cache that fills up shows at the same place for every run, each with its sentence and average. <span class="new">New</span> Under the graph, the values as text: one row per step of the amount written (2.5 GB, 5 GB, … chosen so that there are at most 30 rows), one column per run, each the median speed over that step; a dash where a run had already ended.</li>
+    <li><b>Compared</b> runs are overlaid against the amount written, so a cache that fills up shows at the same place for every run, each with its sentence and average. Under the graph, the values as text: one row per step of the amount written (2.5 GB, 5 GB, … chosen so that there are at most 30 rows), one column per run, each the median speed over that step; a dash where a run had already ended.</li>
   </ul>
 
   <h2>History and baselines</h2>
@@ -106,6 +106,7 @@ body{margin:0}
   <ul>
     <li><b>One dialog, three tabs</b>: Image, Text, Files.</li>
     <li><b>The result card</b> is always 800 × 450, light or dark as chosen: Podokes and its icon, the kind of test and the date, the drive, connection, filesystem and test file, the results, the trust line and the version. Quick test: the four workloads, reading and writing. Block sizes and sustained write: the sentence and a small curve.</li>
+    <li><b>fio is named in every shared result</b> <span class="new">New</span>, because its licence file (MORAL-LICENSE) asks that published results say that fio was used, and which version. The wording is “Measured with fio 3.43”; when a result has no version, “Measured with fio, version not recorded”. On the card it stands in the head, dimmed, under “Podokes”; in the text for forums it is the last line, after the trust line. JSON and CSV carry it as data.</li>
     <li><b>Text for forums</b>: monospace columns that survive a code block, with the range of each value.</li>
     <li><b>Files</b>: JSON with everything, CSV for the table or the curve.</li>
     <li><b>Left out</b>, and said so in the dialog: the serial number, the computer’s name, the user name and folder paths. The note stays out unless “Include the Note” is on.</li>

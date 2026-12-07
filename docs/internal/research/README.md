@@ -111,7 +111,8 @@ it, with its evidence there.
 - The folder is checked before every job: it exists and is on the same device. (spike 2)
 - **fio's licence** is the GPL, version 2 only: `COPYING` of the bundled 3.43 is version 2, and its
   `MORAL-LICENSE` says so in words. The latter also asks whoever publishes results to name fio and
-  its version: to settle with the shared results of M6. (M0, 2026-10-18)
+  its version. (M0, 2026-10-18) So every shared result does: "Measured with fio 3.43", or "Measured
+  with fio, version not recorded". (Design, 2026-12-07)
 - **Live values come from the drive's counters, results from fio's JSON.** (spike 2)
 - **Stop** is SIGTERM, then SIGKILL after 5 s, or after 2 s when the application is gone. fio must
   not outlive the application. (spike 2; 5 s instead of 2 s for a stop since M2, 2026-11-07: on a
@@ -258,6 +259,11 @@ it, with its evidence there.
   definition, not measured. (prototype review, 2026-10-03)
 - **Sharing** leaves the note out unless the user includes it. **The support report** includes the
   last five results, without notes, as Cautes does. (prototype review, 2026-10-03)
+- **A shared result has the model of a real drive**, as the drive reports it, once it was compared
+  with every private name that is known. A name that nobody knows any more is not found, and the
+  dialog promises no more than that. (maintainer, 2026-12-07)
+- **Nothing changes the history while a test runs**: no note, no mark, no deletion and no saved file.
+  Looking, comparing and copying work. (maintainer, 2026-12-07)
 - **Other activity**: what the drive's counters show beyond the test's own bytes is recorded, and a
   run with much of it is marked. (spike 4) The warm-up of a read is on the counters and not in fio's
   bytes, so taken literally every read of an idle computer would be marked. Up to twice the job's

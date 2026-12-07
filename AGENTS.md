@@ -14,7 +14,7 @@ work, the tasks of the current milestone and their results; what to build is in
 why is in the [research](docs/internal/research/README.md).
 
 **State**: M0 to M5 are complete, but for the maintainer's look at the pictures; M6 (comparison,
-sharing and the rest of History) comes next. In place are the tooling, the Cargo workspaces, the
+sharing and the rest of History) is under way. In place are the tooling, the Cargo workspaces, the
 Meson build, the Flatpak manifests with fio, the CI workflows, the `machine` crate with the recorded
 trees of four computers, the `bench` crate, which `podokes run` drives from the command line, with
 records of real drives as test data, and the window with its sidebar of places, the page of a place,
@@ -30,7 +30,8 @@ excludes it, so nothing it depends on enters the application's lock file or `car
 bare `cargo` command at the root therefore leaves `meta/` out; the make targets run in both.
 
 `spikes/` and `art/prototype/` are records of the research and of the interface design. They are not
-edited, and every hook but the checks of pre-commit-hooks leaves them out.
+edited by hand: a new export of the design replaces files of `art/prototype/`, and nothing else does.
+Every hook but the checks of pre-commit-hooks leaves both out.
 
 ## Common commands
 
