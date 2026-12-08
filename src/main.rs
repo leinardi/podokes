@@ -31,6 +31,7 @@ mod graph;
 mod harness;
 mod history;
 mod history_view;
+mod history_worker;
 mod i18n;
 mod live_run;
 mod live_write;

@@ -20,14 +20,14 @@ use machine::drives::Behind;
 
 use crate::{
     note::{Glyph, Note},
-    place_entry::{PORTAL, PlaceEntry, Reach, Storage, name_of},
+    place_entry::{PlaceEntry, Reach, Storage, name_of},
     place_view::is_encrypted,
     words::{place, places, run},
 };
 
 /// What the record of a test has of `place` and its `drive`: the model, or what stands for it.
 pub(crate) fn model_of(place: &PlaceInfo, drive: Option<&DriveInfo>) -> String {
-    if place.file_system == PORTAL {
+    if place.is_indirect() {
         return places::folder(&Storage::Unknown);
     }
     if let Some(drive) = drive {
@@ -61,7 +61,7 @@ pub(crate) struct Subject {
 impl Subject {
     /// That of a test of the past, as its record has it.
     pub(crate) fn of_record(info: &RunInfo) -> Self {
-        let is_indirect = info.place.file_system == PORTAL;
+        let is_indirect = info.place.is_indirect();
         let drive = info
             .drive
             .as_ref()

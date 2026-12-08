@@ -294,7 +294,9 @@ impl Eyes {
         }
         let run = match ActiveRun::acquire(&self.paths.data) {
             Ok(run) => run,
-            Err(AcquireError::AlreadyRunning | AcquireError::PreviousEnding) => return Vec::new(),
+            Err(
+                AcquireError::AlreadyRunning | AcquireError::PreviousEnding | AcquireError::Saving,
+            ) => return Vec::new(),
             Err(error @ AcquireError::Io { .. }) => {
                 tracing::warn!("What earlier tests left is not removed: {error}");
                 return Vec::new();

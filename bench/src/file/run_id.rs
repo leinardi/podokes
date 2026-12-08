@@ -23,7 +23,7 @@ const LENGTH: usize = 32;
 
 /// What a run is known by: 128 random bits, as 32 hexadecimal digits. It is part of file names, so
 /// nothing else is accepted from a file.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct RunId(String);
 

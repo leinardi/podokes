@@ -44,7 +44,7 @@ use bench::{
     fio::{Engine, Fio},
     limit::{Kept, RunLimit},
     lock::{AcquireError, ActiveRun},
-    record::load,
+    record::load_from,
     runner::{Environment, Finished, Request, StartError, Stop, Writer, run},
     schedule::{Action, FioVersion, Folder, OLDEST_FIO, Refusal, Work},
     test::{
@@ -462,7 +462,7 @@ fn a_test_runs_to_its_end_and_is_recorded() {
     assert_eq!(bed.calls().len(), 16);
     assert!(bed.is_clean());
 
-    let loaded = load(finished.record.as_ref().unwrap()).unwrap();
+    let loaded = load_from(finished.record.as_ref().unwrap()).unwrap();
     assert!(!loaded.is_damaged);
     assert_eq!(loaded.info, finished.info);
     assert_eq!(loaded.state.values, finished.state.values);

@@ -25,7 +25,7 @@ use bench::{
         Written,
     },
     fio::{Engine, Processor, Report},
-    record::{Recorder, RunInfo, Timing, load},
+    record::{Recorder, RunInfo, Timing, load_from},
     runner::Finished,
     schedule::{Action, Folder, Job, Step, Work},
     test::{Amount, GIB, MIB, SustainedWrite, Test},
@@ -224,7 +224,7 @@ impl Write {
     /// Its record in the directory `runs`, on the stick of a real one.
     fn record(&self, runs: &Path) -> std::path::PathBuf {
         let real = tempfile::tempdir().expect("a directory");
-        let real = load(&copy_into(real.path())["stick-sustained"]).expect("a record");
+        let real = load_from(&copy_into(real.path())["stick-sustained"]).expect("a record");
         let mut place = real.info.place;
         place.label = Some("KINGSTON".to_owned());
         let info = RunInfo::new(
@@ -299,7 +299,7 @@ impl Said {
     fn of(write: &Write) -> Self {
         let directory = tempfile::tempdir().expect("a directory");
         let record = write.record(directory.path());
-        let loaded = load(&record).expect("a record");
+        let loaded = load_from(&record).expect("a record");
         assert!(!loaded.is_damaged, "{write:?}");
         let finished = Finished {
             info: loaded.info,
@@ -326,7 +326,7 @@ impl Said {
         let page_card = page.write;
 
         // The dialog of the history, from the record.
-        let dialog = ResultView::of(load(&record).expect("a record"), NOW_MS, true);
+        let dialog = ResultView::of(load_from(&record).expect("a record"), NOW_MS, true);
         let dialog = dialog.expect("it has ended");
         assert_eq!(dialog.answer.sentence, answer.sentence);
         assert_eq!(dialog.answer.figures, answer.figures);
@@ -407,7 +407,7 @@ impl Said {
 }
 
 fn row(record: &Path) -> String {
-    main_result(&PastRun::of(load(record).expect("a record")).expect("it has ended"))
+    main_result(&PastRun::of(load_from(record).expect("a record")).expect("it has ended"))
 }
 
 /// The three ends of the test, its other ends, and what every place says of each.
@@ -656,7 +656,7 @@ fn an_old_record_without_a_second_says_why_nothing_is_known() {
     change(record, |end| {
         end["results"]["sustained"] = serde_json::Value::Null;
     });
-    let loaded = load(record).expect("a record");
+    let loaded = load_from(record).expect("a record");
     assert_eq!(loaded.state.coverage, Coverage::NotFollowed);
     let view = ResultView::of(loaded, NOW_MS, true).expect("it has ended");
     assert_eq!((view.answer.sentence, view.write), (None, None));
@@ -766,7 +766,7 @@ fn a_damaged_record_names_neither() {
                 }),
             }
             assert_eq!(row(&record), "Slowdown not known", "{damage}");
-            let loaded = load(&record).expect("a record");
+            let loaded = load_from(&record).expect("a record");
             assert!(loaded.is_damaged, "{damage}");
             let view = ResultView::of(loaded, NOW_MS, true).expect("it has ended");
             assert_eq!(view.answer.sentence, None);
@@ -805,7 +805,7 @@ fn a_record_cut_at_any_line_names_no_course() {
                 let half = lines.get(cut).map_or("", |line| &line[..line.len() / 2]);
                 for rest in ["", half] {
                     fs::write(&journal, lines[..cut].concat() + rest).expect("a cut");
-                    let loaded = load(&record).expect("a record");
+                    let loaded = load_from(&record).expect("a record");
                     let (is_damaged, state) = (loaded.is_damaged, loaded.state.clone());
                     let is_whole = cut == lines.len();
                     let view = ResultView::of(loaded, NOW_MS, true).expect("it has ended");
@@ -868,7 +868,7 @@ fn the_card_says_what_limited_the_amount_and_where_it_was_written() {
     assert_eq!(Said::of(&less).notes(), [text]);
 
     let directory = tempfile::tempdir().expect("a directory");
-    let mut loaded = load(&less.record(directory.path())).expect("a record");
+    let mut loaded = load_from(&less.record(directory.path())).expect("a record");
     let mut subject = Subject::of_record(&loaded.info);
     subject.is_btrfs = true;
     loaded.info.test.limit = Some(bench::limit::RunLimit::new(GIB, SECOND).expect("a limit"));
@@ -898,7 +898,7 @@ fn the_writes_of_real_drives_have_their_answer() {
         ("hdd-sustained", "No slowdown within 2 minutes (13 GB)."),
     ] {
         assert_eq!(row(&records[name]), sentence.trim_end_matches('.'));
-        let loaded = load(&records[name]).expect("a record");
+        let loaded = load_from(&records[name]).expect("a record");
         let view = ResultView::of(loaded, NOW_MS, true).expect("it has ended");
         assert_eq!(view.answer.sentence.as_deref(), Some(sentence));
         let about = view.answer.about_figures.expect("the limits");

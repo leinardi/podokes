@@ -21,18 +21,29 @@
 //! run goes on so that a crash leaves evidence, and read back for the history.
 //!
 //! A [`Recorder`] belongs to the runner: it takes every event, keeps the run's state and writes the
-//! files. [`load`] reads a record back by replaying its journal; [`list`], [`delete`] and [`prune`]
-//! keep the records as a history.
+//! files. [`Runs`] reads the records back by replaying their journals. [`Changes`] is the one way to change
+//! what is kept as a history: the notes and baselines beside the records ([`Marks`]), and which records there
+//! are.
 
+mod change;
+mod clearing;
+mod deletion;
 mod info;
 mod key;
+mod marks;
 mod read;
+mod runs;
 mod write;
 
 pub use self::{
-    info::{DriveInfo, PlaceInfo, RunInfo, Versions},
+    change::{ChangeError, Changes, Retention},
+    clearing::ClearingError,
+    deletion::Deleted,
+    info::{DriveInfo, PORTAL, PlaceInfo, RunInfo, Versions},
     key::{identity_key, known_identity_key},
-    read::{DeleteError, Entry, LoadError, Loaded, Status, delete, list, load, prune},
+    marks::{LONGEST_NOTE, MarkedKind, MarkedPlace, Marks, MarksError, clean as clean_note},
+    read::{Entry, LoadError, Loaded, Status, load_from, prune},
+    runs::{ListError, Runs},
     write::{Recorder, Timing},
 };
 
@@ -55,6 +66,9 @@ const LIVE: &str = "live.lock";
 
 /// The columns of [`TRACE`]: milliseconds into the run, the number of the step, and the speed.
 const TRACE_HEADER: &str = "ms,step,bytes_per_second\n";
+
+#[cfg(test)]
+mod tests;
 
 /// `result.json`.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]

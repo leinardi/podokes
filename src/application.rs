@@ -24,6 +24,7 @@ use std::{cell::Ref, fmt, path::PathBuf, rc::Rc};
 use adw::{prelude::*, subclass::prelude::*};
 use bench::{
     file::RunId,
+    record::ChangeError,
     time::{Clock as _, SystemClock},
 };
 use gtk::{gio, glib, glib::clone};
@@ -35,6 +36,7 @@ use crate::{
     demo::Session,
     history::{self, History},
     history_view::HistoryView,
+    history_worker::{Answer, Change, Changed, HistoryWorker, is_busy},
     mount_watch::MountWatch,
     paths::Paths,
     place_entry::{PlaceEntry, Target},
@@ -84,6 +86,7 @@ mod imp {
         config,
         demo::{Session, Stage},
         history::History,
+        history_worker::HistoryWorker,
         live_run::LiveRun,
         mount_watch::MountWatch,
         paths::Paths,
@@ -105,6 +108,8 @@ mod imp {
         pub(super) history: RefCell<Rc<History>>,
         /// Counts how often it was read.
         pub(super) history_reads: Cell<u64>,
+        /// The thread that changes it, once there was a change.
+        pub(super) history_worker: OnceCell<HistoryWorker>,
         pub(super) settings: OnceCell<gio::Settings>,
         /// The thread that watches what may disturb a test, what it watches, and what it saw of that.
         pub(super) conditions: RefCell<Option<ConditionsWorker>>,
@@ -162,7 +167,10 @@ mod imp {
                 glib::spawn_future_local(glib::clone!(
                     #[weak]
                     obj,
-                    async move { obj.load_history().await }
+                    async move {
+                        obj.load_history().await;
+                        obj.settle_history().await;
+                    }
                 ));
             }
         }
@@ -578,6 +586,53 @@ impl Application {
             self,
             async move { app.load_history().await }
         ));
+    }
+
+    /// Reads the history after a test, and changes what the test did not let be changed.
+    fn history_after_test(&self) {
+        // An undo that was refused is known to nobody else, so the application stays for it.
+        let hold = self.hold();
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = app)]
+            self,
+            async move {
+                app.load_history().await;
+                app.settle_history().await;
+                drop(hold);
+            }
+        ));
+    }
+
+    /// Changes the history, or saves a file, on the thread that does that. Until it is done the application stays,
+    /// also with its window closed.
+    pub(crate) async fn change_history(&self, change: Change) -> Answer {
+        let _hold = self.hold();
+        let imp = self.imp();
+        if imp.history_worker.get().is_none() {
+            let worker =
+                HistoryWorker::start(self.paths().data.clone()).map_err(ChangeError::Io)?;
+            imp.history_worker.get_or_init(|| worker);
+        }
+        let Some(worker) = imp.history_worker.get().cloned() else {
+            return Ok(Changed::Nothing);
+        };
+        worker.change(change).await
+    }
+
+    /// Finishes the changes of the history that were cut off, or refused because a test ran.
+    pub(crate) async fn settle_history(&self) {
+        match self
+            .change_history(Change::Settle { older_than: None })
+            .await
+        {
+            Ok(Changed::Nothing) => {}
+            Ok(_) => self.load_history().await,
+            // It is tried again after the next test and at the next start.
+            Err(error) if is_busy(&error) => {
+                tracing::info!("The changes of the history that were cut off wait: {error}");
+            }
+            Err(error) => tracing::warn!("The history cannot be put in order: {error}"),
+        }
     }
 
     /// The state that the window shows. No signal is emitted while it is borrowed.

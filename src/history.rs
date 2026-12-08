@@ -23,7 +23,7 @@ use bench::{
     event::{Failure, How},
     file::RunId,
     files::CappedReadError,
-    record::{self, DriveInfo, LoadError, Loaded, PlaceInfo, Status, known_identity_key},
+    record::{DriveInfo, LoadError, Loaded, PlaceInfo, Runs, Status, known_identity_key},
     speed::Speed,
     state::{Direction, Finding, FullSpeeds, Results},
     test::{FileSize, FileSizeSetting, Kind, Test},
@@ -36,7 +36,7 @@ use machine::{
 
 use crate::{
     paths::Paths,
-    place_entry::{PORTAL, PlaceEntry, name_of},
+    place_entry::{PlaceEntry, name_of},
     write_result::WriteFacts,
 };
 
@@ -158,7 +158,7 @@ impl PastRun {
 
     /// Whether it was in a folder that is reached through a service of the system.
     pub(crate) fn is_through_portal(&self) -> bool {
-        self.place.file_system == PORTAL
+        self.place.is_indirect()
     }
 
     /// Whether values of it did not come from the drive.
@@ -255,7 +255,12 @@ impl Unreadable {
             // The test died before it had described itself, or is about to.
             LoadError::Read(CappedReadError::Io(error))
                 if error.kind() == std::io::ErrorKind::NotFound => {}
-            LoadError::Read(_) | LoadError::NotUnderstood(_) | LoadError::AnotherRun => {
+            // It was deleted meanwhile.
+            LoadError::NotFound => {}
+            LoadError::Read(_)
+            | LoadError::NotUnderstood(_)
+            | LoadError::AnotherRun
+            | LoadError::Clearing(_) => {
                 self.damaged += 1;
             }
         }
@@ -273,7 +278,7 @@ pub(crate) struct History {
 
 /// Reads the record of the test `id` in `paths`. None when that cannot be done any more.
 pub(crate) fn load(paths: &Paths, id: &RunId) -> Option<Loaded> {
-    match record::load(&paths.runs().join(id.as_str())) {
+    match Runs::new(&paths.data).load(id) {
         Ok(loaded) => Some(loaded),
         Err(error) => {
             tracing::warn!("The record {id} cannot be read: {error}");
@@ -285,7 +290,7 @@ pub(crate) fn load(paths: &Paths, id: &RunId) -> Option<Loaded> {
 impl History {
     /// Reads the records of `paths`. What cannot be read is only counted.
     pub(crate) fn read(paths: &Paths) -> Self {
-        let entries = record::list(&paths.runs()).unwrap_or_else(|error| {
+        let entries = Runs::new(&paths.data).list().unwrap_or_else(|error| {
             tracing::warn!("The history cannot be read: {error}");
             Vec::new()
         });

@@ -497,6 +497,7 @@ fn a_page_says_why_a_test_cannot_start() {
         }),
         StartError::Locked(AcquireError::AlreadyRunning),
         StartError::Locked(AcquireError::PreviousEnding),
+        StartError::Locked(AcquireError::Saving),
         StartError::PlaceUnknown,
         StartError::PlaceChanged,
         StartError::Files(std::io::Error::other("no room")),

@@ -17,7 +17,10 @@ use std::{fs, io, path::Path, time::Duration};
 
 use serde::Deserialize;
 
-use super::{FORMAT, FORMAT_1, JOURNAL, LIVE, RESULT, RUN, ResultFile, RunInfo};
+use super::{
+    FORMAT, FORMAT_1, JOURNAL, LIVE, RESULT, RUN, ResultFile, RunInfo, clearing::ClearingError,
+    deletion::remove_directory,
+};
 use crate::{
     event::{End, EndedBy, EventKind, Failure, How, RunEvent, WriteEnd, Written},
     file::RunId,
@@ -50,6 +53,12 @@ pub enum LoadError {
     /// It is the record of another run than its name says.
     #[error("the record has the name of another run")]
     AnotherRun,
+    /// There is none, or not any more.
+    #[error("there is no such record")]
+    NotFound,
+    /// Whether it was cleared cannot be told.
+    #[error(transparent)]
+    Clearing(#[from] ClearingError),
 }
 
 /// Whether the run of a record goes on.
@@ -95,13 +104,13 @@ fn parse<'text, T: Deserialize<'text>>(text: &'text [u8]) -> Result<T, LoadError
     Ok(serde_json::from_slice(text)?)
 }
 
-/// Reads the record in `directory`. A journal counts up to its first line that is not whole or not
-/// understood.
+/// Reads the record in `directory`, whether or not it still belongs to the history. It is for the records of
+/// the tests: everything else reads them by their ID, through [`super::Runs`].
 ///
 /// # Errors
 ///
 /// A newer Podokes wrote it, or its description cannot be read.
-pub fn load(directory: &Path) -> Result<Loaded, LoadError> {
+pub fn load_from(directory: &Path) -> Result<Loaded, LoadError> {
     // Looked at first: a run that ends meanwhile then is live here, and never one that died.
     let is_live = is_live(directory);
     let info: RunInfo = parse(&read_capped(&directory.join(RUN), MAX_JSON)?)?;
@@ -249,7 +258,7 @@ fn complete_format_1(state: &mut RunState, has_shared_seconds: bool) {
 }
 
 /// Whether a live run holds the record in `directory`.
-fn is_live(directory: &Path) -> bool {
+pub(super) fn is_live(directory: &Path) -> bool {
     let lock = directory.join(LIVE);
     // Only what is there is locked: looking at a record makes no file in it.
     Lock::is_held(&lock).unwrap_or_else(|error| {
@@ -269,13 +278,9 @@ pub struct Entry {
     pub loaded: Result<Loaded, LoadError>,
 }
 
-/// The records in the directory `runs`, the newest first, and after them those that cannot be read.
-/// What has not the name of a run is no record.
-///
-/// # Errors
-///
-/// The directory cannot be read. One that does not exist has no records.
-pub fn list(runs: &Path) -> io::Result<Vec<Entry>> {
+/// The records in the directory `runs`, the newest first, and after them those that cannot be read, whether
+/// or not they are being cleared.
+pub(super) fn list_all(runs: &Path) -> io::Result<Vec<Entry>> {
     let found = match fs::read_dir(runs) {
         Ok(found) => found,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -293,7 +298,7 @@ pub fn list(runs: &Path) -> io::Result<Vec<Entry>> {
         };
         entries.push(Entry {
             id,
-            loaded: load(&entry.path()),
+            loaded: load_from(&entry.path()),
         });
     }
     entries.sort_by_key(|entry| {
@@ -307,31 +312,6 @@ pub fn list(runs: &Path) -> io::Result<Vec<Entry>> {
     Ok(entries)
 }
 
-/// Why a record was not deleted.
-#[derive(Debug, thiserror::Error)]
-pub enum DeleteError {
-    /// Its run goes on.
-    #[error("the run goes on")]
-    Live,
-    /// The I/O error.
-    #[error(transparent)]
-    Io(#[from] io::Error),
-}
-
-/// Deletes the record of the run `id` in the directory `runs`, whatever is in it.
-///
-/// # Errors
-///
-/// The run goes on, or the record cannot be removed.
-pub fn delete(runs: &Path, id: &RunId) -> Result<(), DeleteError> {
-    let directory = runs.join(id.as_str());
-    if is_live(&directory) {
-        return Err(DeleteError::Live);
-    }
-    fs::remove_dir_all(directory)?;
-    Ok(())
-}
-
 /// Removes the records of runs that measured nothing: those that died before, and those that did not
 /// get to remove their own. `_run` is the proof that no
 /// run is making its record now.
@@ -339,8 +319,8 @@ pub fn delete(runs: &Path, id: &RunId) -> Result<(), DeleteError> {
 /// # Errors
 ///
 /// The directory cannot be read, or a record not be removed.
-pub fn prune(runs: &Path, _run: &ActiveRun) -> Result<(), DeleteError> {
-    for entry in list(runs)? {
+pub fn prune(runs: &Path, _run: &ActiveRun) -> io::Result<()> {
+    for entry in list_all(runs)? {
         let is_empty = match &entry.loaded {
             Ok(loaded) => {
                 loaded.status != Status::Live
@@ -353,8 +333,9 @@ pub fn prune(runs: &Path, _run: &ActiveRun) -> Result<(), DeleteError> {
             }
             Err(_) => false,
         };
-        if is_empty {
-            delete(runs, &entry.id)?;
+        let directory = runs.join(entry.id.as_str());
+        if is_empty && !is_live(&directory) {
+            remove_directory(&directory)?;
         }
     }
     Ok(())

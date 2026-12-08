@@ -20,11 +20,17 @@
 //! `fio.lock` shared from before it starts fio until it has reaped it. A start takes both without
 //! waiting and gives back the second: while the fio of a run whose owner was killed is still ending,
 //! the start is refused.
+//!
+//! A third one, `history.lock`, keeps a test and a change of the history apart: the run holds it as long as
+//! it lives, and whoever writes takes it from before the first byte until the last is on the disk. A start
+//! waits a moment for a writer, and a writer for a run that only looks what others have left.
 
 use std::{
     fs::{File, OpenOptions},
     io,
     path::{Path, PathBuf},
+    thread,
+    time::Duration,
 };
 
 use rustix::{fs::FlockOperation, io::Errno};
@@ -35,6 +41,12 @@ use crate::files::make_directory;
 const ACTIVE_RUN: &str = "active-run.lock";
 /// The lock the guards hold shared.
 const FIO: &str = "fio.lock";
+/// The lock of the active run and of whoever changes the history.
+const HISTORY: &str = "history.lock";
+/// How long a start waits for a writer, and a writer for whoever has the lock.
+pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
+/// How long either waits before it tries again.
+const PAUSE: Duration = Duration::from_millis(20);
 
 /// Why the locks could not be taken.
 #[derive(Debug, thiserror::Error)]
@@ -45,6 +57,9 @@ pub enum AcquireError {
     /// The fio of an earlier run is still ending.
     #[error("the previous test is still ending")]
     PreviousEnding,
+    /// A change of the history is still being written.
+    #[error("Podokes is still saving")]
+    Saving,
     /// The directory or a lock file could not be made, opened or locked.
     #[error("cannot lock {path}: {source}")]
     Io {
@@ -60,33 +75,134 @@ pub enum AcquireError {
 #[derive(Debug)]
 pub struct ActiveRun {
     _held: Lock,
+    _history: Lock,
     fio: PathBuf,
 }
 
 impl ActiveRun {
-    /// Takes the locks in the directory `data`, which is made if needed.
+    /// Takes the locks in the directory `data`, which is made if needed. It waits 5 s for whoever writes
+    /// into the history.
     ///
     /// # Errors
     ///
-    /// Another run is active or still ending, or the locks cannot be made or opened.
+    /// Another run is active or still ending, the history is still being written, or the locks cannot be made
+    /// or opened.
     pub fn acquire(data: &Path) -> Result<Self, AcquireError> {
+        Self::acquire_within(data, PATIENCE)
+    }
+
+    pub(crate) fn acquire_within(data: &Path, patience: Duration) -> Result<Self, AcquireError> {
         make_directory(data).map_err(|source| AcquireError::Io {
             path: data.to_path_buf(),
             source,
         })?;
         let held =
             Lock::try_exclusive(&data.join(ACTIVE_RUN))?.ok_or(AcquireError::AlreadyRunning)?;
+        let history = data.join(HISTORY);
+        let history =
+            wait(patience, || Lock::try_exclusive(&history))?.ok_or(AcquireError::Saving)?;
         let fio = data.join(FIO);
         let probe = Lock::try_exclusive(&fio)?.ok_or(AcquireError::PreviousEnding)?;
         // Given back here, before any guard of this run takes it shared.
         drop(probe);
-        Ok(Self { _held: held, fio })
+        Ok(Self {
+            _held: held,
+            _history: history,
+            fio,
+        })
     }
 
     /// The lock file of the guards.
     #[must_use]
     pub fn fio_lock(&self) -> &Path {
         &self.fio
+    }
+}
+
+/// Why the history cannot be changed now.
+#[derive(Debug, thiserror::Error)]
+pub enum HistoryLockError {
+    /// A test runs or its fio is still ending, or somebody else changes the history.
+    #[error("a test runs, or another Podokes is still saving")]
+    Busy,
+    /// The directory or a lock file could not be made, opened or locked.
+    #[error("cannot lock {path}: {source}")]
+    Io {
+        /// The file or directory.
+        path: PathBuf,
+        /// The error.
+        source: io::Error,
+    },
+}
+
+impl From<AcquireError> for HistoryLockError {
+    fn from(error: AcquireError) -> Self {
+        match error {
+            AcquireError::Io { path, source } => Self::Io { path, source },
+            AcquireError::AlreadyRunning | AcquireError::PreviousEnding | AcquireError::Saving => {
+                Self::Busy
+            }
+        }
+    }
+}
+
+/// The right to write into the history, or for the user while no test may be disturbed, held until dropped. No
+/// test runs meanwhile, and none starts.
+#[derive(Debug)]
+pub struct HistoryLock {
+    _held: Lock,
+}
+
+impl HistoryLock {
+    /// Takes the lock in the directory `data`, which is made if needed. It waits up to 5 s, so never on the
+    /// thread of a window.
+    ///
+    /// # Errors
+    ///
+    /// A test runs all the time, its fio is still ending, or another one writes; or the lock cannot be made or
+    /// opened.
+    pub fn acquire(data: &Path) -> Result<Self, HistoryLockError> {
+        Self::acquire_within(data, PATIENCE)
+    }
+
+    pub(crate) fn acquire_within(
+        data: &Path,
+        patience: Duration,
+    ) -> Result<Self, HistoryLockError> {
+        make_directory(data).map_err(|source| HistoryLockError::Io {
+            path: data.to_path_buf(),
+            source,
+        })?;
+        let (history, fio) = (data.join(HISTORY), data.join(FIO));
+        let held = wait(patience, || {
+            let Some(held) = Lock::try_exclusive(&history)? else {
+                return Ok(None);
+            };
+            // The fio of a run whose owner was killed is a test too. Only looked at: nobody else takes it
+            // while the lock of the history is held.
+            Ok::<_, AcquireError>(Lock::try_exclusive(&fio)?.map(|_probe| held))
+        })?;
+        Ok(Self {
+            _held: held.ok_or(HistoryLockError::Busy)?,
+        })
+    }
+}
+
+/// What `attempt` gives, which is made until it gives something or `patience` is over.
+fn wait<T, E>(
+    patience: Duration,
+    mut attempt: impl FnMut() -> Result<Option<T>, E>,
+) -> Result<Option<T>, E> {
+    let mut waited = Duration::ZERO;
+    loop {
+        if let Some(given) = attempt()? {
+            return Ok(Some(given));
+        }
+        if waited >= patience {
+            return Ok(None);
+        }
+        thread::sleep(PAUSE);
+        waited += PAUSE;
     }
 }
 
@@ -119,21 +235,24 @@ impl Lock {
 
     /// Locks the file at `path`, which is made if needed, without waiting; `None` when it is taken.
     pub(crate) fn try_exclusive(path: &Path) -> Result<Option<Self>, AcquireError> {
-        let failed = |source| AcquireError::Io {
+        Self::try_exclusive_io(path).map_err(|source| AcquireError::Io {
             path: path.to_path_buf(),
             source,
-        };
+        })
+    }
+
+    /// The same, with the error alone.
+    pub(crate) fn try_exclusive_io(path: &Path) -> io::Result<Option<Self>> {
         let file = OpenOptions::new()
             .read(true)
             .write(true)
             .create(true)
             .truncate(false)
-            .open(path)
-            .map_err(failed)?;
+            .open(path)?;
         match rustix::fs::flock(&file, FlockOperation::NonBlockingLockExclusive) {
             Ok(()) => Ok(Some(Self(file))),
             Err(Errno::WOULDBLOCK) => Ok(None),
-            Err(error) => Err(failed(error.into())),
+            Err(error) => Err(error.into()),
         }
     }
 }
@@ -159,6 +278,39 @@ mod tests {
         ));
         drop(first);
         ActiveRun::acquire(&data.path().join("podokes")).unwrap();
+    }
+
+    #[test]
+    fn a_test_and_a_writer_wait_for_each_other_and_give_up() {
+        let data = tempfile::tempdir().unwrap();
+        let data = data.path();
+        let writer = HistoryLock::acquire(data).unwrap();
+        assert!(matches!(
+            ActiveRun::acquire_within(data, PAUSE),
+            Err(AcquireError::Saving)
+        ));
+        assert!(matches!(
+            HistoryLock::acquire_within(data, PAUSE),
+            Err(HistoryLockError::Busy)
+        ));
+        // One that ends in time is waited for.
+        let run = thread::scope(|scope| {
+            let run = scope.spawn(|| ActiveRun::acquire(data));
+            thread::sleep(PAUSE * 3);
+            drop(writer);
+            run.join().unwrap().unwrap()
+        });
+        assert!(matches!(
+            HistoryLock::acquire_within(data, PAUSE),
+            Err(HistoryLockError::Busy)
+        ));
+        let writer = thread::scope(|scope| {
+            let writer = scope.spawn(|| HistoryLock::acquire(data));
+            thread::sleep(PAUSE * 3);
+            drop(run);
+            writer.join().unwrap()
+        });
+        writer.unwrap();
     }
 
     #[test]

@@ -34,7 +34,7 @@ use std::{
 use bench::{
     fio::{Engine, Fio, Guarded, StartError},
     guard::{GRACE, ORPHAN_GRACE, Outcome, Sent},
-    lock::{AcquireError, ActiveRun},
+    lock::{AcquireError, ActiveRun, HistoryLock, HistoryLockError},
     schedule::{Folder, Job, Work},
     test::{MIB, Workload},
     time::{Clock as _, SystemClock},
@@ -168,6 +168,12 @@ fn a_killed_owner_takes_the_program_with_it() {
         ActiveRun::acquire(&data),
         Err(AcquireError::PreviousEnding)
     ));
+    // Nor is anything written into the history while it goes on.
+    assert!(matches!(
+        HistoryLock::acquire(&data),
+        Err(HistoryLockError::Busy)
+    ));
+    assert!(is_there(pid));
     // SIGKILL.
     let killed = clock.now();
     owner.kill().unwrap();

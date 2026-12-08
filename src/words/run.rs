@@ -185,6 +185,9 @@ pub(crate) fn not_started(error: &StartError, is_flatpak: bool) -> String {
         StartError::Locked(AcquireError::PreviousEnding) => {
             gettext("The previous test is still ending. Try again in a moment.")
         }
+        StartError::Locked(AcquireError::Saving) => {
+            gettext("Podokes is still saving. Try again in a moment.")
+        }
         StartError::Refused(reason) => refusal(reason, is_flatpak),
         StartError::PlaceUnknown => gettext("Podokes can’t see what is mounted at the place."),
         StartError::PlaceChanged => gettext(

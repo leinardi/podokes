@@ -24,6 +24,9 @@ use serde::{Deserialize, Serialize};
 use super::FORMAT;
 use crate::{file::RunId, schedule::FioVersion, test::Test};
 
+/// The filesystem of the folders that a service of the system shows: they are reached indirectly.
+pub const PORTAL: &str = "fuse.portal";
+
 /// `run.json`: what ran and on what.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunInfo {
@@ -116,6 +119,12 @@ impl RunInfo {
 }
 
 impl PlaceInfo {
+    /// Whether it is a folder that is reached through a service of the system.
+    #[must_use]
+    pub fn is_indirect(&self) -> bool {
+        self.file_system == PORTAL
+    }
+
     /// What a record keeps of `place`, where `mount` is mounted.
     #[must_use]
     pub fn new(place: &Place, mount: &MountedAt) -> Self {

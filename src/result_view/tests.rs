@@ -15,7 +15,7 @@
 
 use std::{fs, path::Path};
 
-use bench::{record::load, runner::Finished};
+use bench::{record::load_from, runner::Finished};
 
 use super::*;
 use crate::{
@@ -27,7 +27,7 @@ use crate::{
 const NOW_MS: u64 = 1_798_000_000_000;
 
 fn view(record: &Path) -> ResultView {
-    let loaded = load(record).expect("a record");
+    let loaded = load_from(record).expect("a record");
     ResultView::of(loaded, NOW_MS, true).expect("it has ended")
 }
 
@@ -236,7 +236,7 @@ fn full_speed_of(end: &serde_json::Value, direction: &str) -> u64 {
 
 /// What the row of the history says of `record`, which the page of a place has too.
 fn row(record: &Path) -> String {
-    main_result(&PastRun::of(load(record).expect("a record")).expect("it has ended"))
+    main_result(&PastRun::of(load_from(record).expect("a record")).expect("it has ended"))
 }
 
 #[test]
@@ -326,7 +326,7 @@ fn a_value_from_memory_takes_the_full_speeds_away_everywhere() {
     let directory = tempfile::tempdir().expect("a directory");
     let record = &copy_into(directory.path())["stick-blocks"];
     let command_line = || {
-        let loaded = load(record).expect("a record");
+        let loaded = load_from(record).expect("a record");
         assert!(!loaded.is_damaged);
         let finished = Finished {
             info: loaded.info,

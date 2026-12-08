@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use bench::record::{Loaded, load};
+use bench::record::{Loaded, load_from};
 
 use super::*;
 use crate::{
@@ -29,7 +29,7 @@ fn records() -> BTreeMap<String, Loaded> {
     let directory = tempfile::tempdir().expect("a directory");
     copy_into(directory.path())
         .into_iter()
-        .map(|(name, copy)| (name, load(&copy).expect("a whole record")))
+        .map(|(name, copy)| (name, load_from(&copy).expect("a whole record")))
         .collect()
 }
 

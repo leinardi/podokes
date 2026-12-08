@@ -26,7 +26,7 @@ use adw::prelude::*;
 use bench::{
     analysis::Warning,
     event::{Failure, How},
-    record,
+    record::Runs,
     state::{RunState, Value},
     verify::Trust,
 };
@@ -123,7 +123,8 @@ impl Demo {
     }
 
     fn records(&self) -> usize {
-        record::list(&self.stage.session.paths().runs())
+        Runs::new(&self.stage.session.paths().data)
+            .list()
             .expect("the records are listed")
             .len()
     }

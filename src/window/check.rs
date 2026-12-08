@@ -32,7 +32,7 @@ use adw::prelude::*;
 use bench::{
     file::{Progress, WriteError, Written},
     fio::Fio,
-    record,
+    record::Runs,
     runner::{StartError, Stop},
     state::{RunState, Value},
     test::{Amount, Kind, MIB, SustainedWrite},
@@ -295,7 +295,7 @@ impl Bed {
 
     /// The runs that are kept in the history.
     fn kept(&self) -> Vec<RunState> {
-        let entries = record::list(&self.paths.runs()).expect("the records");
+        let entries = Runs::new(&self.paths.data).list().expect("the records");
         entries
             .into_iter()
             .map(|entry| entry.loaded.expect("a whole record").state)

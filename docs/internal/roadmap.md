@@ -1119,7 +1119,17 @@ to 37 and 44, and the sections "In the application (M6)") and in
    - Done when: DW, plus a file that is damaged, missing or of a newer version loses no record; two
      instances, or `podokes run` beside the window, lose no note; an undone deletion gives the same
      bytes back; a crash after any step of a deletion, an undo or a clearing leaves every record
-     whole or gone, with its marks; nothing of it reads or writes on the GTK main thread.
+     whole or gone, with its marks;
+     nothing of it reads or writes on the GTK main thread. **Done** on 2026-12-08: all of it holds.
+     Each change dies at every point it passes, once for each time it passes it, and the next start
+     leaves each result whole or gone. An error in the middle of a deletion or an undo deletes
+     nothing either. A clearing that dies there, a newer result that is marked, and any number of
+     starts keep the newer one with its marks. A record that is cleared or deleted while it is read
+     is not given; without the second look that fails. Two processes write 200 notes at once and
+     lose none; a test in another process keeps every change out, and a writer that hangs refuses
+     the start after 5 s. With the lock taken out of the test those fail. The window finishes at its
+     start, and after a test, what was cut off or refused; it shows nothing of the notes and
+     baselines yet. `podokes run` that is refused for a writer ends with status 4.
 2. **(code) The History page in full.** The search, the filter by drive, the selection and its
    actions, Undo, and "Clear History".
    - Done when: DW, plus hundreds of results open and are searched without a blocked main thread, in

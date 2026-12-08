@@ -22,7 +22,7 @@ use meta::repo;
 use repo_meta::pattern;
 
 /// The sources that do not run on the main thread of the window, each with why.
-const ELSEWHERE: [(&str, &str); 12] = [
+const ELSEWHERE: [(&str, &str); 13] = [
     ("src/cli/", "the command line, which has no window"),
     (
         "src/conditions.rs",
@@ -46,6 +46,10 @@ const ELSEWHERE: [(&str, &str); 12] = [
         "a command of development builds, without a window",
     ),
     ("src/history.rs", "called through gio::spawn_blocking only"),
+    (
+        "src/history_worker.rs",
+        "the thread that changes the history and saves files",
+    ),
     ("src/main.rs", "before there is a window"),
     (
         "src/window/check.rs",
@@ -56,7 +60,7 @@ const ELSEWHERE: [(&str, &str); 12] = [
 ];
 
 /// What reads the machine or a file, or starts a process.
-const READS: &str = r#"\bRoot::|\bSnapshot::read|\b(places|drives|counters|power|load)::read|std::(fs|process)\b|\bfs::|\bFile::open|\bCommand::new|std::\{[^}]*\b(fs|process)\b|record::(list|load|delete|prune)|"/(sys|proc)\b"#;
+const READS: &str = r#"\bRoot::|\bSnapshot::read|\b(places|drives|counters|power|load)::read|std::(fs|process)\b|\bfs::|\bFile::open|\bCommand::new|std::\{[^}]*\b(fs|process)\b|record::(load_from|prune)|\bRuns::new|\bMarks::read|\bChanges::(begin|clear|has_leftovers)|\b(HistoryLock|ActiveRun)::acquire|"/(sys|proc)\b"#;
 
 /// The part of a source before its tests, without its comments.
 fn code(content: &str) -> String {
@@ -119,7 +123,12 @@ fn a_read_in_the_window_is_found() {
         "use std::{fs, io};",
         "let text = std::fs::read_to_string(path);",
         "let child = std::process::Command::new(\"lsblk\");",
-        "let runs = record::list(&paths.runs());",
+        "let runs = Runs::new(&paths.data).list();",
+        "let marks = Marks::read(&paths.data);",
+        "let changes = Changes::begin(&paths.data);",
+        "Changes::clear(&paths.data);",
+        "let lock = HistoryLock::acquire(&paths.data);",
+        "let loaded = record::load_from(&directory);",
         "let path = \"/sys/block\";",
     ] {
         let mut sources = sources();

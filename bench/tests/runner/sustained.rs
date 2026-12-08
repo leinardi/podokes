@@ -28,7 +28,7 @@ use std::{
 use bench::{
     analysis::{Course, course},
     event::{EndedBy, EventKind, Failure, How, RunEvent, StopFor},
-    record::{Status, load},
+    record::{Status, load_from},
     runner::{Finished, Stop},
     state::{Coverage, Gap, RunState, Sustained},
     test::{Amount, Kind, MIB, SustainedWrite, Test},
@@ -190,7 +190,7 @@ impl Ran {
     /// What the state says. The record says the same, in its result and when it is replayed.
     fn sustained(&self) -> Sustained {
         let results = self.state().results();
-        let loaded = load(self.finished.record.as_ref().unwrap()).unwrap();
+        let loaded = load_from(self.finished.record.as_ref().unwrap()).unwrap();
         assert!(!loaded.is_damaged);
         assert_eq!(loaded.results, results);
         assert_eq!(loaded.state.results(), results);
@@ -404,7 +404,7 @@ fn an_outage_that_is_over_leaves_a_gap_and_no_course() {
         .collect();
     fs::write(directory.join("journal.jsonl"), cut).unwrap();
     fs::remove_file(directory.join("result.json")).unwrap();
-    let loaded = load(directory).unwrap();
+    let loaded = load_from(directory).unwrap();
     assert_eq!(loaded.status, Status::Died);
     assert_eq!(
         loaded.state.gaps,

@@ -109,9 +109,9 @@ impl NotBegun {
     fn of(error: &StartError, is_flatpak: bool) -> Self {
         let status = match error {
             StartError::Refused(_)
-            | StartError::Locked(AcquireError::AlreadyRunning | AcquireError::PreviousEnding) => {
-                status::REFUSED
-            }
+            | StartError::Locked(
+                AcquireError::AlreadyRunning | AcquireError::PreviousEnding | AcquireError::Saving,
+            ) => status::REFUSED,
             StartError::Locked(AcquireError::Io { .. })
             | StartError::PlaceUnknown
             | StartError::PlaceChanged
@@ -628,6 +628,11 @@ mod tests {
             (refused(StartError::PlaceChanged), 1, "error"),
             (
                 refused(StartError::Locked(AcquireError::AlreadyRunning)),
+                4,
+                "refused",
+            ),
+            (
+                refused(StartError::Locked(AcquireError::Saving)),
                 4,
                 "refused",
             ),

@@ -48,6 +48,44 @@ pub(crate) enum Point {
     RemovalSynced,
     /// The list has the inode; the subfolder of Btrfs is not made.
     Owned,
+    /// A record, or all of them, was read, and whether it is given is not decided.
+    RecordRead,
+    /// Whether a "Clear History" goes on was looked at, and not yet whether the record is still there.
+    ClearingLookedAt,
+    /// The folder of a deletion is made, and is empty.
+    DeletionMade,
+    /// It has the list of the records, none of which is in it.
+    DeletionListed,
+    /// A record is in it.
+    RecordTaken,
+    /// All of them are, and the deletion is made.
+    DeletionDone,
+    /// The deletion is to be undone, and nothing says so yet.
+    UndoBegun,
+    /// The folder says that it is being undone.
+    UndoNoted,
+    /// A record is back.
+    RecordBack,
+    /// The notes and baselines of the deleted records are gone.
+    MarksForgotten,
+    /// A deleted record is gone.
+    RecordRemoved,
+    /// A file of the folder is gone.
+    DeletionEmptied,
+    /// The folder is gone.
+    DeletionRemoved,
+    /// `clearing.json` is there, and nothing that it lists is gone.
+    ClearingNoted,
+    /// A record that it lists is gone.
+    RecordCleared,
+    /// The notes and baselines are gone.
+    MarksCleared,
+    /// The folder of a deletion is gone.
+    DeletionCleared,
+    /// Everything that it lists is gone.
+    ClearingDone,
+    /// It is gone too, and its directory is not synced.
+    ClearingRemoved,
 }
 
 /// Fails if a test ended the application at `point` or before it.
@@ -60,24 +98,54 @@ pub(crate) const fn survive(_point: Point) -> io::Result<()> {
     Ok(())
 }
 
+/// Lets a test do something at `point`, while the code that passes it waits.
+#[cfg(not(test))]
+pub(crate) const fn pass(_point: Point) {}
+
 #[cfg(test)]
-pub(crate) use self::tests::survive;
+pub(crate) use self::tests::{pass, survive};
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
 
     use super::{Point, io};
+
+    /// What happens once at a point.
+    type Happening = (Point, Box<dyn FnOnce()>);
 
     thread_local! {
         /// Where this thread dies, and how often it passes that point before.
         static DIES_AT: Cell<Option<(Point, usize)>> = const { Cell::new(None) };
-        /// Where this thread meets an error once, and lives on.
-        static FAILS_AT: Cell<Option<Point>> = const { Cell::new(None) };
+        /// Where this thread meets an error once, one after the other, and lives on.
+        static FAILS_AT: RefCell<Vec<Point>> = const { RefCell::new(Vec::new()) };
         static IS_DEAD: Cell<bool> = const { Cell::new(false) };
+        /// What happens once when this thread passes a point.
+        static HAPPENS_AT: RefCell<Option<Happening>> = const { RefCell::new(None) };
+    }
+
+    pub(crate) fn pass(point: Point) {
+        // Taken out first: what happens may pass points itself.
+        let happens = HAPPENS_AT.with_borrow_mut(|at| at.take_if(|(at, _)| *at == point));
+        if let Some((_, happens)) = happens {
+            happens();
+        }
+    }
+
+    /// What `work` gives when `happens` comes in between, at `point`.
+    pub(crate) fn happening_at<T>(
+        point: Point,
+        happens: impl FnOnce() + 'static,
+        work: impl FnOnce() -> T,
+    ) -> T {
+        HAPPENS_AT.set(Some((point, Box::new(happens))));
+        let value = work();
+        assert!(HAPPENS_AT.take().is_none(), "{point:?} was not passed");
+        value
     }
 
     pub(crate) fn survive(point: Point) -> io::Result<()> {
+        pass(point);
         if let Some((at, passes)) = DIES_AT.get()
             && at == point
         {
@@ -87,8 +155,11 @@ pub(crate) mod tests {
                 DIES_AT.set(Some((at, passes - 1)));
             }
         }
-        if FAILS_AT.get() == Some(point) {
-            FAILS_AT.set(None);
+        let has_failed = FAILS_AT.with_borrow_mut(|points| {
+            let is_next = points.first() == Some(&point);
+            is_next.then(|| points.remove(0))
+        });
+        if has_failed.is_some() {
             return Err(io::Error::other(format!(
                 "an error of the drive: {point:?}"
             )));
@@ -101,9 +172,14 @@ pub(crate) mod tests {
 
     /// What `work` gives when the drive reports an error at `point`, once.
     pub(crate) fn failing_at<T>(point: Point, work: impl FnOnce() -> T) -> T {
-        FAILS_AT.set(Some(point));
+        failing_at_each(&[point], work)
+    }
+
+    /// The same with an error at each of `points`, in their order.
+    pub(crate) fn failing_at_each<T>(points: &[Point], work: impl FnOnce() -> T) -> T {
+        FAILS_AT.set(points.to_vec());
         let value = work();
-        assert_eq!(FAILS_AT.take(), None, "{point:?} was not passed");
+        assert_eq!(FAILS_AT.take(), [], "not every point was passed");
         value
     }
 

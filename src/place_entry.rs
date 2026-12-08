@@ -17,6 +17,7 @@
 //! cannot be tested (ui.md, "Sidebar of places"). Made of what `machine` read, without GTK.
 
 use bench::{
+    record::PORTAL,
     schedule::{DriveCounters, OLDEST_FIO, PlaceFacts, Refusal, Schedule},
     test::{Kind, Quick, Test},
 };
@@ -27,9 +28,6 @@ use machine::{
 };
 
 use crate::words::{format::printable, places as words};
-
-/// The filesystem through which the sandbox reaches a folder that the user picked.
-pub(crate) const PORTAL: &str = "fuse.portal";
 
 /// What an entry is known by from one reading of the machine to the next.
 #[derive(Clone, Debug, PartialEq, Eq)]

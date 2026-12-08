@@ -32,7 +32,7 @@ use bench::{
     analysis::Course,
     estimate::Speeds,
     event::{EndedBy, Failure, How},
-    record::{Loaded, RunInfo, Status, load},
+    record::{Loaded, RunInfo, Status, load_from},
     schedule::{DriveCounters, FioVersion, PlaceFacts, Schedule},
     speed::Speed,
     state::{Coverage, Direction, ValueResult},
@@ -75,7 +75,7 @@ fn loaded_with(name: &str, change: impl Fn(&Path)) -> Loaded {
         fs::copy(file.path(), directory.join(file.file_name())).unwrap();
     }
     change(&directory);
-    let loaded = load(&directory).unwrap();
+    let loaded = load_from(&directory).unwrap();
     assert_eq!(loaded.status, Status::Ended, "{name}");
     assert!(!loaded.is_damaged, "{name}");
     assert_eq!(loaded.results, loaded.state.results(), "{name}");

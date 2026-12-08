@@ -602,16 +602,18 @@ the look and the write, so a lock excludes the two, `history.lock` in the data d
 
 | File | Content |
 | --- | --- |
-| `ids` | The runs that go, written and synced before the first rename |
+| `undone` | The runs that go, written and synced before the first rename. As long as the list has this name the records come back |
+| `ids` | The same list, renamed when all records are in the folder: with it the deletion is made. "Undo" renames it to `undone` before it moves a record back, which needs no space on the drive |
 | `undo.lock` | Held by the window as long as its toast can undo. Whoever finds the folder leaves it alone meanwhile; the kernel gives it back when that window dies |
-| `undone` | Made by "Undo" before its first rename |
 
 When the toast is gone, each step synced, go the marks of the listed runs that are not in `runs/`,
 then the records, then the folder. Marks that cannot be read or written do not hold up the records:
 the folder stays with its `ids` until they can. The next start of a window finishes what it finds
-unlocked: with `undone` it brings the rest back, without it it goes on with the removal. No command
-does either. A removal that was refused because of a test is tried again after it and at the next
-start.
+unlocked: with `undone` it brings the rest back, with `ids` it goes on with the removal. No command
+does either. So an error or a crash in the middle of a deletion deletes nothing, and an "Undo" that
+fails is tried again as long as the window has `undo.lock`, also when its toast is gone; the next
+start then goes on as the name of the list says. A removal that was refused because of a test is
+tried again after it and at the next start.
 
 **"Clear History"** ends every pending Undo. `clearing.json` in the data directory is the only thing
 that says that a clearing goes on. Under `history.lock`, each step synced:

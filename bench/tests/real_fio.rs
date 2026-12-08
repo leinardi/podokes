@@ -37,7 +37,7 @@ use bench::{
     file::{Layout, Progress, write},
     fio::{Engine, Fio, JobError, Report, Target, TestFiles, arguments, snippet},
     lock::ActiveRun,
-    record::load,
+    record::load_from,
     runner::{self, Environment, Request, Stop},
     schedule::{DriveCounters, FioVersion, Folder, Job, OLDEST_FIO, PlaceFacts, Schedule, Work},
     test::{
@@ -250,7 +250,7 @@ fn a_whole_run_ends_and_replays() {
         }
         assert_eq!(finished.state.leftover, Some(Leftover::None));
         assert_eq!(fs::read_dir(&storage).unwrap().count(), 0);
-        let loaded = load(finished.record.as_ref().unwrap()).unwrap();
+        let loaded = load_from(finished.record.as_ref().unwrap()).unwrap();
         assert_eq!(loaded.results, finished.state.results());
         assert!(!loaded.is_damaged);
     }

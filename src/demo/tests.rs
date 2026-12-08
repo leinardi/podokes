@@ -16,7 +16,7 @@
 use bench::{
     analysis::Summary,
     event::{Failure, How, Leftover},
-    record::{self, Status},
+    record::{Runs, Status},
     state::{Direction, Phase, RunState},
     test::{FileSize, Kind, Quick, Test, Workload},
     verify::{Trust, Unverified},
@@ -431,7 +431,7 @@ fn the_history_is_that_of_the_last_state() {
         .expect("a demo");
     let paths = session.paths();
     let seeder = Seeder::default();
-    let count = || record::list(&paths.runs()).expect("the records").len();
+    let count = || Runs::new(&paths.data).list().expect("the records").len();
     std::thread::scope(|scope| {
         for (number, computer) in [
             (1, Computer::Laptop),
@@ -467,7 +467,9 @@ fn the_history_is_seeded_as_it_is_asked_for() {
     let paths = session.paths();
     let count = |computer, history| {
         seed(&paths, computer, history).expect("the records are written");
-        let entries = record::list(&paths.runs()).expect("the records are listed");
+        let entries = Runs::new(&paths.data)
+            .list()
+            .expect("the records are listed");
         let loaded: Vec<_> = entries
             .iter()
             .map(|entry| entry.loaded.as_ref().expect("the record loads"))

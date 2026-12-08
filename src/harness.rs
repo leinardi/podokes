@@ -28,12 +28,12 @@ use bench::{
     analysis::{Load, Power, WATCHED, warnings},
     event::How,
     file::{
-        CreateError, Layout, Location, Outcome, Pending, Progress, RunFolder, RunId, WriteError,
-        recover, write,
+        CreateError, Layout, Location, Outcome, ParseRunIdError, Pending, Progress, RunFolder,
+        RunId, WriteError, recover, write,
     },
     fio::{Engine, JobError, Report, StartError, VersionError},
     lock::{AcquireError, ActiveRun},
-    record::{Status, load},
+    record::{Runs, Status},
     runner::{self, Environment, Request, Stop},
     schedule::{DriveCounters, Folder, Job, PlaceFacts, Refusal, Schedule, Work},
     speed::Speed,
@@ -453,7 +453,11 @@ fn warn_of(wanted: &str) -> Result<(), HarnessError> {
 
 /// Prints what the record of the run `id` gives.
 fn replay(id: &str) -> Result<(), HarnessError> {
-    let loaded = load(&Paths::live().data.join("runs").join(id))
+    let id: RunId = id
+        .parse()
+        .map_err(|error: ParseRunIdError| io::Error::other(error.to_string()))?;
+    let loaded = Runs::new(&Paths::live().data)
+        .load(&id)
         .map_err(|error| io::Error::other(error.to_string()))?;
     let told = serde_json::json!({
         "ended": loaded.status == Status::Ended,

@@ -33,8 +33,8 @@ use bench::{
     limit::{Kept, RunLimit},
     lock::ActiveRun,
     record::{
-        DeleteError, DriveInfo, FORMAT, LoadError, PlaceInfo, Recorder, RunInfo, Status, Timing,
-        Versions, delete, list, load, prune,
+        ChangeError, Changes, DriveInfo, FORMAT, LoadError, PlaceInfo, Recorder, RunInfo, Runs,
+        Status, Timing, Versions, load_from, prune,
     },
     schedule::{Action, FioVersion, Folder, Job, Step, Work},
     state::{Phase, RunState},
@@ -263,7 +263,7 @@ fn a_record_gives_the_state_the_run_had() {
         assert_eq!(state.values[0].repeats.len(), 2);
         assert_eq!(state.seconds.len(), 2);
         assert_eq!(state.written, 64 * MIB + 2 * 128 * MIB);
-        let loaded = load(&directory).unwrap();
+        let loaded = load_from(&directory).unwrap();
         assert_eq!(loaded.info, info);
         assert_eq!(loaded.status, Status::Ended);
         assert_eq!(loaded.state, state);
@@ -276,7 +276,7 @@ fn a_record_gives_the_state_the_run_had() {
     ] {
         let info = info(kind, 1);
         let (_, directory) = record(&runs, &info, &events(How::Finished));
-        assert_eq!(load(&directory).unwrap().info, info);
+        assert_eq!(load_from(&directory).unwrap().info, info);
     }
 }
 
@@ -301,7 +301,7 @@ fn a_journal_cut_anywhere_is_a_failed_run_with_what_is_whole() {
     for cut in cuts {
         fs::write(directory.join("journal.jsonl"), &journal[..cut]).unwrap();
         let whole = journal[..cut].split(|byte| *byte == b'\n').count() - 1;
-        let loaded = load(&directory).unwrap();
+        let loaded = load_from(&directory).unwrap();
         let mut state = RunState::default();
         for event in &written[..whole] {
             state.apply(event);
@@ -325,9 +325,9 @@ fn a_journal_cut_anywhere_is_a_failed_run_with_what_is_whole() {
     let second = journal.iter().position(|byte| *byte == b'\n').unwrap() + 1;
     damaged[second] = b'x';
     fs::write(directory.join("journal.jsonl"), damaged).unwrap();
-    assert_eq!(load(&directory).unwrap().status, Status::Died);
+    assert_eq!(load_from(&directory).unwrap().status, Status::Died);
     fs::remove_file(directory.join("journal.jsonl")).unwrap();
-    assert_eq!(load(&directory).unwrap().status, Status::Died);
+    assert_eq!(load_from(&directory).unwrap().status, Status::Died);
 }
 
 #[test]
@@ -335,7 +335,7 @@ fn a_result_without_its_journal_still_has_the_end() {
     let (_dir, runs) = runs();
     let (state, directory) = record(&runs, &info(Kind::BlockSizes, 1), &events(How::Stopped));
     fs::write(directory.join("journal.jsonl"), "").unwrap();
-    let loaded = load(&directory).unwrap();
+    let loaded = load_from(&directory).unwrap();
     assert_eq!(loaded.results, state.results());
     assert!(loaded.is_damaged);
     assert_eq!(
@@ -360,7 +360,7 @@ fn a_result_that_is_missing_is_no_damage_and_one_that_is_not_right_is() {
         let loaded = |change: &dyn Fn(&Path)| {
             let (state, directory) = record(&runs, &info(kind, 1), &events(How::Finished));
             change(&directory.join("result.json"));
-            let loaded = load(&directory).unwrap();
+            let loaded = load_from(&directory).unwrap();
             assert_eq!(loaded.state, state, "{kind:?}");
             loaded
         };
@@ -396,14 +396,14 @@ fn a_result_that_is_missing_is_no_damage_and_one_that_is_not_right_is() {
 fn a_damaged_journal_never_says_more_than_the_run_did() {
     let (_dir, runs) = runs();
     let (state, directory) = record(&runs, &info(Kind::BlockSizes, 1), &events(How::Finished));
-    let whole = load(&directory).unwrap();
+    let whole = load_from(&directory).unwrap();
     assert!(!whole.is_damaged);
     assert_eq!(whole.results, state.results());
     let journal = fs::read_to_string(directory.join("journal.jsonl")).unwrap();
     let damaged = journal.replace("no_counters", "no\0counters");
     assert_ne!(damaged, journal);
     fs::write(directory.join("journal.jsonl"), damaged).unwrap();
-    let loaded = load(&directory).unwrap();
+    let loaded = load_from(&directory).unwrap();
     assert!(loaded.is_damaged);
     assert_eq!(loaded.results, state.results());
     let trust = loaded.results.values[0].trust;
@@ -434,7 +434,9 @@ fn a_newer_record_is_refused_and_left_as_it_is() {
         // The rest of a newer file can be anything.
         let text = text.replace(&own, &newer).replace("\"how\"", "\"why\"");
         fs::write(directory.join(name), &text).unwrap();
-        assert!(matches!(load(&directory), Err(LoadError::Newer(format)) if format == FORMAT + 1));
+        assert!(
+            matches!(load_from(&directory), Err(LoadError::Newer(format)) if format == FORMAT + 1)
+        );
         let run = ActiveRun::acquire(&dir.path().join("podokes")).unwrap();
         prune(&runs, &run).unwrap();
         assert_eq!(fs::read_to_string(directory.join(name)).unwrap(), text);
@@ -447,11 +449,14 @@ fn what_is_no_record_is_refused() {
     let (_, directory) = record(&runs, &info(Kind::BlockSizes, 1), &events(How::Finished));
     let other = runs.join(RunId::random().unwrap().as_str());
     fs::rename(&directory, &other).unwrap();
-    assert!(matches!(load(&other), Err(LoadError::AnotherRun)));
+    assert!(matches!(load_from(&other), Err(LoadError::AnotherRun)));
     fs::write(other.join("run.json"), "{\"format\": 1}").unwrap();
-    assert!(matches!(load(&other), Err(LoadError::NotUnderstood(_))));
+    assert!(matches!(
+        load_from(&other),
+        Err(LoadError::NotUnderstood(_))
+    ));
     fs::write(other.join("run.json"), vec![b' '; (1 << 20) + 1]).unwrap();
-    assert!(matches!(load(&other), Err(LoadError::Read(_))));
+    assert!(matches!(load_from(&other), Err(LoadError::Read(_))));
 }
 
 #[test]
@@ -463,20 +468,28 @@ fn a_live_run_is_told_from_one_that_died() {
         recorder.record(event).unwrap();
     }
     let directory = runs.join(info.id.as_str());
-    let loaded = load(&directory).unwrap();
+    let loaded = load_from(&directory).unwrap();
     assert_eq!(loaded.status, Status::Live);
     assert_eq!(loaded.state.end, None);
     assert_eq!(loaded.state.values, recorder.state().values);
-    assert!(matches!(delete(&runs, &info.id), Err(DeleteError::Live)));
+    let data = dir.path().join("podokes");
+    let ids = [info.id.clone()];
+    let changes = Changes::begin(&data).unwrap();
+    assert!(matches!(changes.delete(&ids), Err(ChangeError::Live)));
+    drop(changes);
     // As a crash leaves it.
     drop(recorder);
-    let loaded = load(&directory).unwrap();
+    let loaded = load_from(&directory).unwrap();
     assert_eq!(loaded.status, Status::Died);
     let run = ActiveRun::acquire(&dir.path().join("podokes")).unwrap();
     prune(&runs, &run).unwrap();
     assert!(directory.exists());
-    delete(&runs, &info.id).unwrap();
+    drop(run);
+    let changes = Changes::begin(&data).unwrap();
+    let deleted = changes.delete(&ids).unwrap();
     assert!(!directory.exists());
+    changes.finish(&deleted).unwrap();
+    assert_eq!(fs::read_dir(&runs).unwrap().count(), 0);
 }
 
 #[test]
@@ -540,7 +553,7 @@ fn a_record_on_the_drive_under_test_waits_for_the_end_of_a_step() {
     }
     let (state, kept) = recorder.finish();
     let directory = kept.unwrap().unwrap();
-    assert_eq!(load(&directory).unwrap().state, state);
+    assert_eq!(load_from(&directory).unwrap().state, state);
     let trace = fs::read_to_string(directory.join("trace.csv")).unwrap();
     assert_eq!(
         trace,
@@ -552,8 +565,9 @@ fn a_record_on_the_drive_under_test_waits_for_the_end_of_a_step() {
 
 #[test]
 fn the_newest_run_is_listed_first() {
-    let (_dir, runs) = runs();
-    assert_eq!(list(&runs).unwrap().len(), 0);
+    let (dir, runs) = runs();
+    let history = Runs::new(&dir.path().join("podokes"));
+    assert_eq!(history.list().unwrap().len(), 0);
     for started in [5, 9, 7] {
         record(
             &runs,
@@ -564,7 +578,7 @@ fn the_newest_run_is_listed_first() {
     let unreadable = RunId::random().unwrap();
     fs::create_dir(runs.join(unreadable.as_str())).unwrap();
     fs::write(runs.join("notes.txt"), "").unwrap();
-    let listed = list(&runs).unwrap();
+    let listed = history.list().unwrap();
     let started: Vec<Option<u64>> = listed
         .iter()
         .map(|entry| Some(entry.loaded.as_ref().ok()?.info.started_unix_ms))

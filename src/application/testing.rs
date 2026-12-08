@@ -375,7 +375,7 @@ impl Application {
                 window.focus_test();
             }
         }
-        self.look_at_history();
+        self.history_after_test();
     }
 
     /// "Done": the test that has ended is no longer shown.
