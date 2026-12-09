@@ -2,20 +2,68 @@ using Gtk 4.0;
 using Adw 1;
 
 template $PodokesHistoryPage: Adw.Bin {
-  child: ScrolledWindow scroller {
-    hscrollbar-policy: never;
+  child: Box {
+    orientation: vertical;
 
-    child: Adw.Clamp {
+    Adw.Clamp {
       maximum-size: 880;
       tightening-threshold: 600;
 
       child: Box {
         orientation: vertical;
-        spacing: 24;
+        spacing: 12;
         margin-start: 12;
         margin-end: 12;
         margin-top: 24;
-        margin-bottom: 24;
+
+        Box look {
+          spacing: 6;
+
+          SearchEntry search {
+            hexpand: true;
+            placeholder-text: _("Search notes, drives and dates");
+
+            accessibility {
+              label: _("Search results");
+            }
+          }
+
+          DropDown drive {
+            accessibility {
+              label: _("Drive");
+            }
+
+            factory: BuilderListItemFactory {
+              template ListItem {
+                child: Label {
+                  label: bind template.item as <StringObject>.string;
+                  ellipsize: end;
+                  xalign: 0;
+                };
+              }
+            };
+
+            list-factory: BuilderListItemFactory {
+              template ListItem {
+                child: Box {
+                  spacing: 6;
+
+                  Label {
+                    label: bind template.item as <StringObject>.string;
+                    hexpand: true;
+                    xalign: 0;
+                  }
+
+                  Image {
+                    icon-name: "object-select-symbolic";
+                    accessible-role: presentation;
+                    visible: bind template.selected;
+                  }
+                };
+              }
+            };
+          }
+        }
 
         Label count {
           xalign: 0;
@@ -27,15 +75,55 @@ template $PodokesHistoryPage: Adw.Bin {
           ]
         }
 
-        Box groups {
+        Box notes {
           orientation: vertical;
-          spacing: 24;
-        }
-
-        Adw.PreferencesGroup unreadable {
+          spacing: 12;
           visible: false;
         }
       };
-    };
+    }
+
+    Stack pages {
+      vexpand: true;
+
+      StackPage {
+        name: "list";
+
+        child: ScrolledWindow {
+          hscrollbar-policy: never;
+
+          child: Adw.ClampScrollable {
+            maximum-size: 880;
+            tightening-threshold: 600;
+
+            child: ListView list {
+              single-click-activate: true;
+
+              styles [
+                "history-list",
+              ]
+
+              accessibility {
+                label: _("Results");
+              }
+            };
+          };
+        };
+      }
+
+      StackPage {
+        name: "nothing";
+
+        child: Adw.StatusPage {
+          icon-name: "edit-find-symbolic";
+          title: _("No Matching Results");
+          description: _("Try other words, or all drives.");
+
+          styles [
+            "compact",
+          ]
+        };
+      }
+    }
   };
 }

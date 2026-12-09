@@ -175,7 +175,7 @@ impl PlacePage {
             let button = adw::ButtonRow::builder()
                 .title(more)
                 .end_icon_name("go-next-symbolic")
-                .action_name("win.history")
+                .action_name("win.drive-history")
                 .build();
             rows.push(button.upcast());
         }

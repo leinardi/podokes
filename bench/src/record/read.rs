@@ -278,29 +278,37 @@ pub struct Entry {
     pub loaded: Result<Loaded, LoadError>,
 }
 
-/// The records in the directory `runs`, the newest first, and after them those that cannot be read, whether
-/// or not they are being cleared.
-pub(super) fn list_all(runs: &Path) -> io::Result<Vec<Entry>> {
-    let found = match fs::read_dir(runs) {
-        Ok(found) => found,
+/// The runs that have a record in the directory `runs`, whether or not they are being cleared.
+pub(super) fn find(runs: &Path) -> io::Result<Vec<RunId>> {
+    let entries = match fs::read_dir(runs) {
+        Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error),
     };
-    let mut entries = Vec::new();
-    for entry in found {
-        let entry = entry?;
-        let Some(id) = entry
-            .file_name()
-            .to_str()
-            .and_then(|name| name.parse::<RunId>().ok())
-        else {
-            continue;
-        };
-        entries.push(Entry {
-            id,
-            loaded: load_from(&entry.path()),
-        });
+    let mut found = Vec::new();
+    for entry in entries {
+        let name = entry?.file_name();
+        found.extend(name.to_str().and_then(|name| name.parse::<RunId>().ok()));
     }
+    Ok(found)
+}
+
+/// The records in the directory `runs`, the newest first, and after them those that cannot be read, whether
+/// or not they are being cleared.
+pub(super) fn list_all(runs: &Path) -> io::Result<Vec<Entry>> {
+    let mut entries: Vec<Entry> = find(runs)?
+        .into_iter()
+        .map(|id| Entry {
+            loaded: load_from(&runs.join(id.as_str())),
+            id,
+        })
+        .collect();
+    sort(&mut entries);
+    Ok(entries)
+}
+
+/// Puts the newest of `entries` first, and those that cannot be read last.
+pub(super) fn sort(entries: &mut [Entry]) {
     entries.sort_by_key(|entry| {
         let started = entry
             .loaded
@@ -309,7 +317,6 @@ pub(super) fn list_all(runs: &Path) -> io::Result<Vec<Entry>> {
             .map(|loaded| loaded.info.started_unix_ms);
         std::cmp::Reverse(started)
     });
-    Ok(entries)
 }
 
 /// Removes the records of runs that measured nothing: those that died before, and those that did not

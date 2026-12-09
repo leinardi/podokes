@@ -15,9 +15,14 @@
 
 //! What is said of the history and of a test of the past (ui.md, "History view" and "Result dialog").
 
+use bench::test::Kind;
 use gettextrs::gettext;
 
-use crate::i18n::{gettext_f, ngettext_f};
+use super::place::day;
+use crate::{
+    history::MarksTrouble,
+    i18n::{gettext_f, ngettext_f},
+};
 
 fn plural(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
@@ -44,6 +49,155 @@ pub(crate) fn newest_first(count: usize) -> String {
         plural(count),
         &[("count", &count.to_string())],
     )
+}
+
+/// How many results the search and the filter have left.
+pub(crate) fn found(shown: usize, count: usize) -> String {
+    ngettext_f(
+        "{shown} of {count} result",
+        "{shown} of {count} results",
+        plural(count),
+        &[("shown", &shown.to_string()), ("count", &count.to_string())],
+    )
+}
+
+/// The choice of the filter that leaves nothing out.
+pub(crate) fn all_drives() -> String {
+    gettext("All Drives")
+}
+
+/// A baseline among those of its drive, with its place where the drive has more than one.
+pub(crate) fn baseline(kind: Kind, started_ms: u64, place: Option<&str>) -> String {
+    let kind = match kind {
+        // Translators: the kind of a test, inside of a sentence.
+        Kind::Quick(_) => gettext("quick test"),
+        // Translators: the kind of a test, inside of a sentence.
+        Kind::BlockSizes => gettext("block sizes"),
+        // Translators: the kind of a test, inside of a sentence.
+        Kind::SustainedWrite(_) => gettext("sustained write"),
+    };
+    let day = day(started_ms);
+    match place {
+        Some(place) => gettext_f(
+            // Translators: a test that others are compared with, for example "quick test of 2 Nov 2025 in Home".
+            "{kind} of {day} in {place}",
+            &[("kind", &kind), ("day", &day), ("place", place)],
+        ),
+        None => gettext_f(
+            // Translators: a test that others are compared with, for example "quick test of 2 Nov 2025".
+            "{kind} of {day}",
+            &[("kind", &kind), ("day", &day)],
+        ),
+    }
+}
+
+/// The baselines of a drive, after the number of its results.
+pub(crate) fn baselines(baselines: &[String]) -> String {
+    if baselines.is_empty() {
+        return gettext("no baseline yet");
+    }
+    gettext_f(
+        "baselines: {baselines}",
+        &[("baselines", &baselines.join(", "))],
+    )
+}
+
+/// The note of a history whose notes and baselines cannot be read.
+pub(crate) fn no_marks(trouble: &MarksTrouble) -> (String, String) {
+    let why = match trouble {
+        MarksTrouble::Damaged => gettext("the file is damaged."),
+        MarksTrouble::TooLarge => gettext("the file is too large."),
+        MarksTrouble::NotReadable(error) => gettext_f(
+            // Translators: the error is what the system says.
+            "the file is not readable ({error}).",
+            &[("error", error)],
+        ),
+        MarksTrouble::Newer => gettext("the file is of a newer version of Podokes."),
+    };
+    (gettext("Notes and baselines cannot be read:"), why)
+}
+
+/// The note of a history that was not cleared to its end.
+pub(crate) fn not_cleared(why: &str) -> (String, String) {
+    (
+        gettext("The history could not be cleared completely:"),
+        gettext_f(
+            // Translators: the error is what the system says.
+            "{error}. Nothing else of it can be changed until that is done.",
+            &[("error", why)],
+        ),
+    )
+}
+
+/// The title while results are selected.
+pub(crate) fn selected(count: usize) -> String {
+    if count == 0 {
+        return gettext("Select Results");
+    }
+    ngettext_f(
+        "{count} Result Selected",
+        "{count} Results Selected",
+        plural(count),
+        &[("count", &count.to_string())],
+    )
+}
+
+pub(crate) fn compare_selected() -> String {
+    gettext("Compare the selected results")
+}
+
+pub(crate) fn select_to_compare() -> String {
+    gettext("Select two or more results of the same kind")
+}
+
+pub(crate) fn delete_selected() -> String {
+    gettext("Delete the Selected Results")
+}
+
+/// Why something that would change the history cannot be done now.
+pub(crate) fn not_while_testing() -> String {
+    gettext("Not while a test runs")
+}
+
+pub(crate) fn not_until_cleared() -> String {
+    gettext("Not until the history is cleared completely")
+}
+
+/// The toast of a deletion.
+pub(crate) fn deleted(count: usize) -> String {
+    if count == 1 {
+        return gettext("Result deleted");
+    }
+    ngettext_f(
+        "{count} result deleted",
+        "{count} results deleted",
+        plural(count),
+        &[("count", &count.to_string())],
+    )
+}
+
+/// The toast of a deletion that was refused or has failed.
+pub(crate) fn not_deleted(count: usize) -> String {
+    ngettext_f(
+        "The result could not be deleted",
+        "The results could not be deleted",
+        plural(count),
+        &[],
+    )
+}
+
+/// The toast of any other change that was refused or has failed.
+pub(crate) fn not_changed() -> String {
+    gettext("The history could not be changed")
+}
+
+/// The toast of an undo that has nothing to bring back.
+pub(crate) fn was_cleared() -> String {
+    gettext("The history was cleared")
+}
+
+pub(crate) fn undo() -> String {
+    gettext("Undo")
 }
 
 pub(crate) fn show_all(count: usize) -> String {

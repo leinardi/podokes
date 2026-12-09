@@ -43,7 +43,7 @@ pub use self::{
     key::{identity_key, known_identity_key},
     marks::{LONGEST_NOTE, MarkedKind, MarkedPlace, Marks, MarksError, clean as clean_note},
     read::{Entry, LoadError, Loaded, Status, load_from, prune},
-    runs::{ListError, Runs},
+    runs::{ListError, Runs, Scanned, Stamp},
     write::{Recorder, Timing},
 };
 

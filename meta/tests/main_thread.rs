@@ -22,7 +22,7 @@ use meta::repo;
 use repo_meta::pattern;
 
 /// The sources that do not run on the main thread of the window, each with why.
-const ELSEWHERE: [(&str, &str); 13] = [
+const ELSEWHERE: [(&str, &str); 14] = [
     ("src/cli/", "the command line, which has no window"),
     (
         "src/conditions.rs",
@@ -39,6 +39,10 @@ const ELSEWHERE: [(&str, &str); 13] = [
     ),
     (
         "src/demo/stage/check.rs",
+        "the check of the demo, which is part of the tests only",
+    ),
+    (
+        "src/demo/stage/check/",
         "the check of the demo, which is part of the tests only",
     ),
     (

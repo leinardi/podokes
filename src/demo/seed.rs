@@ -26,7 +26,7 @@ use std::{
 use bench::{
     file::RunId,
     lock::ActiveRun,
-    record::{DriveInfo, PlaceInfo, Recorder, RunInfo, Timing, Versions, identity_key},
+    record::{Changes, DriveInfo, PlaceInfo, Recorder, RunInfo, Timing, Versions, identity_key},
     schedule::Schedule,
     test::{FileSize, FileSizeSetting, Kind, Quick, SustainedWrite, Test},
 };
@@ -55,6 +55,13 @@ const HOUR_MS: u64 = 3_600_000;
 /// The files of a record that the demo damages.
 const JOURNAL: &str = "journal.jsonl";
 const RESULT: &str = "result.json";
+/// The notes and baselines beside the records.
+const MARKS: &str = "history.json";
+
+/// Notes that more than one run has.
+const NEW: &str = "New drive";
+const BEFORE: &str = "Before the firmware update";
+const AFTER: &str = "After the firmware update";
 
 /// A run of the history.
 struct Past {
@@ -64,6 +71,24 @@ struct Past {
     factors: [[u64; 2]; 4],
     /// The round in which it was stopped, if it was.
     stopped_in: Option<u8>,
+    note: Option<&'static str>,
+    is_baseline: bool,
+}
+
+impl Past {
+    const fn noted(self, note: &'static str) -> Self {
+        Self {
+            note: Some(note),
+            ..self
+        }
+    }
+
+    const fn marked(self) -> Self {
+        Self {
+            is_baseline: true,
+            ..self
+        }
+    }
 }
 
 fn past(place: PlaceId, kind: Kind, days_ago: u64) -> Past {
@@ -73,7 +98,39 @@ fn past(place: PlaceId, kind: Kind, days_ago: u64) -> Past {
         days_ago,
         factors: AS_USUAL,
         stopped_in: None,
+        note: None,
+        is_baseline: false,
     }
+}
+
+/// How many runs more there are in "Hundreds of runs".
+pub(super) const MANY: usize = 236;
+
+/// The runs on `computer` that make hundreds of them: every third or fourth day one, in one place after the other.
+fn many(computer: Computer) -> Vec<Past> {
+    use PlaceId::{FPool, HardDisk, Home, Laptop, SataSsd, Steam, Stick, UsbSsd};
+    let places = match computer {
+        Computer::Desktop => &[Home, Steam, SataSsd, UsbSsd, Stick, HardDisk, FPool][..],
+        Computer::Laptop => &[Laptop],
+        Computer::None => return Vec::new(),
+    };
+    let days = (0_u64..).map(|index| 4 + index * 7 / 2);
+    let numbered = places.iter().cycle().zip(days).enumerate().take(MANY);
+    numbered
+        .map(|(number, (place, days_ago))| {
+            let kind = if number % 5 == 4 {
+                Kind::BlockSizes
+            } else {
+                Kind::Quick(Quick::default())
+            };
+            // No two after each other are the same.
+            let factor = 960 + days_ago * 7 % 81;
+            Past {
+                factors: [[factor; 2]; 4],
+                ..past(*place, kind, days_ago)
+            }
+        })
+        .collect()
 }
 
 /// The runs on `computer`.
@@ -88,45 +145,45 @@ fn runs(computer: Computer) -> Vec<Past> {
     match computer {
         Computer::None => Vec::new(),
         Computer::Laptop => vec![
-            past(Laptop, quick, 232),
+            past(Laptop, quick, 232).noted(BEFORE).marked(),
             Past {
                 factors: [[1_120, 1_000], [1_000; 2], [1_000, 900], [1_000; 2]],
-                ..past(Laptop, quick, 30)
+                ..past(Laptop, quick, 30).noted(AFTER)
             },
-            past(Laptop, sustained, 231),
-            past(Laptop, sustained, 29),
+            past(Laptop, sustained, 231).noted(BEFORE),
+            past(Laptop, sustained, 29).noted(AFTER),
             past(Laptop, Kind::BlockSizes, 230),
         ],
         Computer::Desktop => vec![
             Past {
                 factors: [[990; 2]; 4],
-                ..past(Home, quick, 281)
+                ..past(Home, quick, 281).noted(AFTER)
             },
             Past {
                 factors: [[1_010; 2]; 4],
-                ..past(Home, quick, 413)
+                ..past(Home, quick, 413).noted(NEW).marked()
             },
-            past(Home, Kind::BlockSizes, 281),
-            past(Home, Kind::BlockSizes, 413),
+            past(Home, Kind::BlockSizes, 281).noted(AFTER),
+            past(Home, Kind::BlockSizes, 413).noted(NEW).marked(),
             past(Steam, sustained, 300),
             past(Steam, quick, 120),
             past(SataSsd, quick, 173),
             past(SataSsd, sustained, 170),
             Past {
                 stopped_in: Some(4),
-                ..past(UsbSsd, quick, 60)
+                ..past(UsbSsd, quick, 60).noted("Old cable")
             },
-            past(Stick, quick, 465),
-            past(Stick, large_file, 470),
+            past(Stick, quick, 465).marked(),
+            past(Stick, large_file, 470).noted("With a 1 GB test file"),
             past(Stick, sustained, 460),
-            past(HardDisk, quick, 334),
+            past(HardDisk, quick, 334).noted("Old cable").marked(),
             Past {
                 factors: [[1_000, 1_120], [1_150, 1_000], [940, 1_000], [1_000; 2]],
-                ..past(HardDisk, quick, 300)
+                ..past(HardDisk, quick, 300).noted("New cable")
             },
             Past {
                 factors: [[1_000, 800], [1_000, 850], [1_000; 2], [1_000; 2]],
-                ..past(HardDisk, quick, 250)
+                ..past(HardDisk, quick, 250).noted("Front port")
             },
             past(FPool, quick, 90),
             past(Folder, quick, 45),
@@ -256,18 +313,28 @@ impl Seeder {
 /// Makes the history of `paths` the one of `history` on `computer`. What was there is removed.
 pub(super) fn seed(paths: &Paths, computer: Computer, history: History) -> io::Result<()> {
     let directory = paths.runs();
-    match fs::remove_dir_all(&directory) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-        Ok(()) | Err(_) => {}
+    // A deletion of the state before may still be finished.
+    let lock = ActiveRun::acquire(&paths.data).map_err(io::Error::other)?;
+    for removed in [
+        fs::remove_dir_all(&directory),
+        fs::remove_file(paths.data.join(MARKS)),
+    ] {
+        match removed {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            Ok(()) | Err(_) => {}
+        }
     }
     let ground = Ground::of(&Hardware::new(computer).root());
-    let lock = ActiveRun::acquire(&paths.data).map_err(io::Error::other)?;
     let key = identity_key(&paths.data, &lock)?;
-    let runs = runs(computer);
+    let mut runs = runs(computer);
+    if history == History::Many {
+        runs.extend(many(computer));
+    }
+    let mut marked = Vec::new();
     for (number, past) in runs.iter().enumerate() {
         let is_left_out = match history {
             History::Empty => true,
-            History::Seeded | History::Damaged => false,
+            History::Seeded | History::Many | History::Damaged => false,
             History::WithoutDrive(place) => drive(place) == drive(past.place),
             History::WithoutPlace(place) => place == past.place,
         };
@@ -295,8 +362,40 @@ pub(super) fn seed(paths: &Paths, computer: Computer, history: History) -> io::R
         if history == History::Damaged {
             damage(&directory.join(info.id.as_str()), number)?;
         }
+        if past.note.is_some() || past.is_baseline {
+            marked.push((past, info));
+        }
+    }
+    drop(lock);
+    let changes = Changes::begin(&paths.data).map_err(io::Error::other)?;
+    for (past, info) in marked {
+        if let Some(note) = past.note {
+            changes.set_note(&info.id, note).map_err(io::Error::other)?;
+        }
+        if past.is_baseline {
+            changes
+                .set_baseline(&info.id, &info.place, info.test.kind)
+                .map_err(io::Error::other)?;
+        }
     }
     Ok(())
+}
+
+/// The runs of A that "Selecting runs to compare" has selected: its quick tests.
+pub(super) fn selected(computer: Computer) -> Vec<RunId> {
+    let numbers: &[usize] = match computer {
+        Computer::Desktop => &[1, 0],
+        Computer::Laptop | Computer::None => &[],
+    };
+    numbers
+        .iter()
+        .filter_map(|number| id(*number).ok())
+        .collect()
+}
+
+/// What the record of the run `number` is called.
+fn id(number: usize) -> io::Result<RunId> {
+    format!("{number:032x}").parse().map_err(io::Error::other)
 }
 
 /// What the record of the run `number` in `entry` begins with.
@@ -310,9 +409,8 @@ pub(super) fn info_of(
     let unreadable = || io::Error::other("nothing is known of the place");
     let place = entry.place.as_ref().ok_or_else(unreadable)?;
     let mount = place.mount.value().ok_or_else(unreadable)?;
-    let id: RunId = format!("{number:032x}").parse().map_err(io::Error::other)?;
     Ok(RunInfo::new(
-        id,
+        id(number)?,
         started_ms,
         test,
         PlaceInfo::new(place, mount),

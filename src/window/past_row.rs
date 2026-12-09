@@ -26,6 +26,22 @@ use crate::{
     },
 };
 
+/// `tag` as the pill that stands at the end of a row.
+pub(super) fn label_of(tag: Tag) -> gtk::Label {
+    let label = gtk::Label::builder()
+        .label(words::tag(tag))
+        .valign(gtk::Align::Center)
+        .css_classes(["tag"])
+        .build();
+    match tag {
+        Tag::Stopped => {}
+        Tag::Baseline => label.add_css_class("accent"),
+        Tag::Indirect | Tag::Damaged => label.add_css_class("warning"),
+        Tag::Failed | Tag::NotFromDrive => label.add_css_class("error"),
+    }
+    label
+}
+
 pub(super) fn past_row(past: &PastRow) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title(glib::markup_escape_text(&past.title))
@@ -35,17 +51,7 @@ pub(super) fn past_row(past: &PastRow) -> adw::ActionRow {
         .action_target(&past.id.as_str().to_variant())
         .build();
     for tag in &past.tags {
-        let label = gtk::Label::builder()
-            .label(words::tag(*tag))
-            .valign(gtk::Align::Center)
-            .css_classes(["tag"])
-            .build();
-        match tag {
-            Tag::Stopped => {}
-            Tag::Indirect | Tag::Damaged => label.add_css_class("warning"),
-            Tag::Failed | Tag::NotFromDrive => label.add_css_class("error"),
-        }
-        row.add_suffix(&label);
+        row.add_suffix(&label_of(*tag));
     }
     let arrow = gtk::Image::builder()
         .icon_name("go-next-symbolic")

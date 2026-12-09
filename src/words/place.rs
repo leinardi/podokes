@@ -381,6 +381,12 @@ fn local(milliseconds: u64) -> Option<glib::DateTime> {
     glib::DateTime::from_unix_local(i64::try_from(milliseconds / 1_000).ok()?).ok()
 }
 
+/// Whether two times are on one day here, both in milliseconds since 1970.
+pub(crate) fn is_same_day(one: u64, other: u64) -> bool {
+    let days = local(one).zip(local(other));
+    days.is_some_and(|(one, other)| one.ymd() == other.ymd())
+}
+
 /// When something was, seen from `now`.
 pub(crate) fn when(milliseconds: u64, now: u64) -> String {
     let written = local(milliseconds).zip(local(now)).and_then(|(then, now)| {
@@ -402,11 +408,6 @@ pub(crate) fn when(milliseconds: u64, now: u64) -> String {
 pub(crate) fn day(milliseconds: u64) -> String {
     let written = local(milliseconds).and_then(|then| then.format("%-d %b %Y").ok());
     written.map_or_else(|| super::format::NOTHING.to_owned(), Into::into)
-}
-
-/// The first line of a test of the past.
-pub(crate) fn past_title(past: &PastRun, now: u64) -> String {
-    line(&[kind(past.test.kind), when(past.started_ms, now)])
 }
 
 /// What a test of the past showed, in a few words.
@@ -510,9 +511,17 @@ pub(crate) fn on_place(place: &str) -> String {
     gettext_f("on {place}", &[("place", place)])
 }
 
+/// The note of a test, as it stands in a line.
+pub(crate) fn quoted(note: &str) -> String {
+    // Translators: the note that the user gave a result, in quotation marks.
+    gettext_f("“{note}”", &[("note", note)])
+}
+
 /// The tags of a test of the past.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Tag {
+    /// The one that others in its place are compared with.
+    Baseline,
     Stopped,
     Failed,
     /// Part of its record cannot be read any more.
@@ -523,6 +532,7 @@ pub(crate) enum Tag {
 
 pub(crate) fn tag(tag: Tag) -> String {
     match tag {
+        Tag::Baseline => gettext("Baseline"),
         Tag::Stopped => gettext("Stopped"),
         Tag::Failed => gettext("Failed"),
         Tag::Damaged => gettext("Damaged"),

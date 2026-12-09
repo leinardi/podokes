@@ -303,10 +303,12 @@ fn the_demo_goes_where_the_table_says() {
         for computer in Computer::ALL {
             if row.other == "by its machine" {
                 let shown = shown_state.target(Target::computer(computer)).computer;
-                let expected = if row.on.iter().any(|id| id == computer.id()) {
-                    computer
-                } else {
+                // The laptop shows it too where its picture is not taken.
+                let is_listed = row.on.iter().any(|id| id == computer.id());
+                let expected = if computer == Computer::None && !is_listed {
                     Computer::Desktop
+                } else {
+                    computer
                 };
                 assert_eq!(shown, expected, "{state} on {}", computer.id());
             }
@@ -357,5 +359,5 @@ fn a_state_is_taken_whole_once_and_its_other_places_wide_and_light() {
     for (state, on) in ALSO_WHOLE {
         assert_eq!(taken(state, on), whole, "{} is not taken", state.id());
     }
-    assert_eq!((pairs, MANIFEST.len(), shots.len()), (247, 38, 370));
+    assert_eq!((pairs, MANIFEST.len(), shots.len()), (252, 41, 384));
 }

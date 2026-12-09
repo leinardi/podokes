@@ -43,7 +43,10 @@ mod block_sizes;
 #[cfg(test)]
 mod check;
 mod graph;
+mod history_item;
 mod history_page;
+mod history_row;
+mod history_selection;
 mod notes;
 mod past_row;
 mod place_page;
@@ -100,6 +103,21 @@ mod imp {
         pub restart_note: TemplateChild<gtk::Label>,
         #[template_child]
         pub content_page: TemplateChild<adw::NavigationPage>,
+        #[template_child]
+        pub content_bar: TemplateChild<adw::HeaderBar>,
+        #[template_child]
+        pub select_results: TemplateChild<gtk::Button>,
+        /// The header bar while results of the history are selected.
+        #[template_child]
+        pub selection_bar: TemplateChild<adw::HeaderBar>,
+        #[template_child]
+        pub selection_title: TemplateChild<adw::WindowTitle>,
+        #[template_child]
+        pub compare_selected: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub delete_selected: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub mixed_kinds: TemplateChild<adw::Banner>,
         #[template_child]
         pub leave_history: TemplateChild<gtk::Button>,
         #[template_child]
@@ -160,14 +178,7 @@ mod imp {
                     window.close();
                 }
             });
-            klass.install_action("win.history", None, |window, _, _| {
-                if !window.has_dialog() {
-                    window.show_history();
-                }
-            });
-            klass.install_action("win.leave-history", None, |window, _, _| {
-                window.leave_history();
-            });
+            super::history_selection::install_actions(klass);
             klass.install_action_async(
                 "win.show-result",
                 Some(glib::VariantTy::STRING),
@@ -271,6 +282,7 @@ mod imp {
             }
             obj.load_window_state();
             obj.follow_sidebar();
+            obj.follow_history();
             // The page of a full drive asks to free space and to come back.
             obj.connect_is_active_notify(|window| {
                 if window.is_active()
@@ -402,6 +414,7 @@ impl Window {
         self.action_set_enabled("win.run-again", app.can_run_again());
         let has_place_page = self.show_place_page(&app);
         if *app.shell().content() == Content::Test {
+            self.show_selection(&app, false);
             self.show_run();
             imp.content_pages.set_visible_child_name("run");
             return;
@@ -467,10 +480,12 @@ impl Window {
 
     /// Shows the page of the history, if that is chosen and has a result. Gives whether it does.
     fn show_history_page(&self, app: &Application) -> bool {
-        let Some(view) = app.history_view() else {
+        let imp = self.imp();
+        let view = app.history_view(&imp.history.filter());
+        self.show_selection(app, view.as_ref().is_some_and(|view| view.has_results));
+        let Some(view) = view else {
             return false;
         };
-        let imp = self.imp();
         imp.content_page.set_title(&history_words::title());
         imp.history.show(view);
         imp.content_pages.set_visible_child_name("history");
@@ -500,13 +515,14 @@ impl Window {
     /// How many results the page of the history lists.
     #[cfg(test)]
     pub(crate) fn listed(&self) -> usize {
-        self.imp().history.rows().len()
+        self.imp().history.listed().len()
     }
 
     /// Presses the row `index` of the history.
     #[cfg(test)]
     pub(crate) fn press_listed(&self, index: usize) {
-        WidgetExt::activate(&self.imp().history.rows()[index]);
+        let history = &self.imp().history;
+        history.press(Some(&history.listed()[index]));
     }
 
     /// How far the open result is scrolled down, and how much of it is outside of its dialog.
@@ -515,10 +531,16 @@ impl Window {
         self.imp().result.upgrade().map(|dialog| dialog.scrolled())
     }
 
+    /// The page of the history.
+    #[cfg(test)]
+    pub(crate) fn history_page(&self) -> history_page::HistoryPage {
+        self.imp().history.clone()
+    }
+
     /// Presses the first "Show All" of the history.
     #[cfg(test)]
     pub(crate) fn press_show_all(&self) {
-        self.imp().history.press_show_all();
+        self.imp().history.press(None);
     }
 
     /// Opens the dialog before the test of `setup` in the place whose page is shown. It keeps what is mounted there
@@ -795,6 +817,7 @@ impl Window {
         imp.content_menu.set_visible(has_one_place);
         imp.content_menu.set_primary(has_one_place);
         imp.place.set_narrow(is_narrow);
+        imp.history.set_narrow(is_narrow);
         imp.run.set_narrow(is_narrow);
         for page in [&imp.loading, &imp.status] {
             if is_narrow {

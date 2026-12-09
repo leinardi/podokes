@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! What the capture takes: the pairs of state and place of the roadmap ("The pairs of state and place that M3
-//! shows" and the tables of M4 and M5) that are due. A test compares it with the tables there. Every pair is taken wide
+//! shows" and the tables of M4 to M6) that are due. A test compares it with the tables there. Every pair is taken wide
 //! and light; only one of each state, and the few of [`ALSO_WHOLE`], are taken narrow and dark too.
 
 use super::super::{
@@ -33,8 +33,8 @@ pub(super) struct Task {
 /// The last task of the roadmap whose pairs are due. The task that delivers the next ones raises it.
 #[cfg(test)]
 pub(super) const CURRENT_TASK: Task = Task {
-    milestone: 5,
-    number: 4,
+    milestone: 6,
+    number: 2,
 };
 
 /// What a state is taken on: a place, or the computer where it has none.
@@ -371,6 +371,18 @@ pub(super) const MANIFEST: &[Entry] = &[
     },
     Entry {
         state: State::History,
+        on: &BOTH,
+    },
+    Entry {
+        state: State::HistoryMany,
+        on: &[On::Computer(Computer::Desktop)],
+    },
+    Entry {
+        state: State::HistorySearch,
+        on: &BOTH,
+    },
+    Entry {
+        state: State::HistorySelect,
         on: &BOTH,
     },
     Entry {

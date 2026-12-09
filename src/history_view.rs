@@ -14,12 +14,14 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! What the page of the history shows (ui.md, "History view"), made without GTK: the tests of the past by their
-//! drives, each as a row that the page of a place has too.
+//! drives, each as a row that the page of a place has too, those that a search and the filter by drive leave, and
+//! what can be done with those that are selected.
 
-use bench::file::RunId;
+use bench::{file::RunId, record::MarkedKind, test::Kind};
 
 use crate::{
-    history::{By, Ending, History, Matching, OfWhat, PastRun},
+    history::{By, Ending, Group, History, OfWhat, Past, PastRun},
+    note::{Glyph, Note, Tint},
     place_entry::PlaceEntry,
     subject::model_of,
     words::{
@@ -52,32 +54,47 @@ pub(crate) enum Where {
 }
 
 impl PastRow {
-    pub(crate) fn of(run: &PastRun, place: Where, now_ms: u64) -> Self {
-        let mut parts = vec![place::main_result(run)];
+    pub(crate) fn of(past: &Past, place: Where) -> Self {
+        let mut parts = vec![past.result.clone()];
         if place == Where::Said {
-            parts.push(place::on_place(&run.place_name()));
+            parts.push(place::on_place(&past.place));
         }
+        parts.extend(past.note.as_deref().map(place::quoted));
         Self {
-            id: run.id.clone(),
-            title: place::past_title(run, now_ms),
+            id: past.run.id.clone(),
+            title: past.title.clone(),
             subtitle: line(&parts),
-            tags: tags(run),
+            tags: tags(past),
         }
     }
 }
 
-fn tags(run: &PastRun) -> Vec<Tag> {
+fn tags(past: &Past) -> Vec<Tag> {
+    let run = &past.run;
     let of_ending = match run.ending {
         Ending::Stopped => Some(Tag::Stopped),
         Ending::Failed(_) => Some(Tag::Failed),
         Ending::Finished | Ending::AtLimit => None,
     };
-    of_ending
+    past.is_baseline
+        .then_some(Tag::Baseline)
         .into_iter()
+        .chain(of_ending)
         .chain(run.is_damaged.then_some(Tag::Damaged))
         .chain(run.is_through_portal().then_some(Tag::Indirect))
         .chain(run.has_values_from_memory().then_some(Tag::NotFromDrive))
         .collect()
+}
+
+/// What the user looks for in the history.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Filter {
+    /// What is typed in the search.
+    pub(crate) text: String,
+    /// The drive, or the place whose drive is not known, whose tests alone are shown.
+    pub(crate) of_what: Option<OfWhat>,
+    /// The drives and places all of whose tests are listed.
+    pub(crate) whole: Vec<OfWhat>,
 }
 
 /// The tests on a drive, or in a place whose drive is not known.
@@ -86,8 +103,9 @@ pub(crate) struct GroupView {
     pub(crate) of_what: OfWhat,
     pub(crate) title: String,
     pub(crate) description: String,
+    /// The tests that are listed.
     pub(crate) rows: Vec<PastRow>,
-    /// What brings the rows after the first [`LISTED`], if there are any.
+    /// What brings the others, if there are any.
     pub(crate) show_all: Option<String>,
 }
 
@@ -102,72 +120,175 @@ pub(crate) struct UnreadableView {
 /// The page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct HistoryView {
+    /// Whether there is a test that can be read, whatever is looked for.
+    pub(crate) has_results: bool,
     pub(crate) count: String,
+    /// What can be chosen in the filter: what the tests are of, with its name.
+    pub(crate) choices: Vec<(OfWhat, String)>,
+    /// What keeps the notes and baselines away, or the history from being changed.
+    pub(crate) notes: Vec<Note>,
     pub(crate) groups: Vec<GroupView>,
     pub(crate) unreadable: Option<UnreadableView>,
 }
 
 impl HistoryView {
-    /// The page of `history` on a computer with the places `entries`; None when there is nothing in it.
-    pub(crate) fn of(history: &History, entries: &[PlaceEntry], now_ms: u64) -> Option<Self> {
-        let unreadable = history.unreadable;
-        let rows: Vec<(String, String)> = [
-            (unreadable.newer > 0).then(|| words::newer(unreadable.newer)),
-            (unreadable.damaged > 0).then(|| words::damaged(unreadable.damaged)),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        if history.count() == 0 && rows.is_empty() {
+    /// The page of `history` on a computer with the places `entries`, with what `filter` leaves; None when there is
+    /// nothing in it. `uncleared` is why a "Clear History" could not be finished.
+    pub(crate) fn of(
+        history: &History,
+        entries: &[PlaceEntry],
+        filter: &Filter,
+        uncleared: Option<&str>,
+    ) -> Option<Self> {
+        let notes = notes(history, uncleared);
+        let unreadable = unreadable(history);
+        let all = history.runs().len();
+        if all == 0 && unreadable.is_none() && notes.is_empty() {
             return None;
         }
         let groups = history.groups(entries);
         let titles = titles(&groups);
+        // The last test of the drive that was chosen may be gone.
+        let of_what = filter
+            .of_what
+            .as_ref()
+            .filter(|chosen| groups.iter().any(|group| group.of_what == *chosen));
+        let text = filter.text.trim().to_lowercase();
+        let is_filtered = of_what.is_some() || !text.is_empty();
+        let mut shown = 0;
+        let views = groups
+            .iter()
+            .zip(&titles)
+            .filter(|(group, _)| of_what.is_none_or(|chosen| group.of_what == chosen))
+            .filter_map(|(group, title)| {
+                let found: Vec<&Past> = group
+                    .runs
+                    .iter()
+                    .copied()
+                    .filter(|past| past.has(&text))
+                    .collect();
+                shown += found.len();
+                let is_whole = !text.is_empty() || filter.whole.contains(group.of_what);
+                (!found.is_empty()).then(|| {
+                    let has_marks = history.marks_trouble.is_none();
+                    group_view(group, title, &found, is_whole, has_marks)
+                })
+            })
+            .collect();
         Some(Self {
-            count: words::newest_first(history.count()),
-            groups: groups
+            has_results: all > 0,
+            count: if is_filtered {
+                words::found(shown, all)
+            } else {
+                words::newest_first(all)
+            },
+            choices: groups
                 .iter()
+                .map(|group| group.of_what.clone())
                 .zip(titles)
-                .filter_map(|(group, title)| group_view(group, title, now_ms))
                 .collect(),
-            unreadable: (!rows.is_empty()).then(|| UnreadableView {
-                title: words::unreadable(),
-                rows,
-            }),
+            notes,
+            groups: views,
+            unreadable: unreadable.filter(|_| !is_filtered),
         })
+    }
+
+    /// Whether there are tests, and none of them is what is looked for.
+    pub(crate) const fn has_no_match(&self) -> bool {
+        self.has_results && self.groups.is_empty()
     }
 }
 
-fn group_view(group: &Matching<'_>, title: String, now_ms: u64) -> Option<GroupView> {
-    let place = if group.has_several_places() {
+fn notes(history: &History, uncleared: Option<&str>) -> Vec<Note> {
+    let warning = |(lead, text)| Note::led(Glyph::Warning, Tint::Warning, lead, text);
+    let uncleared = history.clearing_trouble.as_deref().or(uncleared);
+    let marks = history.marks_trouble.as_ref();
+    uncleared
+        .map(words::not_cleared)
+        .into_iter()
+        .chain(marks.map(words::no_marks))
+        .map(warning)
+        .collect()
+}
+
+fn unreadable(history: &History) -> Option<UnreadableView> {
+    let unreadable = history.unreadable;
+    let rows: Vec<(String, String)> = [
+        (unreadable.newer > 0).then(|| words::newer(unreadable.newer)),
+        (unreadable.damaged > 0).then(|| words::damaged(unreadable.damaged)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!rows.is_empty()).then(|| UnreadableView {
+        title: words::unreadable(),
+        rows,
+    })
+}
+
+/// `group` with the tests `found` in it: all of them, or the first [`LISTED`].
+fn group_view(
+    group: &Group<'_>,
+    title: &str,
+    found: &[&Past],
+    is_whole: bool,
+    has_marks: bool,
+) -> GroupView {
+    let has_several_places = group.has_several_places();
+    let place = if has_several_places {
         Where::Said
     } else {
         Where::Known
     };
-    let count = group.runs.len();
-    Some(GroupView {
-        of_what: group.runs.first()?.of_what(),
-        title,
-        description: places::results(count),
-        rows: group
+    let count = found.len();
+    let listed = if is_whole { count } else { LISTED };
+    let mut description = vec![places::results(count)];
+    if has_marks {
+        // They are those of the drive, whatever a search leaves out.
+        let mut baselines: Vec<&Past> = group
             .runs
             .iter()
-            .map(|run| PastRow::of(run, place, now_ms))
+            .copied()
+            .filter(|past| past.is_baseline)
+            .collect();
+        baselines.sort_by_key(|past| match past.run.test.kind {
+            Kind::Quick(_) => 0,
+            Kind::BlockSizes => 1,
+            Kind::SustainedWrite(_) => 2,
+        });
+        let baselines: Vec<String> = baselines
+            .into_iter()
+            .map(|past| {
+                let place = has_several_places.then_some(past.place.as_str());
+                words::baseline(past.run.test.kind, past.run.started_ms, place)
+            })
+            .collect();
+        description.push(words::baselines(&baselines));
+    }
+    GroupView {
+        of_what: group.of_what.clone(),
+        title: title.to_owned(),
+        description: line(&description),
+        rows: found
+            .iter()
+            .take(listed)
+            .map(|past| PastRow::of(past, place))
             .collect(),
-        show_all: (count > LISTED).then(|| words::show_all(count)),
-    })
+        show_all: (count > listed).then(|| words::show_all(count)),
+    }
 }
 
 /// The title of each of `groups`. Drives of one model tell their size too, and where that is the same, their places.
-fn titles(groups: &[Matching<'_>]) -> Vec<String> {
+fn titles(groups: &[Group<'_>]) -> Vec<String> {
     let mut titles: Vec<String> = groups
         .iter()
         .map(|group| {
-            group.runs.first().map_or_else(String::new, |run| {
+            group.runs.first().map_or_else(String::new, |past| {
+                let run = &past.run;
                 let model = model_of(&run.place, run.drive.as_ref());
-                match group.by {
+                match group.of_what.by() {
                     By::Drive => model,
-                    By::Place => line(&[run.place_name(), model]),
+                    By::Place => line(&[past.place.clone(), model]),
                 }
             })
         })
@@ -184,14 +305,60 @@ fn titles(groups: &[Matching<'_>]) -> Vec<String> {
 /// Adds what `more` says of the newest test to each of the `titles` that is not the only one of its kind.
 fn tell_apart(
     titles: &mut [String],
-    groups: &[Matching<'_>],
+    groups: &[Group<'_>],
     more: impl Fn(&PastRun) -> Option<String>,
 ) {
     let before = titles.to_vec();
     for (title, group) in titles.iter_mut().zip(groups) {
         let is_shared = before.iter().filter(|other| *other == title).count() > 1;
-        if is_shared && let Some(more) = group.runs.first().and_then(|run| more(run)) {
+        if is_shared && let Some(more) = group.runs.first().and_then(|past| more(&past.run)) {
             *title = line(&[title.clone(), more]);
+        }
+    }
+}
+
+/// What the header bar says while results are selected.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SelectionView {
+    pub(crate) title: String,
+    /// Whether they are of more than one kind, so that they cannot be compared.
+    pub(crate) is_mixed: bool,
+    pub(crate) compare_tooltip: String,
+    pub(crate) can_delete: bool,
+    pub(crate) delete_tooltip: String,
+}
+
+/// What keeps the history from being changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Obstacle {
+    /// A test runs.
+    Test,
+    /// A "Clear History" is not finished.
+    Clearing,
+}
+
+impl SelectionView {
+    /// That of the results `selected` of `history`.
+    pub(crate) fn of(history: &History, selected: &[RunId], obstacle: Option<Obstacle>) -> Self {
+        let kinds: Vec<MarkedKind> = selected
+            .iter()
+            .filter_map(|id| Some(history.get(id)?.run.test.kind.into()))
+            .collect();
+        let is_mixed = kinds.windows(2).any(|pair| pair[0] != pair[1]);
+        Self {
+            title: words::selected(selected.len()),
+            is_mixed,
+            compare_tooltip: if kinds.len() > 1 && !is_mixed {
+                words::compare_selected()
+            } else {
+                words::select_to_compare()
+            },
+            can_delete: !selected.is_empty() && obstacle.is_none(),
+            delete_tooltip: match obstacle {
+                Some(Obstacle::Test) => words::not_while_testing(),
+                Some(Obstacle::Clearing) => words::not_until_cleared(),
+                None => words::delete_selected(),
+            },
         }
     }
 }

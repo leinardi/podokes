@@ -12,7 +12,6 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
-
 //
 // From src/demo/capture.rs of Cautes at f5f54ab, adapted.
 
@@ -49,6 +48,7 @@ use self::{
 use super::{
     hardware::{Computer, PlaceId},
     scene::{State, Target},
+    seed::MANY,
     stage::{Stage, sustained_write, usual_test},
 };
 use crate::{
@@ -184,6 +184,7 @@ fn results(state: State, target: Target) -> usize {
     };
     match state {
         State::First | State::HistoryEmpty => 0,
+        State::HistoryMany => all + MANY,
         State::ReadyNew => all - target.place.map_or(0, on_drive_of),
         // The two of "Steam" itself.
         State::ReadyOther => all - 2,
@@ -219,6 +220,8 @@ fn results(state: State, target: Target) -> usize {
         | State::FailedStart
         | State::Plugged
         | State::History
+        | State::HistorySearch
+        | State::HistorySelect
         | State::HistoryDamaged
         | State::HistoryResult
         | State::BlocksStart
@@ -651,6 +654,9 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::Closing
         | State::HistoryEmpty
         | State::History
+        | State::HistoryMany
+        | State::HistorySearch
+        | State::HistorySelect
         | State::HistoryDamaged
         | State::HistoryResult
         | State::BlocksStart
@@ -718,34 +724,59 @@ fn page_of_answer(state: State, place: PlaceId, shown: &Shown) -> Readiness {
 const fn is_of_history(state: State) -> bool {
     matches!(
         state,
-        State::HistoryEmpty | State::History | State::HistoryDamaged | State::HistoryResult
+        State::HistoryEmpty
+            | State::History
+            | State::HistoryMany
+            | State::HistorySearch
+            | State::HistorySelect
+            | State::HistoryDamaged
+            | State::HistoryResult
     )
 }
 
 /// Whether `shown` is the page of the history of `computer` as in `state`.
 fn page_of_history(state: State, target: Target, shown: &Shown) -> Readiness {
     let has_text = |text: &str| shown.content.iter().any(|label| label == text);
+    let is_empty = state == State::HistoryEmpty;
+    let selected = target.place.filter(|_| state == State::HistorySelect);
+    let title = selected.map_or_else(history::title, |place| {
+        // Only the drives of the desktop have two results to compare.
+        let is_desktop = place.computer() == Computer::Desktop;
+        history::selected(if is_desktop { 2 } else { 0 })
+    });
+    check(has_text(&title), "the page has the title of the history")?;
     check(
-        has_text(&history::title()),
-        "the page has the title of the history",
+        has_text(&gettext("Select")) != (is_empty || selected.is_some())
+            && has_text(&gettext("Cancel")) == selected.is_some(),
+        "the header bar is that of a selection, or lets one begin where there are results",
     )?;
     let (title, description) = history::empty();
-    let is_empty = state == State::HistoryEmpty;
     check(
         (has_text(&title) && has_text(&description)) == is_empty,
         "the page says that there is no result, or has some",
     )?;
+    let is_search = state == State::HistorySearch;
+    let count = results(state, target);
     check(
-        has_text(&history::newest_first(results(state, target))) != is_empty,
+        has_text(&if is_search {
+            history::found(0, count)
+        } else {
+            history::newest_first(count)
+        }) != is_empty,
         "the page counts the results",
     )?;
-    let has_drives = places(target.computer)
-        .into_iter()
-        .filter(|place| on_drive_of(*place) > 0 && place.is_on_known_drive())
-        .all(|place| has_text(&place.model()));
     check(
-        has_drives != is_empty,
-        "the page has a group for every drive with results",
+        has_text(&gettext("No Matching Results")) == is_search,
+        "the page says that the search has found nothing, or has found something",
+    )?;
+    // The list has widgets for what is in sight alone.
+    let has_drive = places(target.computer)
+        .into_iter()
+        .find(|place| on_drive_of(*place) > 0 && place.is_on_known_drive())
+        .is_some_and(|place| has_text(&place.model()));
+    check(
+        has_drive != (is_empty || is_search),
+        "the page has a group for the first drive with results",
     )?;
     let is_damaged = state == State::HistoryDamaged;
     check(
@@ -773,7 +804,11 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     let has_sidebar = shot.state != State::Loading && places.len() > 1;
     let is_sidebar_alone =
         has_sidebar && shot.state == State::Window && shot.width == Width::Narrow;
-    page_shown(shot, shown, is_sidebar_alone)?;
+    if is_of_history(shot.state) {
+        page_of_history(shot.state, target, shown)?;
+    } else {
+        page_shown(shot, shown, is_sidebar_alone)?;
+    }
     let is_asked = shown.dialog.contains(&questions::stop_heading());
     check(
         if shot.state == State::Closing {
@@ -865,6 +900,15 @@ fn page_of_unplugged(place: PlaceId, shown: &Shown) -> Readiness {
     )
 }
 
+/// Whether the window shows `place`, or only the sidebar with it.
+fn page_of_window(place: PlaceId, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
+    selected(shown, place)?;
+    check(
+        is_sidebar_alone || shown.content.contains(&place.name()),
+        "the page has the name of the place",
+    )
+}
+
 /// Whether the page of `shot` is shown, or only the sidebar.
 fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
     let target = shot.target();
@@ -880,13 +924,7 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
         )?,
         (State::Gone, Some(place)) => page_of_unplugged(place, shown)?,
         (State::Untestable, Some(place)) => page_of_untestable(place, shown)?,
-        (State::Window, Some(place)) => {
-            selected(shown, place)?;
-            check(
-                is_sidebar_alone || has_text(&place.name()),
-                "the page has the name of the place",
-            )?;
-        }
+        (State::Window, Some(place)) => page_of_window(place, shown, is_sidebar_alone)?,
         (
             State::First
             | State::Ready
@@ -925,10 +963,6 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             Some(place),
         ) => page_of_answer(shot.state, place, shown)?,
         (
-            State::HistoryEmpty | State::History | State::HistoryDamaged | State::HistoryResult,
-            _,
-        ) => page_of_history(shot.state, target, shown)?,
-        (
             State::Window
             | State::Untestable
             | State::Gone
@@ -952,6 +986,13 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::FailedWrite
             | State::FailedStart
             | State::Plugged
+            | State::HistoryEmpty
+            | State::History
+            | State::HistoryMany
+            | State::HistorySearch
+            | State::HistorySelect
+            | State::HistoryDamaged
+            | State::HistoryResult
             | State::BlocksStart
             | State::BlocksRunning
             | State::BlocksFinished

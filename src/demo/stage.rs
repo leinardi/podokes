@@ -44,7 +44,7 @@ use super::{
     player::Player,
     scene::{Before, Page, RunScene, Scene, State, Target},
     script::{AS_USUAL, Evidence},
-    seed::{Ground, Seeder, TICK},
+    seed::{Ground, Seeder, TICK, selected},
 };
 use crate::{
     application::Application,
@@ -494,7 +494,10 @@ impl Stage {
         if let Some(entry) = &entry {
             app.shell_mut(|shell| shell.select(&entry.key));
         }
-        if matches!(scene.page, Page::History | Page::Result) {
+        if matches!(
+            scene.page,
+            Page::History | Page::Search(_) | Page::Select | Page::Result
+        ) {
             app.shell_mut(crate::shell::Shell::show_history);
         }
         if let (Some(run), Some(player), Some(entry)) = (&scene.run, run, &entry) {
@@ -512,6 +515,16 @@ impl Stage {
         let Some(window) = app.window() else {
             return;
         };
+        match scene.page {
+            Page::Search(text) => window.search_history(text),
+            Page::Select => window.select_results(selected(scene.target.computer)),
+            Page::Place
+            | Page::Loading
+            | Page::Unplugged
+            | Page::History
+            | Page::Result
+            | Page::Before(_) => {}
+        }
         window.refresh();
         if self.chosen.get() == State::Window {
             window.show_sidebar();

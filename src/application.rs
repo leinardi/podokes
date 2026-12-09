@@ -19,7 +19,7 @@
 //! `PodokesApplication`: the single-instance application object, its actions, and the state that the window
 //! shows.
 
-use std::{cell::Ref, fmt, path::PathBuf, rc::Rc};
+use std::{cell::Ref, fmt, path::PathBuf, sync::Arc};
 
 use adw::{prelude::*, subclass::prelude::*};
 use bench::{
@@ -34,9 +34,10 @@ use crate::{
     conditions::{ConditionsWorker, Observed, Watched},
     config,
     demo::Session,
-    history::{self, History},
-    history_view::HistoryView,
+    history::{self, History, OfWhat},
+    history_view::{Filter, HistoryView, Obstacle, SelectionView},
     history_worker::{Answer, Change, Changed, HistoryWorker, is_busy},
+    live_run::LiveRun,
     mount_watch::MountWatch,
     paths::Paths,
     place_entry::{PlaceEntry, Target},
@@ -74,6 +75,7 @@ mod imp {
     use std::{
         cell::{Cell, OnceCell, RefCell},
         rc::Rc,
+        sync::Arc,
     };
 
     use adw::subclass::prelude::*;
@@ -105,11 +107,13 @@ mod imp {
         /// The places and what the window shows of them.
         pub(super) shell: RefCell<Shell>,
         /// The tests of the past.
-        pub(super) history: RefCell<Rc<History>>,
+        pub(super) history: RefCell<Arc<History>>,
         /// Counts how often it was read.
         pub(super) history_reads: Cell<u64>,
         /// The thread that changes it, once there was a change.
         pub(super) history_worker: OnceCell<HistoryWorker>,
+        /// Why a "Clear History" that was cut off could not be finished by the last change.
+        pub(super) uncleared: RefCell<Option<String>>,
         pub(super) settings: OnceCell<gio::Settings>,
         /// The thread that watches what may disturb a test, what it watches, and what it saw of that.
         pub(super) conditions: RefCell<Option<ConditionsWorker>>,
@@ -293,7 +297,8 @@ impl Application {
 
         self.set_accels_for_action("app.quit", &["<Control>q"]);
         self.set_accels_for_action("win.close", &["<Control>w"]);
-        self.set_accels_for_action("win.history", &["<Control>h", "<Control>f"]);
+        self.set_accels_for_action("win.history", &["<Control>h"]);
+        self.set_accels_for_action("win.search-history", &["<Control>f"]);
         self.set_accels_for_action("win.another-folder", &["<Control>o"]);
         self.set_accels_for_action("win.preferences", &["<Control>comma"]);
         self.set_accels_for_action("win.start-test", &["<Control>Return", "<Control>KP_Enter"]);
@@ -424,6 +429,7 @@ impl Application {
     pub(crate) fn place_view(&self) -> Option<PlaceView> {
         let shell = self.shell();
         let entry = selected(&shell)?;
+        self.follow_day();
         Some(self.on_ground(&shell, entry, PlaceView::of))
     }
 
@@ -475,7 +481,6 @@ impl Application {
                 .as_ref()
                 .and_then(|refused| refused.in_entry(entry)),
             is_flatpak: shell.seen().is_flatpak,
-            now_ms: self.now_ms(),
         })
     }
 
@@ -534,6 +539,7 @@ impl Application {
             window.drop_result();
             window.drop_start();
             window.drop_toasts();
+            window.drop_history();
             window.refresh();
         }
     }
@@ -563,7 +569,10 @@ impl Application {
         let number = self.imp().history_reads.get() + 1;
         self.imp().history_reads.set(number);
         let paths = self.paths().clone();
-        let Ok(history) = gio::spawn_blocking(move || History::read(&paths)).await else {
+        let before = Arc::clone(&self.imp().history.borrow());
+        let now_ms = self.now_ms();
+        let read = gio::spawn_blocking(move || History::read(&paths, &before, now_ms));
+        let Ok(history) = read.await else {
             tracing::error!("Reading the history panicked");
             return;
         };
@@ -571,7 +580,7 @@ impl Application {
         if self.imp().history_reads.get() != number {
             return;
         }
-        self.imp().history.replace(Rc::new(history));
+        self.imp().history.replace(Arc::new(history));
         self.refresh_window();
     }
 
@@ -616,7 +625,63 @@ impl Application {
         let Some(worker) = imp.history_worker.get().cloned() else {
             return Ok(Changed::Nothing);
         };
-        worker.change(change).await
+        let answer = worker.change(change).await;
+        match &answer {
+            // Every change finishes first what was cut off.
+            Ok(_) => {
+                imp.uncleared.take();
+            }
+            Err(ChangeError::Unfinished(error)) => {
+                imp.uncleared.replace(Some(error.to_string()));
+            }
+            Err(_) => {}
+        }
+        answer
+    }
+
+    /// Deletes the results `ids`, so that they can be undone. The test whose result is one of them is not shown
+    /// any more.
+    pub(crate) async fn delete_results(&self, ids: Vec<RunId>) -> Answer {
+        let answer = self.change_history(Change::Delete(ids.clone())).await;
+        if answer.is_ok() {
+            let is_shown = {
+                let run = self.imp().run.borrow();
+                let id = run.as_ref().and_then(LiveRun::record);
+                id.is_some_and(|id| ids.contains(id))
+            };
+            if is_shown {
+                self.leave_test();
+            }
+        }
+        self.load_history().await;
+        answer
+    }
+
+    /// Brings the results of a deletion back, or lets go of them for good.
+    pub(crate) async fn end_deletion(&self, end: Change) -> Answer {
+        let answer = self.change_history(end).await;
+        // While a test runs it is refused, and the history is read after that.
+        if !self.is_testing() {
+            self.load_history().await;
+        }
+        answer
+    }
+
+    /// Deletes the whole history, and nothing of it can be undone.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "its row is in the Preferences, which come with task 7 of M6"
+        )
+    )]
+    pub(crate) async fn clear_history(&self) -> Answer {
+        let answer = self.change_history(Change::Clear).await;
+        if answer.is_ok() {
+            self.leave_test();
+        }
+        self.load_history().await;
+        answer
     }
 
     /// Finishes the changes of the history that were cut off, or refused because a test ran.
@@ -631,7 +696,11 @@ impl Application {
             Err(error) if is_busy(&error) => {
                 tracing::info!("The changes of the history that were cut off wait: {error}");
             }
-            Err(error) => tracing::warn!("The history cannot be put in order: {error}"),
+            Err(error) => {
+                tracing::warn!("The history cannot be put in order: {error}");
+                // The page of the history says so of a clearing.
+                self.refresh_window();
+            }
         }
     }
 
@@ -645,14 +714,57 @@ impl Application {
         change(&mut self.imp().shell.borrow_mut())
     }
 
-    /// The page of the history, while it is shown and has a result.
-    pub(crate) fn history_view(&self) -> Option<HistoryView> {
+    /// Reads the history again on another day, since it says "Today" of what was yesterday then.
+    fn follow_day(&self) {
+        if !self.imp().history.borrow().is_of_today(self.now_ms()) {
+            self.look_at_history();
+        }
+    }
+
+    /// The page of the history with what `filter` leaves, while it is shown and has something.
+    pub(crate) fn history_view(&self, filter: &Filter) -> Option<HistoryView> {
         let shell = self.shell();
         if *shell.content() != Content::History {
             return None;
         }
+        let imp = self.imp();
+        self.follow_day();
+        let history = imp.history.borrow();
+        let uncleared = imp.uncleared.borrow();
+        HistoryView::of(
+            &history,
+            &shell.seen().entries,
+            filter,
+            uncleared.as_deref(),
+        )
+    }
+
+    /// What the header bar says while the results `selected` are.
+    pub(crate) fn selection_view(&self, selected: &[RunId]) -> SelectionView {
+        let imp = self.imp();
+        let history = imp.history.borrow();
+        let obstacle = if self.is_testing() {
+            Some(Obstacle::Test)
+        } else if history.clearing_trouble.is_some() || imp.uncleared.borrow().is_some() {
+            Some(Obstacle::Clearing)
+        } else {
+            None
+        };
+        SelectionView::of(&history, selected, obstacle)
+    }
+
+    /// Those of `ids` that are in the history.
+    pub(crate) fn still_there(&self, ids: &[RunId]) -> Vec<RunId> {
         let history = self.imp().history.borrow();
-        HistoryView::of(&history, &shell.seen().entries, self.now_ms())
+        let there = ids.iter().filter(|id| history.get(id).is_some());
+        there.cloned().collect()
+    }
+
+    /// What the earlier results of the place are of whose page is shown.
+    pub(crate) fn selected_of_what(&self) -> Option<OfWhat> {
+        let shell = self.shell();
+        let history = self.imp().history.borrow();
+        history.of_what(selected(&shell)?)
     }
 
     /// The newest quick test of the history, which the demo opens.

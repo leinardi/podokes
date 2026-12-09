@@ -169,8 +169,6 @@ pub(crate) struct Ground<'seen> {
     /// Why the last start here was refused.
     pub(crate) not_started: Option<&'seen str>,
     pub(crate) is_flatpak: bool,
-    /// The time, in milliseconds since 1970.
-    pub(crate) now_ms: u64,
 }
 
 /// A row of "More Tests".
@@ -452,13 +450,13 @@ fn earlier(ground: Ground<'_>, past: &Matching<'_>) -> Option<Earlier> {
     let rows = past
         .iter()
         .take(LISTED)
-        .map(|run| {
+        .filter_map(|run| {
             let place = if has_several || !was_here(run) {
                 Where::Said
             } else {
                 Where::Known
             };
-            PastRow::of(run, place, ground.now_ms)
+            Some(PastRow::of(ground.history.get(&run.id)?, place))
         })
         .collect();
     Some(Earlier {

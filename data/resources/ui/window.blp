@@ -91,7 +91,7 @@ template $PodokesWindow: Adw.ApplicationWindow {
 
             child: Adw.ToolbarView {
               [top]
-              Adw.HeaderBar {
+              Adw.HeaderBar content_bar {
                 // Back from the history when there is no sidebar to choose a place in.
 
                 [start]
@@ -113,6 +113,53 @@ template $PodokesWindow: Adw.ApplicationWindow {
                   menu-model: primary_menu;
                   visible: false;
                 }
+
+                [end]
+                Button select_results {
+                  label: _("Select");
+                  tooltip-text: _("Select results to compare or delete");
+                  action-name: "win.select-results";
+                  visible: false;
+                }
+              }
+
+              // While results of the history are selected.
+
+              [top]
+              Adw.HeaderBar selection_bar {
+                show-back-button: false;
+                // A narrow window has no room for them beside the buttons of the selection.
+                show-start-title-buttons: bind template.narrow inverted;
+                show-end-title-buttons: bind template.narrow inverted;
+                visible: false;
+
+                title-widget: Adw.WindowTitle selection_title {};
+
+                [start]
+                Button {
+                  label: _("Cancel");
+                  action-name: "win.cancel-selection";
+                }
+
+                [end]
+                Button delete_selected {
+                  icon-name: "user-trash-symbolic";
+                  action-name: "win.delete-selected";
+
+                  accessibility {
+                    label: _("Delete the Selected Results");
+                  }
+                }
+
+                [end]
+                Button compare_selected {
+                  label: _("Compare");
+                  action-name: "win.compare-selected";
+
+                  styles [
+                    "suggested-action",
+                  ]
+                }
               }
 
               // On the other pages while a test runs.
@@ -122,6 +169,11 @@ template $PodokesWindow: Adw.ApplicationWindow {
                 button-label: _("Show");
                 action-name: "win.show-test";
                 use-markup: false;
+              }
+
+              [top]
+              Adw.Banner mixed_kinds {
+                title: _("Only results of the same kind of test can be compared");
               }
 
               content: Stack content_pages {

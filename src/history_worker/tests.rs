@@ -149,15 +149,22 @@ fn an_undo_that_fails_is_tried_again_and_deletes_nothing() {
 
 #[test]
 fn a_history_that_was_cleared_has_nothing_to_undo() {
-    let (_dir, paths, worker) = bed();
-    let other = HistoryWorker::start(paths.data.clone()).expect("a thread");
-    let deletion = ticket(ask(&worker, Change::Delete(ids(&paths)[..1].to_vec())));
-    assert_eq!(ask(&other, Change::Clear).ok(), Some(Changed::Done));
-    assert!(matches!(
-        ask(&worker, Change::Undo(deletion)),
-        Err(ChangeError::Cleared)
-    ));
-    assert_eq!(ids(&paths), []);
+    for is_other_window in [true, false] {
+        let (_dir, paths, worker) = bed();
+        let other = HistoryWorker::start(paths.data.clone()).expect("a thread");
+        let all = ids(&paths);
+        let deletion = ticket(ask(&worker, Change::Delete(all[..1].to_vec())));
+        let let_go = ticket(ask(&worker, Change::Delete(all[1..2].to_vec())));
+        let clearing = if is_other_window { &other } else { &worker };
+        assert_eq!(ask(clearing, Change::Clear).ok(), Some(Changed::Done));
+        assert!(matches!(
+            ask(&worker, Change::Undo(deletion)),
+            Err(ChangeError::Cleared)
+        ));
+        let forgotten = ask(&worker, Change::Forget(let_go));
+        assert_eq!(forgotten.ok(), Some(Changed::Done));
+        assert_eq!(ids(&paths), []);
+    }
 }
 
 #[test]

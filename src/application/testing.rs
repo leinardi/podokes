@@ -316,8 +316,16 @@ impl Application {
     /// The worker of the test has returned, with its end or with why there is none. Its place says that when it is
     /// about the place or another test; what is missing or broken is an answer of its own.
     pub(crate) fn test_ended(&self, ended: Ended) {
-        let Err(error) = ended else {
-            return self.test_returned();
+        let error = match ended {
+            Ok(finished) => {
+                if finished.record.is_some()
+                    && let Some(run) = self.imp().run.borrow_mut().as_mut()
+                {
+                    run.recorded(finished.info.id);
+                }
+                return self.test_returned();
+            }
+            Err(error) => error,
         };
         tracing::warn!("The test did not begin: {error}");
         let imp = self.imp();

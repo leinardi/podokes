@@ -52,7 +52,7 @@ fn bed(place: PlaceId, test: Test, history: History) -> Bed {
         own_storage: OWN_STORAGE.into(),
     };
     seed(&paths, computer, history).expect("the history");
-    let past = Past::read(&paths);
+    let past = Past::first(&paths, NOW_MS);
     let entries = entries_of(&Hardware::new(computer));
     let entry = entries
         .iter()
@@ -298,7 +298,7 @@ fn the_next_test_counts_what_the_last_requests_took_in_an_earlier_one() {
             .iter()
             .find(|entry| place.is(entry))
             .expect("the place");
-        let past = Past::read(&paths);
+        let past = Past::first(&paths, NOW_MS);
         LiveRun::new(entry, usual_test(), &past.of(entry).runs, NOW_MS)
             .expect("a test that can run")
             .length()

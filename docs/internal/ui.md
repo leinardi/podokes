@@ -2691,7 +2691,9 @@ An AdwActionRow, activatable, with a navigation arrow outside selection mode (Ma
 - The header bar has no back button. Its title is "Select Results" while nothing is selected and
   "{n} Result Selected" / "{n} Results Selected" otherwise. At the start a GtkButton "Cancel", which
   leaves selection mode and clears the selection. At the end a GtkButton "Compare" (suggested) and a
-  GtkButton with the icon `user-trash` and the tooltip "Delete the Selected Results".
+  GtkButton with the icon `user-trash` and the tooltip "Delete the Selected Results". In a narrow
+  window it has no window buttons, which would not fit beside these; "Cancel" and Escape bring them
+  back.
 - Every row has a GtkCheckButton as prefix, with the tooltip "Select", and loses its arrow
   (Main 1528-1529).
 - "Compare" is sensitive only with two or more results selected that are all of one kind; its
@@ -2710,8 +2712,10 @@ An AdwActionRow, activatable, with a navigation arrow outside selection mode (Ma
 #### In the application (M6)
 
 - The list makes only the rows in sight. "Show All" is an item of its group, and the focus and the
-  scroll position stay when a result comes, goes or is undone. A selection loses what was deleted
-  elsewhere.
+  scroll position stay when a result comes, goes or is undone; a list that is at its top stays
+  there. A selection loses what was deleted elsewhere.
+- Space and Enter select the row with the focus, and Escape leaves the selection. What is searched
+  and filtered stays while the window is open; "All {n} Results of This Drive" starts anew.
 - Two drives of one model have their size, or their place, in the filter too (rule 35).
 - "Compare" is insensitive with more than four block-size tests or
   sustained writes, with the tooltip "Up to four results of this kind can be compared".
@@ -2728,8 +2732,8 @@ An AdwActionRow, activatable, with a navigation arrow outside selection mode (Ma
 
 The History view keeps one column at 360 px: the search entry and the drive filter wrap onto two
 lines, the status pages are compact, and the rows wrap their subtitle (Main 128-139; css 249-250).
-The header bar of selection mode keeps "Cancel", "Compare" and the delete button. Nothing else
-changes.
+The header bar of selection mode keeps "Cancel", "Compare" and the delete button, and leaves out the
+window buttons. Nothing else changes.
 
 ### Result dialog
 

@@ -16,14 +16,17 @@
 //! The tests of the past, read for the window. [`History::read`] reads files, so it is called off the main
 //! thread; the rest is what the pages ask of it.
 
-use std::time::Duration;
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use bench::{
     estimate::Speeds,
     event::{Failure, How},
     file::RunId,
     files::CappedReadError,
-    record::{DriveInfo, LoadError, Loaded, PlaceInfo, Runs, Status, known_identity_key},
+    record::{
+        DriveInfo, ListError, LoadError, Loaded, Marks, MarksError, PlaceInfo, Runs, Scanned,
+        Stamp, Status, known_identity_key,
+    },
     speed::Speed,
     state::{Direction, Finding, FullSpeeds, Results},
     test::{FileSize, FileSizeSetting, Kind, Test},
@@ -37,6 +40,8 @@ use machine::{
 use crate::{
     paths::Paths,
     place_entry::{PlaceEntry, name_of},
+    subject::model_of,
+    words::place::{self, line},
     write_result::WriteFacts,
 };
 
@@ -214,6 +219,16 @@ pub(crate) enum OfWhat {
     },
 }
 
+impl OfWhat {
+    /// By what its tests are told from others.
+    pub(crate) const fn by(&self) -> By {
+        match self {
+            Self::Drive(_) => By::Drive,
+            Self::Place { .. } => By::Place,
+        }
+    }
+}
+
 /// By what the tests of the past are those of a place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum By {
@@ -230,12 +245,102 @@ pub(crate) struct Matching<'history> {
     pub(crate) by: By,
 }
 
-impl Matching<'_> {
+/// The tests on a drive, or in a place whose drive is not known, the newest first. There is at least one.
+#[derive(Clone, Debug)]
+pub(crate) struct Group<'history> {
+    pub(crate) of_what: &'history OfWhat,
+    pub(crate) runs: Vec<&'history Past>,
+}
+
+impl Group<'_> {
     /// Whether they were in more than one place.
     pub(crate) fn has_several_places(&self) -> bool {
-        let place = |run: &PastRun| (run.place.identity.clone(), run.place.is_own_storage);
-        let mut pairs = self.runs.iter().zip(self.runs.iter().skip(1));
-        pairs.any(|(run, next)| place(run) != place(next))
+        let place = |past: &Past| {
+            let place = &past.run.place;
+            (place.identity.clone(), place.is_own_storage)
+        };
+        let Some(first) = self.runs.first().map(|past| place(past)) else {
+            return false;
+        };
+        self.runs.iter().any(|past| place(past) != first)
+    }
+}
+
+/// A test of the history with what its row says. That is made where the records are read, since there can be
+/// thousands.
+#[derive(Clone, Debug)]
+pub(crate) struct Past {
+    pub(crate) run: Arc<PastRun>,
+    pub(crate) of_what: OfWhat,
+    /// Its kind and when it was.
+    pub(crate) title: String,
+    /// What it showed, in a few words.
+    pub(crate) result: String,
+    pub(crate) place: String,
+    pub(crate) note: Option<String>,
+    /// Whether it is the baseline of its place.
+    pub(crate) is_baseline: bool,
+    /// What a search looks at, in lower case.
+    searched: String,
+    stamp: Stamp,
+}
+
+impl Past {
+    fn of(run: Arc<PastRun>, stamp: Stamp, marks: Option<&Marks>, now_ms: u64) -> Self {
+        let note = marks
+            .and_then(|marks| marks.note(&run.id))
+            .map(str::to_owned);
+        let place = run.place_name();
+        let kind = place::kind(run.test.kind);
+        let when = place::when(run.started_ms, now_ms);
+        let model = model_of(&run.place, run.drive.as_ref());
+        let searched = [
+            note.as_deref().unwrap_or_default(),
+            &model,
+            &place,
+            &kind,
+            &when,
+        ]
+        .join(" ")
+        .to_lowercase();
+        Self {
+            of_what: run.of_what(),
+            title: line(&[kind, when]),
+            result: place::main_result(&run),
+            place,
+            is_baseline: marks.is_some_and(|marks| marks.is_baseline(&run.id)),
+            note,
+            searched,
+            stamp,
+            run,
+        }
+    }
+
+    /// Whether `text`, which is in lower case, is in what is said of it.
+    pub(crate) fn has(&self, text: &str) -> bool {
+        self.searched.contains(text)
+    }
+}
+
+/// Why there are no notes and baselines, though there is a file with them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum MarksTrouble {
+    Damaged,
+    TooLarge,
+    /// The system does not let it be read, and says why.
+    NotReadable(String),
+    /// A newer Podokes wrote it.
+    Newer,
+}
+
+impl From<MarksError> for MarksTrouble {
+    fn from(error: MarksError) -> Self {
+        match error {
+            MarksError::Newer(_) => Self::Newer,
+            MarksError::Read(CappedReadError::Io(error)) => Self::NotReadable(error.to_string()),
+            MarksError::Read(CappedReadError::TooLarge(_)) => Self::TooLarge,
+            MarksError::NotUnderstood(_) => Self::Damaged,
+        }
     }
 }
 
@@ -270,8 +375,14 @@ impl Unreadable {
 /// The tests of the past, the newest first.
 #[derive(Debug, Default)]
 pub(crate) struct History {
-    runs: Vec<PastRun>,
+    runs: Vec<Past>,
     pub(crate) unreadable: Unreadable,
+    /// Why the notes and the baselines are not known, when they cannot be read.
+    pub(crate) marks_trouble: Option<MarksTrouble>,
+    /// Why no test is known, when a "Clear History" goes on and what it removes cannot be told.
+    pub(crate) clearing_trouble: Option<String>,
+    /// When it was read, in milliseconds since 1970.
+    read_ms: u64,
     /// What the records know the drives by.
     key: Option<IdentityKey>,
 }
@@ -288,38 +399,87 @@ pub(crate) fn load(paths: &Paths, id: &RunId) -> Option<Loaded> {
 }
 
 impl History {
-    /// Reads the records of `paths`. What cannot be read is only counted.
-    pub(crate) fn read(paths: &Paths) -> Self {
-        let entries = Runs::new(&paths.data).list().unwrap_or_else(|error| {
-            tracing::warn!("The history cannot be read: {error}");
-            Vec::new()
+    /// Reads the records of `paths` at `now_ms`. Those that `before` has are kept, unless their files have
+    /// changed. What cannot be read is only counted.
+    pub(crate) fn read(paths: &Paths, before: &Self, now_ms: u64) -> Self {
+        let known: BTreeMap<&RunId, &Past> = before
+            .runs
+            .iter()
+            .map(|past| (&past.run.id, past))
+            .collect();
+        let is_known =
+            |id: &RunId, stamp: &Stamp| known.get(id).is_some_and(|past| past.stamp == *stamp);
+        let mut clearing_trouble = None;
+        let scanned = Runs::new(&paths.data)
+            .scan(is_known)
+            .unwrap_or_else(|error| {
+                tracing::warn!("The history cannot be read: {error}");
+                if let ListError::Clearing(error) = error {
+                    clearing_trouble = Some(error.to_string());
+                }
+                Vec::new()
+            });
+        let mut marks_trouble = None;
+        let marks = Marks::read(&paths.data).unwrap_or_else(|error| {
+            tracing::warn!("The history has no notes and baselines: {error}");
+            marks_trouble = Some(error.into());
+            None
         });
         let key = known_identity_key(&paths.data).unwrap_or_else(|error| {
             tracing::warn!("The drives of the history cannot be told: {error}");
             None
         });
         let mut unreadable = Unreadable::default();
-        let mut runs: Vec<PastRun> = entries
+        let mut runs: Vec<Past> = scanned
             .into_iter()
-            .filter_map(|entry| match entry.loaded {
-                Ok(loaded) => PastRun::of(loaded),
-                Err(error) => {
-                    tracing::warn!("The record {} cannot be read: {error}", entry.id);
-                    unreadable.count(&error);
-                    None
-                }
+            .filter_map(|Scanned { id, stamp, loaded }| {
+                let run = match loaded {
+                    None => Arc::clone(&known.get(&id)?.run),
+                    Some(Ok(loaded)) => Arc::new(PastRun::of(loaded)?),
+                    Some(Err(error)) => {
+                        tracing::warn!("The record {id} cannot be read: {error}");
+                        unreadable.count(&error);
+                        return None;
+                    }
+                };
+                Some(Past::of(run, stamp, marks.as_ref(), now_ms))
             })
             .collect();
         // Those of one moment have an order too, so that two readings give the same.
         runs.sort_by(|one, other| {
+            let (one, other) = (&one.run, &other.run);
             let by_time = other.started_ms.cmp(&one.started_ms);
             by_time.then_with(|| other.id.as_str().cmp(one.id.as_str()))
         });
         Self {
             runs,
             unreadable,
+            marks_trouble,
+            clearing_trouble,
+            read_ms: now_ms,
             key,
         }
+    }
+
+    /// The records of `paths`, read for the first time.
+    #[cfg(test)]
+    pub(crate) fn first(paths: &Paths, now_ms: u64) -> Self {
+        Self::read(paths, &Self::default(), now_ms)
+    }
+
+    /// Whether it still says of a test at `now_ms` rightly that it was today.
+    pub(crate) fn is_of_today(&self, now_ms: u64) -> bool {
+        self.runs.is_empty() || place::is_same_day(self.read_ms, now_ms)
+    }
+
+    /// The tests, the newest first.
+    pub(crate) fn runs(&self) -> &[Past] {
+        &self.runs
+    }
+
+    /// The test `id`.
+    pub(crate) fn get(&self, id: &RunId) -> Option<&Past> {
+        self.runs.iter().find(|past| past.run.id == *id)
     }
 
     /// How many tests have ended: those that were stopped, that failed or that died count too.
@@ -329,7 +489,7 @@ impl History {
 
     /// The newest quick test.
     pub(crate) fn newest_quick(&self) -> Option<&PastRun> {
-        let mut runs = self.runs.iter();
+        let mut runs = self.runs.iter().map(|past| &*past.run);
         runs.find(|run| matches!(run.test.kind, Kind::Quick(_)))
     }
 
@@ -340,6 +500,7 @@ impl History {
         let runs = self
             .runs
             .iter()
+            .map(|past| &*past.run)
             .filter(|run| {
                 drive.is_some() && run.known_drive() == drive.as_ref()
                     || entry.place.as_ref().is_some_and(|place| run.was_in(place))
@@ -355,24 +516,32 @@ impl History {
         }
     }
 
+    /// What the tests on the drive of `entry` are of: that drive, if one was on it, and otherwise what the newest
+    /// test in this place was on.
+    pub(crate) fn of_what(&self, entry: &PlaceEntry) -> Option<OfWhat> {
+        let drive = entry.storage.drive().and_then(|drive| self.id(drive));
+        let own = drive.map(OfWhat::Drive);
+        let has_own = self
+            .runs
+            .iter()
+            .any(|past| Some(&past.of_what) == own.as_ref());
+        if has_own {
+            return own;
+        }
+        self.of(entry).runs.first().map(|run| run.of_what())
+    }
+
     /// All tests by what they are the tests of: those of the drives and places of `entries` in their order, then
     /// the others, the one with the newest test first.
-    pub(crate) fn groups(&self, entries: &[PlaceEntry]) -> Vec<Matching<'_>> {
-        let mut groups: Vec<Matching<'_>> = Vec::new();
-        for run in &self.runs {
-            let of_what = run.of_what();
-            let its_group = groups.iter_mut().find(|group| {
-                let mut runs = group.runs.iter();
-                runs.next().is_some_and(|first| first.of_what() == of_what)
-            });
-            match its_group {
-                Some(group) => group.runs.push(run),
-                None => groups.push(Matching {
-                    runs: vec![run],
-                    by: match of_what {
-                        OfWhat::Drive(_) => By::Drive,
-                        OfWhat::Place { .. } => By::Place,
-                    },
+    pub(crate) fn groups(&self, entries: &[PlaceEntry]) -> Vec<Group<'_>> {
+        let mut groups: Vec<Group<'_>> = Vec::new();
+        for past in &self.runs {
+            let mut known = groups.iter_mut();
+            match known.find(|group| *group.of_what == past.of_what) {
+                Some(group) => group.runs.push(past),
+                None => groups.push(Group {
+                    of_what: &past.of_what,
+                    runs: vec![past],
                 }),
             }
         }
@@ -381,7 +550,7 @@ impl History {
             .map(|entry| entry.storage.drive().and_then(|drive| self.id(drive)))
             .collect();
         groups.sort_by_key(|group| {
-            let first = group.runs.first();
+            let first = group.runs.first().map(|past| &past.run);
             entries
                 .iter()
                 .zip(&drives)

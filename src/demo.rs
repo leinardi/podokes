@@ -43,6 +43,12 @@ use self::{
     scene::{State, Target},
 };
 pub(crate) use self::{seed::NOW_MS, stage::Stage};
+
+/// Writes the history of the desktop into `paths`.
+#[cfg(test)]
+pub(crate) fn seed_desktop(paths: &Paths) {
+    seed::seed(paths, Computer::Desktop, scene::History::Seeded).expect("the history");
+}
 use crate::{i18n::gettext_f, paths::Paths};
 
 /// The first argument that asks for the demo.

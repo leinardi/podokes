@@ -171,10 +171,8 @@ impl Writer {
             }
             Change::Undo(ticket) => return self.end(ticket, Wish::Undo),
             Change::Forget(ticket) => return self.end(ticket, Wish::Finish),
-            Change::Clear => {
-                Changes::clear(&self.data)?;
-                self.deletions.clear();
-            }
+            // The deletions stay known, so an undo of one of them is told that the history was cleared.
+            Change::Clear => Changes::clear(&self.data)?,
             Change::Save { path, contents } => self.save(&path, &contents)?,
         }
         Ok(Changed::Done)

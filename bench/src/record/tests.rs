@@ -628,6 +628,43 @@ fn a_record_that_goes_while_it_is_read_is_not_given() {
 }
 
 #[test]
+fn a_scan_reads_only_what_is_not_known_as_it_is() {
+    let (history, ids) = History::with_two();
+    let runs = Runs::new(&history.data);
+    let first = runs.scan(|_, _| false).unwrap();
+    assert!(first.iter().all(|scanned| scanned.loaded.is_some()));
+    let is_known = |id: &RunId, stamp: &Stamp| {
+        first
+            .iter()
+            .any(|scanned| scanned.id == *id && scanned.stamp == *stamp)
+    };
+    let read = || -> BTreeMap<RunId, bool> {
+        let scanned = runs.scan(is_known).unwrap().into_iter();
+        scanned
+            .map(|scanned| (scanned.id, scanned.loaded.is_some()))
+            .collect()
+    };
+    assert_eq!(
+        read(),
+        [(ids[0].clone(), false), (ids[1].clone(), false)].into()
+    );
+    // Another size is another record.
+    let journal = history
+        .data
+        .join(RUNS)
+        .join(ids[0].as_str())
+        .join("journal.jsonl");
+    fs::write(journal, "{}\n").unwrap();
+    assert_eq!(
+        read(),
+        [(ids[0].clone(), true), (ids[1].clone(), false)].into()
+    );
+    // What is known is not given any more once it is deleted.
+    drop(history.delete(&ids[1..]));
+    assert_eq!(read(), [(ids[0].clone(), true)].into());
+}
+
+#[test]
 fn a_record_is_given_only_before_its_clearing_has_begun() {
     for point in POINTS {
         let history = History::new();

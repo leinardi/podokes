@@ -37,6 +37,82 @@
   background-color: color-mix(in srgb, var(--error-bg-color) 20%, transparent);
 }
 
+/* The list of the history (docs/internal/ui.md, "Groups by drive"). The lines of a group are a card. */
+
+.history-list {
+  background: none;
+}
+
+.history-list > header {
+  padding: 24px 12px 12px 12px;
+}
+
+/* As the description of an AdwPreferencesGroup: the list has bold headings. */
+.history-list > header .dimmed {
+  font-weight: normal;
+}
+
+.history-list > row {
+  padding: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+}
+
+.history-list > row:last-child {
+  padding-bottom: 24px;
+}
+
+.history-row {
+  margin: 0 12px;
+  color: var(--card-fg-color);
+  background-color: var(--card-bg-color);
+  border-bottom: 1px solid var(--card-shade-color);
+  box-shadow:
+    -1px 0 var(--card-shade-color),
+    1px 0 var(--card-shade-color);
+}
+
+/* As an AdwActionRow. */
+.history-line {
+  min-height: 38px;
+  padding: 6px 12px;
+}
+
+.history-subtitle {
+  font-size: smaller;
+}
+
+.history-button {
+  min-height: 38px;
+  padding: 6px 12px;
+}
+
+.history-row.first {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+.history-row.last {
+  border-bottom: none;
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+  box-shadow: 0 1px 1px 1px var(--card-shade-color);
+}
+
+.history-list > row:hover > .history-row.pressable {
+  background-image: image(color-mix(in srgb, currentColor 3%, transparent));
+}
+
+.history-list > row:active > .history-row.pressable {
+  background-image: image(color-mix(in srgb, currentColor 8%, transparent));
+}
+
+.history-list > row:focus:focus-visible > .history-row {
+  outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent);
+  outline-offset: -2px;
+}
+
 /* The page of a test (docs/internal/ui.md, "Run header card"). */
 
 .run-top {

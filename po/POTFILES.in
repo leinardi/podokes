@@ -4,6 +4,7 @@ data/com.leinardi.Podokes.gschema.xml.in
 data/com.leinardi.Podokes.metainfo.xml.in.in
 data/resources/ui/answer_card.blp
 data/resources/ui/block_sizes.blp
+data/resources/ui/history_page.blp
 data/resources/ui/place_page.blp
 data/resources/ui/preferences.blp
 data/resources/ui/result_cell.blp
@@ -20,6 +21,7 @@ src/demo/controls.rs
 src/demo/scene.rs
 src/i18n.rs
 src/window.rs
+src/window/history_row.rs
 src/window/preferences.rs
 src/window/sidebar.rs
 src/words/cli.rs

@@ -718,8 +718,9 @@ run, the history index with notes and baselines, the preferences.
   `ResultView` one of them, made from the records without GTK. A list changes only the widgets of
   what differs, so that the rest keeps the focus: a group of the history, or a cell of the table of
   results. The history of M6, with hundreds of results and a search, and the rows of a comparison
-  are GObjects in `gio::ListStore`s, updated by a minimal splice. The sidebar is an `AdwSidebar`,
-  which has items of its own: only those whose text changed are replaced.
+  are GObjects in `gio::ListStore`s, updated by a minimal splice; when a search or "Show All" brings
+  many lines, the list gets 25 of them a frame, since it makes its rows for all at once. The sidebar
+  is an `AdwSidebar`, which has items of its own: only those whose text changed are replaced.
 - **Drawn widgets take a value**: the graph, the sparkline, the spread strip and the result card
   each have one setter that takes a plain struct and queues a redraw.
 - **Widgets change state through actions and methods of the application**, never by reaching into
@@ -947,7 +948,9 @@ programs and for the memory and ends when its drive is unplugged. A test is star
 a place, which gives way to that of the test, and the others offer it in a banner; and the page
 follows the settings and the conditions. It looks with the rules of the capture. While a test runs
 it counts the frames the window draws: only a new value may cause one. Every result of a history
-with a damaged record and one that died is opened from its row.
+with a damaged record and one that died is opened from its row. `src/demo/stage/check/history.rs`
+reads and searches 1,000 results and measures how long the window does not answer, and deletes
+results in every way that the page allows.
 
 The tests of `src/window/check.rs` open the application itself. One starts a test without a fio,
 which writes nothing, and finds the reason in the answer. The others work on a made-up computer

@@ -59,6 +59,9 @@ pub(crate) enum State {
     Plugged,
     HistoryEmpty,
     History,
+    HistoryMany,
+    HistorySearch,
+    HistorySelect,
     HistoryDamaged,
     HistoryResult,
     BlocksStart,
@@ -103,7 +106,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 38] = [
+    pub(crate) const ALL: [Self; 41] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -131,6 +134,9 @@ impl State {
         Self::Plugged,
         Self::HistoryEmpty,
         Self::History,
+        Self::HistoryMany,
+        Self::HistorySearch,
+        Self::HistorySelect,
         Self::HistoryDamaged,
         Self::HistoryResult,
         Self::BlocksStart,
@@ -174,6 +180,9 @@ impl State {
             Self::Plugged => "plugged",
             Self::HistoryEmpty => "history-empty",
             Self::History => "history",
+            Self::HistoryMany => "history-many",
+            Self::HistorySearch => "history-search",
+            Self::HistorySelect => "history-select",
             Self::HistoryDamaged => "history-damaged",
             Self::HistoryResult => "history-result",
             Self::BlocksStart => "blocks-start",
@@ -224,6 +233,9 @@ impl State {
             Self::Plugged => gettext("Window · Drive plugged in while a result is shown"),
             Self::HistoryEmpty => gettext("History · Empty"),
             Self::History => gettext("History · A few runs"),
+            Self::HistoryMany => gettext("History · Hundreds of runs"),
+            Self::HistorySearch => gettext("History · A search with no results"),
+            Self::HistorySelect => gettext("History · Selecting runs to compare"),
             Self::HistoryDamaged => gettext("History · A damaged run and one that died"),
             Self::HistoryResult => gettext("History · A result opened"),
             Self::BlocksStart => gettext("Block sizes · Before the start"),
@@ -274,6 +286,9 @@ impl State {
             Self::Window
             | Self::HistoryEmpty
             | Self::History
+            | Self::HistoryMany
+            | Self::HistorySearch
+            | Self::HistorySelect
             | Self::HistoryDamaged
             | Self::HistoryResult => {
                 if asked.computer == Computer::None {
@@ -399,13 +414,13 @@ impl State {
                 comes_late: Some(Usb::Ssd),
                 ..with_run(RunScene::Finished)
             },
-            Self::HistoryEmpty => Scene {
-                page: Page::History,
-                history: History::Empty,
-                ..base
-            },
-            Self::History => with_page(Page::History),
-            Self::HistoryResult => with_page(Page::Result),
+            Self::HistoryEmpty
+            | Self::History
+            | Self::HistoryMany
+            | Self::HistorySearch
+            | Self::HistorySelect
+            | Self::HistoryDamaged
+            | Self::HistoryResult => self.of_history(base),
             Self::BlocksStart => with_page(Page::Before(Before::BlockSizes)),
             Self::SustainedStart => with_page(Page::Before(Before::SustainedWrite)),
             Self::SustainedLarge => with_page(Page::Before(Before::LargeWrite)),
@@ -429,11 +444,35 @@ impl State {
                 test: BLOCK_SIZES,
                 ..with_run(RunScene::Finished)
             },
-            Self::HistoryDamaged => Scene {
-                page: Page::History,
-                history: History::Damaged,
-                ..base
-            },
+        }
+    }
+}
+
+impl State {
+    /// What it is made of as one of the states of the history, from `base`.
+    fn of_history(self, base: Scene) -> Scene {
+        let history = if self == Self::HistoryEmpty {
+            History::Empty
+        } else if self == Self::HistoryMany {
+            History::Many
+        } else if self == Self::HistoryDamaged {
+            History::Damaged
+        } else {
+            History::Seeded
+        };
+        let page = if self == Self::HistorySearch {
+            Page::Search("firmware 2019")
+        } else if self == Self::HistorySelect {
+            Page::Select
+        } else if self == Self::HistoryResult {
+            Page::Result
+        } else {
+            Page::History
+        };
+        Scene {
+            page,
+            history,
+            ..base
         }
     }
 }
@@ -466,6 +505,10 @@ pub(crate) enum Page {
     /// The page of the place, whose drive is then unplugged.
     Unplugged,
     History,
+    /// The history, with a search.
+    Search(&'static str),
+    /// The history, with two quick tests selected where one drive has two.
+    Select,
     /// The history, with its newest quick test opened.
     Result,
     /// The page of the place, with the dialog before a test.
@@ -488,6 +531,8 @@ pub(crate) enum History {
     Empty,
     /// The runs of ui.md, "Seeded history".
     Seeded,
+    /// Those and hundreds more.
+    Many,
     /// Those without the ones of the drive of this place.
     WithoutDrive(PlaceId),
     /// Those without the ones of this place.

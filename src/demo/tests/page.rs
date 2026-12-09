@@ -64,7 +64,7 @@ impl Computers {
         seed(&paths, computer, history).expect("the history");
         Self {
             entries: entries_of(&Hardware::new(computer)),
-            history: Past::read(&paths),
+            history: Past::first(&paths, NOW_MS),
             _directory: directory,
         }
     }
@@ -83,7 +83,6 @@ impl Computers {
             running: None,
             not_started: None,
             is_flatpak: true,
-            now_ms: NOW_MS,
         }
     }
 
@@ -428,7 +427,7 @@ fn a_drive_without_a_serial_number_has_results_by_place() {
         let info = info_of(entry, &key, number, NOW_MS, usual_test()).expect("its record");
         record(&paths.runs(), &info, run).expect("it is written");
     }
-    let history = Past::read(&paths);
+    let history = Past::first(&paths, NOW_MS);
     let earlier = |point| {
         PlaceView::of(Ground {
             entry: place(point),
@@ -439,7 +438,6 @@ fn a_drive_without_a_serial_number_has_results_by_place() {
             running: None,
             not_started: None,
             is_flatpak: false,
-            now_ms: NOW_MS,
         })
         .earlier
         .expect("results")
@@ -568,7 +566,12 @@ fn the_earlier_results_are_those_of_the_drive_in_all_its_places() {
     assert!(first.1.ends_with("MB/s · on Steam"), "{first:?}");
     assert!(second.0.starts_with("Block sizes · "), "{second:?}");
     assert!(second.1.starts_with("Full speed from "), "{second:?}");
-    assert!(third.1.ends_with(" · on Home"), "{third:?}");
+    assert!(
+        third
+            .1
+            .ends_with(" · on Home · “After the firmware update”"),
+        "{third:?}"
+    );
     assert!(fourth.0.starts_with("Sustained write · "), "{fourth:?}");
     assert_eq!(earlier.more.as_deref(), Some("All 6 Results of This Drive"));
 

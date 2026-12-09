@@ -559,13 +559,23 @@ fn the_answers_are_told_apart() {
 
 /// The page of the history as it is in `state`.
 fn past(state: State) -> Shown {
-    let mut content = vec!["History".to_owned()];
+    let mut content = if state == State::HistorySelect {
+        texts(&["2 Results Selected", "Cancel", "Compare"])
+    } else {
+        texts(&["History", "Select"])
+    };
     let mut dialog = Vec::new();
     if state == State::HistoryEmpty {
         let (title, description) = history::empty();
-        content.extend([title, description]);
+        content = vec!["History".to_owned(), title, description];
+    } else if state == State::HistorySearch {
+        content.extend(texts(&["0 of 17 results", "No Matching Results"]));
     } else {
-        content.push("17 results, newest first".to_owned());
+        content.push(if state == State::HistoryMany {
+            "253 results, newest first".to_owned()
+        } else {
+            "17 results, newest first".to_owned()
+        });
         content.extend(places(Computer::Desktop).into_iter().map(PlaceId::model));
     }
     if state == State::HistoryDamaged {
@@ -577,6 +587,7 @@ fn past(state: State) -> Shown {
     }
     let count = |text: String| match text.as_str() {
         "17 results" if state == State::HistoryEmpty => "0 results".to_owned(),
+        "17 results" if state == State::HistoryMany => "253 results".to_owned(),
         _ => text,
     };
     Shown {
@@ -593,6 +604,9 @@ fn the_histories_are_told_apart() {
     let states = [
         State::HistoryEmpty,
         State::History,
+        State::HistoryMany,
+        State::HistorySearch,
+        State::HistorySelect,
         State::HistoryDamaged,
         State::HistoryResult,
     ];

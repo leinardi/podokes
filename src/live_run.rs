@@ -22,6 +22,7 @@ use std::time::Duration;
 use bench::{
     estimate::{Speeds, estimate},
     event::{EventKind, RunEvent},
+    file::RunId,
     schedule::{Action, Schedule, ScheduledSize, Step, Work},
     speed::Speed,
     state::{Phase, RunState},
@@ -70,6 +71,8 @@ pub(crate) struct LiveRun {
     pub(crate) started_ms: u64,
     /// Why it has no end of its own, once that is so.
     without_end: Option<WithoutEnd>,
+    /// What its record is called, once it has ended and has one.
+    record: Option<RunId>,
     /// How fast the drive was since what runs began.
     speeds_now: Vec<u64>,
     is_stopping: bool,
@@ -101,6 +104,7 @@ impl LiveRun {
             now: Duration::ZERO,
             started_ms,
             without_end: None,
+            record: None,
             speeds_now: Vec::new(),
             is_stopping: false,
         })
@@ -190,6 +194,16 @@ impl LiveRun {
     /// The user asked it to stop, which its events tell a moment later.
     pub(crate) const fn ask_to_stop(&mut self) {
         self.is_stopping = true;
+    }
+
+    /// It has ended, and has the record `id`.
+    pub(crate) fn recorded(&mut self, id: RunId) {
+        self.record = Some(id);
+    }
+
+    /// What its record is called, once it has ended and has one.
+    pub(crate) const fn record(&self) -> Option<&RunId> {
+        self.record.as_ref()
     }
 
     pub(crate) const fn test(&self) -> Test {

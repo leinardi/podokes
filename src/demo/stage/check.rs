@@ -47,6 +47,8 @@ use crate::{
     words::place as sentences,
 };
 
+mod history;
+
 /// Names the resource bundle of the build.
 const RESOURCES: &str = "PODOKES_TEST_RESOURCES";
 /// When it is set, the check opens another page than the one it looks for, and has to fail.
@@ -187,6 +189,7 @@ fn the_demo_shows_what_its_menu_says() {
     the_dialog_before_a_test_warns_of_its_own_drive(&demo);
     the_page_follows_the_settings_and_the_computer(&demo);
     every_result_of_the_history_opens(&demo);
+    history::the_history_is_changed(&demo);
 
     demo.window.destroy();
     demo.stage.end();

@@ -21,7 +21,7 @@ use std::{fs, path::Path};
 use bench::{
     analysis::Warning,
     lock::ActiveRun,
-    record::identity_key,
+    record::{RunInfo, identity_key},
     schedule::{DriveCounters, Refusal},
     test::{Amount, SustainedWrite},
 };
@@ -354,7 +354,7 @@ fn only_a_whole_sustained_write_counts_for_the_estimate() {
         let info = info_of(entry, &key, number, NOW_MS, test).expect("its record");
         record(&paths.runs(), &info, run).expect("it is written");
         spoil(&paths.runs().join(info.id.as_str()));
-        let history = history::History::read(&paths);
+        let history = history::History::first(&paths, NOW_MS);
         let runs = history.of(entry).runs;
         let [run] = runs.as_slice() else {
             panic!("{} runs", runs.len());
@@ -372,6 +372,53 @@ fn only_a_whole_sustained_write_counts_for_the_estimate() {
         fs::remove_file(record.join("result.json")).expect("the result");
     };
     assert_eq!(estimate(4, from_memory), (false, false));
+}
+
+/// A copy of a file system is the same place on another drive.
+#[test]
+fn the_results_of_a_drive_are_its_own_ones() {
+    let directory = tempfile::tempdir().expect("a directory");
+    let paths = Paths {
+        data: directory.path().join("data"),
+        state: directory.path().join("state"),
+        own_storage: OWN_STORAGE.into(),
+    };
+    let entries = entries_of(&Hardware::new(Computer::Desktop));
+    let entry = entries.iter().find(|entry| PlaceId::SataSsd.is(entry));
+    let entry = entry.expect("the SATA SSD");
+    let test = usual_test();
+    let lock = ActiveRun::acquire(&paths.data).expect("the lock");
+    let key = identity_key(&paths.data, &lock).expect("the key");
+    // The newer ones have the higher numbers. Gives what the test was of.
+    let add = |number: usize, change: fn(&mut RunInfo)| {
+        let mut run = run_of(PlaceId::SataSsd, test, Evidence::Counted).expect("a run");
+        run.finish();
+        let started = NOW_MS - 1_000_000 + number as u64 * 1_000;
+        let mut info = info_of(entry, &key, number, started, test).expect("its record");
+        change(&mut info);
+        record(&paths.runs(), &info, run).expect("it is written");
+        let history = history::History::first(&paths, NOW_MS);
+        let of_what = history.runs()[0].of_what.clone();
+        (of_what, history.of_what(entry))
+    };
+    let on_another = |info: &mut RunInfo| {
+        let drive = info.drive.as_mut().expect("its drive");
+        drive.id.serial_hash = Some("0".repeat(32));
+    };
+    // Nothing was tested on this drive yet, but in this place.
+    let (another, shown) = add(1, on_another);
+    assert_eq!(shown.as_ref(), Some(&another));
+    let (own, shown) = add(2, |_| {});
+    assert_ne!(own, another);
+    assert_eq!(shown.as_ref(), Some(&own));
+    for (number, change) in [
+        (3, on_another as fn(&mut RunInfo)),
+        (4, |info| info.drive = None),
+    ] {
+        let (newest, shown) = add(number, change);
+        assert_ne!(newest, own);
+        assert_eq!(shown.as_ref(), Some(&own));
+    }
 }
 
 /// Changes `old` to `new` in all of `record`, so that it stays whole.

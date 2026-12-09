@@ -14,12 +14,13 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use std::{
-    io,
+    fs, io,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 use super::{
-    Entry, LoadError, Loaded,
+    Entry, JOURNAL, LoadError, Loaded, RESULT, RUN,
     clearing::{Clearing, ClearingError},
     read,
 };
@@ -38,6 +39,31 @@ pub enum ListError {
     /// Their directory cannot be read.
     #[error("the records cannot be read: {0}")]
     Io(#[from] io::Error),
+}
+
+/// When each file of a record that is read was last changed, and its size. A record that has ended does not
+/// change, so one that has the same stamp needs not be read again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stamp([Option<(SystemTime, u64)>; 3]);
+
+impl Stamp {
+    fn of(directory: &Path) -> Self {
+        Self([RUN, JOURNAL, RESULT].map(|file| {
+            let metadata = fs::metadata(directory.join(file)).ok()?;
+            Some((metadata.modified().ok()?, metadata.len()))
+        }))
+    }
+}
+
+/// A record that [`Runs::scan`] has found.
+#[derive(Debug)]
+pub struct Scanned {
+    /// The run.
+    pub id: RunId,
+    /// What its files looked like before they were read.
+    pub stamp: Stamp,
+    /// Its record; `None` for one that is known.
+    pub loaded: Option<Result<Loaded, LoadError>>,
 }
 
 /// The records as every reader gets them: by the ID of their run, and without those that were cleared or
@@ -93,19 +119,63 @@ impl Runs {
     /// The directory cannot be read, or it cannot be told what was cleared. A directory that does not exist
     /// has no records.
     pub fn list(&self) -> Result<Vec<Entry>, ListError> {
+        let mut entries = self.given(
+            |id, directory| Entry {
+                loaded: read::load_from(directory),
+                id,
+            },
+            |entry| &entry.id,
+        )?;
+        read::sort(&mut entries);
+        Ok(entries)
+    }
+
+    /// The same records in no order, of which those are not read again that `is_known` knows by their stamp. It is
+    /// to know none whose run went on when it was read.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::list`].
+    pub fn scan(
+        &self,
+        is_known: impl Fn(&RunId, &Stamp) -> bool,
+    ) -> Result<Vec<Scanned>, ListError> {
+        self.given(
+            |id, directory| {
+                // Before the reading, so that a change during it gives another stamp the next time.
+                let stamp = Stamp::of(directory);
+                Scanned {
+                    loaded: (!is_known(&id, &stamp)).then(|| read::load_from(directory)),
+                    id,
+                    stamp,
+                }
+            },
+            |scanned| &scanned.id,
+        )
+    }
+
+    /// What `read` makes of each record that is given.
+    fn given<T>(
+        &self,
+        read: impl Fn(RunId, &Path) -> T,
+        id: impl Fn(&T) -> &RunId,
+    ) -> Result<Vec<T>, ListError> {
         let directory = self.directory();
-        let mut entries = read::list_all(&directory)?;
+        let mut found: Vec<T> = read::find(&directory)?
+            .into_iter()
+            .map(|id| {
+                let record = directory.join(id.as_str());
+                read(id, &record)
+            })
+            .collect();
         pass(Point::RecordRead);
         let clearing = Clearing::read(&self.data)?;
         pass(Point::ClearingLookedAt);
-        entries.retain(|entry| {
-            is_given(
-                clearing.as_ref(),
-                &entry.id,
-                &directory.join(entry.id.as_str()),
-            )
+        found.retain(|found| {
+            let id = id(found);
+            is_given(clearing.as_ref(), id, &directory.join(id.as_str()))
         });
-        Ok(entries)
+        Ok(found)
     }
 }
 

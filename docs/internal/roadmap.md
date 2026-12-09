@@ -1134,7 +1134,18 @@ to 37 and 44, and the sections "In the application (M6)") and in
    actions, Undo, and "Clear History".
    - Done when: DW, plus hundreds of results open and are searched without a blocked main thread, in
      a list that makes only the rows it shows; the focus stays where it was when results come or go;
-     the states 36, 37 and 38 are in the capture.
+     the states 36, 37 and 38 are in the capture. **Done** on 2026-12-09: all of it holds. In `make
+     demo-check` 1,000 results are read and searched, and the window never fails to answer for more
+     than 50 ms; every match is listed, with fewer than 300 rows made. What is known is not read
+     again: a look compares the time and the size of the files of each record. The list gets 25
+     lines a frame, since GTK makes 200 rows at once for a new list, which held the window for 100
+     ms. A result that is deleted above the row with the focus, and undone, leaves the focus and the
+     place of that row. Undo, a deletion that is refused, one made elsewhere and an undo after a
+     clearing are checked in the window. "Clear History" works and is tested, but its row is in the
+     Preferences of task 7. "Compare" stays insensitive until task 4. The capture has 384 pictures,
+     14 more than before. They showed three defects, which are corrected: the header bar of a
+     selection was too wide for a narrow window; results that came in above the first one were out
+     of sight; and the description of a drive was bold.
    - Decided: a list view with sections over spliced objects; what was read of a record that has
      ended is kept in memory.
 3. **(code) What a result has beside its values.** The note, the menu and the baseline, in the
