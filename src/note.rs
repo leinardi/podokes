@@ -32,6 +32,8 @@ pub(crate) enum Glyph {
     Processor,
     Varied,
     Activity,
+    Comparison,
+    Flag,
 }
 
 impl Glyph {
@@ -51,6 +53,8 @@ impl Glyph {
             Self::Processor => "podokes-processor-symbolic",
             Self::Varied => "podokes-varied-symbolic",
             Self::Activity => "network-transmit-receive-symbolic",
+            Self::Comparison => "view-dual-symbolic",
+            Self::Flag => "bookmark-new-symbolic",
         }
     }
 }

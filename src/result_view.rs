@@ -21,6 +21,7 @@ use machine::Reading;
 
 use crate::{
     answer::{Answer, Moment},
+    beside::Beside,
     block_sizes::BlockSizes,
     expected::fastest_by,
     history::{Ending, PastRun},
@@ -31,7 +32,7 @@ use crate::{
     words::{
         history::{self as words, DamagedResult},
         live,
-        place::{day, kind, line, main_result},
+        place::{day, kind, line, main_result, quoted},
         run::names,
     },
     write_result::curve,
@@ -117,6 +118,18 @@ impl ResultView {
             block_sizes,
             write,
         })
+    }
+}
+
+impl ResultView {
+    /// The answer with what the history has `beside` it. A test that was not cut short is called by its note.
+    pub(crate) fn answer_beside(&self, beside: &Beside) -> Answer {
+        let mut answer = self.answer.clone();
+        answer.stand(beside);
+        if beside.is_complete && !beside.note.is_empty() {
+            answer.title = quoted(&beside.note);
+        }
+        answer
     }
 }
 

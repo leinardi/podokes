@@ -20,10 +20,7 @@
 //! selected there beside it. It shows the state of the application and keeps its size in `GSettings`.
 
 use adw::{prelude::*, subclass::prelude::*};
-use bench::{
-    file::RunId,
-    test::{Workload, Workloads},
-};
+use bench::test::{Workload, Workloads};
 use gettextrs::gettext;
 use gtk::{gio, glib, glib::clone};
 
@@ -51,6 +48,7 @@ mod notes;
 mod past_row;
 mod place_page;
 mod preferences;
+mod result_actions;
 mod result_cell;
 mod result_dialog;
 mod result_row;
@@ -64,7 +62,7 @@ mod start_dialog;
 mod write_curve;
 
 pub(crate) use self::shown::Shown;
-use self::{result_dialog::ResultDialog, start_dialog::StartDialog};
+use self::start_dialog::StartDialog;
 
 /// The ids of the responses of "Stop the Test?", in their order.
 const KEEP: &str = "keep";
@@ -179,6 +177,7 @@ mod imp {
                 }
             });
             super::history_selection::install_actions(klass);
+            super::result_actions::install_actions(klass);
             klass.install_action_async(
                 "win.show-result",
                 Some(glib::VariantTy::STRING),
@@ -398,6 +397,7 @@ impl Window {
             return;
         }
         self.update_start(&app);
+        self.update_result(&app);
         self.update_sidebar(&app);
         imp.restart_note
             .set_visible(app.shell().seen().needs_restart);
@@ -490,26 +490,6 @@ impl Window {
         imp.history.show(view);
         imp.content_pages.set_visible_child_name("history");
         true
-    }
-
-    /// Opens the result of the record `id`, which is read again: it has more than the history keeps in memory.
-    pub(crate) async fn show_result(&self, id: RunId) {
-        let Some(app) = self.app() else {
-            return;
-        };
-        // A shortcut acts only while no dialog is open (ui.md, rule 6), and so does a second click.
-        if self.has_dialog() {
-            return;
-        }
-        let Some(view) = app.result(id).await else {
-            self.toast(&history_words::cannot_open(), None);
-            return app.load_history().await;
-        };
-        if !self.has_dialog() {
-            let dialog = ResultDialog::new(view);
-            self.imp().result.set(Some(&dialog));
-            dialog.present(Some(self));
-        }
     }
 
     /// How many results the page of the history lists.
@@ -647,13 +627,6 @@ impl Window {
         let dialog = self.imp().start.upgrade();
         self.imp().start.set(None);
         if let Some(dialog) = dialog {
-            dialog.force_close();
-        }
-    }
-
-    /// Closes the result that is open.
-    pub(crate) fn drop_result(&self) {
-        if let Some(dialog) = self.imp().result.upgrade() {
             dialog.force_close();
         }
     }
@@ -929,7 +902,10 @@ impl Window {
             toast.connect_button_clicked(clone!(
                 #[weak(rename_to = window)]
                 self,
-                move |_| window.show_place(&key)
+                move |_| {
+                    let key = key.clone();
+                    window.leave_dialogs(move |window| window.show_place(&key));
+                }
             ));
         }
         self.imp().toasts.add_toast(toast);

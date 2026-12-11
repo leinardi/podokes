@@ -349,6 +349,15 @@ pub(crate) fn in_this_place() -> String {
     gettext("In this place")
 }
 
+/// One of the descriptions above, for a `place` that has results and no baseline.
+pub(crate) fn without_baseline(description: &str, place: &str) -> String {
+    gettext_f(
+        // Translators: {description} is for example "On this drive".
+        "{description} · no baseline for {place} yet",
+        &[("description", description), ("place", place)],
+    )
+}
+
 pub(crate) fn all_results(count: usize) -> String {
     ngettext_f(
         "All {count} Result of This Drive",

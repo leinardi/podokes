@@ -53,6 +53,10 @@ pub struct PlaceInfo {
     pub identity: PlaceIdentity,
     /// Its folder.
     pub path: String,
+    /// That folder within its filesystem, `/` for all of it, wherever that is mounted. None when it is not known, as
+    /// in the records from before it was kept.
+    #[serde(default)]
+    pub folder: Option<String>,
     /// Whether it is the application's own storage.
     pub is_own_storage: bool,
     /// The label of its volume.
@@ -118,6 +122,21 @@ impl RunInfo {
     }
 }
 
+/// The folder of the filesystem that `place` is, where `mount` is mounted: the subvolumes of one Btrfs filesystem and
+/// the folders that are mounted elsewhere are told from each other by it. None when the path leads there in another way.
+#[must_use]
+pub fn folder_of(place: &Place, mount: &MountedAt) -> Option<String> {
+    let below = place
+        .path
+        .strip_prefix(mount.mount_point.trim_end_matches('/'))?;
+    if !below.is_empty() && !below.starts_with('/') {
+        return None;
+    }
+    let folder = format!("{}{below}", mount.root.trim_end_matches('/'));
+    let folder = folder.trim_end_matches('/');
+    Some(if folder.is_empty() { "/" } else { folder }.to_owned())
+}
+
 impl PlaceInfo {
     /// Whether it is a folder that is reached through a service of the system.
     #[must_use]
@@ -135,6 +154,7 @@ impl PlaceInfo {
         Self {
             identity: mount.identity.clone(),
             path: place.path.clone(),
+            folder: folder_of(place, mount),
             is_own_storage: place.is_own_storage,
             label: mount.label.clone(),
             file_system: mount.file_system.clone(),

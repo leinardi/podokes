@@ -18,6 +18,7 @@
 
 use std::{
     cell::{Cell, OnceCell, RefCell},
+    io,
     rc::Rc,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
@@ -26,6 +27,7 @@ use std::{
 use adw::prelude::*;
 use bench::{
     event::Failure,
+    file::RunId,
     runner::StartError,
     schedule::{Action, Refusal},
     test::{Kind, MIB, Quick, SustainedWrite, Test},
@@ -94,6 +96,8 @@ pub(crate) struct Stage {
     player: RefCell<Option<Player>>,
     /// The test of that run, and whether it was asked to stop before it was made.
     test: Cell<Test>,
+    /// Where it is.
+    tested: Cell<Option<PlaceId>>,
     is_stopping: Cell<bool>,
     /// Counts the states that were put up, so that what an earlier one still does ends.
     generation: Cell<u64>,
@@ -106,6 +110,25 @@ pub(crate) struct Stage {
     shown: Cell<Option<(State, Target)>>,
     /// The capture, if the demo is for one.
     runner: OnceCell<Rc<Runner>>,
+}
+
+/// A run that was made for a state.
+#[derive(Debug)]
+struct Made {
+    /// With the limits that its dialog offers.
+    test: Test,
+    /// At its start.
+    player: Player,
+    /// Its record, if the state shows how it has ended.
+    record: Option<RunId>,
+}
+
+/// The record that was `written`, if it was.
+fn added(written: io::Result<Option<RunId>>) -> Option<RunId> {
+    written.unwrap_or_else(|error| {
+        tracing::error!("The run of the demo is not recorded: {error}");
+        None
+    })
 }
 
 /// What a control was changed to.
@@ -134,6 +157,7 @@ impl Stage {
             controls,
             player: RefCell::default(),
             test: Cell::new(usual_test()),
+            tested: Cell::default(),
             is_stopping: Cell::default(),
             generation: Cell::default(),
             chosen: Cell::default(),
@@ -303,9 +327,9 @@ impl Stage {
         if !self.is_current(generation) {
             return;
         }
-        let run = made.map(|(test, run)| {
-            self.test.set(test);
-            run
+        let run = made.map(|made| {
+            self.test.set(made.test);
+            (made.player, made.record)
         });
         app.load_history().await;
         if !self.is_current(generation) {
@@ -391,6 +415,7 @@ impl Stage {
             return;
         };
         self.test.set(test);
+        self.tested.set(Some(id));
         self.play_test(app, entry, test);
         if self.controls.start_fails() {
             app.test_ended(Err(StartError::Refused(Refusal::FioMissing)));
@@ -443,19 +468,30 @@ impl Stage {
     }
 
     /// Seeds the history and makes the run, off the main thread.
-    async fn prepare(&self, scene: &Scene, generation: u64) -> Option<(Test, Player)> {
+    async fn prepare(&self, scene: &Scene, generation: u64) -> Option<Made> {
         let paths = self.session.paths();
         let (computer, history) = (scene.target.computer, scene.history);
         let maker = Arc::clone(&self.seeder);
-        let place = scene.target.place.filter(|_| scene.run.is_some());
+        let run_at = scene.target.place.zip(scene.run.clone());
         let test = scene.test;
         let evidence = self.evidence();
         let made = gio::spawn_blocking(move || {
             let seeded = maker.seed(&paths, generation, computer, history);
-            let run = place.and_then(|place| {
+            let run = run_at.and_then(|(place, run)| {
                 let ground = Ground::of(&Hardware::new(place.computer()).root());
                 let test = ground.asked(place, test)?;
-                Some((test, ground.run(place, test, evidence, AS_USUAL)?))
+                let player = ground.run(place, test, evidence, AS_USUAL)?;
+                let mut ending = player.clone();
+                begin(&run, &mut ending);
+                let record = ending
+                    .is_over()
+                    .then(|| added(maker.add(&paths, generation, place, test, ending)))
+                    .flatten();
+                Some(Made {
+                    test,
+                    player,
+                    record,
+                })
             });
             (seeded, run)
         })
@@ -482,7 +518,12 @@ impl Stage {
     }
 
     /// Shows `scene`, whose places are read.
-    fn show(self: &Rc<Self>, app: &Application, scene: &Scene, run: Option<Player>) {
+    fn show(
+        self: &Rc<Self>,
+        app: &Application,
+        scene: &Scene,
+        run: Option<(Player, Option<RunId>)>,
+    ) {
         let place = scene.target.place;
         let entry = app
             .shell()
@@ -500,8 +541,12 @@ impl Stage {
         ) {
             app.shell_mut(crate::shell::Shell::show_history);
         }
-        if let (Some(run), Some(player), Some(entry)) = (&scene.run, run, &entry) {
+        if let (Some(run), Some((player, record)), Some(entry)) = (&scene.run, run, &entry) {
+            self.tested.set(place);
             self.show_run(app, run, player, entry.clone());
+            if self.player.borrow().as_ref().is_some_and(Player::is_over) {
+                app.test_finished(record);
+            }
         }
         self.dress();
         let is_unplugged = scene.page == Page::Unplugged
@@ -574,11 +619,7 @@ impl Stage {
         }
         begin(run, &mut player);
         app.test_told(&player.news());
-        let is_over = player.is_over();
         self.player.replace(Some(player));
-        if is_over {
-            app.test_returned();
-        }
     }
 
     /// The computer is as the controls say.
@@ -718,7 +759,7 @@ impl Stage {
     }
 
     /// Lets the time of the run go on, but for a capture, whose pictures are of one moment.
-    fn tick(&self) {
+    fn tick(self: &Rc<Self>) {
         if self.session.capture().is_some() {
             return;
         }
@@ -737,7 +778,26 @@ impl Stage {
             app.test_told(&news);
         }
         if has_ended {
-            app.test_returned();
+            glib::spawn_future_local(Rc::clone(self).end_run(app));
+        }
+    }
+
+    /// Records the run that has ended, and tells `app` so.
+    async fn end_run(self: Rc<Self>, app: Application) {
+        let played = self.player.borrow().clone();
+        let generation = self.generation.get();
+        let (paths, seeder) = (self.session.paths(), Arc::clone(&self.seeder));
+        let test = self.test.get();
+        let record = match self.tested.get().zip(played) {
+            Some((place, played)) => gio::spawn_blocking(move || {
+                added(seeder.add(&paths, generation, place, test, played))
+            })
+            .await
+            .unwrap_or_default(),
+            None => None,
+        };
+        if self.is_current(generation) {
+            app.test_finished(record);
         }
     }
 

@@ -16,6 +16,7 @@
 //! What Podokes says: every sentence that is made in code is here, translatable.
 
 pub(crate) mod cli;
+pub(crate) mod comparison;
 pub(crate) mod format;
 pub(crate) mod graph;
 pub(crate) mod history;

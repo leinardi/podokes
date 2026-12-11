@@ -48,6 +48,7 @@ pub(crate) enum State {
     Stopping,
     Closing,
     Finished,
+    Baseline,
     NoBaseline,
     NotFromDrive,
     Stopped,
@@ -106,7 +107,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 41] = [
+    pub(crate) const ALL: [Self; 42] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -121,6 +122,7 @@ impl State {
         Self::Running,
         Self::Stopping,
         Self::Finished,
+        Self::Baseline,
         Self::NoBaseline,
         Self::NotFromDrive,
         Self::Stopped,
@@ -169,6 +171,7 @@ impl State {
             Self::Stopping => "stopping",
             Self::Closing => "closing",
             Self::Finished => "finished",
+            Self::Baseline => "baseline",
             Self::NoBaseline => "no-baseline",
             Self::NotFromDrive => "not-from-drive",
             Self::Stopped => "stopped",
@@ -220,6 +223,7 @@ impl State {
             Self::Running => gettext("Quick · Running"),
             Self::Stopping => gettext("Quick · Stopping"),
             Self::Finished => gettext("Quick · Finished"),
+            Self::Baseline => gettext("Quick · Finished, compared with the baseline"),
             Self::NoBaseline => gettext("Quick · Finished, no baseline yet"),
             Self::NotFromDrive => gettext("Quick · Values not from the drive"),
             Self::Stopped => gettext("Quick · Stopped by the user"),
@@ -308,6 +312,7 @@ impl State {
                 ],
                 Home,
             ),
+            Self::Baseline => one_of(&[Home, Stick, HardDisk, Laptop], Home),
             Self::NoBaseline => one_of(&[Steam, SataSsd, UsbSsd, FPool, FShare], SataSsd),
             // Both need a drive whose counters are known.
             Self::Warnings | Self::NotFromDrive => one_of(
@@ -395,7 +400,7 @@ impl State {
             Self::Running => with_run(RunScene::Running(47)),
             Self::Stopping => with_run(RunScene::Stopping),
             Self::Closing => with_run(RunScene::Closing),
-            Self::Finished => with_run(RunScene::Finished),
+            Self::Finished | Self::Baseline => with_run(RunScene::Finished),
             Self::NoBaseline => Scene {
                 history: History::WithoutPlace(place),
                 ..with_run(RunScene::Finished)

@@ -48,6 +48,7 @@ use crate::{
 };
 
 mod history;
+mod results;
 
 /// Names the resource bundle of the build.
 const RESOURCES: &str = "PODOKES_TEST_RESOURCES";
@@ -190,6 +191,7 @@ fn the_demo_shows_what_its_menu_says() {
     the_page_follows_the_settings_and_the_computer(&demo);
     every_result_of_the_history_opens(&demo);
     history::the_history_is_changed(&demo);
+    results::what_a_result_has_is_changed(&demo);
 
     demo.window.destroy();
     demo.stage.end();
@@ -694,7 +696,9 @@ fn every_result_of_the_history_opens(demo: &Demo) {
         let has = |what: &str| shown.iter().any(|text| text == what);
         assert!(!has("Run Again"), "{shown:?}");
         // Those of block sizes have their graph and their values.
-        let is_of_block_sizes = has("Block Sizes Finished");
+        // One with a note is titled with that, and says its kind below.
+        let is_of_block_sizes = has("Block Sizes Finished")
+            || shown.iter().any(|text| text.starts_with("Block sizes · "));
         assert_eq!(has("Speed by Block Size"), is_of_block_sizes, "{shown:?}");
         assert_eq!(has("16 MiB"), is_of_block_sizes);
         of_block_sizes += usize::from(is_of_block_sizes);

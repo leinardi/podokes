@@ -22,6 +22,7 @@
 use adw::{prelude::*, subclass::prelude::*};
 use bench::{
     event::RunEvent,
+    file::RunId,
     runner::StartError,
     test::{Kind, Test},
 };
@@ -33,6 +34,7 @@ use gtk::{
 
 use super::{Application, Testing};
 use crate::{
+    beside::not_saved,
     closing::Answer,
     live_run::LiveRun,
     place_entry::{PlaceEntry, Target},
@@ -116,7 +118,7 @@ impl Application {
         ))
     }
 
-    fn start_in(&self, entry: PlaceEntry, test: Test) {
+    pub(super) fn start_in(&self, entry: PlaceEntry, test: Test) {
         if let Some(stage) = self.imp().stage.get() {
             stage.start_test(self, entry, test);
         } else {
@@ -209,17 +211,29 @@ impl Application {
     pub(crate) fn run_view(&self) -> Option<RunView> {
         let run = self.imp().run.borrow();
         let shell = self.shell();
+        let run = run.as_ref()?;
         let mut view = RunView::of(
-            run.as_ref()?,
+            run,
             !self.is_testing(),
             self.now_ms(),
             shell.seen().is_flatpak,
         );
-        if let Card::Over(answer) = &mut view.card
-            && shell.tested_now().is_some()
-            && shell.tested_again().is_none()
-        {
-            answer.has_run_again = false;
+        if let Card::Over(answer) = &mut view.card {
+            if shell.tested_now().is_some() && shell.tested_again().is_none() {
+                answer.has_run_again = false;
+            }
+            match run.record() {
+                // It is not in the history yet when that is still read.
+                Some(id) => {
+                    if let Some(beside) = self.beside(id) {
+                        answer.stand(&beside);
+                    }
+                }
+                None if run.state().end.is_some() && run.state().has_values() => {
+                    answer.notes_after_trust(Some(not_saved()));
+                }
+                None => {}
+            }
         }
         Some(view)
     }
@@ -313,17 +327,23 @@ impl Application {
         testing
     }
 
+    /// The test has ended, and has the `record` if one was written.
+    pub(crate) fn test_finished(&self, record: Option<RunId>) {
+        if let Some(run) = self.imp().run.borrow_mut().as_mut()
+            && let Some(id) = record
+        {
+            run.recorded(id);
+        }
+        self.test_returned();
+    }
+
     /// The worker of the test has returned, with its end or with why there is none. Its place says that when it is
     /// about the place or another test; what is missing or broken is an answer of its own.
     pub(crate) fn test_ended(&self, ended: Ended) {
         let error = match ended {
             Ok(finished) => {
-                if finished.record.is_some()
-                    && let Some(run) = self.imp().run.borrow_mut().as_mut()
-                {
-                    run.recorded(finished.info.id);
-                }
-                return self.test_returned();
+                let id = finished.info.id;
+                return self.test_finished(finished.record.map(|_| id));
             }
             Err(error) => error,
         };

@@ -335,6 +335,19 @@ pub(crate) enum Obstacle {
     Test,
     /// A "Clear History" is not finished.
     Clearing,
+    /// The notes and baselines cannot be read, so they cannot be changed either.
+    Marks,
+}
+
+impl Obstacle {
+    /// What says so.
+    pub(crate) fn why(self) -> String {
+        match self {
+            Self::Test => words::not_while_testing(),
+            Self::Clearing => words::not_until_cleared(),
+            Self::Marks => words::not_without_marks(),
+        }
+    }
 }
 
 impl SelectionView {
@@ -354,11 +367,7 @@ impl SelectionView {
                 words::select_to_compare()
             },
             can_delete: !selected.is_empty() && obstacle.is_none(),
-            delete_tooltip: match obstacle {
-                Some(Obstacle::Test) => words::not_while_testing(),
-                Some(Obstacle::Clearing) => words::not_until_cleared(),
-                None => words::delete_selected(),
-            },
+            delete_tooltip: obstacle.map_or_else(words::delete_selected, Obstacle::why),
         }
     }
 }

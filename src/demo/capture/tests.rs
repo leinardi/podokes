@@ -372,6 +372,29 @@ fn the_page_of_a_sustained_write_is_looked_for() {
     }
 }
 
+/// The sidebar with the results that there are in `state` on the stick.
+fn counted(state: State) -> Vec<String> {
+    let mut sidebar = sidebar();
+    sidebar[1] = format!("{} results", results(state, Target::place(PlaceId::Stick)));
+    sidebar
+}
+
+/// What the answer of a test on the stick, which has a baseline for quick tests alone, says and offers of it.
+fn beside(is_quick: bool) -> [String; 2] {
+    if is_quick {
+        [
+            "Compared with the baseline of 11 Sep 2025: slower in 1, no meaningful difference in 7 of 8 values.",
+            "Compare With Baseline",
+        ]
+    } else {
+        [
+            "No baseline for this place yet: mark a result as the baseline.",
+            "Mark as Baseline",
+        ]
+    }
+    .map(str::to_owned)
+}
+
 /// The answer of a sustained write on the stick as it is in `state`.
 fn answered_write(state: State) -> Shown {
     let is_stopped = state == State::SustainedStopped;
@@ -384,6 +407,7 @@ fn answered_write(state: State) -> Shown {
         content.push("Sustained Write Stopped".to_owned());
         content.push("Stopped after 13 s and 200 MB. No slowdown until then.".to_owned());
     } else {
+        content.extend(beside(false));
         content.push("Sustained Write Finished".to_owned());
         content.push("The limit was 2 minutes, up to 1.6 GB; one came first.".to_owned());
         content.push("An uneven curve: the speed swings.".to_owned());
@@ -399,6 +423,7 @@ fn answered_write(state: State) -> Shown {
     }
     Shown {
         content,
+        sidebar: counted(state),
         ..stick(State::Ready)
     }
 }
@@ -447,8 +472,10 @@ fn the_answer_of_block_sizes_is_looked_for() {
     content.push("Verified. The drive’s own counters confirm it.".to_owned());
     content.push("In bold: where reading and writing reach full speed.".to_owned());
     content.extend(block_sizes().map(format::binary_size));
+    content.extend(beside(false));
     let with = |content: Vec<String>| Shown {
         content,
+        sidebar: counted(State::BlocksFinished),
         ..stick(State::Ready)
     };
     assert_eq!(shows(wide, &with(content.clone())), Ok(()));
@@ -500,8 +527,15 @@ fn answered(state: State) -> Shown {
     if state == State::Stopped {
         content.push("Fewer repeats: not compared.".to_owned());
     }
+    if matches!(
+        state,
+        State::Finished | State::Baseline | State::NotFromDrive
+    ) {
+        content.extend(beside(true));
+    }
     let mut shown = Shown {
         content,
+        sidebar: counted(state),
         ..stick(State::Ready)
     };
     if is_gone {
@@ -583,6 +617,9 @@ fn past(state: State) -> Shown {
     }
     if state == State::HistoryResult {
         dialog.push("Quick Test Finished".to_owned());
+        dialog.push("Note".to_owned());
+        // It is in a folder, which has no baseline.
+        dialog.extend(beside(false));
         dialog.extend(Workload::ALL.map(results::workload));
     }
     let count = |text: String| match text.as_str() {

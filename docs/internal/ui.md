@@ -2828,22 +2828,27 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
   is saved 500 ms after the last key. "Every change is saved at once" above means this.
 - **A draft that is not saved is never dropped silently.** Whatever closes the dialog saves it
   first: Escape, the close button, "Run Again", "Compare With Baseline", "Delete", "Show" of a
-  toast, and closing the window or quitting, which wait. The field says "Saving…" meanwhile, and the
-  dialog closes when the note is written.
+  toast, and closing the window. A window with an open dialog closes only that, as libadwaita has
+  it, and stays; the next click closes it. Ctrl+Q does nothing while a dialog is open (rule 6). The
+  field says "Saving…" meanwhile, and the dialog closes when the note is written.
 - When it could not be saved, the dialog stays with the text, and an AdwAlertDialog asks:
 
 | Heading | Body | Responses, in order | Default | Close (Escape) |
 | --- | --- | --- | --- | --- |
 | "The Note Is Not Saved" | the reason, for example "A test is running, and nothing is written while it does." | "Keep Editing"; "Try Again"; "Discard" (destructive) | "Keep Editing" | "Keep Editing" |
 
-  "Keep Editing" also ends a wish to quit.
+  After "Keep Editing" nothing of what was asked for follows, such as "Run Again".
 
 - **A result deleted elsewhere** closes its dialog with the toast "This result was deleted". With a
   draft the dialog stays and says "This result was deleted. Its note can still be copied."
 - **"Run Again"** finds the place as after a drive was plugged in again: the same filesystem and the
-  same folder of it. It uses the settings of the run (rule 20), and opens the start dialog for a
-  sustained write.
-- While a test runs, the note, "Mark as Baseline" and "Delete" are insensitive (rule 44).
+  same folder of it. A record from before that folder was kept finds only the same path. It uses the
+  settings of the run (rule 20), and opens the start dialog for a sustained write.
+- While a test runs, the note, "Mark as Baseline" and "Delete" are insensitive (rule 44). While the
+  notes and baselines cannot be read, the note and the marks are, with the tooltip "Not while the
+  notes and baselines cannot be read"; "Delete" is not.
+- What is told of a mark is a toast in the dialog, since the toasts of the window are behind it.
+- "Compare With Baseline" stays insensitive until the comparison dialog is there.
 
 ### Baselines
 
@@ -2876,6 +2881,10 @@ One baseline per place and kind of test, because two places on one drive can dif
 - The note on a later quick test is the summary of the comparison, or why there is none. On block
   sizes and sustained writes it is "The baseline of {day}: {its result}.", and nothing is called
   faster or slower.
+- Without a baseline, the note for these two kinds is "mark a result as the baseline, and later tests
+  of this kind here show its result beside theirs."
+- A test whose values are partly from memory can be compared, which leaves those values out, but not
+  marked. Without a baseline its answer says nothing of one.
 - A test whose results could not be recorded cannot be a baseline: "This result was not saved:" "it
   is not in the history, and cannot be a baseline."
 

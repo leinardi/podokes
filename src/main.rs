@@ -20,12 +20,14 @@
 
 mod answer;
 mod application;
+mod beside;
 mod block_sizes;
 mod cli;
 mod closing;
 mod conditions;
 mod config;
 mod demo;
+mod draft;
 mod expected;
 mod graph;
 mod harness;

@@ -26,13 +26,16 @@ use bench::{
 };
 
 use bench::{lock::ActiveRun, record::identity_key};
-use machine::synthetic::{Connection, Disk, Machine, On};
+use machine::{
+    Reading,
+    synthetic::{Connection, Disk, Machine, On},
+};
 
 use super::*;
 use crate::{
     demo::NOW_MS,
     demo::seed::{info_of, record},
-    history::History as Past,
+    history::{History as Past, PastRun},
     note::Glyph,
     place_view::{Ground, NotStarted, PlaceTag, PlaceView},
     settings::TestSettings,
@@ -443,10 +446,10 @@ fn a_drive_without_a_serial_number_has_results_by_place() {
         .expect("results")
     };
     let first = earlier("/mnt/1");
-    assert_eq!(first.description, "In this place");
+    assert_eq!(first.description, "In this place · no baseline for 1 yet");
     assert_eq!(first.more.as_deref(), Some("All 5 Results in This Place"));
     let second = earlier("/mnt/2");
-    assert_eq!(second.description, "In this place");
+    assert_eq!(second.description, "In this place · no baseline for 2 yet");
     assert_eq!((second.rows.len(), second.more), (1, None));
 }
 
@@ -574,6 +577,12 @@ fn the_earlier_results_are_those_of_the_drive_in_all_its_places() {
     );
     assert!(fourth.0.starts_with("Sustained write · "), "{fourth:?}");
     assert_eq!(earlier.more.as_deref(), Some("All 6 Results of This Drive"));
+    // Its baselines are of another place.
+    let steam = desktop.page(PlaceId::Steam).earlier.expect("results");
+    assert_eq!(
+        steam.description,
+        "On this drive, in all its places · no baseline for Steam yet"
+    );
 
     // A drive with one place does not name it, and four results are all there are.
     let page = desktop.page(PlaceId::HardDisk);
@@ -581,6 +590,62 @@ fn the_earlier_results_are_those_of_the_drive_in_all_its_places() {
     assert_eq!(earlier.description, "On this drive");
     assert_eq!((earlier.rows.len(), earlier.more), (3, None));
     assert!(!earlier.rows[0].subtitle.contains(" on "));
+}
+
+/// A result finds its place by the filesystem and by the folder of it: the subvolumes of one Btrfs share the first.
+#[test]
+fn a_result_finds_its_own_folder_and_no_other() {
+    let desktop = desktop();
+    let runs = desktop.history.runs();
+    let run = runs
+        .iter()
+        .find(|past| past.place == "Steam")
+        .map(|past| (*past.run).clone())
+        .expect("a result");
+    let steam = run.place_now(&desktop.entries).expect("its place").clone();
+    assert_eq!(steam.name, "Steam");
+    // The same filesystem, mounted at `path` from its folder `root`.
+    let mounted = |path: &str, root: &str| {
+        let mut entry = steam.clone();
+        let place = entry.place.as_mut().expect("its place");
+        place.path = path.to_owned();
+        let Reading::Value(mount) = &mut place.mount else {
+            panic!("it is mounted");
+        };
+        mount.mount_point = path.to_owned();
+        mount.root = root.to_owned();
+        entry
+    };
+    let path_of = |run: &PastRun, entries: &[PlaceEntry]| {
+        let entry = run.place_now(entries)?;
+        Some(entry.place.as_ref()?.path.clone())
+    };
+    let here = steam.place.as_ref().expect("its place").path.clone();
+    let elsewhere = mounted("/media/again", "/");
+    let games = mounted("/media/games", "/@games");
+    // It was mounted again somewhere else, and another folder of it is no match, alone or beside others.
+    for (entries, expected) in [
+        (vec![elsewhere.clone()], Some("/media/again")),
+        (vec![games.clone()], None),
+        (vec![games.clone(), elsewhere.clone()], Some("/media/again")),
+        (vec![elsewhere.clone(), steam.clone()], Some(&*here)),
+        (vec![mounted(&here, "/@games")], None),
+        (vec![], None),
+    ] {
+        assert_eq!(path_of(&run, &entries).as_deref(), expected, "{entries:?}");
+    }
+    // A folder below the mount point is another one than all of it.
+    let mut below = elsewhere.clone();
+    below.place.as_mut().expect("its place").path = "/media/again/below".to_owned();
+    assert_eq!(path_of(&run, &[below]), None);
+    // An older record does not know its folder: only the same path is certain enough.
+    let mut old = run;
+    old.place.folder = None;
+    assert_eq!(path_of(&old, &[elsewhere]), None);
+    assert_eq!(
+        path_of(&old, std::slice::from_ref(&steam)).as_deref(),
+        Some(&*here)
+    );
 }
 
 #[test]

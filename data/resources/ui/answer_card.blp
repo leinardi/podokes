@@ -120,6 +120,26 @@ template $PodokesAnswerCard: Adw.Bin {
           "pill",
         ]
       }
+
+      Button mark {
+        label: _("Mark as Baseline");
+        action-name: "win.mark-baseline";
+        visible: false;
+
+        styles [
+          "pill",
+        ]
+      }
+
+      Button compare {
+        label: _("Compare With Baseline");
+        action-name: "win.compare-baseline";
+        visible: false;
+
+        styles [
+          "pill",
+        ]
+      }
     }
   };
 }

@@ -17,6 +17,7 @@
 //! are, into the temporary directory of the demo.
 
 use std::{
+    ffi::OsString,
     fs, io,
     path::Path,
     sync::{Mutex, PoisonError},
@@ -58,10 +59,13 @@ const RESULT: &str = "result.json";
 /// The notes and baselines beside the records.
 const MARKS: &str = "history.json";
 
+/// The records of the tests that end in the demo are numbered from here.
+const FIRST_ENDED: usize = 0x9000_0000;
+
 /// Notes that more than one run has.
 const NEW: &str = "New drive";
 const BEFORE: &str = "Before the firmware update";
-const AFTER: &str = "After the firmware update";
+pub(super) const AFTER: &str = "After the firmware update";
 
 /// A run of the history.
 struct Past {
@@ -276,10 +280,24 @@ struct Last {
     number: u64,
     /// None when it was not finished.
     history: Option<(Computer, History)>,
+    /// What there was once it was made. A test that ended and what the user changed are not in it.
+    content: Content,
+    /// How many tests have ended in the demo.
+    ended: usize,
+}
+
+/// The names of the records, in their order, and the notes and baselines as they are written.
+type Content = (Vec<OsString>, Option<Vec<u8>>);
+
+fn content(paths: &Paths) -> Content {
+    let records = fs::read_dir(paths.runs()).into_iter().flatten();
+    let mut names: Vec<OsString> = records.flatten().map(|entry| entry.file_name()).collect();
+    names.sort_unstable();
+    (names, fs::read(paths.data.join(MARKS)).ok())
 }
 
 impl Seeder {
-    /// Makes the history of the state `number`, unless it is there or a later state has its own.
+    /// Makes the history of the state `number`, unless it is there as it was made, or a later state has its own.
     pub(super) fn seed(
         &self,
         paths: &Paths,
@@ -292,13 +310,41 @@ impl Seeder {
             return Ok(());
         }
         last.number = number;
-        if last.history == Some((computer, history)) {
+        if last.history == Some((computer, history)) && last.content == content(paths) {
             return Ok(());
         }
         last.history = None;
         seed(paths, computer, history)?;
+        last.content = content(paths);
         last.history = Some((computer, history));
         Ok(())
+    }
+
+    /// Writes the record of `run`, a `test` in `place` that is over and began just now, into the history of the state
+    /// `number`. None when a later state has its own.
+    pub(super) fn add(
+        &self,
+        paths: &Paths,
+        number: u64,
+        place: PlaceId,
+        test: Test,
+        run: Player,
+    ) -> io::Result<Option<RunId>> {
+        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        if number < last.number {
+            return Ok(None);
+        }
+        let ground = Ground::of(&Hardware::new(place.computer()).root());
+        let entry = ground
+            .entry(place)
+            .ok_or_else(|| io::Error::other(format!("no place {}", place.id())))?;
+        // It is none of the tests before, whose records may still be known.
+        last.ended += 1;
+        let lock = ActiveRun::acquire(&paths.data).map_err(io::Error::other)?;
+        let key = identity_key(&paths.data, &lock)?;
+        let info = info_of(entry, &key, FIRST_ENDED + last.ended, NOW_MS, test)?;
+        record(&paths.runs(), &info, run)?;
+        Ok(Some(info.id))
     }
 
     /// Waits for the history that is being made; there is no other after it.

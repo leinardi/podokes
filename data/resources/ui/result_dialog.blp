@@ -16,35 +16,118 @@ template $PodokesResultDialog: Adw.Dialog {
     }
   }
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
-
-    content: ScrolledWindow scroller {
-      hscrollbar-policy: never;
-
-      child: Box {
-        orientation: vertical;
-        spacing: 24;
-        margin-start: 12;
-        margin-end: 12;
-        margin-top: 12;
-        margin-bottom: 24;
-
-        $PodokesAnswerCard answer {}
-
-        $PodokesResultsTable table {
-          visible: false;
+  child: Adw.ToastOverlay toasts {
+    child: Adw.ToolbarView {
+      [top]
+      Adw.HeaderBar {
+        [end]
+        MenuButton menu {
+          icon-name: "view-more-symbolic";
+          tooltip-text: _("Result Menu");
+          menu-model: menu_of_result;
         }
+      }
 
-        $PodokesBlockSizes block_sizes {
-          visible: false;
-        }
+      [top]
+      Adw.Banner deleted {
+        title: _("This result was deleted. Its note can still be copied.");
+      }
 
-        $PodokesWriteCurve write_curve {
-          visible: false;
-        }
+      content: ScrolledWindow scroller {
+        hscrollbar-policy: never;
+
+        child: Box {
+          orientation: vertical;
+          spacing: 24;
+          margin-start: 12;
+          margin-end: 12;
+          margin-top: 12;
+          margin-bottom: 24;
+
+          ListBox {
+            selection-mode: none;
+
+            styles [
+              "boxed-list",
+            ]
+
+            Adw.EntryRow note {
+              title: _("Note");
+              max-length: 500;
+            }
+          }
+
+          $PodokesAnswerCard answer {}
+
+          $PodokesResultsTable table {
+            visible: false;
+          }
+
+          $PodokesBlockSizes block_sizes {
+            visible: false;
+          }
+
+          $PodokesWriteCurve write_curve {
+            visible: false;
+          }
+        };
       };
     };
   };
+}
+
+menu menu_of_result {
+  section {
+    item {
+      label: _("Run Again");
+      action: "result.run-again";
+    }
+  }
+
+  section {
+    item {
+      label: _("Mark as Baseline");
+      action: "result.mark-baseline";
+    }
+
+    item {
+      label: _("Compare With Baseline");
+      action: "result.compare-baseline";
+    }
+  }
+
+  section {
+    item {
+      label: _("Delete");
+      action: "result.delete";
+    }
+  }
+}
+
+menu menu_of_baseline {
+  section {
+    item {
+      label: _("Run Again");
+      action: "result.run-again";
+    }
+  }
+
+  section {
+    item {
+      label: _("Remove Baseline");
+      action: "result.remove-baseline";
+    }
+
+    item {
+      label: _("Compare With Baseline");
+      action: "result.compare-baseline";
+    }
+  }
+
+  section {
+    item {
+      label: _("Delete");
+      action: "result.delete";
+    }
+  }
 }

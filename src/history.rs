@@ -19,17 +19,18 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use bench::{
+    analysis::{Comparable, Course},
     estimate::Speeds,
     event::{Failure, How},
     file::RunId,
     files::CappedReadError,
     record::{
-        DriveInfo, ListError, LoadError, Loaded, Marks, MarksError, PlaceInfo, Runs, Scanned,
-        Stamp, Status, known_identity_key,
+        DriveInfo, ListError, LoadError, Loaded, MarkedKind, MarkedPlace, Marks, MarksError,
+        PlaceInfo, Runs, Scanned, Stamp, Status, folder_of, known_identity_key,
     },
     speed::Speed,
     state::{Direction, Finding, FullSpeeds, Results},
-    test::{FileSize, FileSizeSetting, Kind, Test},
+    test::{FileSize, FileSizeSetting, Kind, Test, Workloads},
     verify::Trust,
 };
 use machine::{
@@ -76,6 +77,8 @@ pub(crate) struct PastRun {
     pub(crate) file_size: Option<FileSize>,
     /// How fast the drive was written, for the estimate of the next test.
     speeds: Option<(Speed, Speeds)>,
+    /// What a comparison has to know of it.
+    pub(crate) comparable: Comparable,
 }
 
 impl PastRun {
@@ -89,6 +92,7 @@ impl PastRun {
             (Status::Ended, Some(How::LimitReached)) => Ending::AtLimit,
             (Status::Ended, Some(How::Failed(failure))) => Ending::Failed(failure.clone()),
         };
+        let comparable = Comparable::of(&loaded);
         let speeds = loaded.state.writing.map(|writing| {
             let mut speeds = Speeds::new(writing);
             for value in &loaded.state.values {
@@ -121,7 +125,31 @@ impl PastRun {
             write: WriteFacts::of(&loaded.state),
             file_size: loaded.state.file_size,
             speeds,
+            comparable,
         })
+    }
+
+    /// Whether it has measured everything that it was to, and its record is whole.
+    pub(crate) fn is_complete(&self) -> bool {
+        self.ending == Ending::Finished && !self.is_damaged
+    }
+
+    /// Whether others can be compared with it: it is complete, no value is from memory, a quick test has every
+    /// workload, and a sustained write says whether the speed fell.
+    pub(crate) fn can_be_baseline(&self) -> bool {
+        let has_all = match self.test.kind {
+            Kind::Quick(quick) => quick.workloads == Workloads::All,
+            Kind::BlockSizes => true,
+            Kind::SustainedWrite(_) => self.finding().is_some_and(|finding| {
+                matches!(finding.course, Course::Dropped(_) | Course::NoDrop)
+            }),
+        };
+        has_all && self.is_complete() && !self.has_values_from_memory()
+    }
+
+    /// Where it counts as a baseline.
+    fn marked_place(&self) -> MarkedPlace {
+        MarkedPlace::from(&self.place)
     }
 
     /// Whether it was in `place` itself.
@@ -132,6 +160,32 @@ impl PastRun {
                 // Every folder that the portal shows is on one mount.
                 && (self.place.path == place.path || !self.is_through_portal())
         })
+    }
+
+    /// The one of `entries` that is its place: the same folder of the same filesystem, which may be mounted elsewhere
+    /// now. Where the record does not know that folder, only the same path is taken for it.
+    pub(crate) fn place_now<'entries>(
+        &self,
+        entries: &'entries [PlaceEntry],
+    ) -> Option<&'entries PlaceEntry> {
+        let has_path = |place: &Place| place.path == self.place.path;
+        let is_it = |entry: &&PlaceEntry| {
+            entry.place.as_ref().is_some_and(|place| {
+                let folder = place
+                    .mount
+                    .value()
+                    .and_then(|mount| folder_of(place, mount));
+                self.was_in(place)
+                    && match (&self.place.folder, folder) {
+                        (Some(then), Some(now)) => *then == now,
+                        (None, _) | (_, None) => has_path(place),
+                    }
+            })
+        };
+        let there = || entries.iter().filter(is_it);
+        there()
+            .find(|entry| entry.place.as_ref().is_some_and(has_path))
+            .or_else(|| there().next())
     }
 
     /// What it is a test of.
@@ -475,6 +529,27 @@ impl History {
     /// The tests, the newest first.
     pub(crate) fn runs(&self) -> &[Past] {
         &self.runs
+    }
+
+    /// The baseline of the place of `run` for tests of its kind.
+    pub(crate) fn baseline_of(&self, run: &PastRun) -> Option<&Past> {
+        let (place, kind) = (run.marked_place(), MarkedKind::from(run.test.kind));
+        self.runs.iter().find(|past| {
+            past.is_baseline
+                && MarkedKind::from(past.run.test.kind) == kind
+                && past.run.marked_place() == place
+        })
+    }
+
+    /// Whether `entry` has a baseline, for any kind of test.
+    pub(crate) fn has_baseline(&self, entry: &PlaceEntry) -> bool {
+        self.runs.iter().any(|past| {
+            past.is_baseline
+                && entry
+                    .place
+                    .as_ref()
+                    .is_some_and(|place| past.run.was_in(place))
+        })
     }
 
     /// The test `id`.

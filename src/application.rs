@@ -35,7 +35,7 @@ use crate::{
     config,
     demo::Session,
     history::{self, History, OfWhat},
-    history_view::{Filter, HistoryView, Obstacle, SelectionView},
+    history_view::{Filter, HistoryView, SelectionView},
     history_worker::{Answer, Change, Changed, HistoryWorker, is_busy},
     live_run::LiveRun,
     mount_watch::MountWatch,
@@ -51,6 +51,7 @@ use crate::{
     window::Window,
 };
 
+pub(crate) mod results;
 mod testing;
 
 /// What is kept while the worker of a test has not returned: the application stays, and the computer does
@@ -743,14 +744,7 @@ impl Application {
     pub(crate) fn selection_view(&self, selected: &[RunId]) -> SelectionView {
         let imp = self.imp();
         let history = imp.history.borrow();
-        let obstacle = if self.is_testing() {
-            Some(Obstacle::Test)
-        } else if history.clearing_trouble.is_some() || imp.uncleared.borrow().is_some() {
-            Some(Obstacle::Clearing)
-        } else {
-            None
-        };
-        SelectionView::of(&history, selected, obstacle)
+        SelectionView::of(&history, selected, self.obstacle())
     }
 
     /// Those of `ids` that are in the history.

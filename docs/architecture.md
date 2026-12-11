@@ -515,8 +515,9 @@ Pure functions over what a job reported and what the drive counted:
 - **Results**: the median and the range of the repeats; "varied a lot" by ui.md's provisional rule.
 - **Comparison**: "faster" or "slower" only when the ranges do not overlap and the medians differ by
   more than 5 %; values of different settings, of stopped runs or not from the drive are not
-  comparable ([spike 4](internal/research/spikes/04-repeatability.md)). That is decided from the
-  records of the two runs, before their values are compared.
+  comparable ([spike 4](internal/research/spikes/04-repeatability.md)). That is decided from what the
+  records of the two runs say, before their values are compared (`bench::analysis::Comparable`). The
+  history keeps that of each run in memory, so a note on an answer reads no record.
 - **Block sizes**: full speed is the smallest size reaching 90 % of the highest median. It is named
   only for a test that finished with three repeats of all 13 sizes in both directions, with no value
   known not to come from the drive, and whose record is not damaged.
@@ -543,7 +544,7 @@ evidence. One directory per run in `$XDG_DATA_HOME/podokes/runs/`:
 
 | File | Content | Written |
 | --- | --- | --- |
-| `run.json` | The test with its settings, the place and drive snapshot (no serial number), the versions of Podokes, fio and the kernel, the start time | Once, at the start |
+| `run.json` | The test with its settings, the place with its folder within the filesystem and the drive snapshot (no serial number), the versions of Podokes, fio and the kernel, the start time | Once, at the start |
 | `journal.jsonl` | `RunEvent`s, one per line: steps, each job's parsed result with its counters, each second of a sustained write, the gaps in its counters, the request to stop and why it ended, failures, the end | Appended; on the disk after every step |
 | `trace.csv` | The drive's speed four times a second, with the step it belongs to | Appended every 5 s and after every step |
 | `result.json` | How the run ended and the summary shown in History | Once, at the end |
@@ -918,8 +919,11 @@ the roadmap, for [M3](internal/roadmap.md#m3-the-window-and-the-quick-test) and
   of the real `Schedule`, the verdicts those of `Check::of`, the speeds the prototype's. Everything
   is computed in whole numbers, so two runs of a drive are equal.
 - **The files** are in a temporary directory that goes with the demo: the records, which
-  `bench::record::Recorder` writes as those of a real run, the locks and `pending.json`. Without the
-  settings in memory the demo refuses to start, and it runs beside an application that is open.
+  `bench::record::Recorder` writes as those of a real run, the locks and `pending.json`. A test that
+  ends in the demo gets a record too, off the main thread and with an ID that no other had, so it can
+  be marked, noted and deleted. The next state makes its history anew when anything of it was
+  changed. Without the settings in memory the demo refuses to start, and it runs beside an
+  application that is open.
 - Its words are translated like all others; the IDs are not.
 
 `podokes demo --capture DIR` (`src/demo/capture.rs`) takes a picture of every pair of state and
@@ -950,7 +954,9 @@ follows the settings and the conditions. It looks with the rules of the capture.
 it counts the frames the window draws: only a new value may cause one. Every result of a history
 with a damaged record and one that died is opened from its row. `src/demo/stage/check/history.rs`
 reads and searches 1,000 results and measures how long the window does not answer, and deletes
-results in every way that the page allows.
+results in every way that the page allows. `src/demo/stage/check/results.rs` types notes, with the
+lock of the history free and held, marks a baseline from the page and from the dialog, and runs
+tests again from their results.
 
 The tests of `src/window/check.rs` open the application itself. One starts a test without a fio,
 which writes nothing, and finds the reason in the answer. The others work on a made-up computer

@@ -17,12 +17,14 @@
 //! a curve of block sizes, the course of a sustained write, and what may disturb a test that has not
 //! started (docs/architecture.md, "Verification and analysis").
 
+mod comparison;
 mod course;
 mod repeats;
 mod warnings;
 
 pub(crate) use self::course::total;
 pub use self::{
+    comparison::{Comparable, ComparedValue, RunReason, Tally, ValueReason},
     course::{Course, Drop, JUDGED_FROM, course, is_uneven},
     repeats::{Comparison, Summary, Verdict, compare, full_speed},
     warnings::{Load, Power, WATCHED, Warning, warnings},

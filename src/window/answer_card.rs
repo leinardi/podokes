@@ -22,11 +22,13 @@ use gtk::glib;
 use super::{notes, set_class};
 use crate::{
     answer::{Answer, Figure},
+    beside::Offer,
+    history_view::Obstacle,
     words::{format::unbroken, result as words},
 };
 
 mod imp {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
 
     use adw::subclass::prelude::*;
     use gtk::glib;
@@ -60,6 +62,12 @@ mod imp {
         pub done: TemplateChild<gtk::Button>,
         #[template_child]
         pub run_again: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub mark: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub compare: TemplateChild<gtk::Button>,
+        /// Whether it is in the dialog of a test of the past.
+        pub(super) is_in_dialog: Cell<bool>,
         /// What is shown.
         pub(super) shown: RefCell<Option<Answer>>,
     }
@@ -119,13 +127,37 @@ impl AnswerCard {
         imp.about_figures
             .set_label(answer.about_figures.as_deref().unwrap_or_default());
         notes::fill(&imp.notes, answer.notes.iter());
-        imp.run_again.set_visible(answer.has_run_again);
+        self.show_actions(answer);
         imp.shown.replace(Some(answer.clone()));
     }
 
-    /// Shows no buttons: what they do is only done with the test that has just ended.
-    pub(super) fn hide_actions(&self) {
-        self.imp().actions.set_visible(false);
+    fn show_actions(&self, answer: &Answer) {
+        let imp = self.imp();
+        let is_in_dialog = imp.is_in_dialog.get();
+        let can_mark = matches!(answer.offer, Some(Offer::Mark));
+        let can_compare = matches!(answer.offer, Some(Offer::Compare(_)));
+        // The button is gone once it was pressed, and its focus with it.
+        let loses_focus = imp.mark.has_focus() && !can_mark;
+        imp.done.set_visible(!is_in_dialog);
+        imp.run_again
+            .set_visible(!is_in_dialog && answer.has_run_again);
+        imp.mark.set_visible(can_mark);
+        imp.compare.set_visible(can_compare);
+        let why = answer.obstacle.map(Obstacle::why);
+        imp.mark.set_tooltip_text(why.as_deref());
+        imp.actions
+            .set_visible(!is_in_dialog || can_mark || can_compare);
+        if loses_focus && !is_in_dialog {
+            imp.done.grab_focus();
+        }
+    }
+
+    /// It is in the dialog of a test of the past, whose menu has the rest: its buttons act on that test.
+    pub(super) fn be_in_dialog(&self) {
+        let imp = self.imp();
+        imp.is_in_dialog.set(true);
+        imp.mark.set_action_name(Some("result.mark-baseline"));
+        imp.compare.set_action_name(Some("result.compare-baseline"));
     }
 
     pub(super) fn set_narrow(&self, narrow: bool) {

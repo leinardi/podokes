@@ -504,6 +504,7 @@ mod tests {
                         mount_point: "/mnt/share".to_owned(),
                     },
                     path: "/mnt/share".to_owned(),
+                    folder: None,
                     is_own_storage: false,
                     label: None,
                     file_system: "nfs4".to_owned(),

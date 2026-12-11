@@ -1153,7 +1153,16 @@ to 37 and 44, and the sections "In the application (M6)") and in
    Baseline", and "Run Again" from the dialog.
    - Done when: DW, plus only a whole and undamaged test can be a baseline; a difference is told
      only between values that were measured in the same way, and never of one that did not come from
-     the drive; the states 13 and 14 are in the capture.
+     the drive; the states 13 and 14 are in the capture. **Done** on 2026-12-09: all of it holds. Each
+     reason why two tests cannot be compared has a test with a control that differs in that alone,
+     and the pairs of spike 4 give what the spike found. In `make demo-check` a note is typed while
+     the lock of the history is held: the dialog, and the window behind it, stay with the text until
+     the lock is free or the user discards it. A result that is deleted elsewhere closes its dialog,
+     unless it has a draft. A mark from the page and one from the dialog give the same file. "Run
+     Again" uses the settings of the run and asks before a sustained write. A window with an open
+     dialog closes that alone, so quitting needs a second click; that is how libadwaita has it. The
+     tests that end in the demo have records now. The capture has 391 pictures. "Compare With
+     Baseline" is shown and stays insensitive until task 4.
    - Decided: a draft of a note is never dropped silently; the function that compares two records is
      made here, since the note on the answer needs it.
 4. **(code) Comparing quick tests.** The dialog, its reference, the strips on one scale and the

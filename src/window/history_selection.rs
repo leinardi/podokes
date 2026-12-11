@@ -29,7 +29,7 @@ use super::{Window, imp};
 use crate::{
     application::Application,
     history::OfWhat,
-    history_worker::{Change, Changed, Ticket},
+    history_worker::{Change, Ticket},
     shell::Content,
     words::history as words,
 };
@@ -193,21 +193,13 @@ impl Window {
         };
         history.select(None);
         history.focus_list();
-        match app.delete_results(ids.clone()).await {
-            Ok(Changed::Deleted(ticket, count)) => self.offer_undo(ticket, count),
-            Ok(_) => {}
-            Err(error) => {
-                tracing::warn!("The results are not deleted: {error}");
-                self.toast(&words::not_deleted(ids.len()), None);
-                if !history.is_selecting() {
-                    history.select(Some(app.still_there(&ids)));
-                }
-            }
+        if !self.delete_results(ids.clone()).await && !history.is_selecting() {
+            history.select(Some(app.still_there(&ids)));
         }
     }
 
     /// The toast of a deletion. As long as it is there the deletion can be undone.
-    fn offer_undo(&self, ticket: Ticket, count: usize) {
+    pub(super) fn offer_undo(&self, ticket: Ticket, count: usize) {
         let toast = adw::Toast::builder()
             .title(words::deleted(count))
             .use_markup(false)

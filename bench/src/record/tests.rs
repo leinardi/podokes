@@ -71,6 +71,7 @@ fn place() -> PlaceInfo {
     PlaceInfo {
         identity: PlaceIdentity::FileSystem("home".to_owned()),
         path: "/home".to_owned(),
+        folder: None,
         is_own_storage: false,
         label: None,
         file_system: "ext4".to_owned(),

@@ -52,7 +52,7 @@ pub(super) fn the_history_is_changed(demo: &Demo) {
     nothing_comes_back_after_clearing(demo);
 }
 
-fn data(demo: &Demo) -> std::path::PathBuf {
+pub(super) fn data(demo: &Demo) -> std::path::PathBuf {
     demo.stage.session.paths().data
 }
 
@@ -62,11 +62,14 @@ fn ids(demo: &Demo) -> Vec<RunId> {
 }
 
 /// Lets the application do `work` on its thread.
-fn spawn<Work: Future<Output = ()> + 'static>(demo: &Demo, work: impl FnOnce(Application) -> Work) {
+pub(super) fn spawn<Work: Future<Output = ()> + 'static>(
+    demo: &Demo,
+    work: impl FnOnce(Application) -> Work,
+) {
     glib::spawn_future_local(work(demo.app.clone()));
 }
 
-fn has_toast(demo: &Demo, text: &str) -> Result<(), String> {
+pub(super) fn has_toast(demo: &Demo, text: &str) -> Result<(), String> {
     let toasts = demo.window.shown().toasts;
     check(
         toasts.iter().any(|toast| toast == text),
@@ -75,7 +78,7 @@ fn has_toast(demo: &Demo, text: &str) -> Result<(), String> {
 }
 
 /// The button of the toast that is shown.
-fn undo(widget: &gtk::Widget) -> Option<gtk::Button> {
+pub(super) fn undo(widget: &gtk::Widget) -> Option<gtk::Button> {
     if let Some(button) = widget.downcast_ref::<gtk::Button>()
         && button.label().as_deref() == Some("Undo")
     {
@@ -222,8 +225,9 @@ fn what_comes_and_goes_leaves_the_focus(demo: &Demo) {
 }
 
 /// Opens the usual history. It is made anew, whatever was deleted before.
-fn open(demo: &Demo) {
+pub(super) fn open(demo: &Demo) {
     let computer = On::Computer(Computer::Desktop);
+    demo.act("place", Some(PlaceId::Home.id()));
     demo.act("state", Some(State::HistoryEmpty.id()));
     demo.wait_for_wide(State::HistoryEmpty, computer);
     demo.act("state", Some(State::History.id()));

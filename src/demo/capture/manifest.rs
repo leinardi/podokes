@@ -34,7 +34,7 @@ pub(super) struct Task {
 #[cfg(test)]
 pub(super) const CURRENT_TASK: Task = Task {
     milestone: 6,
-    number: 2,
+    number: 3,
 };
 
 /// What a state is taken on: a place, or the computer where it has none.
@@ -253,6 +253,15 @@ pub(super) const MANIFEST: &[Entry] = &[
             On::Place(PlaceId::FPool),
             On::Place(PlaceId::FShare),
             On::Place(PlaceId::Folder),
+            On::Place(PlaceId::Laptop),
+        ],
+    },
+    Entry {
+        state: State::Baseline,
+        on: &[
+            On::Place(PlaceId::Home),
+            On::Place(PlaceId::Stick),
+            On::Place(PlaceId::HardDisk),
             On::Place(PlaceId::Laptop),
         ],
     },

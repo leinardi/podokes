@@ -25,13 +25,15 @@ use bench::{
 };
 
 use crate::{
+    beside::{Beside, Offer},
+    history_view::Obstacle,
     live_write::Limits,
     note::{Glyph, Note, Tint},
     results_table::{Mark, Measured, NormalFiles},
     words::{
         format::{NOTHING, amount, duration, speed},
         live,
-        place::{line, when},
+        place::{Tag, line, tag, when},
         result as words, run, summary, sustained,
     },
     write_result::{WriteFacts, notes_without_curve},
@@ -91,6 +93,9 @@ pub(crate) struct Answer {
     /// What the figures are of.
     pub(crate) about_figures: Option<String>,
     pub(crate) notes: Vec<Note>,
+    /// What can be done with the baseline of its place, and why not now.
+    pub(crate) offer: Option<Offer>,
+    pub(crate) obstacle: Option<Obstacle>,
     /// Whether the test can be started again here: not on a drive that is gone.
     pub(crate) has_run_again: bool,
 }
@@ -148,6 +153,8 @@ impl Answer {
             } else {
                 Vec::new()
             },
+            offer: None,
+            obstacle: None,
             has_run_again: end.how != How::Failed(Failure::Unplugged),
         }
     }
@@ -170,6 +177,8 @@ impl Answer {
             } else {
                 Vec::new()
             },
+            offer: None,
+            obstacle: None,
             has_run_again: true,
         }
     }
@@ -185,8 +194,30 @@ impl Answer {
             figures: Vec::new(),
             about_figures: None,
             notes: Vec::new(),
+            offer: None,
+            obstacle: None,
             has_run_again: true,
         }
+    }
+}
+
+impl Answer {
+    /// Says what the history has `beside` the values too.
+    pub(crate) fn stand(&mut self, beside: &Beside) {
+        if beside.is_baseline {
+            self.caption = line(&[std::mem::take(&mut self.caption), tag(Tag::Baseline)]);
+        }
+        self.notes_after_trust(beside.about_baseline.clone());
+        self.offer.clone_from(&beside.offer);
+        self.obstacle = beside.obstacle;
+    }
+
+    /// Puts `note` after those that say whether the values can be trusted.
+    pub(crate) fn notes_after_trust(&mut self, note: Option<Note>) {
+        let is_of_trust =
+            |note: &&Note| matches!(note.glyph, Glyph::Cross | Glyph::Question | Glyph::Check);
+        let at = self.notes.iter().take_while(is_of_trust).count();
+        self.notes.splice(at..at, note);
     }
 }
 

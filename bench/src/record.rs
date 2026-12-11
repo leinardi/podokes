@@ -39,7 +39,7 @@ pub use self::{
     change::{ChangeError, Changes, Retention},
     clearing::ClearingError,
     deletion::Deleted,
-    info::{DriveInfo, PORTAL, PlaceInfo, RunInfo, Versions},
+    info::{DriveInfo, PORTAL, PlaceInfo, RunInfo, Versions, folder_of},
     key::{identity_key, known_identity_key},
     marks::{LONGEST_NOTE, MarkedKind, MarkedPlace, Marks, MarksError, clean as clean_note},
     read::{Entry, LoadError, Loaded, Status, load_from, prune},

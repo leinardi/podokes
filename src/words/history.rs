@@ -15,12 +15,13 @@
 
 //! What is said of the history and of a test of the past (ui.md, "History view" and "Result dialog").
 
-use bench::test::Kind;
+use bench::{record::ChangeError, test::Kind};
 use gettextrs::gettext;
 
 use super::place::day;
 use crate::{
     history::MarksTrouble,
+    history_worker::is_busy,
     i18n::{gettext_f, ngettext_f},
 };
 
@@ -66,16 +67,20 @@ pub(crate) fn all_drives() -> String {
     gettext("All Drives")
 }
 
-/// A baseline among those of its drive, with its place where the drive has more than one.
-pub(crate) fn baseline(kind: Kind, started_ms: u64, place: Option<&str>) -> String {
-    let kind = match kind {
+pub(crate) fn kind_in_sentence(kind: Kind) -> String {
+    match kind {
         // Translators: the kind of a test, inside of a sentence.
         Kind::Quick(_) => gettext("quick test"),
         // Translators: the kind of a test, inside of a sentence.
         Kind::BlockSizes => gettext("block sizes"),
         // Translators: the kind of a test, inside of a sentence.
         Kind::SustainedWrite(_) => gettext("sustained write"),
-    };
+    }
+}
+
+/// A baseline among those of its drive, with its place where the drive has more than one.
+pub(crate) fn baseline(kind: Kind, started_ms: u64, place: Option<&str>) -> String {
+    let kind = kind_in_sentence(kind);
     let day = day(started_ms);
     match place {
         Some(place) => gettext_f(
@@ -161,6 +166,57 @@ pub(crate) fn not_while_testing() -> String {
 
 pub(crate) fn not_until_cleared() -> String {
     gettext("Not until the history is cleared completely")
+}
+
+pub(crate) fn not_without_marks() -> String {
+    gettext("Not while the notes and baselines cannot be read")
+}
+
+/// The question about a note that could not be written: its heading, and why.
+pub(crate) fn note_not_saved(error: &ChangeError) -> (String, String) {
+    let why = if is_busy(error) {
+        gettext("A test is running, and nothing is written while it does.")
+    } else if matches!(error, ChangeError::NotFound) {
+        was_deleted_elsewhere()
+    } else {
+        gettext_f(
+            // Translators: the error is in English.
+            "The history could not be changed: {error}.",
+            &[("error", &error.to_string())],
+        )
+    };
+    (gettext("The Note Is Not Saved"), why)
+}
+
+pub(crate) fn keep_editing() -> String {
+    gettext("Keep Editing")
+}
+
+pub(crate) fn try_again() -> String {
+    gettext("Try Again")
+}
+
+pub(crate) fn discard() -> String {
+    gettext("Discard")
+}
+
+/// The title of the field of the note.
+pub(crate) fn note() -> String {
+    gettext("Note")
+}
+
+/// The same while the dialog waits for it to be written.
+pub(crate) fn saving() -> String {
+    gettext("Saving…")
+}
+
+/// The toast of an open result that was deleted elsewhere.
+pub(crate) fn was_deleted() -> String {
+    gettext("This result was deleted")
+}
+
+fn was_deleted_elsewhere() -> String {
+    gettext("This result was deleted.")
 }
 
 /// The toast of a deletion.

@@ -22,9 +22,9 @@
 #   NAME    the folder of the copy below OUT
 #   RECORD  the directory of a record, as the history keeps it below runs/
 #
-# The path of the place becomes /media/drive-<n>, its identity and every UUID REDACTED-UUID, the hash of a drive's
-# serial number null and the version of Podokes 0.0.0; the lock of a live run is not copied. Volume
-# labels and drive models stay, as in the recordings of machine (machine/src/redact.rs).
+# The path of the place becomes /media/drive-<n>, its folder within the filesystem /, its identity and every UUID
+# REDACTED-UUID, the hash of a drive's serial number null and the version of Podokes 0.0.0; the lock of a live run is
+# not copied. Volume labels and drive models stay, as in the recordings of machine (machine/src/redact.rs).
 # bench/tests/real_records.rs checks the result for what must not be there.
 
 set -euo pipefail
@@ -61,6 +61,8 @@ for number, argument in enumerate(sys.argv[2:], start=1):
                 text = text.replace(value, "REDACTED-UUID")
         text = UUID.sub("REDACTED-UUID", text)
         text = re.sub(r'"serial_hash":\s*"[0-9a-f]+"', '"serial_hash": null', text)
+        # That of a place is a path, that of a job the name of a kind.
+        text = re.sub(r'"folder":\s*"/(?:[^"\\]|\\.)*"', '"folder": "/"', text)
         text = re.sub(r'"podokes":\s*"[^"]*"', '"podokes": "0.0.0"', text)
         (target / source.name).write_text(text)
     print(name, record.name)

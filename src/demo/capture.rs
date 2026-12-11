@@ -48,7 +48,7 @@ use self::{
 use super::{
     hardware::{Computer, PlaceId},
     scene::{State, Target},
-    seed::MANY,
+    seed::{AFTER, MANY},
     stage::{Stage, sustained_write, usual_test},
 };
 use crate::{
@@ -58,6 +58,7 @@ use crate::{
     settings::TestSettings,
     window::{Shown, Window},
     words::{
+        comparison,
         format::{self, NOTHING},
         graph, history, live,
         place::{self as sentences, Tag},
@@ -196,8 +197,22 @@ fn results(state: State, target: Target) -> usize {
                     // It is the only place of its drive.
                     on_drive_of(place)
                 }
-            })
+            }) + 1
         }
+        // The test that has ended is one of them.
+        State::Finished
+        | State::Baseline
+        | State::NotFromDrive
+        | State::Stopped
+        | State::FailedUnplugged
+        | State::FailedFull
+        | State::FailedRead
+        | State::FailedWrite
+        | State::Plugged
+        | State::BlocksFinished
+        | State::SustainedDrop
+        | State::SustainedSteady
+        | State::SustainedStopped => all + 1,
         State::Window
         | State::Loading
         | State::None
@@ -210,15 +225,7 @@ fn results(state: State, target: Target) -> usize {
         | State::Running
         | State::Stopping
         | State::Closing
-        | State::Finished
-        | State::NotFromDrive
-        | State::Stopped
-        | State::FailedUnplugged
-        | State::FailedFull
-        | State::FailedRead
-        | State::FailedWrite
         | State::FailedStart
-        | State::Plugged
         | State::History
         | State::HistorySearch
         | State::HistorySelect
@@ -226,13 +233,9 @@ fn results(state: State, target: Target) -> usize {
         | State::HistoryResult
         | State::BlocksStart
         | State::BlocksRunning
-        | State::BlocksFinished
         | State::SustainedStart
         | State::SustainedLarge
-        | State::SustainedRunning
-        | State::SustainedDrop
-        | State::SustainedSteady
-        | State::SustainedStopped => all,
+        | State::SustainedRunning => all,
     }
 }
 
@@ -417,6 +420,62 @@ fn page_of_sustained_write(place: PlaceId, shown: &Shown) -> Readiness {
     check(!has_text(NOTHING), "the page has the speed of the moment")
 }
 
+/// Whether the history of the demo has a baseline of `place` for the test of `state`.
+const fn has_baseline(state: State, place: PlaceId) -> bool {
+    if matches!(state, State::BlocksFinished) {
+        return matches!(place, PlaceId::Home);
+    }
+    !is_of_sustained_write(state)
+        && matches!(
+            place,
+            PlaceId::Home | PlaceId::Stick | PlaceId::HardDisk | PlaceId::Laptop
+        )
+}
+
+const fn is_of_sustained_write(state: State) -> bool {
+    matches!(
+        state,
+        State::SustainedDrop | State::SustainedSteady | State::SustainedStopped
+    )
+}
+
+/// Whether `texts` say what is known of the baseline of `place` once the test of `state` has ended there, and offer
+/// what fits that.
+fn says_baseline(state: State, place: PlaceId, texts: &[String]) -> Readiness {
+    let starts = |text: &str| texts.iter().any(|label| label.starts_with(text));
+    let is_complete = matches!(
+        state,
+        State::Finished
+            | State::Baseline
+            | State::NoBaseline
+            | State::NotFromDrive
+            | State::Plugged
+            | State::BlocksFinished
+            | State::SustainedDrop
+            | State::SustainedSteady
+    );
+    let is_compared = is_complete && has_baseline(state, place);
+    // One whose values are from memory cannot be a baseline.
+    let is_first = is_complete && !is_compared && state != State::NotFromDrive;
+    // Up to the day.
+    let lead = if state == State::BlocksFinished {
+        comparison::baseline_of("")
+    } else {
+        comparison::against_baseline("")
+    };
+    let none = comparison::no_baseline(usual_test().kind).0;
+    check(
+        starts(lead.trim_end_matches(':')) == is_compared && starts(&none) == is_first,
+        "the answer says what is known of the baseline, if the test can be compared",
+    )?;
+    let has = |text: String| texts.contains(&text);
+    check(
+        has(gettext("Compare With Baseline")) == is_compared
+            && has(gettext("Mark as Baseline")) == is_first,
+        "the answer offers what fits the baseline",
+    )
+}
+
 /// Whether `shown` is the answer of a sustained write in `place` that ended as in `state`.
 fn answer_of_sustained_write(state: State, place: PlaceId, shown: &Shown) -> Readiness {
     let has_text = |text: &str| shown.content.iter().any(|label| label == text);
@@ -504,7 +563,8 @@ fn answer_of_sustained_write(state: State, place: PlaceId, shown: &Shown) -> Rea
     check(
         starts(&live::uneven().0) == (swings && !(is_stopped && place == PlaceId::Stick)),
         "the page says that the curve is uneven, where that is known",
-    )
+    )?;
+    says_baseline(state, place, &shown.content)
 }
 
 /// Whether `shown` is the answer of block sizes that were measured in `place`.
@@ -559,7 +619,8 @@ fn answer_of_block_sizes(place: PlaceId, shown: &Shown) -> Readiness {
             && starts(&results::note_bold().0)
             && !has_text(NOTHING),
         "the table has every value, and says what the bold ones are",
-    )
+    )?;
+    says_baseline(State::BlocksFinished, place, &shown.content)
 }
 
 /// Whether `shown` is the page of a test with a graph, in `place` and as it is in `state`.
@@ -628,7 +689,11 @@ fn page_of_test(state: State, place: PlaceId, shown: &Shown) -> Readiness {
 fn titles_of_answer(state: State) -> Vec<String> {
     let failed = |failure: &Failure| vec![live::failed(failure)];
     match state {
-        State::Finished | State::NoBaseline | State::NotFromDrive | State::Plugged => {
+        State::Finished
+        | State::Baseline
+        | State::NoBaseline
+        | State::NotFromDrive
+        | State::Plugged => {
             vec![run::title(usual_test().kind, &How::Finished)]
         }
         State::Stopped => (1..=5).map(|round| live::stopped(round, 5)).collect(),
@@ -718,7 +783,8 @@ fn page_of_answer(state: State, place: PlaceId, shown: &Shown) -> Readiness {
     check(
         starts(&results::fewer_repeats(5).0) == (state == State::Stopped),
         "a test that was stopped says that it has fewer repeats, and no other",
-    )
+    )?;
+    says_baseline(state, place, &shown.content)
 }
 
 const fn is_of_history(state: State) -> bool {
@@ -785,15 +851,36 @@ fn page_of_history(state: State, target: Target, shown: &Shown) -> Readiness {
             .all(|tag| has_text(&sentences::tag(tag)) == is_damaged),
         "the page marks the damaged run and the one that died, or has none",
     )?;
-    let has_in_dialog = |text: &str| shown.dialog.iter().any(|label| label == text);
+    if state == State::HistoryResult {
+        dialog_of_result(target.computer, &shown.dialog)
+    } else {
+        Ok(())
+    }
+}
+
+/// Whether `dialog` is that of the newest quick test on `computer`.
+fn dialog_of_result(computer: Computer, dialog: &[String]) -> Readiness {
+    let has = |text: &str| dialog.iter().any(|label| label == text);
+    // That of the desktop is in a folder, and that of the laptop in its only place, with a note for its title.
+    let (place, title) = match computer {
+        Computer::Laptop => (PlaceId::Laptop, sentences::quoted(AFTER)),
+        Computer::Desktop | Computer::None => (
+            PlaceId::Folder,
+            run::title(usual_test().kind, &How::Finished),
+        ),
+    };
     check(
-        state != State::HistoryResult
-            || has_in_dialog(&run::title(usual_test().kind, &How::Finished))
-                && Workload::ALL
-                    .into_iter()
-                    .all(|workload| has_in_dialog(&results::workload(workload))),
+        has(&title)
+            && Workload::ALL
+                .into_iter()
+                .all(|workload| has(&results::workload(workload))),
         "the dialog has the answer of a quick test and its table",
-    )
+    )?;
+    check(
+        has(&history::note()),
+        "the dialog has the field of the note",
+    )?;
+    says_baseline(State::Finished, place, dialog)
 }
 
 /// Whether `shown` is what `shot` is a picture of.
@@ -951,6 +1038,7 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
         ) => page_with_graph(shot.state, place, shown)?,
         (
             State::Finished
+            | State::Baseline
             | State::NoBaseline
             | State::NotFromDrive
             | State::Stopped
@@ -977,6 +1065,7 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             | State::Stopping
             | State::Closing
             | State::Finished
+            | State::Baseline
             | State::NoBaseline
             | State::NotFromDrive
             | State::Stopped

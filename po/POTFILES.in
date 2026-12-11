@@ -8,6 +8,7 @@ data/resources/ui/history_page.blp
 data/resources/ui/place_page.blp
 data/resources/ui/preferences.blp
 data/resources/ui/result_cell.blp
+data/resources/ui/result_dialog.blp
 data/resources/ui/results_table.blp
 data/resources/ui/run_page.blp
 data/resources/ui/start_dialog.blp
@@ -25,6 +26,7 @@ src/window/history_row.rs
 src/window/preferences.rs
 src/window/sidebar.rs
 src/words/cli.rs
+src/words/comparison.rs
 src/words/format.rs
 src/words/graph.rs
 src/words/history.rs

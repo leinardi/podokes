@@ -438,14 +438,22 @@ fn earlier(ground: Ground<'_>, past: &Matching<'_>) -> Option<Earlier> {
         .count();
     let is_by_drive = *by == By::Drive;
     let has_several = is_by_drive && places_of_drive > 1;
-    let description = if !past.iter().any(|run| was_here(run)) {
-        words::other_place(&newest.place_name(), &entry.name)
-    } else if !is_by_drive {
-        words::in_this_place()
-    } else if has_several {
-        words::in_all_places()
+    let description = if past.iter().any(|run| was_here(run)) {
+        let description = if !is_by_drive {
+            words::in_this_place()
+        } else if has_several {
+            words::in_all_places()
+        } else {
+            words::on_this_drive()
+        };
+        // Without the marks nobody knows whether there is one.
+        if ground.history.marks_trouble.is_some() || ground.history.has_baseline(entry) {
+            description
+        } else {
+            words::without_baseline(&description, &entry.name)
+        }
     } else {
-        words::on_this_drive()
+        words::other_place(&newest.place_name(), &entry.name)
     };
     let rows = past
         .iter()
