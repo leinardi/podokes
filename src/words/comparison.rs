@@ -16,12 +16,13 @@
 //! What is said of two results against each other, and of baselines (ui.md, "Comparison dialog" and "Baselines").
 
 use bench::{
-    analysis::{RunReason, Tally},
-    test::Kind,
+    analysis::{RunReason, Tally, ValueReason},
+    state::Direction,
+    test::{Kind, Workload},
 };
 use gettextrs::gettext;
 
-use super::{format::binary_size, history::kind_in_sentence};
+use super::{format::binary_size, history::kind_in_sentence, place::line};
 use crate::i18n::{gettext_f, ngettext_f};
 
 fn plural(count: usize) -> u64 {
@@ -145,6 +146,175 @@ pub(crate) fn marked(kind: Kind, place: &str) -> String {
 /// The toast of a baseline that is none any more.
 pub(crate) fn unmarked() -> String {
     gettext("Baseline removed")
+}
+
+/// The title of the dialog that compares tests of `kind`, or nothing.
+pub(crate) fn title(kind: Option<Kind>) -> String {
+    match kind {
+        Some(Kind::Quick(_)) => gettext("Compare Quick Tests"),
+        Some(Kind::BlockSizes) => gettext("Compare Block Sizes"),
+        Some(Kind::SustainedWrite(_)) => gettext("Compare Sustained Writes"),
+        None => gettext("Compare"),
+    }
+}
+
+/// What the dialog says when fewer than two of its results are left.
+pub(crate) fn nothing() -> (String, String) {
+    (
+        gettext("Nothing to Compare"),
+        gettext(
+            "A comparison needs two or more results of the same kind of test. One of these was deleted. Select results in History and choose Compare.",
+        ),
+    )
+}
+
+/// The head of the column with the ways of working.
+pub(crate) fn workload_column() -> String {
+    gettext("Workload")
+}
+
+/// The tag of the result that the others are compared with.
+pub(crate) fn reference() -> String {
+    gettext("Reference")
+}
+
+/// The label of a result that is a baseline, in the list of references.
+pub(crate) fn with_baseline(label: &str) -> String {
+    gettext_f("{label} (baseline)", &[("label", label)])
+}
+
+/// What a note on a result begins with.
+pub(crate) fn lead(label: &str) -> String {
+    // Translators: {label} is the day of a test and its note; what comes of the comparison follows.
+    gettext_f("{label}:", &[("label", label)])
+}
+
+/// Why one value cannot be compared.
+pub(crate) fn value_reason(reason: ValueReason) -> String {
+    match reason {
+        ValueReason::NotMeasured => gettext("One of the two was not measured."),
+        ValueReason::NotFromDrive => gettext("One value is not from the drive."),
+        ValueReason::FewerRepeats(count) => ngettext_f(
+            "One value has fewer than {count} repeat.",
+            "One value has fewer than {count} repeats.",
+            u64::from(count),
+            &[("count", &count.to_string())],
+        ),
+        ValueReason::OtherWay => gettext("The two were not measured in the same way."),
+    }
+}
+
+/// The verdict of a value that is higher by `percent`.
+pub(crate) fn faster(percent: &str) -> String {
+    gettext_f("Faster, +{percent} %", &[("percent", percent)])
+}
+
+/// That of one that is lower by `percent`.
+pub(crate) fn slower(percent: &str) -> String {
+    gettext_f("Slower, −{percent} %", &[("percent", percent)])
+}
+
+pub(crate) fn same() -> String {
+    gettext("No meaningful difference")
+}
+
+pub(crate) fn unlike() -> String {
+    gettext("Not comparable")
+}
+
+/// [`unlike`] with why, where it stands for a whole result.
+pub(crate) fn unlike_because(reason: &str) -> String {
+    // Translators: {reason} is a sentence of its own.
+    gettext_f("Not comparable: {reason}", &[("reason", reason)])
+}
+
+/// Why [`same`] is said of values that are `percent` apart.
+pub(crate) fn within_variation(percent: &str) -> String {
+    gettext_f(
+        "A difference of {percent} %, within the normal variation",
+        &[("percent", percent)],
+    )
+}
+
+/// What is below the table. `has_normal_files` is whether a result has values of normal files on Btrfs too.
+pub(crate) fn caption(has_normal_files: bool) -> String {
+    let text = gettext(
+        "“Faster” and “Slower” mean a difference above 5 % where the repeats of the two values do not overlap. Smaller differences are the normal variation of a drive. A value is compared only with one measured the same way: same test file size, same number of repeats, all of them finished, and from the drive.",
+    );
+    if has_normal_files {
+        let more = gettext("The values of normal files on Btrfs are not compared.");
+        format!("{text} {more}")
+    } else {
+        text
+    }
+}
+
+fn workload_in_sentence(workload: Workload) -> String {
+    match workload {
+        Workload::LargeMany => gettext("large files, many requests at once"),
+        Workload::LargeOne => gettext("large files, one request at a time"),
+        Workload::SmallMany => gettext("small pieces, many requests at once"),
+        Workload::SmallOne => gettext("small pieces, one request at a time"),
+    }
+}
+
+/// The value of one result as a sentence, for who does not see the table: `value` is what there is to say of it.
+pub(crate) fn sentence(
+    label: &str,
+    workload: Workload,
+    direction: Direction,
+    value: &str,
+) -> String {
+    let workload = workload_in_sentence(workload);
+    let named = [("label", label), ("workload", &workload), ("value", value)];
+    match direction {
+        // Translators: {label} is the day of a test and its note, {workload} for example "large files, many requests
+        // at once", and {value} for example "512 MB/s".
+        Direction::Reading => gettext_f("{label}, {workload}, reading: {value}.", &named),
+        // Translators: {label} is the day of a test and its note, {workload} for example "large files, many requests
+        // at once", and {value} for example "512 MB/s".
+        Direction::Writing => gettext_f("{label}, {workload}, writing: {value}.", &named),
+    }
+}
+
+/// The label of the reference, in a [`sentence`].
+pub(crate) fn reference_named(label: &str) -> String {
+    gettext_f("Reference, {label}", &[("label", label)])
+}
+
+pub(crate) fn speed_in_sentence(speed: &str) -> String {
+    gettext_f("{speed} MB/s", &[("speed", speed)])
+}
+
+pub(crate) fn not_measured_in_sentence() -> String {
+    gettext("not measured")
+}
+
+pub(crate) fn not_from_drive_in_sentence() -> String {
+    gettext("not from the drive")
+}
+
+pub(crate) fn faster_in_sentence(percent: &str) -> String {
+    gettext_f(
+        "Faster than the reference by {percent} percent.",
+        &[("percent", percent)],
+    )
+}
+
+pub(crate) fn slower_in_sentence(percent: &str) -> String {
+    gettext_f(
+        "Slower than the reference by {percent} percent.",
+        &[("percent", percent)],
+    )
+}
+
+pub(crate) fn same_in_sentence() -> String {
+    gettext("No meaningful difference from the reference.")
+}
+
+/// The label of a result among several: its `parts` in their order.
+pub(crate) fn label(parts: &[String]) -> String {
+    line(parts)
 }
 
 #[cfg(test)]

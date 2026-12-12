@@ -20,18 +20,20 @@ use bench::{
     file::RunId,
     test::{Kind, Test},
 };
+use gtk::gio;
 
 use super::Application;
 use crate::{
-    beside::Beside,
-    history::PastRun,
+    beside::{Beside, Offer},
+    comparison::{Compared, can_compare},
+    history::{self, PastRun},
     history_view::Obstacle,
     history_worker::{Answer, Change, Changed},
     live_run::LiveRun,
     place_entry::{PlaceEntry, Target},
     settings::TestSettings,
     start_view::Setup,
-    write_limit::Offer,
+    write_limit,
 };
 
 /// What running a test of the past again leads to.
@@ -74,6 +76,44 @@ impl Application {
     pub(crate) fn shown_record(&self) -> Option<RunId> {
         let run = self.imp().run.borrow();
         run.as_ref().and_then(LiveRun::record).cloned()
+    }
+
+    /// What can be compared of the results `ids`, read off the main thread. One that cannot be read any more is left out.
+    pub(crate) async fn compare(&self, ids: Vec<RunId>) -> Vec<Compared> {
+        let paths = self.paths().clone();
+        let read = move || -> Vec<PastRun> {
+            let loaded = ids.iter().filter_map(|id| history::load(&paths, id));
+            loaded.filter_map(PastRun::of).collect()
+        };
+        let runs = gio::spawn_blocking(read).await.unwrap_or_else(|_| {
+            tracing::error!("Reading the records to compare panicked");
+            Vec::new()
+        });
+        let compared = runs.into_iter().filter_map(|run| {
+            let (note, is_baseline) = self.marks_of(&run.id)?;
+            Some(Compared {
+                run,
+                note,
+                is_baseline,
+            })
+        });
+        compared.collect()
+    }
+
+    /// The note of the result `id`, and whether it is a baseline. None when the history does not have it.
+    pub(crate) fn marks_of(&self, id: &RunId) -> Option<(Option<String>, bool)> {
+        let history = self.imp().history.borrow();
+        let past = history.get(id)?;
+        Some((past.note.clone(), past.is_baseline))
+    }
+
+    /// The baseline that the result `id` can be compared with, and it.
+    pub(crate) fn with_baseline(&self, id: &RunId) -> Option<Vec<RunId>> {
+        let Some(Offer::Compare(baseline)) = self.beside(id)?.offer else {
+            return None;
+        };
+        let (kind, _) = self.kind_and_place(id)?;
+        can_compare(kind, 2).then(|| vec![baseline, id.clone()])
     }
 
     /// Writes the note of the result `id`.
@@ -146,7 +186,7 @@ impl Application {
             self.start_in(entry, test);
             return Again::Started;
         };
-        let offer = Offer::of(&entry, TestSettings::read(self.settings())).ok();
+        let offer = write_limit::Offer::of(&entry, TestSettings::read(self.settings())).ok();
         match entry.target().zip(offer) {
             Some((target, offer)) => Again::Asks(
                 Box::new(target),

@@ -46,7 +46,7 @@ use super::{
     player::Player,
     scene::{Before, Page, RunScene, Scene, State, Target},
     script::{AS_USUAL, Evidence},
-    seed::{Ground, Seeder, TICK, selected},
+    seed::{Ground, Seeder, TICK, compared, selected},
 };
 use crate::{
     application::Application,
@@ -537,7 +537,7 @@ impl Stage {
         }
         if matches!(
             scene.page,
-            Page::History | Page::Search(_) | Page::Select | Page::Result
+            Page::History | Page::Search(_) | Page::Select | Page::Result | Page::Compare(_)
         ) {
             app.shell_mut(crate::shell::Shell::show_history);
         }
@@ -568,6 +568,7 @@ impl Stage {
             | Page::Unplugged
             | Page::History
             | Page::Result
+            | Page::Compare(_)
             | Page::Before(_) => {}
         }
         window.refresh();
@@ -595,6 +596,12 @@ impl Stage {
             && let Some(first) = app.newest_quick()
         {
             glib::spawn_future_local(async move { window.show_result(first).await });
+        } else if let Page::Compare(comparison) = scene.page {
+            let (ids, direction) = compared(comparison);
+            glib::spawn_future_local(async move {
+                window.compare_results(ids).await;
+                window.show_compared(direction);
+            });
         } else if let Page::Before(before) = scene.page {
             window.open_start(match before {
                 Before::BlockSizes => Setup::BlockSizes,

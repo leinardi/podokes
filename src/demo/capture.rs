@@ -231,6 +231,11 @@ fn results(state: State, target: Target) -> usize {
         | State::HistorySelect
         | State::HistoryDamaged
         | State::HistoryResult
+        | State::CompareNothing
+        | State::CompareSame
+        | State::CompareMixed
+        | State::CompareThree
+        | State::CompareUnlike
         | State::BlocksStart
         | State::BlocksRunning
         | State::SustainedStart
@@ -724,6 +729,11 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::HistorySelect
         | State::HistoryDamaged
         | State::HistoryResult
+        | State::CompareNothing
+        | State::CompareSame
+        | State::CompareMixed
+        | State::CompareThree
+        | State::CompareUnlike
         | State::BlocksStart
         | State::BlocksRunning
         | State::BlocksFinished
@@ -797,6 +807,61 @@ const fn is_of_history(state: State) -> bool {
             | State::HistorySelect
             | State::HistoryDamaged
             | State::HistoryResult
+    ) || is_comparison(state)
+}
+
+const fn is_comparison(state: State) -> bool {
+    matches!(
+        state,
+        State::CompareNothing
+            | State::CompareSame
+            | State::CompareMixed
+            | State::CompareThree
+            | State::CompareUnlike
+    )
+}
+
+/// Whether `dialog` is the comparison of `state`.
+fn dialog_of_comparison(state: State, dialog: &[String]) -> Readiness {
+    let has = |text: &str| dialog.iter().any(|label| label == text);
+    let count = |text: &str| {
+        dialog
+            .iter()
+            .filter(|label| label.starts_with(text))
+            .count()
+    };
+    // Up to the number.
+    let differs = [comparison::faster(""), comparison::slower("")]
+        .map(|text| count(text.trim_end_matches(" %")));
+    let (same, unlike) = (count(&comparison::same()), count(&comparison::unlike()));
+    let (title, description) = comparison::nothing();
+    if state == State::CompareNothing {
+        return check(
+            has(&comparison::title(None)) && has(&title) && has(&description),
+            "the dialog says that there is nothing to compare",
+        );
+    }
+    check(
+        has(&comparison::title(Some(usual_test().kind)))
+            && has(&comparison::reference())
+            && Workload::ALL
+                .into_iter()
+                .all(|workload| has(&results::workload(workload))),
+        "the dialog has the table of the results and its reference",
+    )?;
+    let others = if state == State::CompareThree { 2 } else { 1 };
+    let all = others * Workload::ALL.len();
+    let [faster, slower] = differs;
+    check(
+        faster + slower + same + unlike == all
+            && (same == all) == (state == State::CompareSame)
+            && unlike
+                == if state == State::CompareUnlike {
+                    all
+                } else {
+                    0
+                },
+        "every value has the verdict that the state is for",
     )
 }
 
@@ -853,6 +918,8 @@ fn page_of_history(state: State, target: Target, shown: &Shown) -> Readiness {
     )?;
     if state == State::HistoryResult {
         dialog_of_result(target.computer, &shown.dialog)
+    } else if is_comparison(state) {
+        dialog_of_comparison(state, &shown.dialog)
     } else {
         Ok(())
     }
@@ -900,7 +967,7 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     check(
         if shot.state == State::Closing {
             is_asked
-        } else if shot.state == State::HistoryResult {
+        } else if shot.state == State::HistoryResult || is_comparison(shot.state) {
             // Its page knows what is in the dialog.
             !is_asked
         } else if shot.state == State::BlocksStart {
@@ -998,103 +1065,64 @@ fn page_of_window(place: PlaceId, shown: &Shown, is_sidebar_alone: bool) -> Read
 
 /// Whether the page of `shot` is shown, or only the sidebar.
 fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
-    let target = shot.target();
+    let unknown = "the capture knows what the state shows";
     let has_text = |text: &str| shown.content.iter().any(|label| label == text);
-    match (shot.state, target.place) {
-        (State::Loading, _) => check(
+    let place = shot.target().place.ok_or(unknown);
+    match shot.state {
+        State::Loading => check(
             has_text(&gettext("Looking for Drives")),
             "“Looking for Drives” is shown",
-        )?,
-        (State::None, _) => check(
+        ),
+        State::None => check(
             has_text(&words::none_testable().title),
             "the page of a computer without a drive to test is shown",
-        )?,
-        (State::Gone, Some(place)) => page_of_unplugged(place, shown)?,
-        (State::Untestable, Some(place)) => page_of_untestable(place, shown)?,
-        (State::Window, Some(place)) => page_of_window(place, shown, is_sidebar_alone)?,
-        (
-            State::First
-            | State::Ready
-            | State::ReadyNew
-            | State::ReadyOther
-            | State::Warnings
-            | State::Leftover
-            | State::BlocksStart
-            | State::SustainedStart
-            | State::SustainedLarge,
-            Some(place),
-        ) => page_of_place(shot.state, place, shown)?,
-        (State::WritingFile | State::Running | State::Stopping | State::Closing, Some(place)) => {
-            page_of_test(shot.state, place, shown)?;
+        ),
+        State::Gone => page_of_unplugged(place?, shown),
+        State::Untestable => page_of_untestable(place?, shown),
+        State::Window => page_of_window(place?, shown, is_sidebar_alone),
+        State::First
+        | State::Ready
+        | State::ReadyNew
+        | State::ReadyOther
+        | State::Warnings
+        | State::Leftover
+        | State::BlocksStart
+        | State::SustainedStart
+        | State::SustainedLarge => page_of_place(shot.state, place?, shown),
+        State::WritingFile | State::Running | State::Stopping | State::Closing => {
+            page_of_test(shot.state, place?, shown)
         }
-        (
-            State::BlocksRunning
-            | State::BlocksFinished
-            | State::SustainedRunning
-            | State::SustainedDrop
-            | State::SustainedSteady
-            | State::SustainedStopped,
-            Some(place),
-        ) => page_with_graph(shot.state, place, shown)?,
-        (
-            State::Finished
-            | State::Baseline
-            | State::NoBaseline
-            | State::NotFromDrive
-            | State::Stopped
-            | State::FailedUnplugged
-            | State::FailedFull
-            | State::FailedRead
-            | State::FailedWrite
-            | State::FailedStart
-            | State::Plugged,
-            Some(place),
-        ) => page_of_answer(shot.state, place, shown)?,
-        (
-            State::Window
-            | State::Untestable
-            | State::Gone
-            | State::First
-            | State::Ready
-            | State::ReadyNew
-            | State::ReadyOther
-            | State::Warnings
-            | State::Leftover
-            | State::WritingFile
-            | State::Running
-            | State::Stopping
-            | State::Closing
-            | State::Finished
-            | State::Baseline
-            | State::NoBaseline
-            | State::NotFromDrive
-            | State::Stopped
-            | State::FailedUnplugged
-            | State::FailedFull
-            | State::FailedRead
-            | State::FailedWrite
-            | State::FailedStart
-            | State::Plugged
-            | State::HistoryEmpty
-            | State::History
-            | State::HistoryMany
-            | State::HistorySearch
-            | State::HistorySelect
-            | State::HistoryDamaged
-            | State::HistoryResult
-            | State::BlocksStart
-            | State::BlocksRunning
-            | State::BlocksFinished
-            | State::SustainedStart
-            | State::SustainedLarge
-            | State::SustainedRunning
-            | State::SustainedDrop
-            | State::SustainedSteady
-            | State::SustainedStopped,
-            _,
-        ) => return Err("the capture knows what the state shows"),
+        State::BlocksRunning
+        | State::BlocksFinished
+        | State::SustainedRunning
+        | State::SustainedDrop
+        | State::SustainedSteady
+        | State::SustainedStopped => page_with_graph(shot.state, place?, shown),
+        State::Finished
+        | State::Baseline
+        | State::NoBaseline
+        | State::NotFromDrive
+        | State::Stopped
+        | State::FailedUnplugged
+        | State::FailedFull
+        | State::FailedRead
+        | State::FailedWrite
+        | State::FailedStart
+        | State::Plugged => page_of_answer(shot.state, place?, shown),
+        // The history has a page of its own.
+        State::HistoryEmpty
+        | State::History
+        | State::HistoryMany
+        | State::HistorySearch
+        | State::HistorySelect
+        | State::HistoryDamaged
+        | State::HistoryResult
+        | State::CompareNothing
+        | State::CompareSame
+        | State::CompareMixed
+        | State::CompareThree
+        | State::CompareUnlike => Err(unknown),
     }
-    Ok(())
 }
 
 /// What stands for the model of the drive of `place`: a folder tells none.

@@ -28,7 +28,7 @@ use bench::{
 
 use super::{
     Demo, check,
-    history::{data, has_toast, open, spawn},
+    history::{data, has_toast, ids, open, spawn},
     says, until, window_action,
 };
 use crate::{
@@ -50,10 +50,9 @@ pub(super) fn what_a_result_has_is_changed(demo: &Demo) {
     the_window_closes_with_its_note_written(demo);
 }
 
-/// The result of the history that `is_it`.
-fn find(demo: &Demo, is_it: impl Fn(Kind, &str, &str) -> bool) -> RunId {
-    let page = demo.window.history_page();
-    let found = page.listed().into_iter().find(|id| {
+/// The result of the history that `is_it`, listed or not.
+pub(super) fn find(demo: &Demo, is_it: impl Fn(Kind, &str, &str) -> bool) -> RunId {
+    let found = ids(demo).into_iter().find(|id| {
         let (kind, place) = demo.app.kind_and_place(id).expect("it is there");
         let beside = demo.app.beside(id).expect("it is there");
         is_it(kind, &place, &beside.note)
@@ -62,7 +61,7 @@ fn find(demo: &Demo, is_it: impl Fn(Kind, &str, &str) -> bool) -> RunId {
 }
 
 /// Opens the result `id`.
-fn show(demo: &Demo, id: &RunId) {
+pub(super) fn show(demo: &Demo, id: &RunId) {
     let (window, shown) = (demo.window.clone(), id.clone());
     spawn(demo, |_| async move { window.show_result(shown).await });
     until("the result", || {
@@ -74,16 +73,16 @@ fn show(demo: &Demo, id: &RunId) {
     });
 }
 
-fn dialog_action(demo: &Demo, name: &str) {
+pub(super) fn dialog_action(demo: &Demo, name: &str) {
     let dialog = demo.window.open_result().expect("the dialog");
     WidgetExt::activate_action(&dialog, name, None).expect("the action");
 }
 
-fn is_closed(window: &Window) -> Result<(), String> {
+pub(super) fn is_closed(window: &Window) -> Result<(), String> {
     check(!window.has_dialog(), "no dialog is open")
 }
 
-fn says_in_dialog(demo: &Demo, text: &str) -> Result<(), String> {
+pub(super) fn says_in_dialog(demo: &Demo, text: &str) -> Result<(), String> {
     let shown = demo.window.shown().dialog;
     check(
         shown.iter().any(|label| label.contains(text)),

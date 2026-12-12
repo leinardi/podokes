@@ -663,6 +663,80 @@ fn the_histories_are_told_apart() {
     }
 }
 
+/// What the dialog of a comparison shows: its title, its table, and the verdicts of the others.
+fn compared(state: State) -> Vec<String> {
+    let verdicts = if state == State::CompareNothing {
+        let (title, description) = comparison::nothing();
+        return vec![comparison::title(None), title, description];
+    } else if state == State::CompareSame {
+        vec![comparison::same(); 4]
+    } else if state == State::CompareMixed {
+        vec![
+            comparison::faster("4"),
+            comparison::same(),
+            comparison::slower("9"),
+            comparison::same(),
+        ]
+    } else if state == State::CompareThree {
+        vec![comparison::faster("40"); 8]
+    } else {
+        vec![comparison::unlike(); 4]
+    };
+    let mut dialog = vec![
+        comparison::title(Some(usual_test().kind)),
+        comparison::reference(),
+    ];
+    dialog.extend(Workload::ALL.map(results::workload));
+    dialog.extend(verdicts);
+    dialog
+}
+
+#[test]
+fn the_comparisons_are_told_apart() {
+    let states = [
+        (State::CompareNothing, PlaceId::Home),
+        (State::CompareSame, PlaceId::Home),
+        (State::CompareMixed, PlaceId::Laptop),
+        (State::CompareThree, PlaceId::HardDisk),
+        (State::CompareUnlike, PlaceId::Stick),
+    ];
+    for (state, place) in states {
+        let shot = shot(state, On::Place(place), Width::Wide);
+        // Behind it is the history of the computer that has the drive.
+        let computer = place.computer();
+        let count = super::results(state, shot.target());
+        let mut content = texts(&["History", "Select"]);
+        content.push(history::newest_first(count));
+        content.extend(places(computer).into_iter().map(PlaceId::model));
+        let mut sidebar = vec!["History".to_owned(), crate::words::places::results(count)];
+        sidebar.extend(places(computer).into_iter().map(PlaceId::name));
+        let mut highlighted = texts(&["History"]);
+        // With one place there is no sidebar.
+        if places(computer).len() == 1 {
+            sidebar.clear();
+            highlighted.clear();
+        }
+        let behind = |dialog| Shown {
+            content: content.clone(),
+            dialog,
+            sidebar: sidebar.clone(),
+            highlighted: highlighted.clone(),
+            ..past(State::History)
+        };
+        for (other, _) in states {
+            let readiness = shows(shot, &behind(compared(other)));
+            assert_eq!(
+                readiness.is_ok(),
+                other == state,
+                "{} while {} is shown: {readiness:?}",
+                state.id(),
+                other.id()
+            );
+        }
+        assert!(shows(shot, &behind(Vec::new())).is_err());
+    }
+}
+
 /// The page of a place is no picture of the dialog before block sizes, and the dialog alone is none either.
 #[test]
 fn the_dialog_before_block_sizes_is_looked_for() {

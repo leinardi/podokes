@@ -17,7 +17,7 @@
 //! its colour alone.
 
 /// The shape beside a sentence or a value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Glyph {
     Plug,
     Question,
@@ -34,6 +34,10 @@ pub(crate) enum Glyph {
     Activity,
     Comparison,
     Flag,
+    Bars,
+    Equal,
+    Up,
+    Down,
 }
 
 impl Glyph {
@@ -55,6 +59,10 @@ impl Glyph {
             Self::Activity => "network-transmit-receive-symbolic",
             Self::Comparison => "view-dual-symbolic",
             Self::Flag => "bookmark-new-symbolic",
+            Self::Bars => "podokes-bars-symbolic",
+            Self::Equal => "podokes-equal-symbolic",
+            Self::Up => "go-up-symbolic",
+            Self::Down => "go-down-symbolic",
         }
     }
 }

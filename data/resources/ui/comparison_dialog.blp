@@ -1,0 +1,121 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesComparisonDialog: Adw.Dialog {
+  content-width: 920;
+  content-height: 720;
+  width-request: 340;
+  height-request: 200;
+
+  Adw.Breakpoint {
+    condition ("max-width: 700sp")
+
+    setters {
+      template.narrow: true;
+    }
+  }
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Stack pages {
+      StackPage {
+        name: "nothing";
+
+        child: Adw.StatusPage nothing {
+          icon-name: "document-open-recent-symbolic";
+
+          styles [
+            "compact",
+          ]
+        };
+      }
+
+      StackPage {
+        name: "table";
+
+        child: ScrolledWindow {
+          hscrollbar-policy: never;
+
+          child: Box {
+            orientation: vertical;
+            spacing: 18;
+            margin-start: 12;
+            margin-end: 12;
+            margin-top: 12;
+            margin-bottom: 24;
+
+            Adw.WrapBox {
+              child-spacing: 12;
+              line-spacing: 12;
+              justify: spread;
+              justify-last-line: true;
+
+              Box {
+                spacing: 12;
+
+                Label {
+                  label: _("Compared with");
+
+                  styles [
+                    "dimmed",
+                  ]
+                }
+
+                DropDown reference {
+                  accessibility {
+                    label: _("Reference run");
+                  }
+
+                  factory: BuilderListItemFactory {
+                    template ListItem {
+                      child: Label {
+                        label: bind template.item as <StringObject>.string;
+                        ellipsize: end;
+                        xalign: 0;
+                      };
+                    }
+                  };
+                }
+              }
+
+              Adw.ToggleGroup direction {
+                accessibility {
+                  label: _("Reading or writing");
+                }
+
+                Adw.Toggle {
+                  name: "reading";
+                  label: _("Reading");
+                }
+
+                Adw.Toggle {
+                  name: "writing";
+                  label: _("Writing");
+                }
+              }
+            }
+
+            Box notes {
+              orientation: vertical;
+              spacing: 9;
+            }
+
+            $PodokesComparisonTable table {}
+
+            Label caption {
+              wrap: true;
+              xalign: 0;
+
+              styles [
+                "caption",
+                "dimmed",
+              ]
+            }
+          };
+        };
+      }
+    };
+  };
+}

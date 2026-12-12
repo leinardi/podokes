@@ -1165,11 +1165,18 @@ to 37 and 44, and the sections "In the application (M6)") and in
      Baseline" is shown and stays insensitive until task 4.
    - Decided: a draft of a note is never dropped silently; the function that compares two records is
      made here, since the note on the answer needs it.
-4. **(code) Comparing quick tests.** The dialog, its reference, the strips on one scale and the
-   verdicts.
+4. **(code) Comparing quick tests.** The dialog, its reference, the table and the verdicts.
    - Done when: DW, plus the verdicts come from one function of `bench`, whose tests have the pairs
      of runs of the research; tests that cannot be compared say why; the states 40 to 44 are in the
-     capture.
+     capture. **Done** on 2026-12-09: all of it holds. A test compares every pair of the seeded quick
+     tests with what the function of task 3 says of it, in both directions and with each as the
+     reference; the pairs have all four outcomes. In `make demo-check` the dialog opens from a
+     selection, from a result and from the page of a test; its reference and its direction are
+     changed; a note that is changed and a result that is deleted behind it reach it. The capture has
+     411 pictures, 20 more than before. They showed two defects, which are corrected: the table had
+     an empty area below its last row, since a scrolled window is as high as wrapped text at its
+     narrowest, and the icon of a verdict was between the two lines of its text. "Compare" and
+     "Compare With Baseline" stay insensitive for curves until task 5.
 5. **(code) Comparing curves.** Block sizes and sustained writes, overlaid by the Graph, with the
    values as text.
    - Done when: DW, plus the lines differ by more than their colour; no text calls one of them

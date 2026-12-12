@@ -2848,7 +2848,8 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
   notes and baselines cannot be read, the note and the marks are, with the tooltip "Not while the
   notes and baselines cannot be read"; "Delete" is not.
 - What is told of a mark is a toast in the dialog, since the toasts of the window are behind it.
-- "Compare With Baseline" stays insensitive until the comparison dialog is there.
+- "Compare With Baseline" stays insensitive for block sizes and sustained writes until their
+  comparison is there.
 
 ### Baselines
 
@@ -3047,7 +3048,15 @@ row by row", Compare 73-84):
 - A value that is not verified is compared, and its cell says "Not verified". Only the drive's
   values are compared, so there are eight on Btrfs too, and the caption adds "The values of normal
   files on Btrfs are not compared."
-- Two runs of one day have their time in the label, and runs of two drives their models.
+- Two runs of one day have their time in the label, and runs of two drives their models. Runs that
+  would still have the same label have the names of their places too.
+- The label of a run is the same in the list of references, in its note and in what a screen reader
+  hears. A column has the day in bold, and the rest of the label below it.
+- The chosen reference and direction stay while the history changes. When the reference is deleted,
+  the baseline is the reference again, or else the oldest run.
+- While the dialog is open it follows the history: a note or a baseline that is changed elsewhere
+  changes the labels.
+- The table is as high as its rows at the width that it has, and scrolls sideways only.
 - The records are read again when the dialog opens. One that is gone since is left out, and with
   fewer than two there is "Nothing to Compare".
 - **Overlaid sustained writes** have the axis "The drive wrote, GB", since the seconds come from the

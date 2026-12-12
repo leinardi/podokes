@@ -65,6 +65,11 @@ pub(crate) enum State {
     HistorySelect,
     HistoryDamaged,
     HistoryResult,
+    CompareNothing,
+    CompareSame,
+    CompareMixed,
+    CompareThree,
+    CompareUnlike,
     BlocksStart,
     BlocksRunning,
     BlocksFinished,
@@ -107,7 +112,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 42] = [
+    pub(crate) const ALL: [Self; 47] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -141,6 +146,11 @@ impl State {
         Self::HistorySelect,
         Self::HistoryDamaged,
         Self::HistoryResult,
+        Self::CompareNothing,
+        Self::CompareSame,
+        Self::CompareMixed,
+        Self::CompareThree,
+        Self::CompareUnlike,
         Self::BlocksStart,
         Self::BlocksRunning,
         Self::BlocksFinished,
@@ -188,6 +198,11 @@ impl State {
             Self::HistorySelect => "history-select",
             Self::HistoryDamaged => "history-damaged",
             Self::HistoryResult => "history-result",
+            Self::CompareNothing => "compare-nothing",
+            Self::CompareSame => "compare-same",
+            Self::CompareMixed => "compare-mixed",
+            Self::CompareThree => "compare-three",
+            Self::CompareUnlike => "compare-unlike",
             Self::BlocksStart => "blocks-start",
             Self::BlocksRunning => "blocks-running",
             Self::BlocksFinished => "blocks-finished",
@@ -242,6 +257,11 @@ impl State {
             Self::HistorySelect => gettext("History · Selecting runs to compare"),
             Self::HistoryDamaged => gettext("History · A damaged run and one that died"),
             Self::HistoryResult => gettext("History · A result opened"),
+            Self::CompareNothing => gettext("Compare · Nothing to compare"),
+            Self::CompareSame => gettext("Compare · No meaningful difference anywhere"),
+            Self::CompareMixed => gettext("Compare · Mixed results"),
+            Self::CompareThree => gettext("Compare · Three runs"),
+            Self::CompareUnlike => gettext("Compare · Not comparable"),
             Self::BlocksStart => gettext("Block sizes · Before the start"),
             Self::BlocksRunning => gettext("Block sizes · Running"),
             Self::BlocksFinished => gettext("Block sizes · Finished"),
@@ -305,7 +325,11 @@ impl State {
             Self::Untestable => one_of(&[GFull, GReadOnly, GNotMounted, GNoAccess], GFull),
             Self::Gone | Self::FailedUnplugged => one_of(&[UsbSsd, Stick, HardDisk], Stick),
             Self::ReadyOther => Target::place(Steam),
-            Self::Plugged => Target::place(Home),
+            Self::Plugged | Self::CompareNothing | Self::CompareSame => Target::place(Home),
+            // The drives whose runs are like that.
+            Self::CompareMixed => Target::place(Laptop),
+            Self::CompareThree => Target::place(HardDisk),
+            Self::CompareUnlike => Target::place(Stick),
             Self::Ready => one_of(
                 &[
                     Home, Steam, SataSsd, UsbSsd, Stick, HardDisk, FPool, Folder, Laptop,
@@ -426,6 +450,11 @@ impl State {
             | Self::HistorySelect
             | Self::HistoryDamaged
             | Self::HistoryResult => self.of_history(base),
+            Self::CompareNothing => with_page(Page::Compare(Comparison::Nothing)),
+            Self::CompareSame => with_page(Page::Compare(Comparison::Same)),
+            Self::CompareMixed => with_page(Page::Compare(Comparison::Mixed)),
+            Self::CompareThree => with_page(Page::Compare(Comparison::Three)),
+            Self::CompareUnlike => with_page(Page::Compare(Comparison::Unlike)),
             Self::BlocksStart => with_page(Page::Before(Before::BlockSizes)),
             Self::SustainedStart => with_page(Page::Before(Before::SustainedWrite)),
             Self::SustainedLarge => with_page(Page::Before(Before::LargeWrite)),
@@ -516,8 +545,25 @@ pub(crate) enum Page {
     Select,
     /// The history, with its newest quick test opened.
     Result,
+    /// The history, with some of its results beside each other.
+    Compare(Comparison),
     /// The page of the place, with the dialog before a test.
     Before(Before),
+}
+
+/// The results that are compared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Comparison {
+    /// Two, of which one was deleted.
+    Nothing,
+    /// Two that are the same.
+    Same,
+    /// Two of which each is faster somewhere.
+    Mixed,
+    /// Three, writing.
+    Three,
+    /// Two with test files of different sizes.
+    Unlike,
 }
 
 /// The dialog before a test.

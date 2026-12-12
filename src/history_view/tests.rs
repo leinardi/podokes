@@ -291,7 +291,8 @@ fn a_selection_says_what_can_be_done_with_it() {
         its.map(|run| run.id.clone()).take(2).collect()
     };
     let quick = of_kind(MarkedKind::Quick);
-    let mixed = [&quick[..1], &of_kind(MarkedKind::BlockSizes)[..1]].concat();
+    let blocks = of_kind(MarkedKind::BlockSizes);
+    let mixed = [&quick[..1], &blocks[..1]].concat();
     let select = "Select two or more results of the same kind";
     let compare = "Compare the selected results";
     for (selected, title, tooltip, is_mixed) in [
@@ -302,6 +303,7 @@ fn a_selection_says_what_can_be_done_with_it() {
     ] {
         let view = SelectionView::of(&history, selected, None);
         assert_eq!((&*view.title, &*view.compare_tooltip), (title, tooltip));
+        assert_eq!(view.can_compare, tooltip == compare);
         assert_eq!(
             (view.is_mixed, view.can_delete),
             (is_mixed, !selected.is_empty())

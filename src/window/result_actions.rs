@@ -17,10 +17,10 @@
 //! buttons of an answer say (ui.md, "Result dialog" and "Baselines").
 
 use adw::{prelude::*, subclass::prelude::*};
-use bench::file::RunId;
+use bench::{file::RunId, state::Direction};
 use gtk::glib::{self, clone};
 
-use super::{Window, imp, result_dialog::ResultDialog};
+use super::{Window, comparison_dialog::ComparisonDialog, imp, result_dialog::ResultDialog};
 use crate::{
     application::{Application, results::Again},
     history_worker::Changed,
@@ -36,8 +36,13 @@ pub(super) fn install_actions(class: &mut <imp::Window as ObjectSubclass>::Class
             window.toast(&said, None);
         }
     });
-    // The dialog that it opens comes with task 4 of M6.
-    class.install_action("win.compare-baseline", None, |_, _, _| {});
+    class.install_action_async("win.compare-baseline", None, |window, _, _| async move {
+        if let Some(app) = window.app()
+            && let Some(id) = app.shown_record()
+        {
+            window.compare_with_baseline(&app, &id).await;
+        }
+    });
 }
 
 impl Window {
@@ -77,10 +82,20 @@ impl Window {
 
     /// Shows in the buttons of the page and in the open result what the history has now.
     pub(super) fn update_result(&self, app: &Application) {
-        let shown = app.shown_record().and_then(|id| app.beside(&id));
-        let can_mark = shown.is_some_and(|beside| beside.can_mark());
+        let shown = app.shown_record();
+        let beside = shown.as_ref().and_then(|id| app.beside(id));
+        let can_mark = beside.is_some_and(|beside| beside.can_mark());
         self.action_set_enabled("win.mark-baseline", can_mark);
-        self.action_set_enabled("win.compare-baseline", false);
+        let can_compare = shown.is_some_and(|id| app.with_baseline(&id).is_some());
+        self.action_set_enabled("win.compare-baseline", can_compare);
+        if let Some(comparison) = self
+            .imp()
+            .comparison
+            .upgrade()
+            .filter(|_| app.knows_history())
+        {
+            comparison.follow(|compared| app.marks_of(&compared.run.id));
+        }
         let Some(dialog) = self.open_result() else {
             return;
         };
@@ -88,23 +103,69 @@ impl Window {
             return;
         };
         if let Some(beside) = app.beside(&id) {
-            dialog.show(&beside, app.can_repeat(&id));
+            dialog.show(
+                &beside,
+                app.can_repeat(&id),
+                app.with_baseline(&id).is_some(),
+            );
         } else if !dialog.outlive_result() {
             self.toast(&words::was_deleted(), None);
         }
     }
 
-    /// Closes the result that is open, whatever was typed there.
+    /// Closes the result that is open, whatever was typed there, and the comparison.
     pub(crate) fn drop_result(&self) {
         if let Some(dialog) = self.imp().result.upgrade() {
             dialog.drop_now();
         }
+        self.drop_comparison();
+    }
+
+    fn drop_comparison(&self) {
+        if let Some(dialog) = self.imp().comparison.upgrade() {
+            dialog.force_close();
+        }
+    }
+
+    /// Opens the comparison of the results `ids`, whose records are read again.
+    pub(crate) async fn compare_results(&self, ids: Vec<RunId>) {
+        let Some(app) = self.app().filter(|_| !self.has_dialog()) else {
+            return;
+        };
+        let runs = app.compare(ids).await;
+        if !self.has_dialog() {
+            let dialog = ComparisonDialog::new(runs, app.now_ms());
+            self.imp().comparison.set(Some(&dialog));
+            dialog.present(Some(self));
+        }
+    }
+
+    /// Opens the comparison of the result `id` with the baseline of its place.
+    pub(super) async fn compare_with_baseline(&self, app: &Application, id: &RunId) {
+        if let Some(ids) = app.with_baseline(id) {
+            self.compare_results(ids).await;
+        }
+    }
+
+    /// Shows the values of `direction` in the comparison that is open.
+    pub(crate) fn show_compared(&self, direction: Direction) {
+        if let Some(dialog) = self.imp().comparison.upgrade() {
+            dialog.choose(direction);
+        }
+    }
+
+    /// The comparison that is open.
+    #[cfg(test)]
+    pub(crate) fn comparison(&self) -> Option<ComparisonDialog> {
+        let dialog = self.imp().comparison.upgrade();
+        dialog.filter(WidgetExt::is_mapped)
     }
 
     /// Closes the dialogs of results and of tests to come, and then does `then`. A note that is not written yet is
     /// written before, and when that fails the user decides.
     pub(super) fn leave_dialogs(&self, then: impl FnOnce(&Self) + 'static) {
         self.drop_start();
+        self.drop_comparison();
         match self.open_result() {
             Some(dialog) => dialog.leave(Some(Box::new(clone!(
                 #[weak(rename_to = window)]

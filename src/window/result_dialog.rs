@@ -189,8 +189,19 @@ fn install_actions(class: &mut <imp::ResultDialog as ObjectSubclass>::Class) {
             dialog.tell(&window.remove_baseline(id).await);
         }
     });
-    // The dialog that it opens comes with task 4 of M6.
-    class.install_action("result.compare-baseline", None, |_, _, _| {});
+    class.install_action("result.compare-baseline", None, |dialog, _, _| {
+        dialog.leave_for(|window, id| {
+            glib::spawn_future_local(clone!(
+                #[strong]
+                window,
+                async move {
+                    if let Some(app) = window.app() {
+                        window.compare_with_baseline(&app, &id).await;
+                    }
+                }
+            ));
+        });
+    });
     class.install_action("result.delete", None, |dialog, _, _| {
         dialog.leave_for(|window, id| {
             glib::spawn_future_local(clone!(
@@ -217,8 +228,7 @@ impl ResultDialog {
             .show(view.write.clone().map(Rc::new).as_ref());
         imp.id.get_or_init(|| id);
         imp.view.get_or_init(|| view);
-        dialog.action_set_enabled("result.compare-baseline", false);
-        dialog.show(beside, false);
+        dialog.show(beside, false, false);
         dialog
     }
 
@@ -231,8 +241,8 @@ impl ResultDialog {
         self.root().and_downcast()
     }
 
-    /// Shows what the history has `beside` the test, which `can_repeat` or not.
-    pub(super) fn show(&self, beside: &Beside, can_repeat: bool) {
+    /// Shows what the history has `beside` the test, which `can_repeat` or not, and `can_compare` with a baseline.
+    pub(super) fn show(&self, beside: &Beside, can_repeat: bool, can_compare: bool) {
         let imp = self.imp();
         if let Some(view) = imp.view.get() {
             imp.answer.show(&view.answer_beside(beside));
@@ -256,6 +266,7 @@ impl ResultDialog {
             imp.menu.set_menu_model(Some(menu));
         }
         self.action_set_enabled("result.run-again", can_repeat);
+        self.action_set_enabled("result.compare-baseline", can_compare);
         self.action_set_enabled("result.mark-baseline", beside.can_mark());
         self.action_set_enabled("result.remove-baseline", beside.can_unmark());
         // It needs no notes and baselines.
@@ -276,6 +287,7 @@ impl ResultDialog {
             "result.run-again",
             "result.mark-baseline",
             "result.remove-baseline",
+            "result.compare-baseline",
             "result.delete",
         ] {
             self.action_set_enabled(action, false);

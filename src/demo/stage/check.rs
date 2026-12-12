@@ -47,6 +47,7 @@ use crate::{
     words::place as sentences,
 };
 
+mod comparison;
 mod history;
 mod results;
 
@@ -191,6 +192,7 @@ fn the_demo_shows_what_its_menu_says() {
     the_page_follows_the_settings_and_the_computer(&demo);
     every_result_of_the_history_opens(&demo);
     history::the_history_is_changed(&demo);
+    comparison::results_are_compared(&demo);
     results::what_a_result_has_is_changed(&demo);
 
     demo.window.destroy();

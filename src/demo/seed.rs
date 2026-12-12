@@ -29,6 +29,7 @@ use bench::{
     lock::ActiveRun,
     record::{Changes, DriveInfo, PlaceInfo, Recorder, RunInfo, Timing, Versions, identity_key},
     schedule::Schedule,
+    state::Direction,
     test::{FileSize, FileSizeSetting, Kind, Quick, SustainedWrite, Test},
 };
 use machine::{Root, Snapshot, drives::IdentityKey, places::read_folder};
@@ -37,7 +38,7 @@ use super::{
     hardware::{Computer, FOLDER, Hardware, OWN_STORAGE, PlaceId},
     performance,
     player::Player,
-    scene::History,
+    scene::{Comparison, History},
     script::{AS_USUAL, Evidence, FIO, Script},
 };
 use crate::{
@@ -437,6 +438,19 @@ pub(super) fn selected(computer: Computer) -> Vec<RunId> {
         .iter()
         .filter_map(|number| id(*number).ok())
         .collect()
+}
+
+/// The runs that a state compares, and the direction it shows. "Three runs" are those of E.
+pub(super) fn compared(comparison: Comparison) -> (Vec<RunId>, Direction) {
+    let (numbers, direction): (&[usize], _) = match comparison {
+        // No run has the second number.
+        Comparison::Nothing => (&[1, FIRST_ENDED], Direction::Reading),
+        Comparison::Same | Comparison::Mixed => (&[1, 0], Direction::Reading),
+        Comparison::Three => (&[12, 13, 14], Direction::Writing),
+        Comparison::Unlike => (&[9, 10], Direction::Reading),
+    };
+    let ids = numbers.iter().filter_map(|number| id(*number).ok());
+    (ids.collect(), direction)
 }
 
 /// What the record of the run `number` is called.

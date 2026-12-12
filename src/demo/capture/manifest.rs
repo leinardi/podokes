@@ -34,7 +34,7 @@ pub(super) struct Task {
 #[cfg(test)]
 pub(super) const CURRENT_TASK: Task = Task {
     milestone: 6,
-    number: 3,
+    number: 4,
 };
 
 /// What a state is taken on: a place, or the computer where it has none.
@@ -401,6 +401,26 @@ pub(super) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::HistoryResult,
         on: &BOTH,
+    },
+    Entry {
+        state: State::CompareNothing,
+        on: &[On::Place(PlaceId::Home)],
+    },
+    Entry {
+        state: State::CompareSame,
+        on: &[On::Place(PlaceId::Home)],
+    },
+    Entry {
+        state: State::CompareMixed,
+        on: &[On::Place(PlaceId::Laptop)],
+    },
+    Entry {
+        state: State::CompareThree,
+        on: &[On::Place(PlaceId::HardDisk)],
+    },
+    Entry {
+        state: State::CompareUnlike,
+        on: &[On::Place(PlaceId::Stick)],
     },
     Entry {
         state: State::BlocksStart,

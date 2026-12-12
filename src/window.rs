@@ -39,6 +39,8 @@ mod answer_card;
 mod block_sizes;
 #[cfg(test)]
 mod check;
+mod comparison_dialog;
+mod comparison_table;
 mod graph;
 mod history_item;
 mod history_page;
@@ -76,8 +78,9 @@ mod imp {
     use gtk::{gio, glib};
 
     use super::{
-        history_page::HistoryPage, place_page::PlacePage, result_dialog::ResultDialog, run_only,
-        run_page::RunPage, sidebar::Rows, start_dialog::StartDialog,
+        comparison_dialog::ComparisonDialog, history_page::HistoryPage, place_page::PlacePage,
+        result_dialog::ResultDialog, run_only, run_page::RunPage, sidebar::Rows,
+        start_dialog::StartDialog,
     };
     use crate::{
         closing::Close, config, place_entry::PlaceKey, start_view::Setup, words::result as results,
@@ -145,6 +148,8 @@ mod imp {
         pub(super) question: RefCell<Option<adw::AlertDialog>>,
         /// The result that was opened last, while it is open.
         pub(super) result: glib::WeakRef<ResultDialog>,
+        /// The comparison that was opened last, while it is open.
+        pub(super) comparison: glib::WeakRef<ComparisonDialog>,
         /// The dialog before a test, while it is open.
         pub(super) start: glib::WeakRef<StartDialog>,
         /// The place whose page was shown last.

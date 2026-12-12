@@ -78,8 +78,11 @@ pub(super) fn install_actions(class: &mut <imp::Window as ObjectSubclass>::Class
             }
         },
     );
-    // The dialog that it opens comes with task 4 of M6.
-    class.install_action("win.compare-selected", None, |_, _, _| {});
+    class.install_action_async("win.compare-selected", None, |window, _, _| async move {
+        let ids = window.imp().history.selected();
+        window.leave_selection();
+        window.compare_results(ids).await;
+    });
     class.install_action_async("win.delete-selected", None, |window, _, _| async move {
         window.delete_selected().await;
     });
@@ -89,7 +92,6 @@ impl Window {
     /// Shows the page of the history anew when something else is looked for or selected.
     pub(super) fn follow_history(&self) {
         let imp = self.imp();
-        self.action_set_enabled("win.compare-selected", false);
         imp.history.connect_changed(clone!(
             #[weak(rename_to = window)]
             self,
@@ -174,9 +176,11 @@ impl Window {
             let delete = Some(view.delete_tooltip.as_str());
             imp.delete_selected.set_tooltip_text(delete);
             self.action_set_enabled("win.delete-selected", view.can_delete);
+            self.action_set_enabled("win.compare-selected", view.can_compare);
             imp.mixed_kinds.set_revealed(view.is_mixed);
         } else {
             self.action_set_enabled("win.delete-selected", false);
+            self.action_set_enabled("win.compare-selected", false);
             imp.mixed_kinds.set_revealed(false);
         }
         imp.content_bar.set_visible(!is_selecting);

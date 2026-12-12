@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Three bars: values that are faster or slower. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <path d="M 2 9 H 5 V 14 H 2 z M 6.5 2 H 9.5 V 14 H 6.5 z M 11 6 H 14 V 14 H 11 z" fill="#2e3436"/>
+</svg>

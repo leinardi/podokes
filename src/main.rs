@@ -24,6 +24,7 @@ mod beside;
 mod block_sizes;
 mod cli;
 mod closing;
+mod comparison;
 mod conditions;
 mod config;
 mod demo;

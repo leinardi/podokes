@@ -56,7 +56,7 @@ pub(super) fn data(demo: &Demo) -> std::path::PathBuf {
     demo.stage.session.paths().data
 }
 
-fn ids(demo: &Demo) -> Vec<RunId> {
+pub(super) fn ids(demo: &Demo) -> Vec<RunId> {
     let entries = Runs::new(&data(demo)).list().expect("the records");
     entries.into_iter().map(|entry| entry.id).collect()
 }

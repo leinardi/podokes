@@ -20,6 +20,7 @@
 use bench::{file::RunId, record::MarkedKind, test::Kind};
 
 use crate::{
+    comparison::can_compare,
     history::{By, Ending, Group, History, OfWhat, Past, PastRun},
     note::{Glyph, Note, Tint},
     place_entry::PlaceEntry,
@@ -323,6 +324,7 @@ pub(crate) struct SelectionView {
     pub(crate) title: String,
     /// Whether they are of more than one kind, so that they cannot be compared.
     pub(crate) is_mixed: bool,
+    pub(crate) can_compare: bool,
     pub(crate) compare_tooltip: String,
     pub(crate) can_delete: bool,
     pub(crate) delete_tooltip: String,
@@ -353,14 +355,18 @@ impl Obstacle {
 impl SelectionView {
     /// That of the results `selected` of `history`.
     pub(crate) fn of(history: &History, selected: &[RunId], obstacle: Option<Obstacle>) -> Self {
-        let kinds: Vec<MarkedKind> = selected
+        let kinds: Vec<Kind> = selected
             .iter()
-            .filter_map(|id| Some(history.get(id)?.run.test.kind.into()))
+            .filter_map(|id| Some(history.get(id)?.run.test.kind))
             .collect();
-        let is_mixed = kinds.windows(2).any(|pair| pair[0] != pair[1]);
+        let is_mixed = kinds
+            .windows(2)
+            .any(|pair| MarkedKind::from(pair[0]) != MarkedKind::from(pair[1]));
+        let first = kinds.first().filter(|_| !is_mixed);
         Self {
             title: words::selected(selected.len()),
             is_mixed,
+            can_compare: first.is_some_and(|kind| can_compare(*kind, kinds.len())),
             compare_tooltip: if kinds.len() > 1 && !is_mixed {
                 words::compare_selected()
             } else {

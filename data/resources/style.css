@@ -237,6 +237,38 @@ graph > .graph-shade {
   border-top: 1px solid var(--border-color);
 }
 
+/* The table of a comparison (docs/internal/ui.md, "Comparison dialog"). */
+
+.comparison-cell {
+  padding: 9px 12px;
+}
+
+.comparison-cell.below {
+  border-top: 1px solid var(--border-color);
+}
+
+.comparison-cell.reference {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 8%, transparent);
+}
+
+.comparison-cell.workload {
+  background-color: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.comparison-verdict {
+  font-size: smaller;
+}
+
+.comparison-verdict.accent,
+.comparison-verdict.warning {
+  font-weight: bold;
+}
+
+.comparison-verdict.unlike {
+  font-style: italic;
+  opacity: var(--dim-opacity);
+}
+
 .mark {
   min-width: 16px;
   min-height: 16px;
