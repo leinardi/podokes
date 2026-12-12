@@ -15,7 +15,7 @@
 
 //! What a graph says (ui.md, "The Graph component").
 
-use bench::schedule::BLOCK_SIZE_ROUNDS;
+use bench::{schedule::BLOCK_SIZE_ROUNDS, state::Direction};
 use gettextrs::gettext;
 
 use super::format;
@@ -121,4 +121,45 @@ pub(crate) fn before(speed: &str) -> String {
 pub(crate) fn and_a_half_minutes(minutes: u64) -> String {
     // Translators: a time on the axis of a graph, such as "1½ min".
     gettext_f("{minutes}½ min", &[("minutes", &minutes.to_string())])
+}
+
+/// The curves of `count` runs over each other, for who does not see them.
+pub(crate) fn overlaid_block_sizes(count: usize, direction: Direction) -> String {
+    let number = u64::try_from(count).unwrap_or(u64::MAX);
+    let named = [("count", count.to_string())];
+    let named = named
+        .each_ref()
+        .map(|(name, count)| (*name, count.as_str()));
+    match direction {
+        Direction::Reading => ngettext_f(
+            "Block-size curve of {count} run, reading.",
+            "Block-size curves of {count} runs, reading.",
+            number,
+            &named,
+        ),
+        Direction::Writing => ngettext_f(
+            "Block-size curve of {count} run, writing.",
+            "Block-size curves of {count} runs, writing.",
+            number,
+            &named,
+        ),
+    }
+}
+
+pub(crate) fn overlaid_writes(count: usize) -> String {
+    ngettext_f(
+        "Speed against what the drive wrote, for {count} sustained write.",
+        "Speed against what the drive wrote, for {count} sustained writes.",
+        u64::try_from(count).unwrap_or(u64::MAX),
+        &[("count", &count.to_string())],
+    )
+}
+
+/// The axis of an amount: the count of the drive, for every program.
+pub(crate) fn the_drive_wrote_in(is_in_gb: bool) -> String {
+    if is_in_gb {
+        gettext("The drive wrote, GB")
+    } else {
+        gettext("The drive wrote, MB")
+    }
 }

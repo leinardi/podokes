@@ -1176,11 +1176,20 @@ to 37 and 44, and the sections "In the application (M6)") and in
      411 pictures, 20 more than before. They showed two defects, which are corrected: the table had
      an empty area below its last row, since a scrolled window is as high as wrapped text at its
      narrowest, and the icon of a verdict was between the two lines of its text. "Compare" and
-     "Compare With Baseline" stay insensitive for curves until task 5.
+     "Compare With Baseline" stayed insensitive for curves until task 5.
 5. **(code) Comparing curves.** Block sizes and sustained writes, overlaid by the Graph, with the
    values as text.
    - Done when: DW, plus the lines differ by more than their colour; no text calls one of them
      faster; the gap of one run hides nothing of another; the states 45 and 46 are in the capture.
+     **Done** on 2026-12-09: all of it holds. The four looks differ in their dashes and in the shape
+     of their markers; `make demo-check` draws a sample of each in both styles and contrasts and
+     compares where something is drawn, whatever its colour. A test reads every text of the
+     overlays of the seeded runs and finds neither "faster" nor "slower" beside the line that says
+     so. A run beside one with a gap is drawn as alone; the one whose bytes are not known ends at its
+     gap and says why. The seconds after the request to stop are left out, also when a gap had begun
+     before it. Up to four curves can be compared, and the button says so beyond that. The capture
+     has 419 pictures, eight more than before. They showed that the dialog of sustained writes opened
+     at its table instead of at its top, which is corrected and checked.
 6. **(code) Sharing.** The result card as a picture, light and dark, the text for forums, and JSON
    and CSV through the file chooser portal.
    - Done when: DW, plus a test looks for the serial number, the names of the computer and of the

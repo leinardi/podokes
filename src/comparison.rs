@@ -21,13 +21,22 @@ use std::collections::HashSet;
 use bench::{
     analysis::{ComparedValue, Comparison, RunReason, Tally, ValueReason, Verdict},
     file::RunId,
+    record::Loaded,
     schedule::Folder,
     state::{Direction, ValueId, ValueResult},
     test::{Kind, Workload},
     verify::Trust,
 };
 
+pub(crate) mod curves;
+
+pub(crate) use curves::Curves;
+
 use crate::{
+    graph::{
+        Look,
+        over_time::{Stretch, stretches},
+    },
     history::PastRun,
     note::{Glyph, Note, Tint},
     results_table::{Mark, rounds},
@@ -46,6 +55,23 @@ pub(crate) struct Compared {
     pub(crate) run: PastRun,
     pub(crate) note: Option<String>,
     pub(crate) is_baseline: bool,
+    /// What the drive counted in a sustained write until it was asked to end, with the gaps; nothing in other tests.
+    pub(crate) stretches: Vec<Stretch>,
+}
+
+impl Compared {
+    /// The run of a record, without what the history says of it; None while it goes on.
+    pub(crate) fn of(loaded: Loaded) -> Option<Self> {
+        // What came after the request to stop is no part of the curve.
+        let state = &loaded.state;
+        let stretches = stretches(state.course_seconds(), &state.course_gaps());
+        Some(Self {
+            run: PastRun::of(loaded)?,
+            note: None,
+            is_baseline: false,
+            stretches,
+        })
+    }
 }
 
 /// What the user has chosen in the dialog.
@@ -69,8 +95,10 @@ impl Default for Choice {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ComparisonView {
     pub(crate) title: String,
-    /// None when there are fewer than two results.
+    /// The values of quick tests. Neither this nor the curves are there when there are fewer than two results.
     pub(crate) table: Option<ComparisonTable>,
+    /// The curves of block sizes and of sustained writes.
+    pub(crate) curves: Option<Curves>,
 }
 
 /// The values of quick tests beside each other.
@@ -212,6 +240,20 @@ struct Names {
     label: String,
 }
 
+impl Names {
+    /// What stands below the day in the head of a column.
+    fn below_day(&self, compared: &Compared) -> Vec<String> {
+        let note = compared.note.clone();
+        // Without a note the place stands there anyway.
+        let place = self.place.clone().filter(|_| note.is_some());
+        let first = note.unwrap_or_else(|| compared.run.place_name());
+        [Some(first), self.model.clone(), place]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+}
+
 fn names(runs: &[Compared], now_ms: u64) -> Vec<Names> {
     let first = runs.first().map(|compared| compared.run.of_what());
     let is_of_several = runs
@@ -269,9 +311,11 @@ impl ComparisonView {
     pub(crate) fn of(runs: &[Compared], choice: &Choice, now_ms: u64) -> Self {
         let has_some = runs.len() > 1;
         let kind = runs.first().map(|compared| compared.run.test.kind);
+        let is_quick = matches!(kind, Some(Kind::Quick(_)));
         Self {
             title: words::title(kind.filter(|_| has_some)),
-            table: has_some.then(|| ComparisonTable::of(runs, choice, now_ms)),
+            table: (has_some && is_quick).then(|| ComparisonTable::of(runs, choice, now_ms)),
+            curves: (has_some && !is_quick).then(|| Curves::of(runs, choice.direction, now_ms)),
         }
     }
 }
@@ -335,20 +379,13 @@ impl<'runs> Sides<'runs> {
         let sides = self.runs.iter().zip(&self.names).zip(&self.outcomes);
         sides
             .enumerate()
-            .map(|(index, ((Compared { run, note, .. }, names), outcome))| {
+            .map(|(index, ((compared, names), outcome))| {
                 let is_reference = index == self.reference;
                 let reason = outcome.as_ref().err().filter(|_| !is_reference);
-                // Without a note the place stands there anyway.
-                let place = names.place.clone().filter(|_| note.is_some());
-                let parts: Vec<String> = [
-                    Some(note.clone().unwrap_or_else(|| run.place_name())),
-                    names.model.clone(),
-                    place,
+                let mut parts = names.below_day(compared);
+                parts.extend(
                     reason.map(|reason| words::unlike_because(&words::run_reason(*reason))),
-                ]
-                .into_iter()
-                .flatten()
-                .collect();
+                );
                 Column {
                     day: names.day.clone(),
                     line: words::label(&parts),
@@ -497,8 +534,15 @@ fn explains(value: Option<&ValueResult>, run: &PastRun, reason: ValueReason) -> 
 
 /// Whether results of `kind` can be compared in the dialog, `count` of them.
 pub(crate) const fn can_compare(kind: Kind, count: usize) -> bool {
-    // The curves come with task 5 of M6.
-    count > 1 && matches!(kind, Kind::Quick(_))
+    count > 1 && count <= most_compared(kind)
+}
+
+/// How many results of `kind` can be compared: the curves have so many looks.
+pub(crate) const fn most_compared(kind: Kind) -> usize {
+    match kind {
+        Kind::Quick(_) => usize::MAX,
+        Kind::BlockSizes | Kind::SustainedWrite(_) => Look::OF_RUNS.len(),
+    }
 }
 
 #[cfg(test)]

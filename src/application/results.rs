@@ -81,20 +81,20 @@ impl Application {
     /// What can be compared of the results `ids`, read off the main thread. One that cannot be read any more is left out.
     pub(crate) async fn compare(&self, ids: Vec<RunId>) -> Vec<Compared> {
         let paths = self.paths().clone();
-        let read = move || -> Vec<PastRun> {
+        let read = move || -> Vec<Compared> {
             let loaded = ids.iter().filter_map(|id| history::load(&paths, id));
-            loaded.filter_map(PastRun::of).collect()
+            loaded.filter_map(Compared::of).collect()
         };
         let runs = gio::spawn_blocking(read).await.unwrap_or_else(|_| {
             tracing::error!("Reading the records to compare panicked");
             Vec::new()
         });
-        let compared = runs.into_iter().filter_map(|run| {
-            let (note, is_baseline) = self.marks_of(&run.id)?;
+        let compared = runs.into_iter().filter_map(|compared| {
+            let (note, is_baseline) = self.marks_of(&compared.run.id)?;
             Some(Compared {
-                run,
                 note,
                 is_baseline,
+                ..compared
             })
         });
         compared.collect()

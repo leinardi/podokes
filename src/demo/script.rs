@@ -75,7 +75,8 @@ pub(super) struct Script<'drive> {
     pub(super) performance: &'drive Performance,
     /// What its counters show.
     pub(super) evidence: Evidence,
-    /// How fast this run was, for each workload reading and writing, in thousandths.
+    /// How fast this run was, for each workload reading and writing, in thousandths. The first is that of block sizes
+    /// too, and in a sustained write its second is how much there is room for before the speed falls.
     pub(super) factors: [[u64; 2]; 4],
 }
 
@@ -264,7 +265,12 @@ impl Writer<'_> {
                 Direction::Reading => performance.curve_reading,
                 Direction::Writing => performance.curve_writing,
             };
-            let most = curve.at(job.shape.block_size);
+            let [reading, writing] = self.script.factors[0];
+            let factor = match direction {
+                Direction::Reading => reading,
+                Direction::Writing => writing,
+            };
+            let most = curve.at(job.shape.block_size) * factor / 1_000;
             return Repeats::Around(most, performance.curve_spread).of(round);
         };
         let cell = performance.cell(workload);
@@ -288,9 +294,11 @@ impl Writer<'_> {
         let mut seconds = Vec::new();
         let mut has_dropped = false;
         let mut index = 0;
+        // Thousandths of an amount in MB are kB.
+        let room = self.script.factors[0][1] * 1_000;
         while elapsed < at_most && bytes < amount {
             let speed = match self.script.performance.sustained {
-                Course::Drops(after, before, _) if bytes < after * 1_000_000 => before,
+                Course::Drops(after, before, _) if bytes < after * room => before,
                 Course::Drops(_, _, speed) | Course::Steady(speed) => speed,
             };
             let swing = SWINGS[index % SWINGS.len()];

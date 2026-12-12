@@ -28,8 +28,10 @@ use crate::words::{
 };
 
 pub(crate) mod over_time;
+pub(crate) mod overlaid;
 
 pub(crate) use over_time::{Curve, Label, apart, beside_fall, between};
+pub(crate) use overlaid::Overlay;
 
 /// The parts of the scale: a line is drawn at each end of one.
 const PARTS: u64 = 5;
@@ -44,14 +46,25 @@ pub(crate) enum Look {
     First,
     /// A dashed line with hollow squares.
     Second,
+    /// Those of the second, the third and the fourth of several runs, which have colours of their own.
+    Dashed,
+    Dotted,
+    DashDotted,
 }
 
 impl Look {
+    /// Those of several runs, in the order of their time. There are no more.
+    pub(crate) const OF_RUNS: [Self; 4] =
+        [Self::First, Self::Dashed, Self::Dotted, Self::DashDotted];
+
     /// The lengths of the dashes and of the gaps between them; none for a solid line.
     pub(crate) const fn dash(self) -> &'static [f32] {
         match self {
             Self::First => &[],
             Self::Second => &[7.0, 4.0],
+            Self::Dashed => &[8.0, 4.0],
+            Self::Dotted => &[1.5, 3.5],
+            Self::DashDotted => &[9.0, 3.0, 2.0, 3.0],
         }
     }
 
@@ -59,14 +72,18 @@ impl Look {
         match self {
             Self::First => Marker::FilledCircle,
             Self::Second => Marker::HollowSquare,
+            Self::Dashed => Marker::FilledSquare,
+            Self::Dotted => Marker::HollowTriangle,
+            Self::DashDotted => Marker::FilledDiamond,
         }
     }
 
-    /// How opaque the band around the line is.
+    /// How opaque the band around the line is. Those of several runs have none.
     pub(crate) const fn band(self) -> f32 {
         match self {
             Self::First => 0.18,
             Self::Second => 0.09,
+            Self::Dashed | Self::Dotted | Self::DashDotted => 0.0,
         }
     }
 }
@@ -75,6 +92,19 @@ impl Look {
 pub(crate) enum Marker {
     FilledCircle,
     HollowSquare,
+    FilledSquare,
+    HollowTriangle,
+    FilledDiamond,
+}
+
+impl Marker {
+    /// Whether what is behind it is seen in it: the line stops before it.
+    pub(crate) const fn is_hollow(self) -> bool {
+        match self {
+            Self::HollowSquare | Self::HollowTriangle => true,
+            Self::FilledCircle | Self::FilledSquare | Self::FilledDiamond => false,
+        }
+    }
 }
 
 /// A value: where it is along the axis and how high, both between 0 and 1.
@@ -145,6 +175,8 @@ pub(crate) struct Graph {
     pub(crate) readouts: Vec<Readout>,
     /// The speed over time, which has no series.
     pub(crate) curve: Option<Curve>,
+    /// Several runs over each other, which have neither series nor a curve.
+    pub(crate) overlays: Vec<Overlay>,
 }
 
 /// `part` of `whole`, between 0 and 1.
@@ -191,6 +223,11 @@ fn scale(top: u64) -> Vec<Tick> {
             }
         })
         .collect()
+}
+
+/// The label of a block size, whose number and unit stay together.
+fn size_label(size: u64) -> String {
+    format::binary_size(size).replace(' ', "\u{a0}")
 }
 
 impl Graph {
@@ -249,8 +286,7 @@ impl Graph {
             legend.push((Sample::Ring, words::full_speed_reached()));
         }
         legend.push((Sample::Band, words::range_of_repeats()));
-        // The number and its unit stay together.
-        let label = |size: u64| format::binary_size(size).replace(' ', "\u{a0}");
+        let label = size_label;
         let sizes = || sizes.iter().copied().enumerate();
         Self {
             summary: words::block_sizes_summary(),
@@ -291,6 +327,7 @@ impl Graph {
                 })
                 .collect(),
             curve: None,
+            overlays: Vec::new(),
         }
     }
 

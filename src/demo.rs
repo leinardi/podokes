@@ -44,6 +44,12 @@ use self::{
 };
 pub(crate) use self::{seed::NOW_MS, stage::Stage};
 
+/// The same with hundreds of runs.
+#[cfg(test)]
+pub(crate) fn seed_many(paths: &Paths) {
+    seed::seed(paths, Computer::Desktop, scene::History::Many).expect("the history");
+}
+
 /// Writes the history of the desktop into `paths`.
 #[cfg(test)]
 pub(crate) fn seed_desktop(paths: &Paths) {

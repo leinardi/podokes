@@ -46,6 +46,7 @@ mod history_item;
 mod history_page;
 mod history_row;
 mod history_selection;
+mod line_sample;
 mod notes;
 mod past_row;
 mod place_page;

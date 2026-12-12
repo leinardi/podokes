@@ -27,10 +27,14 @@ use bench::{
 };
 use gtk::{gdk, glib, graphene, gsk};
 
-use super::{super::graph::Graph, register_resources, until};
+use super::{
+    super::{graph::Graph, line_sample::LineSample},
+    register_resources, until,
+};
 use crate::graph::{
-    self as model,
+    self as model, Look,
     over_time::tests::{dropped, running, short},
+    overlaid::tests::{four_block_sizes, four_writes, long_labels},
     tests::{curve, value},
 };
 
@@ -147,8 +151,7 @@ fn the_graph_is_drawn_as_it_has_to_be() {
         }
     };
     let mut seen = Vec::new();
-    // Block sizes, and a drop over time.
-    for ((what, value), (name, width)) in [("", full()), ("time-", dropped(60, 40))]
+    for ((what, value), (name, width)) in graphs()
         .into_iter()
         .flat_map(|kind| WIDTHS.map(|width| (kind.clone(), width)))
     {
@@ -161,6 +164,7 @@ fn the_graph_is_drawn_as_it_has_to_be() {
             (adw::ColorScheme::ForceDark, "dark"),
         ] {
             style.set_color_scheme(scheme);
+            follow(&css, &style);
             graph.set_direction(gtk::TextDirection::Ltr);
             settle();
             save(&format!("{name}-{look}"));
@@ -182,6 +186,8 @@ fn the_graph_is_drawn_as_it_has_to_be() {
                 save(&format!("{name}-{look}-readout-{side}"));
             }
             graph.move_pointer(None);
+            assert!(graph.has_whole_legend(), "{name}: its legend is cut");
+            the_runs_differ_without_colour(&card, &format!("{name}-{look}"));
         }
     }
     it_is_drawn_when_something_changes(&graph, &full);
@@ -192,6 +198,65 @@ fn the_graph_is_drawn_as_it_has_to_be() {
     until("the width", || window.width() == 820);
     show_curves(&graph, &|name| save(&format!("{name}-wide")));
     window.destroy();
+}
+
+/// Gives `css` the scheme and the contrast of `style`, as the application does for its own style sheet.
+fn follow(css: &gtk::CssProvider, style: &adw::StyleManager) {
+    css.set_prefers_color_scheme(if style.is_dark() {
+        gtk::InterfaceColorScheme::Dark
+    } else {
+        gtk::InterfaceColorScheme::Light
+    });
+    if style.is_high_contrast() {
+        css.set_prefers_contrast(gtk::InterfaceContrast::More);
+    }
+}
+
+/// Block sizes, a drop over time, and four runs over each other.
+fn graphs() -> [(&'static str, model::Graph); 5] {
+    [
+        ("", full()),
+        ("time-", dropped(60, 40)),
+        ("four-", four_block_sizes()),
+        ("four-writes-", four_writes()),
+        ("long-", long_labels()),
+    ]
+}
+
+/// The samples of the four runs, on the background of `card`: they differ where nothing but light and dark is left, and each
+/// is seen.
+fn the_runs_differ_without_colour(card: &gtk::Box, name: &str) {
+    let shapes = Look::OF_RUNS.map(|look| {
+        let sample = LineSample::new(look);
+        card.append(&sample);
+        settle();
+        let drawn = pixels(&picture(&sample));
+        card.remove(&sample);
+        // Where something is drawn at all, whatever its colour.
+        drawn
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|pixel| pixel[3] > 127)
+            .collect::<Vec<bool>>()
+    });
+    for (index, one) in shapes.iter().enumerate() {
+        assert!(
+            one.iter().filter(|is_drawn| **is_drawn).count() > 40,
+            "{name}, {index}"
+        );
+        for (other_index, other) in shapes.iter().enumerate().skip(index + 1) {
+            let differing = one
+                .iter()
+                .zip(other)
+                .filter(|(one, other)| one != other)
+                .count();
+            assert!(
+                differing > 12,
+                "{name}: {index} and {other_index} differ in {differing} pixels"
+            );
+        }
+    }
 }
 
 /// `make` gives a graph with a value every twelfth of its width, or more far apart.

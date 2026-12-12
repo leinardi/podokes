@@ -145,8 +145,64 @@ sparkline {
 
 /* The colours of a graph, read from hidden children of the drawing. */
 
-graph > .graph-accent {
+.graph-accent {
   color: var(--accent-color);
+}
+
+/* The second, the third and the fourth of several runs, each with a contrast of 3:1 or more to its card. */
+
+.graph-orange {
+  color: var(--orange-4);
+}
+
+.graph-purple {
+  color: var(--purple-3);
+}
+
+.graph-green {
+  color: var(--green-5);
+}
+
+@media (prefers-color-scheme: dark) {
+  .graph-orange {
+    color: var(--orange-3);
+  }
+
+  .graph-purple {
+    color: var(--purple-1);
+  }
+
+  .graph-green {
+    color: var(--green-4);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .graph-orange {
+    color: var(--orange-5);
+  }
+
+  .graph-purple {
+    color: var(--purple-5);
+  }
+
+  .graph-green {
+    color: color-mix(in srgb, var(--green-5) 70%, black);
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  .graph-orange {
+    color: var(--orange-2);
+  }
+
+  .graph-purple {
+    color: var(--purple-1);
+  }
+
+  .graph-green {
+    color: var(--green-2);
+  }
 }
 
 graph > .graph-readout {

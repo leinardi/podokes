@@ -236,6 +236,8 @@ fn results(state: State, target: Target) -> usize {
         | State::CompareMixed
         | State::CompareThree
         | State::CompareUnlike
+        | State::CompareBlocks
+        | State::CompareSustained
         | State::BlocksStart
         | State::BlocksRunning
         | State::SustainedStart
@@ -734,6 +736,8 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::CompareMixed
         | State::CompareThree
         | State::CompareUnlike
+        | State::CompareBlocks
+        | State::CompareSustained
         | State::BlocksStart
         | State::BlocksRunning
         | State::BlocksFinished
@@ -818,6 +822,8 @@ const fn is_comparison(state: State) -> bool {
             | State::CompareMixed
             | State::CompareThree
             | State::CompareUnlike
+            | State::CompareBlocks
+            | State::CompareSustained
     )
 }
 
@@ -839,6 +845,21 @@ fn dialog_of_comparison(state: State, dialog: &[String]) -> Readiness {
         return check(
             has(&comparison::title(None)) && has(&title) && has(&description),
             "the dialog says that there is nothing to compare",
+        );
+    }
+    if matches!(state, State::CompareBlocks | State::CompareSustained) {
+        let (kind, first, row) = if state == State::CompareBlocks {
+            (Kind::BlockSizes, comparison::block_size_column(), "4 KiB")
+        } else {
+            let kind = sustained_write().kind;
+            (kind, comparison::written_column(), "2.5 GB")
+        };
+        return check(
+            has(&comparison::title(Some(kind)))
+                && has(&comparison::overlaid(2))
+                && has(&first)
+                && has(row),
+            "the dialog has the curves of two results and their values",
         );
     }
     check(
@@ -1121,7 +1142,9 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
         | State::CompareSame
         | State::CompareMixed
         | State::CompareThree
-        | State::CompareUnlike => Err(unknown),
+        | State::CompareUnlike
+        | State::CompareBlocks
+        | State::CompareSustained => Err(unknown),
     }
 }
 

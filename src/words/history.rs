@@ -151,6 +151,16 @@ pub(crate) fn compare_selected() -> String {
     gettext("Compare the selected results")
 }
 
+/// Why more curves than `most` are not compared.
+pub(crate) fn too_many_to_compare(most: usize) -> String {
+    ngettext_f(
+        "Up to {count} result of this kind can be compared",
+        "Up to {count} results of this kind can be compared",
+        u64::try_from(most).unwrap_or(u64::MAX),
+        &[("count", &most.to_string())],
+    )
+}
+
 pub(crate) fn select_to_compare() -> String {
     gettext("Select two or more results of the same kind")
 }

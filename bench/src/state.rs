@@ -348,6 +348,26 @@ impl RunState {
         self.seconds.get(..asked).unwrap_or(&self.seconds)
     }
 
+    /// The gaps between those seconds, and one behind them that had begun before the request. Of one that went on after
+    /// the request nobody knows what the drive had counted by then.
+    #[must_use]
+    pub fn course_gaps(&self) -> Vec<Gap> {
+        let Some(asked) = self.stop_asked else {
+            return self.gaps.clone();
+        };
+        let (before, rest) = self
+            .gaps
+            .split_at(self.gaps.partition_point(|gap| gap.after < asked.after));
+        let between: Duration = before.iter().map(|gap| gap.time).sum();
+        let left = self.unseen.saturating_sub(between);
+        let last = rest.first().filter(|_| !left.is_zero()).map(|gap| Gap {
+            time: gap.time.min(left),
+            bytes: gap.bytes.filter(|_| gap.time <= left),
+            ..*gap
+        });
+        before.iter().copied().chain(last).collect()
+    }
+
     /// What the seconds of a sustained write show so far; `None` when nothing can be told of them,
     /// because of a gap or because the drive did not write what fio did.
     #[must_use]
@@ -562,4 +582,48 @@ pub struct Sustained {
     /// How it ended; `None` when it has not, or in the results of format 1.
     #[serde(default)]
     pub end: Option<WriteEnd>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_gaps_of_a_course_end_with_the_request() {
+        let gap = |after, seconds| Gap {
+            after,
+            time: Duration::from_secs(seconds),
+            bytes: Some(1),
+        };
+        let mut state = RunState {
+            seconds: vec![1; 20],
+            gaps: vec![gap(5, 2), gap(12, 4), gap(15, 3)],
+            unseen: Duration::from_secs(9),
+            ..RunState::default()
+        };
+        assert_eq!(
+            (state.course_seconds().len(), state.course_gaps()),
+            (20, state.gaps.clone())
+        );
+        let ask = |state: &mut RunState, after, unseen| {
+            state.unseen = Duration::from_secs(unseen);
+            state.stop_asked = Some(StopAsked {
+                what_for: StopFor::User,
+                after,
+            });
+            assert_eq!(state.course_seconds().len(), after);
+            state.course_gaps()
+        };
+        // The last one began with the request.
+        assert_eq!(ask(&mut state, 15, 6), [gap(5, 2), gap(12, 4)]);
+        // It had ended before.
+        assert_eq!(ask(&mut state, 15, 9), state.gaps);
+        // It had begun before and went on: its bytes are those of the time after the request too.
+        let open = Gap {
+            bytes: None,
+            ..gap(15, 1)
+        };
+        assert_eq!(ask(&mut state, 15, 7), [gap(5, 2), gap(12, 4), open]);
+        assert_eq!(ask(&mut state, 0, 0), []);
+    }
 }

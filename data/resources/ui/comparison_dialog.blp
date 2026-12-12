@@ -35,8 +35,9 @@ template $PodokesComparisonDialog: Adw.Dialog {
       StackPage {
         name: "table";
 
-        child: ScrolledWindow {
+        child: ScrolledWindow scroller {
           hscrollbar-policy: never;
+          focusable: true;
 
           child: Box {
             orientation: vertical;
@@ -52,7 +53,17 @@ template $PodokesComparisonDialog: Adw.Dialog {
               justify: spread;
               justify-last-line: true;
 
-              Box {
+              Label overlaid {
+                visible: false;
+                wrap: true;
+                xalign: 0;
+
+                styles [
+                  "dimmed",
+                ]
+              }
+
+              Box compared_with {
                 spacing: 12;
 
                 Label {
@@ -100,6 +111,33 @@ template $PodokesComparisonDialog: Adw.Dialog {
             Box notes {
               orientation: vertical;
               spacing: 9;
+            }
+
+            Box curves {
+              visible: false;
+              orientation: vertical;
+              spacing: 18;
+
+              Box {
+                orientation: vertical;
+
+                styles [
+                  "card",
+                  "run-top",
+                ]
+
+                $PodokesGraph graph {}
+              }
+
+              Box lines {
+                orientation: vertical;
+                spacing: 9;
+              }
+
+              Box curve_notes {
+                orientation: vertical;
+                spacing: 9;
+              }
             }
 
             $PodokesComparisonTable table {}

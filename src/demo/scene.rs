@@ -70,6 +70,8 @@ pub(crate) enum State {
     CompareMixed,
     CompareThree,
     CompareUnlike,
+    CompareBlocks,
+    CompareSustained,
     BlocksStart,
     BlocksRunning,
     BlocksFinished,
@@ -112,7 +114,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 47] = [
+    pub(crate) const ALL: [Self; 49] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -151,6 +153,8 @@ impl State {
         Self::CompareMixed,
         Self::CompareThree,
         Self::CompareUnlike,
+        Self::CompareBlocks,
+        Self::CompareSustained,
         Self::BlocksStart,
         Self::BlocksRunning,
         Self::BlocksFinished,
@@ -203,6 +207,8 @@ impl State {
             Self::CompareMixed => "compare-mixed",
             Self::CompareThree => "compare-three",
             Self::CompareUnlike => "compare-unlike",
+            Self::CompareBlocks => "compare-blocks",
+            Self::CompareSustained => "compare-sustained",
             Self::BlocksStart => "blocks-start",
             Self::BlocksRunning => "blocks-running",
             Self::BlocksFinished => "blocks-finished",
@@ -262,6 +268,8 @@ impl State {
             Self::CompareMixed => gettext("Compare · Mixed results"),
             Self::CompareThree => gettext("Compare · Three runs"),
             Self::CompareUnlike => gettext("Compare · Not comparable"),
+            Self::CompareBlocks => gettext("Compare · Block sizes, overlaid"),
+            Self::CompareSustained => gettext("Compare · Sustained writes, overlaid"),
             Self::BlocksStart => gettext("Block sizes · Before the start"),
             Self::BlocksRunning => gettext("Block sizes · Running"),
             Self::BlocksFinished => gettext("Block sizes · Finished"),
@@ -325,9 +333,11 @@ impl State {
             Self::Untestable => one_of(&[GFull, GReadOnly, GNotMounted, GNoAccess], GFull),
             Self::Gone | Self::FailedUnplugged => one_of(&[UsbSsd, Stick, HardDisk], Stick),
             Self::ReadyOther => Target::place(Steam),
-            Self::Plugged | Self::CompareNothing | Self::CompareSame => Target::place(Home),
+            Self::Plugged | Self::CompareNothing | Self::CompareSame | Self::CompareBlocks => {
+                Target::place(Home)
+            }
             // The drives whose runs are like that.
-            Self::CompareMixed => Target::place(Laptop),
+            Self::CompareMixed | Self::CompareSustained => Target::place(Laptop),
             Self::CompareThree => Target::place(HardDisk),
             Self::CompareUnlike => Target::place(Stick),
             Self::Ready => one_of(
@@ -400,6 +410,10 @@ impl State {
             run: Some(run),
             ..base.clone()
         };
+        let with_test = |test, run| Scene {
+            test,
+            ..with_run(run)
+        };
         match self {
             Self::Window | Self::None | Self::Untestable | Self::Ready | Self::Warnings => base,
             Self::Loading => with_page(Page::Loading),
@@ -455,29 +469,18 @@ impl State {
             Self::CompareMixed => with_page(Page::Compare(Comparison::Mixed)),
             Self::CompareThree => with_page(Page::Compare(Comparison::Three)),
             Self::CompareUnlike => with_page(Page::Compare(Comparison::Unlike)),
+            Self::CompareBlocks => with_page(Page::Compare(Comparison::BlockSizes)),
+            Self::CompareSustained => with_page(Page::Compare(Comparison::Sustained)),
             Self::BlocksStart => with_page(Page::Before(Before::BlockSizes)),
             Self::SustainedStart => with_page(Page::Before(Before::SustainedWrite)),
             Self::SustainedLarge => with_page(Page::Before(Before::LargeWrite)),
-            Self::SustainedRunning => Scene {
-                test: sustained_write(),
-                ..with_run(RunScene::Running(55))
-            },
-            Self::SustainedDrop | Self::SustainedSteady => Scene {
-                test: sustained_write(),
-                ..with_run(RunScene::Finished)
-            },
-            Self::SustainedStopped => Scene {
-                test: sustained_write(),
-                ..with_run(RunScene::StoppedAt(40))
-            },
-            Self::BlocksRunning => Scene {
-                test: BLOCK_SIZES,
-                ..with_run(RunScene::Running(58))
-            },
-            Self::BlocksFinished => Scene {
-                test: BLOCK_SIZES,
-                ..with_run(RunScene::Finished)
-            },
+            Self::SustainedRunning => with_test(sustained_write(), RunScene::Running(55)),
+            Self::SustainedDrop | Self::SustainedSteady => {
+                with_test(sustained_write(), RunScene::Finished)
+            }
+            Self::SustainedStopped => with_test(sustained_write(), RunScene::StoppedAt(40)),
+            Self::BlocksRunning => with_test(BLOCK_SIZES, RunScene::Running(58)),
+            Self::BlocksFinished => with_test(BLOCK_SIZES, RunScene::Finished),
         }
     }
 }
@@ -564,6 +567,10 @@ pub(crate) enum Comparison {
     Three,
     /// Two with test files of different sizes.
     Unlike,
+    /// Two of block sizes.
+    BlockSizes,
+    /// Two sustained writes.
+    Sustained,
 }
 
 /// The dialog before a test.

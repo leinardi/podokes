@@ -2848,8 +2848,6 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
   notes and baselines cannot be read, the note and the marks are, with the tooltip "Not while the
   notes and baselines cannot be read"; "Delete" is not.
 - What is told of a mark is a toast in the dialog, since the toasts of the window are behind it.
-- "Compare With Baseline" stays insensitive for block sizes and sustained writes until their
-  comparison is there.
 
 ### Baselines
 
@@ -3065,7 +3063,29 @@ row by row", Compare 73-84):
   "{run label}: the counters could not be read for a while, so where its curve goes on is not
   known." The other runs are drawn whole. What came after the request to stop is left out.
 - The caption of the list ends with "a dash means that run had already ended, or that its course is
-  not known there."
+  not known there." A value is the median of the seconds in which something of its step was written,
+  so a second across two steps counts in both. A step with a gap in it has a dash.
+- The axis of written amounts has at most six steps of 1, 2 or 5 times a power of ten, in GB, or in
+  MB below that. The marker of a run is at the end of its line. The steps of the list go on after
+  50 GB as they begin: 100 GB, 250 GB and so on.
+- **Overlaid block sizes** leave out a value that is not from the drive, as one that was not
+  measured. Its cell has "—" with "Not from the drive", and the caption then ends with "A dash means
+  that the size was not measured, or that its value is not from the drive." A value with fewer
+  repeats says so in its cell, and one that is not verified too.
+- When the counters could not be read any more at the end of a run, the line below the graph says
+  "{run label}: the counters could not be read at its end, so its curve ends before it." That holds
+  too when the run was asked to stop in a gap, since what was written by then is not known.
+- A label that is wider than the graph loses its end in the legend. The line on the run has all of
+  it.
+- **Runs that are drawn**: also one that was stopped, failed, ended at its limit or is damaged. The
+  line on it says so, also when a drop was found. A run through a folder that is reached indirectly
+  is not drawn over others, with the note "{run label}: not drawn. {reason}", since its speed is
+  that of the way to the folder. The baseline, or else the oldest run, decides which way is that of
+  the others.
+- The line on a run begins with its label and a colon, as the notes of quick tests do. An average
+  that is not verified says so, and one that is not from the drive is left out.
+- The colours of the four runs follow the style and the contrast: each has a contrast of 3:1 or more
+  to its card, and more in high contrast.
 
 ### Share dialog
 

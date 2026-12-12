@@ -15,6 +15,8 @@
 
 //! Quick tests beside each other, from the three places that open them (ui.md, "Comparison dialog").
 
+use std::time::Duration;
+
 use bench::{file::RunId, record::Changes, state::Direction, test::Kind};
 
 use super::{
@@ -38,6 +40,7 @@ pub(super) fn results_are_compared(demo: &Demo) {
     a_selection_is_compared(demo, &first, &second);
     the_comparison_follows_its_controls_and_the_history(demo, &second);
     many_results_are_whole_with_any_scrollbar(demo);
+    curves_are_overlaid(demo);
     a_result_is_compared_with_its_baseline(demo);
     the_page_compares_with_the_baseline(demo);
 }
@@ -74,6 +77,7 @@ fn the_comparison_follows_its_controls_and_the_history(demo: &Demo, second: &Run
     let dialog = demo.window.comparison().expect("the comparison");
     // The first value of each when reading, and then when writing.
     says_in_dialog(demo, "3,292").expect("a value of reading");
+    dialog.focus_direction();
     dialog.press(1, Direction::Writing);
     until("the other reference", || {
         says_in_dialog(demo, "2 Nov 2025 · New drive:")?;
@@ -82,6 +86,7 @@ fn the_comparison_follows_its_controls_and_the_history(demo: &Demo, second: &Run
             "the values are those of writing",
         )
     });
+    assert!(dialog.has_focus_at_direction(), "the focus stays");
     dialog.press(0, Direction::Reading);
     until("the first reference", || says_in_dialog(demo, "3,292"));
 
@@ -94,6 +99,7 @@ fn the_comparison_follows_its_controls_and_the_history(demo: &Demo, second: &Run
     until("the new note", || {
         says_in_dialog(demo, "14 Mar 2026 · In the other slot:")
     });
+    assert!(dialog.has_focus_at_direction(), "the focus stays");
     let changes = Changes::begin(&data(demo)).expect("the right to change it");
     let deleted = changes
         .delete(std::slice::from_ref(second))
@@ -131,6 +137,62 @@ fn many_results_are_whole_with_any_scrollbar(demo: &Demo) {
         close(demo);
     }
     settings.set_gtk_overlay_scrolling(as_before);
+}
+
+/// Two results of block sizes, from the selection, and two sustained writes from their results.
+fn curves_are_overlaid(demo: &Demo) {
+    let of_blocks = |note: &str| find(demo, |kind, _, its| kind == Kind::BlockSizes && its == note);
+    let blocks = [
+        of_blocks("New drive"),
+        of_blocks("After the firmware update"),
+    ];
+    demo.window.select_results(blocks.to_vec());
+    until("the selection", || says(demo, "2 Results Selected"));
+    window_action(demo, "win.compare-selected", None);
+    let wait_for_direction = |caption: &str| {
+        until("the curves", || {
+            says_in_dialog(demo, "Compare Block Sizes")?;
+            says_in_dialog(demo, "2 runs, overlaid.")?;
+            says_in_dialog(demo, "2 Nov 2025 · New drive: Full speed from ")?;
+            says_in_dialog(demo, caption)?;
+            check(
+                says_in_dialog(demo, "Compared with").is_err(),
+                "there is no reference",
+            )
+        });
+    };
+    wait_for_direction("at each block size, reading.");
+    let dialog = demo.window.comparison().expect("the comparison");
+    dialog.press(0, Direction::Writing);
+    wait_for_direction("at each block size, writing.");
+    close(demo);
+
+    let writes: Vec<RunId> = ids(demo)
+        .into_iter()
+        .filter(|id| {
+            let result = demo.app.kind_and_place(id);
+            result.is_some_and(|(kind, _)| matches!(kind, Kind::SustainedWrite(_)))
+        })
+        .collect();
+    let window = demo.window.clone();
+    let count = writes.len();
+    spawn(
+        demo,
+        |_| async move { window.compare_results(writes).await },
+    );
+    until("the writes", || {
+        says_in_dialog(demo, "Compare Sustained Writes")?;
+        says_in_dialog(demo, &format!("{count} runs, overlaid."))?;
+        says_in_dialog(demo, "Drawn and listed against what the drive wrote")?;
+        check(
+            says_in_dialog(demo, "Reading").is_err(),
+            "there is one direction",
+        )
+    });
+    super::frames(demo, Duration::from_millis(300), || {});
+    let dialog = demo.window.comparison().expect("the comparison");
+    assert!(dialog.is_at_top(), "it opens at its top");
+    close(demo);
 }
 
 fn a_result_is_compared_with_its_baseline(demo: &Demo) {

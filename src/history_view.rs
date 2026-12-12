@@ -20,7 +20,7 @@
 use bench::{file::RunId, record::MarkedKind, test::Kind};
 
 use crate::{
-    comparison::can_compare,
+    comparison::{can_compare, most_compared},
     history::{By, Ending, Group, History, OfWhat, Past, PastRun},
     note::{Glyph, Note, Tint},
     place_entry::PlaceEntry,
@@ -367,10 +367,12 @@ impl SelectionView {
             title: words::selected(selected.len()),
             is_mixed,
             can_compare: first.is_some_and(|kind| can_compare(*kind, kinds.len())),
-            compare_tooltip: if kinds.len() > 1 && !is_mixed {
-                words::compare_selected()
-            } else {
-                words::select_to_compare()
+            compare_tooltip: match first {
+                Some(kind) if kinds.len() > most_compared(*kind) => {
+                    words::too_many_to_compare(most_compared(*kind))
+                }
+                Some(_) if kinds.len() > 1 => words::compare_selected(),
+                Some(_) | None => words::select_to_compare(),
             },
             can_delete: !selected.is_empty() && obstacle.is_none(),
             delete_tooltip: obstacle.map_or_else(words::delete_selected, Obstacle::why),

@@ -24,7 +24,9 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{gdk, glib, glib::clone, graphene, gsk, pango};
 
-use crate::graph::{self as model, Curve, GAP, Label, Look, Marker, Plot, Point, Sample};
+use crate::graph::{
+    self as model, Curve, GAP, Label, Look, Marker, Plot, Point, Sample, over_time::Spot,
+};
 
 mod imp {
     use std::cell::{Cell, RefCell};
@@ -131,7 +133,10 @@ glib::wrapper! {
 }
 
 /// The classes of the hidden children, in the order of [`Inks`].
-const INKS: [&str; 4] = [
+const INKS: [&str; 7] = [
+    "graph-orange",
+    "graph-purple",
+    "graph-green",
     "graph-accent",
     "graph-readout",
     "graph-readout-background",
@@ -143,7 +148,7 @@ const MARKER: f32 = 3.5;
 const RING: f32 = 8.0;
 const LINE: f32 = 2.0;
 /// The sample of a line in the legend, and the room after it and after its text.
-const SAMPLE: (f32, f32) = (30.0, 12.0);
+pub(super) const SAMPLE: (f32, f32) = (30.0, 12.0);
 const AFTER_SAMPLE: f32 = 6.0;
 const AFTER_ITEM: f32 = 18.0;
 /// The room inside the readout, and between its names and its values.
@@ -173,9 +178,24 @@ struct Inks {
     /// What lies over the time after a drop.
     fallen: gdk::RGBA,
     accent: gdk::RGBA,
+    /// Those of the second, the third and the fourth of several runs.
+    orange: gdk::RGBA,
+    purple: gdk::RGBA,
+    green: gdk::RGBA,
     readout: gdk::RGBA,
     readout_background: gdk::RGBA,
     shade: gdk::RGBA,
+}
+
+impl Inks {
+    const fn of(&self, look: Look) -> &gdk::RGBA {
+        match look {
+            Look::First | Look::Second => &self.accent,
+            Look::Dashed => &self.orange,
+            Look::Dotted => &self.purple,
+            Look::DashDotted => &self.green,
+        }
+    }
 }
 
 /// A text and its size.
@@ -244,60 +264,101 @@ fn square((x, y): (f32, f32)) -> graphene::Rect {
     graphene::Rect::new(x - MARKER, y - MARKER, 2.0 * MARKER, 2.0 * MARKER)
 }
 
-/// The line of `look` through each of `runs`, with a marker at each point. The line does not go through a hollow
-/// marker.
-fn draw_line(snapshot: &gtk::Snapshot, look: Look, runs: &[Vec<(f32, f32)>], colour: &gdk::RGBA) {
+/// The outline of `marker` around a point. A shape with corners is larger than the circle, so that it looks as large.
+fn outline(marker: Marker, (x, y): (f32, f32)) -> gsk::Path {
+    let round = |points: &[(f32, f32)]| {
+        let corners = points
+            .iter()
+            .map(|(right, down)| (MARKER.mul_add(*right, x), MARKER.mul_add(*down, y)));
+        path(corners, true)
+    };
+    match marker {
+        Marker::FilledCircle => circle((x, y), MARKER),
+        Marker::HollowSquare | Marker::FilledSquare => {
+            round(&[(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)])
+        }
+        Marker::HollowTriangle => round(&[(0.0, -1.4), (1.35, 0.95), (-1.35, 0.95)]),
+        Marker::FilledDiamond => round(&[(0.0, -1.5), (1.5, 0.0), (0.0, 1.5), (-1.5, 0.0)]),
+    }
+}
+
+/// The line of `look` through each of `runs`, with its marker at each of `markers`. The line does not go through a
+/// hollow marker.
+pub(super) fn draw_line(
+    snapshot: &gtk::Snapshot,
+    look: Look,
+    runs: &[Vec<(f32, f32)>],
+    markers: &[(f32, f32)],
+    colour: &gdk::RGBA,
+) {
     let stroke = gsk::Stroke::new(LINE);
     stroke.set_dash(look.dash());
-    let markers = || runs.iter().flatten().copied();
-    let is_hollow = look.marker() == Marker::HollowSquare;
-    if is_hollow {
+    stroke.set_line_join(gsk::LineJoin::Round);
+    let marker = look.marker();
+    if marker.is_hollow() {
         snapshot.push_mask(gsk::MaskMode::InvertedAlpha);
-        for marker in markers() {
-            snapshot.append_color(&gdk::RGBA::BLACK, &square(marker));
+        for place in markers {
+            let hole = outline(marker, *place);
+            snapshot.append_fill(&hole, gsk::FillRule::Winding, &gdk::RGBA::BLACK);
         }
         snapshot.pop();
     }
     for run in runs.iter().filter(|run| run.len() > 1) {
         snapshot.append_stroke(&path(run.iter().copied(), false), &stroke, colour);
     }
-    if is_hollow {
+    if marker.is_hollow() {
         snapshot.pop();
     }
-    for marker in markers() {
-        match look.marker() {
-            Marker::FilledCircle => {
-                snapshot.append_fill(&circle(marker, MARKER), gsk::FillRule::Winding, colour);
-            }
+    for place in markers {
+        match marker {
             Marker::HollowSquare => snapshot.append_border(
-                &gsk::RoundedRect::from_rect(square(marker), 0.0),
+                &gsk::RoundedRect::from_rect(square(*place), 0.0),
                 &[1.5; 4],
                 &[*colour; 4],
             ),
+            Marker::HollowTriangle => {
+                let edge = gsk::Stroke::new(1.5);
+                snapshot.append_stroke(&outline(marker, *place), &edge, colour);
+            }
+            Marker::FilledCircle | Marker::FilledSquare | Marker::FilledDiamond => {
+                let shape = outline(marker, *place);
+                snapshot.append_fill(&shape, gsk::FillRule::Winding, colour);
+            }
         }
     }
+}
+
+/// The sample of the line of `look`, from `left` and around `middle`.
+pub(super) fn draw_line_sample(
+    snapshot: &gtk::Snapshot,
+    look: Look,
+    left: f32,
+    middle: f32,
+    colour: &gdk::RGBA,
+) {
+    let centre = (left + SAMPLE.0 / 2.0, middle);
+    // A line goes through a filled marker, and stops before a hollow one, as in the graph.
+    let room = if look.marker().is_hollow() {
+        2.0 * MARKER
+    } else {
+        0.0
+    };
+    let right = left + SAMPLE.0;
+    let ends = [left, centre.0 - room, centre.0 + room, right];
+    let stroke = gsk::Stroke::new(LINE);
+    stroke.set_dash(look.dash());
+    for ends in ends.as_chunks::<2>().0 {
+        let ends = ends.map(|x| (x, middle));
+        snapshot.append_stroke(&path(ends, false), &stroke, colour);
+    }
+    draw_line(snapshot, look, &[], &[centre], colour);
 }
 
 /// The sample of an item of the legend, from `left` and around `middle`.
 fn draw_sample(snapshot: &gtk::Snapshot, sample: Sample, left: f32, middle: f32, inks: &Inks) {
     let centre = (left + SAMPLE.0 / 2.0, middle);
     match sample {
-        Sample::Line(look) => {
-            // A solid line goes through its marker, and a dashed one stops before it, as in the graph.
-            let room = match look.marker() {
-                Marker::FilledCircle => 0.0,
-                Marker::HollowSquare => 2.0 * MARKER,
-            };
-            let right = left + SAMPLE.0;
-            let ends = [left, centre.0 - room, centre.0 + room, right];
-            let stroke = gsk::Stroke::new(LINE);
-            stroke.set_dash(look.dash());
-            for ends in ends.as_chunks::<2>().0 {
-                let ends = ends.map(|x| (x, middle));
-                snapshot.append_stroke(&path(ends, false), &stroke, &inks.accent);
-            }
-            draw_line(snapshot, look, &[vec![centre]], &inks.accent);
-        }
+        Sample::Line(look) => draw_line_sample(snapshot, look, left, middle, inks.of(look)),
         Sample::Ring => {
             let ring = circle(centre, SAMPLE.1 / 2.0 - 0.5);
             snapshot.append_stroke(&ring, &gsk::Stroke::new(1.5), &inks.text);
@@ -446,6 +507,22 @@ impl Graph {
         }
     }
 
+    /// A small text of one line that is not wider than `room`: the end of a long one is left out.
+    fn set_short(&self, text: &str, room: f32) -> Set {
+        let set = self.set(text, Text::Small);
+        if set.width <= room {
+            return set;
+        }
+        #[expect(clippy::cast_possible_truncation, reason = "a width on the screen")]
+        set.layout.set_width(room.max(1.0) as i32 * pango::SCALE);
+        set.layout.set_ellipsize(pango::EllipsizeMode::End);
+        let (width, _) = set.layout.pixel_size();
+        Set {
+            width: pixels(usize::try_from(width).unwrap_or_default()),
+            ..set
+        }
+    }
+
     fn arrange(&self, graph: &model::Graph, width: i32) -> Arrangement {
         let width = pixels(usize::try_from(width).unwrap_or_default());
         let small = |ticks: &[model::Tick]| -> Vec<Set> {
@@ -458,7 +535,7 @@ impl Graph {
         let texts: Vec<Set> = graph
             .legend
             .iter()
-            .map(|(_, text)| self.set(text, Text::Small))
+            .map(|(_, text)| self.set_short(text, width - SAMPLE.0 - AFTER_SAMPLE))
             .collect();
         let widths: Vec<f32> = texts
             .iter()
@@ -486,7 +563,15 @@ impl Graph {
 
     fn inks(&self) -> Inks {
         let inks = self.imp().inks.borrow();
-        let [accent, readout, readout_background, shade] = [0, 1, 2, 3].map(|index: usize| {
+        let [
+            orange,
+            purple,
+            green,
+            accent,
+            readout,
+            readout_background,
+            shade,
+        ] = [0, 1, 2, 3, 4, 5, 6].map(|index: usize| {
             inks.get(index)
                 .map_or_else(|| self.color(), WidgetExt::color)
         });
@@ -503,6 +588,9 @@ impl Graph {
             grid: faded(&text, grid),
             fallen: faded(&text, fallen),
             accent,
+            orange,
+            purple,
+            green,
             readout,
             readout_background,
             shade,
@@ -537,7 +625,25 @@ impl Graph {
                 .runs()
                 .map(|run| run.iter().map(|point| place(point, point.height)).collect())
                 .collect();
-            draw_line(snapshot, series.look, &runs, &inks.accent);
+            let markers = runs.concat();
+            draw_line(snapshot, series.look, &runs, &markers, inks.of(series.look));
+        }
+        let width = pixels(usize::try_from(self.width()).unwrap_or_default());
+        for overlay in &graph.overlays {
+            let spot = |spot: &Spot| (plot.x(spot.along), plot.y(spot.height));
+            let lines = overlay.lines(width);
+            let lines: Vec<Vec<(f32, f32)>> = lines
+                .iter()
+                .map(|line| line.iter().map(spot).collect())
+                .collect();
+            let markers: Vec<(f32, f32)> = overlay.markers.iter().map(spot).collect();
+            draw_line(
+                snapshot,
+                overlay.look,
+                &lines,
+                &markers,
+                inks.of(overlay.look),
+            );
         }
         for ring in &graph.rings {
             let ring = circle(place(ring, ring.height), RING);
@@ -729,6 +835,15 @@ impl Graph {
     /// How often it was drawn.
     pub(crate) fn drawings(&self) -> u32 {
         self.imp().drawings.get()
+    }
+
+    /// Whether every item of the legend is within the graph.
+    pub(crate) fn has_whole_legend(&self) -> bool {
+        let graph = self.imp().model.borrow();
+        let parts = self.arrange(graph.as_ref().expect("a graph"), self.width());
+        let width = pixels(usize::try_from(self.width()).expect("a width"));
+        let mut legend = parts.legend.iter();
+        legend.all(|(text, _, left)| left + SAMPLE.0 + AFTER_SAMPLE + text.width <= width)
     }
 
     /// Moves the pointer to `along` of the plot, between 0 and 1, or away.

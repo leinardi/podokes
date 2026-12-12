@@ -18,12 +18,17 @@ use std::collections::HashSet;
 use bench::{test::SustainedWrite, verify::Unverified};
 
 use super::*;
-use crate::{demo::seed_desktop, history::History, paths::Paths};
+use crate::{
+    demo::seed_desktop,
+    history::{History, Past, load},
+    paths::Paths,
+};
 
 /// What the demo shows.
-const NOW_MS: u64 = 1_797_769_200_000;
+pub(super) const NOW_MS: u64 = 1_797_769_200_000;
 
-fn seeded() -> History {
+/// The records of the demo with what the history says of them, the oldest first.
+pub(super) fn records() -> Vec<(Loaded, Past)> {
     let directory = tempfile::tempdir().expect("a directory");
     let data = directory.path().join("data");
     let paths = Paths {
@@ -32,22 +37,30 @@ fn seeded() -> History {
         data,
     };
     seed_desktop(&paths);
-    History::first(&paths, NOW_MS)
+    let history = History::first(&paths, NOW_MS);
+    let runs = history.runs().iter().rev();
+    runs.map(|past| {
+        let loaded = load(&paths, &past.run.id).expect("its record");
+        (loaded, past.clone())
+    })
+    .collect()
 }
 
-/// The quick tests of `history` that `are_it`, the oldest first.
-fn compared(history: &History, are_it: impl Fn(&str, &str) -> bool) -> Vec<Compared> {
-    let quick = history.runs().iter().rev().filter(|past| {
+pub(super) fn compared_of((loaded, past): (Loaded, Past)) -> Compared {
+    Compared {
+        note: past.note,
+        is_baseline: past.is_baseline,
+        ..Compared::of(loaded).expect("it has ended")
+    }
+}
+
+/// The quick tests that `are_it` by their place and their note, the oldest first.
+fn compared(are_it: impl Fn(&str, &str) -> bool) -> Vec<Compared> {
+    let quick = records().into_iter().filter(|(_, past)| {
         matches!(past.run.test.kind, Kind::Quick(_))
             && are_it(&past.place, past.note.as_deref().unwrap_or_default())
     });
-    quick
-        .map(|past| Compared {
-            run: (*past.run).clone(),
-            note: past.note.clone(),
-            is_baseline: past.is_baseline,
-        })
-        .collect()
+    quick.map(compared_of).collect()
 }
 
 fn table(runs: &[Compared], direction: Direction) -> ComparisonTable {
@@ -140,8 +153,7 @@ fn expected_note(values: &[ComparedValue]) -> String {
 
 #[test]
 fn every_seeded_pair_is_told_as_the_one_function_has_it() {
-    let history = seeded();
-    let runs = compared(&history, |_, _| true);
+    let runs = compared(|_, _| true);
     assert_eq!(runs.len(), 12);
     let mut kinds = HashSet::new();
     for one in &runs {
@@ -197,8 +209,7 @@ fn every_seeded_pair_is_told_as_the_one_function_has_it() {
 
 #[test]
 fn the_verdicts_have_their_words_and_their_numbers() {
-    let history = seeded();
-    let mut runs = compared(&history, |place, _| place == "Passport");
+    let mut runs = compared(|place, _| place == "Passport");
     let shown = table(&runs, Direction::Writing);
     let same = "No meaningful difference";
     assert_eq!(
@@ -227,8 +238,7 @@ fn the_verdicts_have_their_words_and_their_numbers() {
 
 #[test]
 fn a_value_that_cannot_be_compared_says_why() {
-    let history = seeded();
-    let mut runs = compared(&history, |place, _| place == "Home");
+    let mut runs = compared(|place, _| place == "Home");
     // The reference lacks something, so the cell of the other one says it.
     for (reason, text) in [
         (ValueReason::NotMeasured, "One of the two was not measured."),
@@ -279,8 +289,7 @@ fn a_value_that_cannot_be_compared_says_why() {
 
 #[test]
 fn the_reference_is_a_baseline_and_else_the_oldest() {
-    let history = seeded();
-    let mut runs = compared(&history, |place, _| place == "Passport");
+    let mut runs = compared(|place, _| place == "Passport");
     assert_eq!(runs.len(), 3);
     let shown = table(&runs, Direction::Writing);
     assert_eq!(shown.reference, 0);
@@ -313,10 +322,8 @@ fn the_reference_is_a_baseline_and_else_the_oldest() {
 
 #[test]
 fn results_are_told_apart_by_their_time_and_their_drive() {
-    let history = seeded();
-    let mut runs = compared(&history, |place, note| {
-        place == "Home" || (place == "Passport" && note == "Old cable")
-    });
+    let mut runs =
+        compared(|place, note| place == "Home" || (place == "Passport" && note == "Old cable"));
     runs.truncate(3);
     let shown = table(&runs, Direction::Reading);
     assert!(shown.references[0].ends_with(" · New drive · Samsung SSD 990 PRO 4TB (baseline)"));
@@ -326,7 +333,7 @@ fn results_are_told_apart_by_their_time_and_their_drive() {
     );
 
     // Those of one drive do not name it, and those of one day have their time.
-    let mut runs = compared(&history, |place, _| place == "Home");
+    let mut runs = compared(|place, _| place == "Home");
     assert!(!table(&runs, Direction::Reading).references[0].contains("Samsung"));
     runs[1].run.started_ms = runs[0].run.started_ms + 3_600_000;
     let shown = table(&runs, Direction::Reading);
@@ -338,8 +345,8 @@ fn results_are_told_apart_by_their_time_and_their_drive() {
     // Two that would be the same have their places, in the head of the column too.
     runs[1].run.started_ms = runs[0].run.started_ms;
     runs[1].note = runs[0].note.clone();
-    let steam = history.runs().iter().find(|past| past.place == "Steam");
-    runs[1].run.place = steam.expect("a result").run.place.clone();
+    let steam = compared(|place, _| place == "Steam").remove(0);
+    runs[1].run.place = steam.run.place;
     let shown = table(&runs, Direction::Reading);
     let lines: Vec<&str> = shown.columns.iter().map(|column| &*column.line).collect();
     assert_eq!(lines, ["New drive · Home", "New drive · Steam"]);
@@ -348,8 +355,7 @@ fn results_are_told_apart_by_their_time_and_their_drive() {
 
 #[test]
 fn a_cell_says_what_is_wrong_with_its_own_value_and_with_the_other() {
-    let history = seeded();
-    let pair = compared(&history, |place, _| place == "Home");
+    let pair = compared(|place, _| place == "Home");
     let shown = table(&pair, Direction::Reading);
     let cells = &shown.rows[0].cells;
     assert_eq!(
@@ -397,15 +403,18 @@ fn a_cell_says_what_is_wrong_with_its_own_value_and_with_the_other() {
 
 #[test]
 fn fewer_than_two_results_are_nothing_to_compare() {
-    let history = seeded();
-    let runs = compared(&history, |place, _| place == "Home");
+    let runs = compared(|place, _| place == "Home");
     for count in [0, 1] {
         let view = ComparisonView::of(&runs[..count], &Choice::default(), NOW_MS);
         assert_eq!((view.title.as_str(), view.table), ("Compare", None));
     }
     let quick = runs[0].run.test.kind;
     assert!(can_compare(quick, 2) && !can_compare(quick, 1));
-    // The curves have no comparison yet.
+    assert!(can_compare(quick, 12));
+    // There are looks for four curves.
     let write = Kind::SustainedWrite(SustainedWrite::default());
-    assert!(!can_compare(Kind::BlockSizes, 2) && !can_compare(write, 2));
+    for kind in [Kind::BlockSizes, write] {
+        assert!(!can_compare(kind, 1) && can_compare(kind, 2));
+        assert!(can_compare(kind, 4) && !can_compare(kind, 5));
+    }
 }

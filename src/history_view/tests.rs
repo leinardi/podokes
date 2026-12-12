@@ -323,6 +323,29 @@ fn a_selection_says_what_can_be_done_with_it() {
 }
 
 #[test]
+fn no_more_curves_can_be_compared_than_there_are_looks() {
+    let directory = tempfile::tempdir().expect("a directory");
+    let paths = paths(directory.path());
+    crate::demo::seed_many(&paths);
+    let history = History::first(&paths, NOW_MS);
+    let blocks = history.runs().iter().map(|past| &past.run);
+    let blocks = blocks.filter(|run| run.test.kind == Kind::BlockSizes);
+    let blocks: Vec<RunId> = blocks.map(|run| run.id.clone()).take(5).collect();
+    let of = |count: usize| SelectionView::of(&history, &blocks[..count], None);
+    let four = of(4);
+    assert_eq!(
+        (four.can_compare, &*four.compare_tooltip),
+        (true, "Compare the selected results")
+    );
+    let five = of(5);
+    assert!(!five.can_compare && !five.is_mixed);
+    assert_eq!(
+        five.compare_tooltip,
+        "Up to 4 results of this kind can be compared"
+    );
+}
+
+#[test]
 fn records_that_cannot_be_read_are_counted() {
     let directory = tempfile::tempdir().expect("a directory");
     let paths = paths(directory.path());

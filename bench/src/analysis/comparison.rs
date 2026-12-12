@@ -237,13 +237,22 @@ impl Comparable {
                 return Err(RunReason::ReadingOnly);
             }
         }
-        match (&self.indirect_folder, &other.indirect_folder) {
-            (None, None) => {}
-            (Some(own), Some(others)) if own == others => {}
-            (Some(_), Some(_)) => return Err(RunReason::OtherIndirect),
-            (Some(_), None) | (None, Some(_)) => return Err(RunReason::OneIndirect),
+        if let Some(reason) = self.other_folder(other) {
+            return Err(reason);
         }
         Ok(quick.map_or_else(Vec::new, |(own, _)| self.compare_values(other, own)))
+    }
+
+    /// Whether `other` went to its drive another way than this run, and why: one through a folder that is reached
+    /// indirectly measured that way too, so the curves of the two are not drawn over each other either.
+    #[must_use]
+    pub fn other_folder(&self, other: &Self) -> Option<RunReason> {
+        match (&self.indirect_folder, &other.indirect_folder) {
+            (None, None) => None,
+            (Some(own), Some(others)) if own == others => None,
+            (Some(_), Some(_)) => Some(RunReason::OtherIndirect),
+            (Some(_), None) | (None, Some(_)) => Some(RunReason::OneIndirect),
+        }
     }
 
     fn compare_values(&self, other: &Self, quick: Quick) -> Vec<ComparedValue> {

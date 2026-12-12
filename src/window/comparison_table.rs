@@ -13,14 +13,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `PodokesComparisonTable`: the values of quick tests beside each other (ui.md, "Comparison dialog"). It has nothing to
-//! press, and scrolls sideways where the results have no room.
+//! `PodokesComparisonTable`: the values of quick tests beside each other, or those of curves (ui.md, "Comparison dialog").
+//! It has nothing to press, and scrolls sideways where the results have no room.
 
 use adw::{prelude::*, subclass::prelude::*};
+use gettextrs::gettext;
 use gtk::glib;
 
 use crate::{
-    comparison::{self, Cell, Column, Said},
+    comparison::{self, Cell, Column, Said, curves::List},
     words::format::NOTHING,
 };
 
@@ -31,21 +32,33 @@ const WORKLOAD_WIDTH: i32 = 200;
 /// A note or a reason is broken after this many characters, so that it does not take the room of the other results.
 const HEAD_CHARS: i32 = 28;
 
+/// The least width of a run in the list of curves, and of what its rows are.
+const LISTED_RUN_WIDTH: i32 = 130;
+const LISTED_WIDTH: i32 = 110;
+
+/// What the table has.
+#[derive(Clone, Debug)]
+pub(super) enum Shown {
+    /// The values of quick tests, with their verdicts.
+    Values(comparison::ComparisonTable),
+    /// Those of curves.
+    List(List),
+}
+
 mod imp {
     use std::cell::{Cell, RefCell};
 
     use adw::{prelude::*, subclass::prelude::*};
-    use gettextrs::gettext;
     use gtk::glib;
 
-    use crate::comparison;
+    use super::Shown;
 
     #[derive(Debug, Default)]
     pub struct ComparisonTable {
         pub(super) grid: gtk::Grid,
         pub(super) scroller: gtk::ScrolledWindow,
         pub(super) is_narrow: Cell<bool>,
-        pub(super) shown: RefCell<Option<comparison::ComparisonTable>>,
+        pub(super) shown: RefCell<Option<Shown>>,
     }
 
     #[glib::object_subclass]
@@ -71,8 +84,6 @@ mod imp {
             obj.set_layout_manager(None::<gtk::LayoutManager>);
             obj.set_overflow(gtk::Overflow::Hidden);
             obj.add_css_class("card");
-            let label = gettext("Comparison, one value per workload and run");
-            obj.update_property(&[gtk::accessible::Property::Label(&label)]);
         }
     }
 
@@ -128,8 +139,13 @@ glib::wrapper! {
 }
 
 impl ComparisonTable {
-    pub(super) fn show(&self, table: comparison::ComparisonTable) {
-        self.imp().shown.replace(Some(table));
+    pub(super) fn show(&self, shown: Shown) {
+        let label = match &shown {
+            Shown::Values(_) => gettext("Comparison, one value per workload and run"),
+            Shown::List(_) => gettext("Values of each run, row by row"),
+        };
+        self.update_property(&[gtk::accessible::Property::Label(&label)]);
+        self.imp().shown.replace(Some(shown));
         self.fill();
     }
 
@@ -153,10 +169,48 @@ impl ComparisonTable {
         while let Some(old) = grid.first_child() {
             grid.remove(&old);
         }
-        let shown = imp.shown.borrow();
-        let Some(table) = shown.as_ref() else {
-            return;
-        };
+        match imp.shown.borrow().as_ref() {
+            Some(Shown::Values(table)) => self.fill_values(table),
+            Some(Shown::List(list)) => self.fill_list(list),
+            None => {}
+        }
+    }
+
+    /// A row for each block size or amount. There is room for it in a narrow window too, since it scrolls sideways.
+    fn fill_list(&self, list: &List) {
+        let imp = self.imp();
+        let grid = &imp.grid;
+        let first = texts(-1, &[(&list.first, &["dimmed"])]);
+        first.add_css_class("comparison-cell");
+        first.set_width_request(LISTED_WIDTH);
+        grid.attach(&first, 0, 0, 1, 1);
+        for (column, index) in list.columns.iter().zip(1..) {
+            let head = head(column);
+            head.set_width_request(LISTED_RUN_WIDTH);
+            grid.attach(&head, index, 0, 1, 1);
+        }
+        for (row, line) in list.rows.iter().zip(1..) {
+            let name = texts(-1, &[(&row.name, &["numeric"])]);
+            name.add_css_class("comparison-cell");
+            name.add_css_class("below");
+            grid.attach(&name, 0, line, 1, 1);
+            for (cell, index) in row.cells.iter().zip(1..) {
+                let mut parts: Vec<(&str, &[&str])> = vec![(&cell.value, &["numeric"])];
+                parts.extend(
+                    cell.lines
+                        .iter()
+                        .map(|text| (&**text, &["caption", "dimmed"][..])),
+                );
+                let value = in_sentence(&texts(-1, &parts), &cell.sentence);
+                value.add_css_class("below");
+                grid.attach(&value, index, line, 1, 1);
+            }
+        }
+    }
+
+    fn fill_values(&self, table: &comparison::ComparisonTable) {
+        let imp = self.imp();
+        let grid = &imp.grid;
         let is_narrow = imp.is_narrow.get();
         // A narrow one has the ways of working above their values.
         let first = i32::from(!is_narrow);
@@ -289,17 +343,23 @@ fn value(cell: &Cell) -> gtk::Box {
             .build();
         parts.append(&label);
     }
+    let value = in_sentence(&parts, &cell.sentence);
+    if cell.is_reference {
+        value.add_css_class("reference");
+    }
+    value
+}
+
+/// A cell with `parts`, of which a screen reader hears `sentence` alone.
+fn in_sentence(parts: &gtk::Box, sentence: &str) -> gtk::Box {
     parts.update_state(&[gtk::accessible::State::Hidden(true)]);
     let value = gtk::Box::builder()
         .accessible_role(gtk::AccessibleRole::Group)
         .hexpand(true)
         .css_classes(["comparison-cell"])
         .build();
-    if cell.is_reference {
-        value.add_css_class("reference");
-    }
-    value.update_property(&[gtk::accessible::Property::Label(&cell.sentence)]);
-    value.append(&parts);
+    value.update_property(&[gtk::accessible::Property::Label(sentence)]);
+    value.append(parts);
     value
 }
 

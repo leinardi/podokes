@@ -20,9 +20,9 @@ use adw::{prelude::*, subclass::prelude::*};
 use bench::state::Direction;
 use gtk::glib::{self, clone};
 
-use super::notes;
+use super::{comparison_table::Shown, line_sample::LineSample, notes};
 use crate::{
-    comparison::{Compared, ComparisonView},
+    comparison::{Compared, ComparisonTable, ComparisonView, Curves},
     words::comparison as words,
 };
 
@@ -35,7 +35,7 @@ mod imp {
     use adw::{prelude::*, subclass::prelude::*};
     use gtk::glib;
 
-    use super::super::comparison_table::ComparisonTable;
+    use super::super::{comparison_table::ComparisonTable, graph::Graph};
     use crate::comparison::{Choice, Compared, ComparisonView};
 
     #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
@@ -47,11 +47,27 @@ mod imp {
         #[template_child]
         pub nothing: TemplateChild<adw::StatusPage>,
         #[template_child]
+        pub scroller: TemplateChild<gtk::ScrolledWindow>,
+        /// What stands above curves, in the place of the reference.
+        #[template_child]
+        pub overlaid: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub compared_with: TemplateChild<gtk::Box>,
+        #[template_child]
         pub reference: TemplateChild<gtk::DropDown>,
         #[template_child]
         pub direction: TemplateChild<adw::ToggleGroup>,
         #[template_child]
         pub notes: TemplateChild<gtk::Box>,
+        /// What only curves have: the graph, the line on each run, and why one is not whole.
+        #[template_child]
+        pub curves: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub graph: TemplateChild<Graph>,
+        #[template_child]
+        pub lines: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub curve_notes: TemplateChild<gtk::Box>,
         #[template_child]
         pub table: TemplateChild<ComparisonTable>,
         #[template_child]
@@ -83,6 +99,7 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             ComparisonTable::ensure_type();
+            Graph::ensure_type();
             klass.bind_template();
         }
 
@@ -122,6 +139,10 @@ impl ComparisonDialog {
         imp.runs.replace(runs);
         imp.now_ms.set(now_ms);
         dialog.show();
+        if !imp.compared_with.is_visible() && !imp.direction.is_visible() {
+            // Without a control the focus would go to the table, and the dialog would open there instead of at its top.
+            dialog.set_focus(Some(&*imp.scroller));
+        }
         dialog
     }
 
@@ -186,37 +207,96 @@ impl ComparisonDialog {
             return;
         }
         self.set_title(&view.title);
-        imp.pages.set_visible_child_name(if view.table.is_some() {
-            "table"
-        } else {
-            "nothing"
-        });
-        if let Some(table) = &view.table {
-            imp.is_following.set(true);
-            let old = imp.shown.borrow();
-            let old = old.as_ref().and_then(|old| old.table.as_ref());
-            if old.map(|old| &old.references) != Some(&table.references) {
-                let names: Vec<&str> = table.references.iter().map(String::as_str).collect();
-                imp.reference.set_model(Some(&gtk::StringList::new(&names)));
-            }
-            imp.reference
-                .set_selected(u32::try_from(table.reference).unwrap_or(gtk::INVALID_LIST_POSITION));
-            imp.direction.set_active_name(Some(match table.direction {
+        let is_nothing = view.table.is_none() && view.curves.is_none();
+        imp.pages
+            .set_visible_child_name(if is_nothing { "nothing" } else { "table" });
+        imp.compared_with.set_visible(view.table.is_some());
+        imp.notes.set_visible(view.table.is_some());
+        imp.overlaid.set_visible(view.curves.is_some());
+        imp.curves.set_visible(view.curves.is_some());
+        let direction = match (&view.table, &view.curves) {
+            (Some(table), _) => Some(table.direction),
+            (None, Some(curves)) => curves.direction,
+            (None, None) => None,
+        };
+        imp.direction.set_visible(direction.is_some());
+        imp.is_following.set(true);
+        if let Some(direction) = direction {
+            imp.direction.set_active_name(Some(match direction {
                 Direction::Reading => READING,
                 Direction::Writing => WRITING,
             }));
-            imp.is_following.set(false);
-            notes::fill(&imp.notes, table.notes.iter());
-            imp.table.show(table.clone());
-            imp.caption.set_label(&table.caption);
+        }
+        if let Some(table) = &view.table {
+            self.show_values(table);
+        }
+        imp.is_following.set(false);
+        if let Some(curves) = &view.curves {
+            self.show_curves(curves);
         }
         imp.shown.replace(Some(view));
+    }
+
+    fn show_values(&self, table: &ComparisonTable) {
+        let imp = self.imp();
+        let old = imp.shown.borrow();
+        let old = old.as_ref().and_then(|old| old.table.as_ref());
+        if old.map(|old| &old.references) != Some(&table.references) {
+            let names: Vec<&str> = table.references.iter().map(String::as_str).collect();
+            imp.reference.set_model(Some(&gtk::StringList::new(&names)));
+        }
+        imp.reference
+            .set_selected(u32::try_from(table.reference).unwrap_or(gtk::INVALID_LIST_POSITION));
+        notes::fill(&imp.notes, table.notes.iter());
+        imp.table.show(Shown::Values(table.clone()));
+        imp.caption.set_label(&table.caption);
+    }
+
+    fn show_curves(&self, curves: &Curves) {
+        let imp = self.imp();
+        imp.overlaid.set_label(&curves.text);
+        imp.graph.set_reads_out(false);
+        imp.graph.draw(curves.graph.clone());
+        while let Some(old) = imp.lines.first_child() {
+            imp.lines.remove(&old);
+        }
+        for line in &curves.lines {
+            let row = gtk::Box::builder().spacing(9).build();
+            row.append(&LineSample::new(line.look));
+            row.append(&notes::label(Some(&line.lead), &line.text));
+            imp.lines.append(&row);
+        }
+        imp.curve_notes.set_visible(!curves.notes.is_empty());
+        notes::fill(&imp.curve_notes, curves.notes.iter());
+        imp.table.show(Shown::List(curves.list.clone()));
+        imp.caption.set_label(&curves.caption);
     }
 
     /// Whether the table scrolls sideways, and whether a part of its height is out of sight.
     #[cfg(test)]
     pub(crate) fn scrolls(&self) -> (bool, bool) {
         self.imp().table.scrolls()
+    }
+
+    /// Gives the focus to the button of the direction that is shown.
+    #[cfg(test)]
+    pub(crate) fn focus_direction(&self) {
+        self.imp()
+            .direction
+            .child_focus(gtk::DirectionType::TabForward);
+    }
+
+    /// Whether the focus is at the buttons of the direction.
+    #[cfg(test)]
+    pub(crate) fn has_focus_at_direction(&self) -> bool {
+        let focus = self.root().and_then(|root| root.focus());
+        focus.is_some_and(|focus| focus.is_ancestor(&*self.imp().direction))
+    }
+
+    /// Whether it shows its top.
+    #[cfg(test)]
+    pub(crate) fn is_at_top(&self) -> bool {
+        self.imp().scroller.vadjustment().value() == 0.0
     }
 
     /// The controls as they are used: which result is the reference, and the button of the direction.

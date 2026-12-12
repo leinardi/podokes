@@ -665,6 +665,28 @@ fn the_histories_are_told_apart() {
 
 /// What the dialog of a comparison shows: its title, its table, and the verdicts of the others.
 fn compared(state: State) -> Vec<String> {
+    if matches!(state, State::CompareBlocks | State::CompareSustained) {
+        let (test, first, rows) = if state == State::CompareBlocks {
+            (
+                crate::start_view::BLOCK_SIZES,
+                comparison::block_size_column(),
+                ["4 KiB", "8 KiB"],
+            )
+        } else {
+            (
+                sustained_write(),
+                comparison::written_column(),
+                ["2.5 GB", "5 GB"],
+            )
+        };
+        let mut dialog = vec![
+            comparison::title(Some(test.kind)),
+            comparison::overlaid(2),
+            first,
+        ];
+        dialog.extend(texts(&rows));
+        return dialog;
+    }
     let verdicts = if state == State::CompareNothing {
         let (title, description) = comparison::nothing();
         return vec![comparison::title(None), title, description];
@@ -699,6 +721,8 @@ fn the_comparisons_are_told_apart() {
         (State::CompareMixed, PlaceId::Laptop),
         (State::CompareThree, PlaceId::HardDisk),
         (State::CompareUnlike, PlaceId::Stick),
+        (State::CompareBlocks, PlaceId::Home),
+        (State::CompareSustained, PlaceId::Laptop),
     ];
     for (state, place) in states {
         let shot = shot(state, On::Place(place), Width::Wide);

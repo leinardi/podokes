@@ -61,13 +61,21 @@ fn row(note: &Note) -> gtk::Box {
     if let Some(class) = note.tint.class() {
         image.add_css_class(class);
     }
+    let row = gtk::Box::builder().spacing(9).build();
+    row.append(&image);
+    row.append(&label(note.lead.as_deref(), &note.text));
+    row
+}
+
+/// `text` after its `lead`, which is bold.
+pub(super) fn label(lead: Option<&str>, text: &str) -> gtk::Label {
     let label = gtk::Label::builder()
         .wrap(true)
         .xalign(0.0)
         .hexpand(true)
         .build();
-    let text = unbroken(&note.text);
-    if let Some(lead) = &note.lead {
+    let text = unbroken(text);
+    if let Some(lead) = lead {
         label.set_label(&format!("{lead} {text}"));
         let mut bold = pango::AttrInt::new_weight(pango::Weight::Bold);
         bold.set_end_index(u32::try_from(lead.len()).unwrap_or(u32::MAX));
@@ -77,8 +85,5 @@ fn row(note: &Note) -> gtk::Box {
     } else {
         label.set_label(&text);
     }
-    let row = gtk::Box::builder().spacing(9).build();
-    row.append(&image);
-    row.append(&label);
-    row
+    label
 }

@@ -156,7 +156,11 @@ fn runs(computer: Computer) -> Vec<Past> {
                 ..past(Laptop, quick, 30).noted(AFTER)
             },
             past(Laptop, sustained, 231).noted(BEFORE),
-            past(Laptop, sustained, 29).noted(AFTER),
+            // It falls after 28 GB instead of 20.
+            Past {
+                factors: [[1_000, 1_400], [1_000; 2], [1_000; 2], [1_000; 2]],
+                ..past(Laptop, sustained, 29).noted(AFTER)
+            },
             past(Laptop, Kind::BlockSizes, 230),
         ],
         Computer::Desktop => vec![
@@ -168,7 +172,10 @@ fn runs(computer: Computer) -> Vec<Past> {
                 factors: [[1_010; 2]; 4],
                 ..past(Home, quick, 413).noted(NEW).marked()
             },
-            past(Home, Kind::BlockSizes, 281).noted(AFTER),
+            Past {
+                factors: [[930, 890], [1_000; 2], [1_000; 2], [1_000; 2]],
+                ..past(Home, Kind::BlockSizes, 281).noted(AFTER)
+            },
             past(Home, Kind::BlockSizes, 413).noted(NEW).marked(),
             past(Steam, sustained, 300),
             past(Steam, quick, 120),
@@ -448,6 +455,8 @@ pub(super) fn compared(comparison: Comparison) -> (Vec<RunId>, Direction) {
         Comparison::Same | Comparison::Mixed => (&[1, 0], Direction::Reading),
         Comparison::Three => (&[12, 13, 14], Direction::Writing),
         Comparison::Unlike => (&[9, 10], Direction::Reading),
+        Comparison::BlockSizes => (&[3, 2], Direction::Reading),
+        Comparison::Sustained => (&[2, 3], Direction::Writing),
     };
     let ids = numbers.iter().filter_map(|number| id(*number).ok());
     (ids.collect(), direction)

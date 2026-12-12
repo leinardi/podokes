@@ -69,7 +69,7 @@ impl Stretch {
         }
     }
 
-    const fn bytes(self) -> Option<u64> {
+    pub(super) const fn bytes(self) -> Option<u64> {
         match self {
             Self::Second(bytes) => Some(bytes),
             Self::Gap { bytes, .. } => bytes,
@@ -229,28 +229,7 @@ impl Curve {
     /// lowest and the highest second are left, in their order, so that no dip and no peak is lost. Each piece between
     /// two gaps keeps its ends too, so that a line with many gaps can have more points than one without.
     pub(crate) fn lines(&self, width: f32) -> Vec<Vec<Spot>> {
-        let most = if width < NARROW {
-            MOST_POINTS_NARROW
-        } else {
-            MOST_POINTS
-        };
-        let count: usize = self.runs.iter().map(Vec::len).sum();
-        if count <= most {
-            return self.runs.clone();
-        }
-        // The lowest and the highest of each part, and the two ends of each line.
-        let points = |part: usize| -> usize {
-            let lengths = self.runs.iter().map(Vec::len);
-            lengths
-                .map(|length| length.min(2 * length.div_ceil(part) + 2))
-                .sum()
-        };
-        let part = count.div_ceil(most / 2 - 1);
-        // Many pieces make the parts at most twice as long, so that none loses its shape for the others.
-        let part = (part..2 * part)
-            .find(|part| points(*part) <= most)
-            .unwrap_or(2 * part);
-        self.runs.iter().map(|run| thinned(run, part)).collect()
+        drawn(&self.runs, width)
     }
 
     /// The second that ends nearest to `at`, or the gap that `at` is in.
@@ -300,6 +279,32 @@ impl Curve {
             ],
         })
     }
+}
+
+/// The pieces `runs` of a line as [`Curve::lines`] has them.
+pub(super) fn drawn(runs: &[Vec<Spot>], width: f32) -> Vec<Vec<Spot>> {
+    let most = if width < NARROW {
+        MOST_POINTS_NARROW
+    } else {
+        MOST_POINTS
+    };
+    let count: usize = runs.iter().map(Vec::len).sum();
+    if count <= most {
+        return runs.to_vec();
+    }
+    // The lowest and the highest of each part, and the two ends of each line.
+    let points = |part: usize| -> usize {
+        let lengths = runs.iter().map(Vec::len);
+        lengths
+            .map(|length| length.min(2 * length.div_ceil(part) + 2))
+            .sum()
+    };
+    let part = count.div_ceil(most / 2 - 1);
+    // Many pieces make the parts at most twice as long, so that none loses its shape for the others.
+    let part = (part..2 * part)
+        .find(|part| points(*part) <= most)
+        .unwrap_or(2 * part);
+    runs.iter().map(|run| thinned(run, part)).collect()
 }
 
 /// The ends of `run`, and between them the lowest and the highest of each `part` spots.
@@ -483,6 +488,7 @@ impl Graph {
                 limit: matches!(progress, Progress::Running { .. }).then(words::limit),
                 fall,
             }),
+            overlays: Vec::new(),
         }
     }
 }

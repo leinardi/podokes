@@ -205,6 +205,35 @@ pub(crate) fn mean_speed(bytes: u64, time: Duration) -> String {
     Speed::of(bytes, time).map_or_else(|| NOTHING.to_owned(), |mean| speed(mean.bytes_per_second()))
 }
 
+/// The number of an amount on an axis in GB or in MB, of which it is a tenth or a whole one.
+pub(crate) fn count_of(bytes: u64, is_in_gb: bool) -> String {
+    if !is_in_gb {
+        return grouped(bytes / 1_000_000);
+    }
+    let in_tenths = bytes / 100_000_000;
+    if in_tenths.is_multiple_of(10) {
+        grouped(in_tenths / 10)
+    } else {
+        tenths(in_tenths)
+    }
+}
+
+/// An amount that is a round number of MB, which is not rounded: "250 MB", "1.25 GB", "10 GB".
+pub(crate) fn round_amount(bytes: u64) -> String {
+    let megabytes = bytes / 1_000_000;
+    if megabytes < 1_000 {
+        return format!("{megabytes} MB");
+    }
+    let (whole, rest) = (megabytes / 1_000, megabytes % 1_000);
+    let rest = format!("{rest:03}");
+    let rest = rest.trim_end_matches('0');
+    if rest.is_empty() {
+        format!("{} GB", grouped(whole))
+    } else {
+        format!("{}.{rest} GB", grouped(whole))
+    }
+}
+
 fn tenths(tenths: u64) -> String {
     format!("{}.{}", tenths / 10, tenths % 10)
 }

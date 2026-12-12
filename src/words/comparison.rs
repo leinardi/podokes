@@ -23,7 +23,10 @@ use bench::{
 use gettextrs::gettext;
 
 use super::{format::binary_size, history::kind_in_sentence, place::line};
-use crate::i18n::{gettext_f, ngettext_f};
+use crate::{
+    graph::overlaid::Cut,
+    i18n::{gettext_f, ngettext_f},
+};
 
 fn plural(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
@@ -310,6 +313,119 @@ pub(crate) fn slower_in_sentence(percent: &str) -> String {
 
 pub(crate) fn same_in_sentence() -> String {
     gettext("No meaningful difference from the reference.")
+}
+
+/// What stands above the curves of `count` runs.
+pub(crate) fn overlaid(count: usize) -> String {
+    ngettext_f(
+        "{count} run, overlaid. Curves are compared by eye: Podokes doesn’t call one faster.",
+        "{count} runs, overlaid. Curves are compared by eye: Podokes doesn’t call one faster.",
+        plural(count),
+        &[("count", &count.to_string())],
+    )
+}
+
+/// What a line on a run says of its mean speed. `is_verified` is whether the counters of the drive show it.
+pub(crate) fn average(speed: &str, is_verified: bool) -> String {
+    let named = [("speed", speed)];
+    if is_verified {
+        gettext_f("Average {speed} MB/s.", &named)
+    } else {
+        gettext_f("Average {speed} MB/s, not verified.", &named)
+    }
+}
+
+/// That part of the record of a run cannot be read any more, in the line on it.
+pub(crate) fn is_damaged() -> String {
+    gettext("This result is damaged.")
+}
+
+/// Why a run is not among the curves, after its label.
+pub(crate) fn not_drawn(reason: RunReason) -> String {
+    gettext_f(
+        // Translators: it follows a colon. The reason is a sentence of its own.
+        "not drawn. {reason}",
+        &[("reason", &run_reason(reason))],
+    )
+}
+
+/// Why the curve of a run ends before the run did, after its label.
+pub(crate) fn curve_ends(cut: Cut) -> String {
+    match cut {
+        Cut::GoesOn => gettext(
+            "the counters could not be read for a while, so where its curve goes on is not known.",
+        ),
+        Cut::AtTheEnd => {
+            gettext("the counters could not be read at its end, so its curve ends before it.")
+        }
+    }
+}
+
+/// How a run ended whose result does not say it, in the line on it.
+pub(crate) fn was_stopped() -> String {
+    gettext("The run was stopped.")
+}
+
+pub(crate) fn ended_at_its_limit() -> String {
+    gettext("The run ended at its limit.")
+}
+
+/// The heads of the first column of the list below the curves.
+pub(crate) fn block_size_column() -> String {
+    gettext("Block size")
+}
+
+pub(crate) fn written_column() -> String {
+    gettext("Written")
+}
+
+/// What is below the list of block sizes, whose values are medians of `repeats`. `has_dash` is whether one is missing.
+pub(crate) fn caption_of_block_sizes(
+    repeats: usize,
+    direction: Direction,
+    has_dash: bool,
+) -> String {
+    let named = [("count", &*repeats.to_string())];
+    let text = match direction {
+        Direction::Reading => ngettext_f(
+            "Each line is the median of {count} repeat at each block size, reading. The table has the exact values.",
+            "Each line is the median of {count} repeats at each block size, reading. The table has the exact values.",
+            plural(repeats),
+            &named,
+        ),
+        Direction::Writing => ngettext_f(
+            "Each line is the median of {count} repeat at each block size, writing. The table has the exact values.",
+            "Each line is the median of {count} repeats at each block size, writing. The table has the exact values.",
+            plural(repeats),
+            &named,
+        ),
+    };
+    if has_dash {
+        let dash = gettext(
+            "A dash means that the size was not measured, or that its value is not from the drive.",
+        );
+        format!("{text} {dash}")
+    } else {
+        text
+    }
+}
+
+/// What is below the list of sustained writes, which has a row for each `step` that was written.
+pub(crate) fn caption_of_writes(step: &str) -> String {
+    gettext_f(
+        "Drawn and listed against what the drive wrote, so that a cache that fills up shows at the same place for every run. Each value is the median speed over the last {step}; a dash means that run had already ended, or that its course is not known there.",
+        &[("step", step)],
+    )
+}
+
+/// A value of the list as a sentence, for who does not see it.
+pub(crate) fn listed_sentence(label: &str, row: &str, value: &str) -> String {
+    gettext_f(
+        // Translators: {label} is the day of a test and its note, {row} a block size or an amount, and {value} for
+        // example "512 MB/s".
+        "{label}, {row}: {value}.",
+        &[("label", label), ("row", row), ("value", value)],
+    )
 }
 
 /// The label of a result among several: its `parts` in their order.
