@@ -21,6 +21,13 @@ template $PodokesResultDialog: Adw.Dialog {
       [top]
       Adw.HeaderBar {
         [end]
+        Button {
+          icon-name: "send-to-symbolic";
+          tooltip-text: C_("button", "Share");
+          action-name: "result.share";
+        }
+
+        [end]
         MenuButton menu {
           icon-name: "view-more-symbolic";
           tooltip-text: _("Result Menu");

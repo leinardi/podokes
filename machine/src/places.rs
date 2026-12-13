@@ -136,6 +136,17 @@ pub enum PlaceIdentity {
     },
 }
 
+/// The names in `path`, a folder, a device, a share or a dataset, that a person or a computer may have given: every part
+/// of it but the folders that every system has. The server of a share is one of them, whole.
+#[must_use]
+pub fn names_in(path: &str) -> Vec<&str> {
+    let server = mountinfo::server(path);
+    path.split('/')
+        .chain(server)
+        .filter(|name| !name.is_empty() && !mountinfo::is_system_folder(name))
+        .collect()
+}
+
 /// Where the data of a place is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

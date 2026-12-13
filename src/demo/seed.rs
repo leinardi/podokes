@@ -28,7 +28,7 @@ use bench::{
     file::RunId,
     lock::ActiveRun,
     record::{Changes, DriveInfo, PlaceInfo, Recorder, RunInfo, Timing, Versions, identity_key},
-    schedule::Schedule,
+    schedule::{FioVersion, Schedule},
     state::Direction,
     test::{FileSize, FileSizeSetting, Kind, Quick, SustainedWrite, Test},
 };
@@ -329,13 +329,13 @@ impl Seeder {
     }
 
     /// Writes the record of `run`, a `test` in `place` that is over and began just now, into the history of the state
-    /// `number`. None when a later state has its own.
+    /// `number`, with the version of fio that it `names`. None when a later state has its own.
     pub(super) fn add(
         &self,
         paths: &Paths,
         number: u64,
-        place: PlaceId,
-        test: Test,
+        (place, test): (PlaceId, Test),
+        names: Option<FioVersion>,
         run: Player,
     ) -> io::Result<Option<RunId>> {
         let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
@@ -350,7 +350,8 @@ impl Seeder {
         last.ended += 1;
         let lock = ActiveRun::acquire(&paths.data).map_err(io::Error::other)?;
         let key = identity_key(&paths.data, &lock)?;
-        let info = info_of(entry, &key, FIRST_ENDED + last.ended, NOW_MS, test)?;
+        let mut info = info_of(entry, &key, FIRST_ENDED + last.ended, NOW_MS, test)?;
+        info.versions.fio = names;
         record(&paths.runs(), &info, run)?;
         Ok(Some(info.id))
     }

@@ -19,21 +19,19 @@ use bench::{
     analysis::Warning,
     event::Failure,
     schedule::Folder,
-    state::Direction,
+    state::{Direction, FullSpeeds},
     test::{Directions, FileSize, Kind, Workload, Workloads},
 };
 use gettextrs::gettext;
 use gtk::glib;
-use machine::{
-    drives::{Drive, Transport},
-    links::{Hint, Link},
-};
+use machine::{drives::Transport, links::Hint};
 
 use super::{
     format::{amount, binary_size, printable, speed},
     run, sustained,
 };
 use crate::{
+    connection::{Connection, Rate},
     history::{Ending, PastRun},
     i18n::{gettext_f, ngettext_f},
     settings::TestSettings,
@@ -64,52 +62,56 @@ fn rate(megabits: u32) -> String {
     }
 }
 
-/// How `drive` is connected; `None` when nothing is known of it.
-pub(crate) fn connection(drive: &Drive) -> Option<String> {
-    let name = match drive.transport {
+/// How a drive is connected; `None` when nothing is known of it.
+pub(crate) fn connection(connection: Connection) -> Option<String> {
+    let name = match connection.transport {
         Transport::Nvme => "NVMe".to_owned(),
         Transport::Sata => "SATA".to_owned(),
+        Transport::Usb if connection.rate == Some(Rate::Megabits(480)) => "USB 2.0".to_owned(),
         Transport::Usb => "USB".to_owned(),
         Transport::Mmc => gettext("SD or eMMC"),
         Transport::Virtio => gettext("Drive of a virtual machine"),
         Transport::Other => return None,
     };
-    let rate = drive.link.value().and_then(|link| match link {
-        // The rate now may be that of an idle drive: what the two ends can do together is not.
-        Link::Pcie { drive, bridges } => {
-            let best = drive.maximum.value().map(|link| link.generation);
-            let slot = bridges
-                .first()
-                .and_then(|slot| slot.maximum.value())
-                .map(|link| link.generation);
-            let generation = best.map(|best| slot.map_or(best, |slot| best.min(slot)))?;
-            Some(format!("PCIe {}.0", generation.number()))
-        }
-        Link::Usb { speed, .. } | Link::Sata { speed, .. } => speed.value().copied().map(rate),
+    let rate = connection.rate.map(|link| match link {
+        Rate::Pcie(generation) => format!("PCIe {generation}.0"),
+        Rate::Megabits(megabits) => rate(megabits),
     });
-    let is_usb_2 =
-        matches!(drive.link.value(), Some(Link::Usb { speed, .. }) if speed.value() == Some(&480));
-    let name = if is_usb_2 { "USB 2.0".to_owned() } else { name };
     Some(match rate {
         Some(rate) => format!("{name}, {rate}"),
         None => name,
     })
 }
 
+/// The name of a filesystem that the kernel calls `name`, if it is one that is known here.
+pub(crate) fn known_file_system(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "btrfs" => "Btrfs",
+        "vfat" | "msdos" => "FAT",
+        "exfat" => "exFAT",
+        "ntfs" | "ntfs3" | "fuseblk" => "NTFS",
+        "zfs" => "ZFS",
+        "xfs" => "XFS",
+        "f2fs" => "F2FS",
+        "nfs" | "nfs4" => "NFS",
+        "cifs" | "smb3" => "SMB",
+        "ext2" => "ext2",
+        "ext3" => "ext3",
+        "ext4" => "ext4",
+        "bcachefs" => "bcachefs",
+        "jfs" => "JFS",
+        "nilfs2" => "NILFS2",
+        "hfs" => "HFS",
+        "hfsplus" => "HFS+",
+        "udf" => "UDF",
+        "tmpfs" => "tmpfs",
+        _ => return None,
+    })
+}
+
 /// The name of a filesystem that the kernel calls `name`.
 pub(crate) fn file_system(name: &str) -> String {
-    match name {
-        "btrfs" => "Btrfs".to_owned(),
-        "vfat" | "msdos" => "FAT".to_owned(),
-        "exfat" => "exFAT".to_owned(),
-        "ntfs" | "ntfs3" | "fuseblk" => "NTFS".to_owned(),
-        "zfs" => "ZFS".to_owned(),
-        "xfs" => "XFS".to_owned(),
-        "f2fs" => "F2FS".to_owned(),
-        "nfs" | "nfs4" => "NFS".to_owned(),
-        "cifs" | "smb3" => "SMB".to_owned(),
-        other => printable(other),
-    }
+    known_file_system(name).map_or_else(|| printable(name), str::to_owned)
 }
 
 pub(crate) fn encrypted(file_system: &str) -> String {
@@ -419,6 +421,12 @@ pub(crate) fn day(milliseconds: u64) -> String {
     written.map_or_else(|| super::format::NOTHING.to_owned(), Into::into)
 }
 
+/// That day as it is written in the name of a file.
+pub(crate) fn iso_day(milliseconds: u64) -> Option<String> {
+    let day = local(milliseconds)?.format("%Y-%m-%d").ok()?;
+    Some(day.into())
+}
+
 /// What a test of the past showed, in a few words.
 pub(crate) fn main_result(past: &PastRun) -> String {
     if let Ending::Failed(failure) = &past.ending {
@@ -475,15 +483,20 @@ fn quick_result(past: &PastRun, workload: Workload) -> String {
     }
 }
 
+/// From which block sizes on a drive is at its full speed.
+pub(crate) fn full_speed_from(found: FullSpeeds) -> String {
+    gettext_f(
+        "Full speed from {reading} reading, {writing} writing",
+        &[
+            ("reading", &binary_size(found.reading.from)),
+            ("writing", &binary_size(found.writing.from)),
+        ],
+    )
+}
+
 fn full_speeds(past: &PastRun) -> String {
     match past.full_speeds() {
-        Some(found) => gettext_f(
-            "Full speed from {reading} reading, {writing} writing",
-            &[
-                ("reading", &binary_size(found.reading.from)),
-                ("writing", &binary_size(found.writing.from)),
-            ],
-        ),
+        Some(found) => full_speed_from(found),
         None if past.ending == Ending::Finished => gettext("Full speed not known"),
         None => gettext("Not finished"),
     }
@@ -500,7 +513,7 @@ fn sustained_write(past: &PastRun) -> String {
 }
 
 /// What ended a test, without an article.
-fn failure_title(failure: &Failure) -> String {
+pub(crate) fn failure_title(failure: &Failure) -> String {
     match failure {
         Failure::Unplugged => gettext("Drive Was Unplugged"),
         Failure::Full => gettext("Drive Became Full"),

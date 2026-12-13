@@ -121,6 +121,16 @@ template $PodokesAnswerCard: Adw.Bin {
         ]
       }
 
+      Button share {
+        label: _("Share…");
+        action-name: "win.share-test";
+        visible: false;
+
+        styles [
+          "pill",
+        ]
+      }
+
       Button mark {
         label: _("Mark as Baseline");
         action-name: "win.mark-baseline";

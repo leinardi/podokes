@@ -45,7 +45,7 @@ use super::{
     hardware::{Computer, FOLDER, Hardware, Load, PlaceId, Usb},
     player::Player,
     scene::{Before, Page, RunScene, Scene, State, Target},
-    script::{AS_USUAL, Evidence},
+    script::{AS_USUAL, Evidence, FIO},
     seed::{Ground, Seeder, TICK, compared, selected},
 };
 use crate::{
@@ -55,7 +55,7 @@ use crate::{
     places_worker::{PlacesWorker, Timing},
     shell::{Notice, Pick, Removed},
     start_view::Setup,
-    window::Window,
+    window::{ImageStyle, Window},
     write_limit::WriteLimit,
 };
 
@@ -397,6 +397,14 @@ impl Stage {
         }
     }
 
+    /// The computer that is made up, as it is now.
+    pub(crate) fn root(&self) -> Root {
+        self.root
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
     pub(crate) fn is_on_battery(&self) -> bool {
         self.controls.battery()
     }
@@ -475,6 +483,7 @@ impl Stage {
         let run_at = scene.target.place.zip(scene.run.clone());
         let test = scene.test;
         let evidence = self.evidence();
+        let version = (!scene.lacks_fio_version).then_some(FIO);
         let made = gio::spawn_blocking(move || {
             let seeded = maker.seed(&paths, generation, computer, history);
             let run = run_at.and_then(|(place, run)| {
@@ -485,7 +494,7 @@ impl Stage {
                 begin(&run, &mut ending);
                 let record = ending
                     .is_over()
-                    .then(|| added(maker.add(&paths, generation, place, test, ending)))
+                    .then(|| added(maker.add(&paths, generation, (place, test), version, ending)))
                     .flatten();
                 Some(Made {
                     test,
@@ -537,7 +546,12 @@ impl Stage {
         }
         if matches!(
             scene.page,
-            Page::History | Page::Search(_) | Page::Select | Page::Result | Page::Compare(_)
+            Page::History
+                | Page::Search(_)
+                | Page::Select
+                | Page::Result
+                | Page::Compare(_)
+                | Page::ShareNewest(_)
         ) {
             app.shell_mut(crate::shell::Shell::show_history);
         }
@@ -569,6 +583,8 @@ impl Stage {
             | Page::History
             | Page::Result
             | Page::Compare(_)
+            | Page::ShareTest(_)
+            | Page::ShareNewest(_)
             | Page::Before(_) => {}
         }
         window.refresh();
@@ -592,23 +608,7 @@ impl Stage {
         if scene.run == Some(RunScene::Closing) {
             window.close();
         }
-        if scene.page == Page::Result
-            && let Some(first) = app.newest_quick()
-        {
-            glib::spawn_future_local(async move { window.show_result(first).await });
-        } else if let Page::Compare(comparison) = scene.page {
-            let (ids, direction) = compared(comparison);
-            glib::spawn_future_local(async move {
-                window.compare_results(ids).await;
-                window.show_compared(direction);
-            });
-        } else if let Page::Before(before) = scene.page {
-            window.open_start(match before {
-                Before::BlockSizes => Setup::BlockSizes,
-                Before::SustainedWrite => Setup::SustainedWrite(None),
-                Before::LargeWrite => Setup::SustainedWrite(entry.as_ref().and_then(large_write)),
-            });
-        }
+        open_dialog(app, window, scene.page, entry.as_ref());
     }
 
     /// Puts `player`, a run in `entry`, up as far as `run` says.
@@ -797,7 +797,7 @@ impl Stage {
         let test = self.test.get();
         let record = match self.tested.get().zip(played) {
             Some((place, played)) => gio::spawn_blocking(move || {
-                added(seeder.add(&paths, generation, place, test, played))
+                added(seeder.add(&paths, generation, (place, test), Some(FIO), played))
             })
             .await
             .unwrap_or_default(),
@@ -829,6 +829,57 @@ impl Stage {
         } else if let Some(player) = self.player.borrow_mut().as_mut() {
             player.fail(failure);
         }
+    }
+}
+
+/// Opens the dialog of `page` in `window`, if it has one. `entry` is the place that is selected.
+fn open_dialog(app: &Application, window: Window, page: Page, entry: Option<&PlaceEntry>) {
+    match page {
+        Page::Result => {
+            if let Some(first) = app.newest_quick() {
+                glib::spawn_future_local(async move { window.show_result(first).await });
+            }
+        }
+        Page::Compare(comparison) => {
+            let (ids, direction) = compared(comparison);
+            glib::spawn_future_local(async move {
+                window.compare_results(ids).await;
+                window.show_compared(direction);
+            });
+        }
+        Page::ShareTest(part) => {
+            if let Some(id) = app.record_to_share() {
+                glib::spawn_future_local(async move {
+                    window.share(id).await;
+                    if let Some(dialog) = window.share_dialog() {
+                        dialog.open_part(part);
+                    }
+                });
+            }
+        }
+        Page::ShareNewest(kind) => {
+            if let Some(id) = entry.and_then(|entry| app.newest_on_drive(entry, kind)) {
+                glib::spawn_future_local(async move {
+                    window.share(id).await;
+                    if matches!(kind, Kind::SustainedWrite(_))
+                        && let Some(dialog) = window.share_dialog()
+                    {
+                        dialog.show_style(ImageStyle::Dark);
+                    }
+                });
+            }
+        }
+        Page::Before(before) => window.open_start(match before {
+            Before::BlockSizes => Setup::BlockSizes,
+            Before::SustainedWrite => Setup::SustainedWrite(None),
+            Before::LargeWrite => Setup::SustainedWrite(entry.and_then(large_write)),
+        }),
+        Page::Place
+        | Page::Loading
+        | Page::Unplugged
+        | Page::History
+        | Page::Search(_)
+        | Page::Select => {}
     }
 }
 

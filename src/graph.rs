@@ -29,6 +29,7 @@ use crate::words::{
 
 pub(crate) mod over_time;
 pub(crate) mod overlaid;
+pub(crate) mod small;
 
 pub(crate) use over_time::{Curve, Label, apart, beside_fall, between};
 pub(crate) use overlaid::Overlay;

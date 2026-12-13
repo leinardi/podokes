@@ -43,6 +43,8 @@ use crate::{
 
 /// The unit of the sizes and counters of a block device, whatever its own sectors are.
 const SECTOR: u64 = 512;
+/// Between the parts of what a drive is known by. No serial number has it: each is one line.
+const BETWEEN_PARTS: &str = "\n";
 /// How much of the hash of a serial number is kept: 128 bits.
 const HASH_BYTES: usize = 16;
 /// The most devices made of others that are followed: a filesystem on LVM on LUKS on a partition is
@@ -185,6 +187,16 @@ impl IdentityKey {
     pub const fn new(bytes: [u8; 32]) -> Self {
         Self(bytes)
     }
+
+    /// The hash of `serial`: that of a drive with this serial number alone, as [`DriveId::serial_hash`] has it.
+    #[must_use]
+    pub fn hash(&self, serial: &str) -> Option<String> {
+        // HMAC takes a key of any length, so this is never an error.
+        let mut hash = Hmac::<Sha256>::new_from_slice(&self.0).ok()?;
+        hash.update(serial.as_bytes());
+        let hash = hash.finalize().into_bytes();
+        Some(drive_id::hexadecimal(hash.get(..HASH_BYTES)?))
+    }
 }
 
 impl fmt::Debug for IdentityKey {
@@ -200,6 +212,14 @@ impl Drive {
         matches!(self.transport, Transport::Usb)
     }
 
+    /// Whether [`Drive::id`] hashes one serial number and nothing else, so that a text can be compared with the hash.
+    #[must_use]
+    pub fn is_known_by_one_serial(&self) -> bool {
+        self.distinct_by
+            .as_ref()
+            .is_some_and(|parts| !parts.expose().contains(BETWEEN_PARTS))
+    }
+
     /// What the drive is known by with `key`. It stays the same after a restart and in another port.
     ///
     /// A drive in a USB enclosure is known by the serial numbers of the enclosure and of the drive,
@@ -208,13 +228,10 @@ impl Drive {
     /// in turn in an enclosure which hides their serial numbers are the same one.
     #[must_use]
     pub fn id(&self, key: &IdentityKey) -> DriveId {
-        let serial_hash = self.distinct_by.as_ref().and_then(|serials| {
-            // HMAC takes a key of any length, so this is never an error.
-            let mut hash = Hmac::<Sha256>::new_from_slice(&key.0).ok()?;
-            hash.update(serials.expose().as_bytes());
-            let hash = hash.finalize().into_bytes();
-            Some(drive_id::hexadecimal(hash.get(..HASH_BYTES)?))
-        });
+        let serial_hash = self
+            .distinct_by
+            .as_ref()
+            .and_then(|serials| key.hash(serials.expose()));
         DriveId {
             model: self.model.value().cloned(),
             serial_hash,
@@ -464,7 +481,7 @@ fn distinct_by(
         .then(|| place_in_usb_device(directory))
         .flatten();
     let parts: Vec<&str> = serials.iter().map(String::as_str).chain(place).collect();
-    Some(Private::new(parts.join("\n")))
+    Some(Private::new(parts.join(BETWEEN_PARTS)))
 }
 
 /// The channel, target and unit of the SCSI disk at `directory`, unless it is the first of its USB

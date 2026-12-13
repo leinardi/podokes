@@ -20,11 +20,15 @@ use adw::{prelude::*, subclass::prelude::*};
 use bench::{file::RunId, state::Direction};
 use gtk::glib::{self, clone};
 
-use super::{Window, comparison_dialog::ComparisonDialog, imp, result_dialog::ResultDialog};
+use super::{
+    Window, comparison_dialog::ComparisonDialog, imp, result_dialog::ResultDialog,
+    share_dialog::ShareDialog,
+};
 use crate::{
     application::{Application, results::Again},
     history_worker::Changed,
-    words::{comparison, history as words},
+    shell::Content,
+    words::{comparison, history as words, share},
 };
 
 /// The actions on the test that has just ended.
@@ -41,6 +45,28 @@ pub(super) fn install_actions(class: &mut <imp::Window as ObjectSubclass>::Class
             && let Some(id) = app.shown_record()
         {
             window.compare_with_baseline(&app, &id).await;
+        }
+    });
+    // The button of the answer, which is insensitive without a record.
+    class.install_action_async("win.share-test", None, |window, _, _| async move {
+        let id = window.app().and_then(|app| app.record_to_share());
+        if let Some(id) = id.filter(|_| !window.has_dialog()) {
+            window.share(id).await;
+        }
+    });
+    // The shortcut, for the result that is open and else for the test that has ended.
+    class.install_action("win.share", None, |window, _, _| {
+        let is_shown = |dialog: &ResultDialog| {
+            window.visible_dialog().as_ref() == Some(dialog.upcast_ref::<adw::Dialog>())
+        };
+        if let Some(dialog) = window.open_result().filter(is_shown) {
+            // Nothing happens where its button is insensitive.
+            let _ = dialog.activate_action("result.share", None);
+        } else if window
+            .app()
+            .is_some_and(|app| *app.shell().content() == Content::Test)
+        {
+            let _ = WidgetExt::activate_action(window, "win.share-test", None);
         }
     });
 }
@@ -88,6 +114,8 @@ impl Window {
         self.action_set_enabled("win.mark-baseline", can_mark);
         let can_compare = shown.is_some_and(|id| app.with_baseline(&id).is_some());
         self.action_set_enabled("win.compare-baseline", can_compare);
+        self.action_set_enabled("win.share-test", app.record_to_share().is_some());
+        self.update_share(app);
         if let Some(comparison) = self
             .imp()
             .comparison
@@ -113,12 +141,62 @@ impl Window {
         }
     }
 
-    /// Closes the result that is open, whatever was typed there, and the comparison.
+    /// Closes the result that is open, whatever was typed there, what is shared of it, and the comparison.
     pub(crate) fn drop_result(&self) {
+        self.drop_share();
         if let Some(dialog) = self.imp().result.upgrade() {
             dialog.drop_now();
         }
         self.drop_comparison();
+    }
+
+    /// Opens "Share Result" for the result `id`, over its dialog if that is open.
+    pub(crate) async fn share(&self, id: RunId) {
+        let Some(app) = self.app() else {
+            return;
+        };
+        // A second click finds the dialog of the first.
+        let is_free = |window: &Self| {
+            let result = window.open_result().map(Cast::upcast::<adw::Dialog>);
+            window.visible_dialog() == result
+        };
+        if !is_free(self) {
+            return;
+        }
+        let Some(shared) = app.share(id.clone()).await else {
+            self.toast(&share::cannot_share(), None);
+            return app.load_history().await;
+        };
+        if is_free(self) {
+            let dialog = ShareDialog::new(id, shared, app.settings().clone());
+            self.imp().share.set(Some(&dialog));
+            dialog.present(Some(self));
+            self.update_share(&app);
+        }
+    }
+
+    /// Shows the note that the shared result has now, and whether files can be saved. The note of one that is gone stays.
+    fn update_share(&self, app: &Application) {
+        if let Some(dialog) = self.imp().share.upgrade()
+            && let Some(id) = dialog.id()
+        {
+            let note = match app.marks_of(id) {
+                Some((note, _)) => note,
+                None => dialog.note(),
+            };
+            dialog.follow(note, !app.is_testing());
+        }
+    }
+
+    /// "Share Result", while it is open.
+    pub(crate) fn share_dialog(&self) -> Option<ShareDialog> {
+        self.imp().share.upgrade().filter(WidgetExt::is_mapped)
+    }
+
+    fn drop_share(&self) {
+        if let Some(dialog) = self.imp().share.upgrade() {
+            dialog.force_close();
+        }
     }
 
     fn drop_comparison(&self) {
@@ -165,6 +243,7 @@ impl Window {
     /// written before, and when that fails the user decides.
     pub(super) fn leave_dialogs(&self, then: impl FnOnce(&Self) + 'static) {
         self.drop_start();
+        self.drop_share();
         self.drop_comparison();
         match self.open_result() {
             Some(dialog) => dialog.leave(Some(Box::new(clone!(

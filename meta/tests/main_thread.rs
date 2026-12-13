@@ -22,7 +22,7 @@ use meta::repo;
 use repo_meta::pattern;
 
 /// The sources that do not run on the main thread of the window, each with why.
-const ELSEWHERE: [(&str, &str); 14] = [
+const ELSEWHERE: [(&str, &str); 15] = [
     ("src/cli/", "the command line, which has no window"),
     (
         "src/conditions.rs",
@@ -55,6 +55,10 @@ const ELSEWHERE: [(&str, &str); 14] = [
         "the thread that changes the history and saves files",
     ),
     ("src/main.rs", "before there is a window"),
+    (
+        "src/share/model.rs",
+        "called through gio::spawn_blocking only",
+    ),
     (
         "src/window/check.rs",
         "a check of the window, which is part of the tests only",

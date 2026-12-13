@@ -26,6 +26,7 @@ use bench::{
 use machine::drives::{Behind, Layer};
 
 use crate::{
+    connection::Connection,
     expected::{Expected, middle},
     history::{By, History, Matching, PastRun},
     history_view::{PastRow, Where},
@@ -356,7 +357,8 @@ fn facts(entry: &PlaceEntry) -> Vec<String> {
         facts.push(printable(&place.path));
     }
     if let Some(drive) = entry.storage.drive() {
-        facts.extend(words::connection(drive));
+        let connection = Connection::of(drive.transport, drive.link.value());
+        facts.extend(words::connection(connection));
         facts.extend(
             drive
                 .size

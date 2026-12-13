@@ -50,7 +50,7 @@ const BLOCK_SIZE_TIME: Duration = Duration::from_secs(2);
 /// How much is written with one block size, unless the time runs out first.
 const BLOCK_SIZE_AMOUNT: u64 = 128 * MIB;
 /// How many requests wait at once in the block-size test, as in spike 4.
-const BLOCK_SIZE_DEPTH: u8 = 8;
+pub const BLOCK_SIZE_DEPTH: u8 = 8;
 
 /// The largest file of a FAT filesystem in whole MiB: 4 GiB less one byte.
 const FAT_LARGEST_FILE: u64 = 4095 * MIB;

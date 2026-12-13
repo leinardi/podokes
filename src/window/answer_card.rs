@@ -63,6 +63,8 @@ mod imp {
         #[template_child]
         pub run_again: TemplateChild<gtk::Button>,
         #[template_child]
+        pub share: TemplateChild<gtk::Button>,
+        #[template_child]
         pub mark: TemplateChild<gtk::Button>,
         #[template_child]
         pub compare: TemplateChild<gtk::Button>,
@@ -141,12 +143,13 @@ impl AnswerCard {
         imp.done.set_visible(!is_in_dialog);
         imp.run_again
             .set_visible(!is_in_dialog && answer.has_run_again);
+        imp.share.set_visible(answer.has_values);
         imp.mark.set_visible(can_mark);
         imp.compare.set_visible(can_compare);
         let why = answer.obstacle.map(Obstacle::why);
         imp.mark.set_tooltip_text(why.as_deref());
         imp.actions
-            .set_visible(!is_in_dialog || can_mark || can_compare);
+            .set_visible(!is_in_dialog || answer.has_values || can_mark || can_compare);
         if loses_focus && !is_in_dialog {
             imp.done.grab_focus();
         }
@@ -156,6 +159,7 @@ impl AnswerCard {
     pub(super) fn be_in_dialog(&self) {
         let imp = self.imp();
         imp.is_in_dialog.set(true);
+        imp.share.set_action_name(Some("result.share"));
         imp.mark.set_action_name(Some("result.mark-baseline"));
         imp.compare.set_action_name(Some("result.compare-baseline"));
     }

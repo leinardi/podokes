@@ -50,6 +50,7 @@ use crate::{
 mod comparison;
 mod history;
 mod results;
+mod sharing;
 
 /// Names the resource bundle of the build.
 const RESOURCES: &str = "PODOKES_TEST_RESOURCES";
@@ -193,6 +194,7 @@ fn the_demo_shows_what_its_menu_says() {
     every_result_of_the_history_opens(&demo);
     history::the_history_is_changed(&demo);
     comparison::results_are_compared(&demo);
+    sharing::results_are_shared(&demo);
     results::what_a_result_has_is_changed(&demo);
 
     demo.window.destroy();

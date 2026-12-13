@@ -179,6 +179,15 @@ fn install_actions(class: &mut <imp::ResultDialog as ObjectSubclass>::Class) {
     class.install_action("result.run-again", None, |dialog, _, _| {
         dialog.leave_for(|window, id| window.repeat_result(&id));
     });
+    class.install_action_async("result.share", None, |dialog, _, _| async move {
+        // A note that is still typed is shared as it is now: "Share Result" follows what is written.
+        dialog.forget_rest();
+        let next = dialog.imp().draft.borrow_mut().rested();
+        dialog.go_on(next);
+        if let Some((window, id)) = dialog.window().zip(dialog.id()) {
+            window.share(id).await;
+        }
+    });
     class.install_action_async("result.mark-baseline", None, |dialog, _, _| async move {
         if let Some((window, id)) = dialog.window().zip(dialog.id()) {
             dialog.tell(&window.mark_baseline(id).await);
@@ -226,6 +235,7 @@ impl ResultDialog {
         imp.block_sizes.show(view.block_sizes.as_ref());
         imp.write_curve
             .show(view.write.clone().map(Rc::new).as_ref());
+        dialog.action_set_enabled("result.share", view.answer.has_values);
         imp.id.get_or_init(|| id);
         imp.view.get_or_init(|| view);
         dialog.show(beside, false, false);
@@ -284,6 +294,7 @@ impl ResultDialog {
         }
         imp.deleted.set_revealed(true);
         for action in [
+            "result.share",
             "result.run-again",
             "result.mark-baseline",
             "result.remove-baseline",

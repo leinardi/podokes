@@ -32,6 +32,7 @@ use crate::{
     live_run::LiveRun,
     place_entry::{PlaceEntry, Target},
     settings::TestSettings,
+    share::{Shared, model::Computer},
     start_view::Setup,
     write_limit,
 };
@@ -76,6 +77,31 @@ impl Application {
     pub(crate) fn shown_record(&self) -> Option<RunId> {
         let run = self.imp().run.borrow();
         run.as_ref().and_then(LiveRun::record).cloned()
+    }
+
+    /// The record of the test that has ended and is still shown, if it has something to share.
+    pub(crate) fn record_to_share(&self) -> Option<RunId> {
+        let run = self.imp().run.borrow();
+        let run = run.as_ref().filter(|_| !self.is_testing())?;
+        run.record().filter(|_| run.state().has_values()).cloned()
+    }
+
+    /// What is shared of the result `id`. It and the private names of this computer are read off the main thread. None when
+    /// it cannot be read any more or has no value.
+    pub(crate) async fn share(&self, id: RunId) -> Option<Shared> {
+        let paths = self.paths().clone();
+        let root = match self.imp().stage.get() {
+            Some(stage) => stage.root(),
+            None => self.bench().root.clone(),
+        };
+        let read = move || {
+            let loaded = history::load(&paths, &id)?;
+            Shared::of(&loaded, &Computer::read(&root, &paths.data))
+        };
+        gio::spawn_blocking(read).await.unwrap_or_else(|_| {
+            tracing::error!("Reading a record to share panicked");
+            None
+        })
     }
 
     /// What can be compared of the results `ids`, read off the main thread. One that cannot be read any more is left out.

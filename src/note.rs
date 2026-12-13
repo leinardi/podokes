@@ -38,6 +38,7 @@ pub(crate) enum Glyph {
     Equal,
     Up,
     Down,
+    Private,
 }
 
 impl Glyph {
@@ -63,6 +64,7 @@ impl Glyph {
             Self::Equal => "podokes-equal-symbolic",
             Self::Up => "go-up-symbolic",
             Self::Down => "go-down-symbolic",
+            Self::Private => "channel-secure-symbolic",
         }
     }
 }

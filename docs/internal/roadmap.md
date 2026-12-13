@@ -1195,7 +1195,16 @@ to 37 and 44, and the sections "In the application (M6)") and in
    - Done when: DW, plus a test looks for the serial number, the names of the computer and of the
      user, the folder paths and the name of the place in every form, and finds none; the note is
      there only when it was asked for; what was not verified says so in each, and each names fio;
-     the states 47 to 50 and 55 are in the capture.
+     the states 47 to 50 and 55 are in the capture. **Done** on 2026-12-09: all of it holds. Private
+     names are planted in every field of a record that can have one, and none is in the card, the
+     text, JSON or CSV; nor do the 19 records of real drives give away their place, serial hash or
+     ID. On this machine and in its Flatpak nothing that a model is compared with is unreadable, so
+     the models are shared. `make demo-check` looks at the texts of each card, also a third longer
+     and mirrored, and finds none that touches another; what is copied and saved is what is shown,
+     and nothing is saved while a test runs. JSON gives a time in seconds and nanoseconds, as
+     `podokes run` does. The capture has 441 pictures, 22 more than before. They showed that the
+     dialog stayed as high as the image when another part was opened, which is corrected and
+     checked.
    - Decided: one value filled field by field is all that is shared, and the model is left out when
      a private name is in it or could not be looked for.
 7. **(code) Preferences, the support report, the shortcuts and About.** The groups of the

@@ -161,7 +161,7 @@ fn table(kind: Kind, values: &[ValueResult]) -> Vec<String> {
 
 /// The values with fewer repeats than the `most` the heading says: a stop in the middle of a round
 /// leaves them.
-fn fewer(kind: Kind, values: &[ValueResult], most: usize) -> Vec<String> {
+pub(crate) fn fewer(kind: Kind, values: &[ValueResult], most: usize) -> Vec<String> {
     (1..most)
         .rev()
         .filter_map(|count| {
@@ -178,7 +178,8 @@ fn fewer(kind: Kind, values: &[ValueResult], most: usize) -> Vec<String> {
         .collect()
 }
 
-fn cell(value: Option<&ValueResult>) -> String {
+/// The median of `value` with its range.
+pub(crate) fn cell(value: Option<&ValueResult>) -> String {
     let Some(value) = value else {
         return NOTHING.to_owned();
     };
@@ -204,7 +205,7 @@ fn row(name: &str, reading: &str, writing: &str) -> String {
     format!("{name:<names$}{reading:>cells$}{writing:>cells$}")
 }
 
-fn full_speeds(found: FullSpeeds) -> String {
+pub(crate) fn full_speeds(found: FullSpeeds) -> String {
     gettext_f(
         "Full speed from {reading} (reading) and {writing} (writing).",
         &[

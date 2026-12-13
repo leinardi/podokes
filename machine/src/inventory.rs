@@ -22,9 +22,9 @@ use std::{collections::BTreeSet, fmt};
 
 use crate::{
     drive_id::hexadecimal,
-    identity::Identity,
+    identity::{Identity, Missing, hidden_by},
     mountinfo::{self, Line},
-    root::{Bound, Root},
+    root::{Bound, Outcome, Root},
 };
 
 /// The attributes of a drive, of its namespaces and of the device it hangs from that identify it.
@@ -87,6 +87,7 @@ pub enum Words {
 pub struct Inventory {
     needles: BTreeSet<Needle>,
     values: usize,
+    missing: BTreeSet<Missing>,
 }
 
 impl fmt::Debug for Inventory {
@@ -94,15 +95,20 @@ impl fmt::Debug for Inventory {
         formatter
             .debug_struct("Inventory")
             .field("values", &self.values)
+            .field("missing", &self.missing)
             .finish_non_exhaustive()
     }
 }
 
 impl Inventory {
-    /// The private values below `root`, which must be live, and the names of `identity`.
+    /// The private values below `root`, which must be live, and the names of `identity`. What could not be read is
+    /// in [`Inventory::missing`].
     #[must_use]
     pub fn gather(root: &Root, identity: &Identity) -> Self {
-        let mut inventory = Self::default();
+        let mut inventory = Self {
+            missing: identity.missing().clone(),
+            ..Self::default()
+        };
         for name in identity
             .host()
             .into_iter()
@@ -113,7 +119,7 @@ impl Inventory {
         }
         inventory.gather_drives(root);
         inventory.gather_udev(root);
-        for name in root.read_dir("/sys/fs/btrfs").unwrap_or_default() {
+        for name in inventory.list(root, "/sys/fs/btrfs") {
             if name.len() == 36 && name.contains('-') {
                 inventory.add(&name);
             }
@@ -132,6 +138,12 @@ impl Inventory {
                 self.add_always(line);
             }
         }
+    }
+
+    /// What is not in it because it could not be read: the parts of the identity, and each file that is there.
+    #[must_use]
+    pub const fn missing(&self) -> &BTreeSet<Missing> {
+        &self.missing
     }
 
     /// How many values there are.
@@ -167,11 +179,24 @@ impl Inventory {
         })
     }
 
+    /// What `outcome` gave of the file or the folder `path`, which is missing when it is there and gave nothing.
+    fn found<T>(&mut self, path: &str, outcome: Outcome<T>) -> Option<T> {
+        outcome
+            .map_err(|failure| self.missing.extend(hidden_by(failure, path)))
+            .ok()
+    }
+
+    /// The names in the folder `path`.
+    fn list(&mut self, root: &Root, path: &str) -> Vec<String> {
+        self.found(path, root.read_dir(path)).unwrap_or_default()
+    }
+
     fn gather_drives(&mut self, root: &Root) {
         let mut directories = BTreeSet::new();
         for class in ["/sys/block", "/sys/class/nvme"] {
-            for name in root.read_dir(class).unwrap_or_default() {
-                let Ok(real) = root.real_path(&format!("{class}/{name}")) else {
+            for name in self.list(root, class) {
+                let link = format!("{class}/{name}");
+                let Some(real) = self.found(&link, root.real_path(&link)) else {
                     continue;
                 };
                 directories.insert(format!("{real}/device"));
@@ -181,7 +206,8 @@ impl Inventory {
                     directories.insert(directory.to_owned());
                     directory = directory.rsplit_once('/').map_or("", |(parent, _)| parent);
                 }
-                if let Ok(uuid) = root.read_text(&format!("{real}/dm/uuid"), Bound::ATTRIBUTE) {
+                let uuid = format!("{real}/dm/uuid");
+                if let Some(uuid) = self.found(&uuid, root.read_text(&uuid, Bound::ATTRIBUTE)) {
                     self.add(&uuid);
                     for part in uuid.trim().split('-').filter(|part| part.len() >= 16) {
                         self.add(part);
@@ -192,7 +218,7 @@ impl Inventory {
         for directory in directories {
             for attribute in DRIVE_ATTRIBUTES {
                 let path = format!("{directory}/{attribute}");
-                if let Ok(value) = root.read_bytes(&path, Bound::ATTRIBUTE) {
+                if let Some(value) = self.found(&path, root.read_bytes(&path, Bound::ATTRIBUTE)) {
                     self.add_bytes(&value);
                     // The number of `eui.<number>` and its like.
                     if let Some((_, number)) = String::from_utf8_lossy(&value).split_once('.') {
@@ -200,10 +226,12 @@ impl Inventory {
                     }
                 }
             }
-            if let Ok(page) = root.read_bytes(&format!("{directory}/vpd_pg80"), Bound::VPD) {
+            let path = format!("{directory}/vpd_pg80");
+            if let Some(page) = self.found(&path, root.read_bytes(&path, Bound::VPD)) {
                 self.add_bytes(page.get(4..).unwrap_or_default());
             }
-            if let Ok(page) = root.read_bytes(&format!("{directory}/vpd_pg83"), Bound::VPD) {
+            let path = format!("{directory}/vpd_pg83");
+            if let Some(page) = self.found(&path, root.read_bytes(&path, Bound::VPD)) {
                 self.add_designators(page.get(4..).unwrap_or_default());
             }
         }
@@ -235,13 +263,13 @@ impl Inventory {
     }
 
     fn gather_udev(&mut self, root: &Root) {
-        for name in root.read_dir("/run/udev/data").unwrap_or_default() {
+        for name in self.list(root, "/run/udev/data") {
             // Block devices only: the readers open no other.
             if !name.starts_with('b') {
                 continue;
             }
-            let Ok(data) = root.read_bytes(&format!("/run/udev/data/{name}"), Bound::UDEV_DATA)
-            else {
+            let path = format!("/run/udev/data/{name}");
+            let Some(data) = self.found(&path, root.read_bytes(&path, Bound::UDEV_DATA)) else {
                 continue;
             };
             let property = |name: &str| {
@@ -265,7 +293,8 @@ impl Inventory {
 
     /// Adds the network shares, their servers and the ZFS datasets.
     fn gather_sources(&mut self, root: &Root) {
-        let Ok(mounts) = root.read_bytes(mountinfo::PATH, Bound::MOUNTINFO) else {
+        let mounts = root.read_bytes(mountinfo::PATH, Bound::MOUNTINFO);
+        let Some(mounts) = self.found(mountinfo::PATH, mounts) else {
             return;
         };
         for line in String::from_utf8_lossy(&mounts).lines() {
@@ -306,7 +335,7 @@ impl Inventory {
     /// Adds the names of the installed snaps, each of which has a mount.
     fn gather_packages(&mut self, root: &Root) {
         for folder in ["/snap", "/var/lib/snapd/snap"] {
-            for name in root.read_dir(folder).unwrap_or_default() {
+            for name in self.list(root, folder) {
                 // What every installation has.
                 if !["README", "bin", "snapd"].contains(&name.as_str()) {
                     self.add_name(&name);

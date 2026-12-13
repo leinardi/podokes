@@ -761,6 +761,60 @@ fn the_comparisons_are_told_apart() {
     }
 }
 
+/// The dialog of one shared result is no picture of another, nor of another part of it.
+#[test]
+fn the_shared_results_are_told_apart() {
+    let states = [
+        State::ShareQuick,
+        State::ShareBlocks,
+        State::ShareSustained,
+        State::ShareText,
+        State::ShareNoFio,
+    ];
+    let model = PlaceId::Home.model();
+    let of = |state: State| {
+        let kind = if state == State::ShareBlocks {
+            Kind::BlockSizes
+        } else if state == State::ShareSustained {
+            sustained_write().kind
+        } else {
+            usual_test().kind
+        };
+        let version = (state != State::ShareNoFio).then_some(FIO);
+        let measured_with = share::measured_with(version);
+        let mut dialog = texts(&["Share Result", "Include the Note"]);
+        if state == State::ShareText {
+            dialog.push("Copy Text".to_owned());
+            dialog.push(format!("{model} · NVMe\n\n{measured_with}."));
+        } else {
+            dialog.extend([
+                "Copy Image".to_owned(),
+                sentences::kind(kind),
+                model.clone(),
+                measured_with,
+            ]);
+        }
+        dialog
+    };
+    for state in states {
+        for other in states {
+            let readiness = super::dialog_of_share(state, PlaceId::Home, &of(other));
+            assert_eq!(
+                readiness.is_ok(),
+                state == other,
+                "{} while {} is shown: {readiness:?}",
+                state.id(),
+                other.id()
+            );
+        }
+        for part in 0..of(state).len() {
+            let mut without = of(state);
+            without.remove(part);
+            assert!(super::dialog_of_share(state, PlaceId::Home, &without).is_err());
+        }
+    }
+}
+
 /// The page of a place is no picture of the dialog before block sizes, and the dialog alone is none either.
 #[test]
 fn the_dialog_before_block_sizes_is_looked_for() {

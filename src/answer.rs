@@ -96,6 +96,8 @@ pub(crate) struct Answer {
     /// What can be done with the baseline of its place, and why not now.
     pub(crate) offer: Option<Offer>,
     pub(crate) obstacle: Option<Obstacle>,
+    /// Whether it has a value, without which there is nothing to share.
+    pub(crate) has_values: bool,
     /// Whether the test can be started again here: not on a drive that is gone.
     pub(crate) has_run_again: bool,
 }
@@ -155,6 +157,7 @@ impl Answer {
             },
             offer: None,
             obstacle: None,
+            has_values,
             has_run_again: end.how != How::Failed(Failure::Unplugged),
         }
     }
@@ -179,6 +182,7 @@ impl Answer {
             },
             offer: None,
             obstacle: None,
+            has_values,
             has_run_again: true,
         }
     }
@@ -196,6 +200,7 @@ impl Answer {
             notes: Vec::new(),
             offer: None,
             obstacle: None,
+            has_values: false,
             has_run_again: true,
         }
     }

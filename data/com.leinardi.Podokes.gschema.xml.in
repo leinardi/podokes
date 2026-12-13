@@ -43,5 +43,15 @@
       <default>10</default>
       <summary>How much of the drive a sustained write writes at most, in percent</summary>
     </key>
+    <key name="image-style" type="s">
+      <choices>
+        <choice value="window"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+      </choices>
+      <default>'window'</default>
+      <summary>Style of the image of a shared result</summary>
+      <description>That of the window until another one was chosen.</description>
+    </key>
   </schema>
 </schemalist>

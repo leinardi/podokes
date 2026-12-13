@@ -19,12 +19,13 @@
 //! `PodokesApplication`: the single-instance application object, its actions, and the state that the window
 //! shows.
 
-use std::{cell::Ref, fmt, path::PathBuf, sync::Arc};
+use std::{cell::Ref, fmt, mem::discriminant, path::PathBuf, sync::Arc};
 
 use adw::{prelude::*, subclass::prelude::*};
 use bench::{
     file::RunId,
     record::ChangeError,
+    test::Kind,
     time::{Clock as _, SystemClock},
 };
 use gtk::{gio, glib, glib::clone};
@@ -34,7 +35,7 @@ use crate::{
     conditions::{ConditionsWorker, Observed, Watched},
     config,
     demo::Session,
-    history::{self, History, OfWhat},
+    history::{self, History, OfWhat, PastRun},
     history_view::{Filter, HistoryView, SelectionView},
     history_worker::{Answer, Change, Changed, HistoryWorker, is_busy},
     live_run::LiveRun,
@@ -302,6 +303,7 @@ impl Application {
         self.set_accels_for_action("win.search-history", &["<Control>f"]);
         self.set_accels_for_action("win.another-folder", &["<Control>o"]);
         self.set_accels_for_action("win.preferences", &["<Control>comma"]);
+        self.set_accels_for_action("win.share", &["<Shift><Control>s"]);
         self.set_accels_for_action("win.start-test", &["<Control>Return", "<Control>KP_Enter"]);
         self.set_accels_for_action("win.stop-test", &["<Control>period"]);
     }
@@ -765,6 +767,18 @@ impl Application {
     pub(crate) fn newest_quick(&self) -> Option<RunId> {
         let history = self.imp().history.borrow();
         history.newest_quick().map(|run| run.id.clone())
+    }
+
+    /// The newest test of this `kind` on the drive of `entry`, which the demo shares.
+    pub(crate) fn newest_on_drive(&self, entry: &PlaceEntry, kind: Kind) -> Option<RunId> {
+        let is_it = |run: &&&PastRun| discriminant(&run.test.kind) == discriminant(&kind);
+        let history = self.imp().history.borrow();
+        history
+            .of(entry)
+            .runs
+            .iter()
+            .find(is_it)
+            .map(|run| run.id.clone())
     }
 
     /// What the record `id` shows, read off the main thread. None when it cannot be read.

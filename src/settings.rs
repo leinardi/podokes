@@ -29,6 +29,8 @@ pub(crate) const REPEATS: &str = "repeats";
 pub(crate) const READING_ONLY: &str = "reading-only";
 pub(crate) const SUSTAINED_MINUTES: &str = "sustained-minutes";
 pub(crate) const SUSTAINED_SHARE: &str = "sustained-share";
+/// The style of the image of a result: "window" until one was chosen.
+pub(crate) const IMAGE_STYLE: &str = "image-style";
 /// The keys of the tests.
 pub(crate) const TEST_KEYS: [&str; 5] = [
     FILE_SIZE,

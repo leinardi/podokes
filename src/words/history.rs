@@ -38,7 +38,7 @@ pub(crate) fn empty() -> (String, String) {
     (
         gettext("No Results Yet"),
         gettext(
-            "Every test is kept here with everything it measured, so you can look it up later.",
+            "Every test is kept here with everything it measured, so you can look it up later, add a note, compare it or share it.",
         ),
     )
 }

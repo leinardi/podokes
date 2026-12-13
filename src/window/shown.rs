@@ -18,7 +18,7 @@
 
 use adw::{prelude::*, subclass::prelude::*};
 
-use super::Window;
+use super::{Window, result_card::ResultCard};
 
 /// The texts on the screen.
 #[derive(Debug, Default)]
@@ -42,13 +42,21 @@ fn children(widget: &gtk::Widget) -> impl Iterator<Item = gtk::Widget> + use<> {
     std::iter::successors(widget.first_child(), WidgetExt::next_sibling)
 }
 
-/// The texts of the labels below `widget` that are on the screen.
+/// The texts of the labels, cards and text views below `widget` that are on the screen.
 fn texts(widget: &gtk::Widget) -> Vec<String> {
     if !widget.is_mapped() {
         return Vec::new();
     }
     if let Some(label) = widget.downcast_ref::<gtk::Label>() {
         return vec![label.text().into()];
+    }
+    if let Some(card) = widget.downcast_ref::<ResultCard>() {
+        return card.texts();
+    }
+    if let Some(view) = widget.downcast_ref::<gtk::TextView>() {
+        let buffer = view.buffer();
+        let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
+        return vec![text.into()];
     }
     children(widget).flat_map(|child| texts(&child)).collect()
 }

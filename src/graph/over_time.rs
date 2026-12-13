@@ -331,7 +331,7 @@ fn step(end: u64) -> u64 {
     STEPS.into_iter().find(is_enough).unwrap_or(LONGEST_STEP)
 }
 
-fn ticks(end: u64) -> Vec<Tick> {
+pub(super) fn ticks(end: u64) -> Vec<Tick> {
     let step = step(end);
     (0..=end / (step * 1_000))
         .map(|index| {
@@ -384,6 +384,31 @@ fn moments(stretches: &[Stretch]) -> Vec<Moment> {
             }
         })
         .collect()
+}
+
+/// The lines between the gaps of `moments`, on an axis up to `end` milliseconds and a scale up to `top`.
+fn runs(moments: &[Moment], end: u64, top: u64) -> Vec<Vec<Spot>> {
+    moments
+        .split(|moment| moment.speed.is_none())
+        .filter_map(|run| {
+            let spot = |time, moment: &Moment| Spot {
+                along: share(time, end),
+                height: share(moment.speed.unwrap_or(0), top),
+            };
+            // It begins where its first second does, so that a second alone is a line too.
+            let first = run.first()?;
+            let ends = run.iter().map(|moment| spot(moment.to, moment));
+            Some([spot(first.from, first)].into_iter().chain(ends).collect())
+        })
+        .collect()
+}
+
+/// The lines of `stretches` on a scale up to `top`, thinned for a graph that is `width` wide, and the milliseconds that
+/// their axis ends at.
+pub(super) fn whole(stretches: &[Stretch], top: u64, width: f32) -> (Vec<Vec<Spot>>, u64) {
+    let moments = moments(stretches);
+    let end = moments.last().map_or(0, |moment| moment.to).max(1);
+    (drawn(&runs(&moments, end, top), width), end)
 }
 
 impl Fall {
@@ -456,19 +481,7 @@ impl Graph {
             || with_room(expected.unwrap_or(0), ABOVE_EXPECTED),
             |highest| with_room(highest, ABOVE_MEASURED),
         ));
-        let runs = moments
-            .split(|moment| moment.speed.is_none())
-            .filter_map(|run| {
-                let spot = |time, moment: &Moment| Spot {
-                    along: share(time, end),
-                    height: share(moment.speed.unwrap_or(0), top),
-                };
-                // It begins where its first second does, so that a second alone is a line too.
-                let first = run.first()?;
-                let ends = run.iter().map(|moment| spot(moment.to, moment));
-                Some([spot(first.from, first)].into_iter().chain(ends).collect())
-            })
-            .collect();
+        let runs = runs(&moments, end, top);
         let fall = drop.map(|drop| Fall::of(&drop, end, top));
         Self {
             summary: summary(now, written, drop.as_ref(), progress),

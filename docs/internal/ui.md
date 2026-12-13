@@ -1745,8 +1745,7 @@ result dialog is described in its own part.
 - The body of a stopped test leaves the baseline to the note "Fewer repeats:", which has it. That of
   a full drive asks for some space without an amount, which depends on the test. Every body says
   whether the temporary file was removed or is still there.
-- "Share…" and what is said of a baseline come with M6, "Save Support Report…" and the sentence
-  about it with M7.
+- "Save Support Report…" and the sentence about it come with task 7 of M6.
 
 ### Reading only
 
@@ -2789,9 +2788,6 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
 
 #### In the application (M3, task 8)
 
-- Until M6 the page has the count, the groups by drive and "Show All": no search, no choice of a
-  drive, no "Select". The page without a result says "Every test is kept here with everything it
-  measured, so you can look it up later."
 - A place whose drive is not known, or has no serial number that tells it from another of its model,
   has a group of its own, as on the page of a place: "tank · ZFS pool". The groups of drives and
   places that are there come in the order of the sidebar, then the others, the one with the newest
@@ -2816,9 +2812,9 @@ An AdwHeaderBar with, at its end (Main 1655-1664):
 - Records that cannot be read at all are counted in a last group "Results That Cannot Be Read":
   those of a newer version, with "Update Podokes to see them again.", and damaged ones, with
   "Podokes leaves their files as they are." They are not in the count of the results.
-- The note, the menu and "Share" come with M6, see below. The title of the dialog is in header
-  capitals, "Quick Test, 20 Nov 2026". It reads the record again, off the main thread; one that is
-  gone since is told in a toast, "This result can no longer be read", and leaves the list.
+- For the note, the menu and "Share" see below. The title of the dialog is in header capitals,
+  "Quick Test, 20 Nov 2026". It reads the record again, off the main thread; one that is gone since
+  is told in a toast, "This result can no longer be read", and leaves the list.
 - Block sizes and sustained writes open with the cards of their pages: their answer, their graph and
   their values, block sizes since M4 and sustained writes since M5.
 
@@ -3092,7 +3088,8 @@ row by row", Compare 73-84):
 An AdwDialog, content width 620, titled "Share Result", with an AdwHeaderBar (Main 196-222). It
 opens from "Share…" on a verdict card, from the result dialog's "Share" button and with Shift+Ctrl+S
 on an open result or a finished run (Main 1030, 1664, 1447). It always opens on "Image" with
-"Include the Note" off; the image style keeps the last choice, light at first (Main 1418, 1226).
+"Include the Note" off; the image starts with the style of the window and keeps the last choice
+(Main 1418, 1226; rule 34).
 
 Content, top to bottom:
 
@@ -3153,15 +3150,32 @@ card, the text or the files, with two exceptions, the model and the note, which 
   and a row in the dialog says why: "The drive’s model is left out: a private name was found in
   it.", "The drive’s model is left out: Podokes could not read everything it has to be compared
   with." or, for a virtual drive and any other, "The drive’s model is left out: this is not a kind
-  of drive whose model is known to be one." Nothing brings it back. A name that the computer had
-  once, and that somebody gave to a drive, is not found: that is why the row on privacy says that
-  the model is shared as the drive reports it.
+  of drive whose model is known to be one." The second is also said of a USB drive that is not
+  plugged in and is known by more than one serial number, such as one in an enclosure that has its
+  own, or whose record is older than M6 and does not say so. Nothing else brings it back. A name that
+  the computer had once, and that somebody gave to a drive, is not found: that is why the row on
+  privacy says that the model is shared as the drive reports it.
 - **The note** is the user's own text and goes out as it was written, only with "Include the Note".
 
 Nor is the time zone in them, the release of the kernel, the ID of the run, or the free text of a
 failure, whose kind is named. The card and the text name the drive by its model and the place by its
 connection and filesystem, never by its name or mount point (Main 1123-1128, 1146-1149). The fio
 command with the real folder path is not part of sharing (research Interface).
+
+#### In the application (M6)
+
+- "Share" of the result dialog is insensitive for a run without values and for a result that was
+  deleted while its dialog is open (rule 34). A result whose record can no longer be read opens
+  nothing and has the toast of History, "This result can no longer be read".
+- A note that is still typed in the result dialog is saved before the share dialog opens over it,
+  and a note that changes elsewhere changes in the open dialog too.
+- The style of the image is the setting `image-style`: `window` until one is chosen, then `light`
+  or `dark`.
+- "Save Image…" and both "Save…" are insensitive while a test runs, with the tooltip "Not while a
+  test runs", since the file can be on the drive that is measured. Copying works.
+- A file that could not be written has the toast "{file} could not be saved". A new toast takes the
+  place of the one before.
+- The dialog is as high as the open part needs.
 
 ### Result card
 
@@ -3212,6 +3226,21 @@ being centred on its tick (since round 5).
 A failed run that has values can be shared. Its card says ", failed" after the kind, and the title
 of the failure (rule 34); the prototype's did not (gap H4).
 
+In the application (M6):
+
+- After the kind come ", stopped", ", ended at its limit" or ", failed", and ", damaged" where a
+  part of the record cannot be read any more.
+- The foot has four more lines. With the cross, for block sizes and a sustained write: "Some values
+  did not come from the drive; they are left out". With the question mark: "Not verified: the
+  drive’s counters could not always be read" and "Not verified: the test broke off before its value
+  was checked". The average of a sustained write that is not from the drive is left out.
+- A folder reached indirectly has no filesystem in its line, since the one that is seen is that of
+  the service in between. A filesystem that Podokes does not know is "other filesystem".
+- On Btrfs a value of ordinary files that came from memory is "Normal files: not from the drive",
+  and one with fewer repeats has them behind it: "Normal files {v} (3 of 5)".
+- Block sizes of a test that was stopped in the middle of a round are "Median of 2 to 3 repeats at 13
+  block sizes", and after one round "Speeds of 1 repeat at 13 block sizes".
+
 A long model or note is cut with an ellipsis. The versions of Podokes and fio are those that
 measured, from the record; one that is not of a form that Podokes gives itself is "version not
 recorded".
@@ -3241,10 +3270,19 @@ columns are made with spaces for a monospace code block:
    it was measured: "Measured with fio {version}." or "Measured with fio, version not recorded."
    (since round 5)
 
+In the application (M6) the columns are as wide as their longest cell, with two spaces between
+them, instead of the 28, 20 and 12 characters above, and no line ends with a space (rule 34). The
+first line has the remarks of the card in brackets, "(stopped, damaged)", and after them the title
+of a failure.
+A value from memory is "not from drive" and one of ordinary files "normal files not from drive"; the
+trust line is then "Some values did not come from the drive; their place says so." The amounts of a
+sustained write are joined by a dot, and a table with fewer repeats than the test has rounds says so
+below, as the page does.
+
 #### Example
 
-A quick test on drive A with its note included (the prototype pads each code line with spaces to
-28 characters, which are left out here):
+A quick test on drive A with its note included, in the widths of the prototype (which pads each code
+line with spaces to 28 characters, left out here):
 
 ```text
 Podokes 0.1.0 · Quick test · 14 Mar 2026 · "After the firmware update"

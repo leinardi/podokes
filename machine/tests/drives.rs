@@ -528,6 +528,27 @@ fn two_drives_of_one_enclosure_are_two() {
     assert_eq!(hashes(&enclosure("0000", &[(1, None)])), [None]);
 }
 
+/// Then a text can be compared with its hash, and otherwise not.
+#[test]
+fn a_drive_says_whether_one_serial_number_is_all_it_is_known_by() {
+    const ENCLOSURE: &str = "31393430";
+    let is_one = |unit: (u8, Option<&str>)| {
+        let drives = enclosure(ENCLOSURE, &[unit]);
+        let alone = IdentityKey::new([1; 32]).hash(ENCLOSURE);
+        assert_eq!(
+            hashes(&drives) == [alone],
+            drives[0].is_known_by_one_serial(),
+            "{unit:?}"
+        );
+        drives[0].is_known_by_one_serial()
+    };
+    assert!(is_one((0, None)));
+    assert!(is_one((0, Some(ENCLOSURE))));
+    assert!(!is_one((0, Some("A1B2C3D4"))));
+    assert!(!is_one((1, None)));
+    assert!(!enclosure("0000", &[(0, None)])[0].is_known_by_one_serial());
+}
+
 #[test]
 fn a_filler_does_not_hide_a_serial_number() {
     let shown = |drive: &Drive| drive.serial.as_ref().map(|serial| serial.expose().clone());

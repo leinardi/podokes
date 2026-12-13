@@ -78,6 +78,10 @@ pub struct PlaceInfo {
 pub struct DriveInfo {
     /// What it is known by.
     pub id: DriveId,
+    /// Whether the hash in it is that of one serial number alone. Not so for some drives in USB enclosures, and not
+    /// known, which is the same, for a record from before this was kept.
+    #[serde(default)]
+    pub is_hash_of_one_serial: bool,
     /// Its size, in bytes.
     pub size: Reading<u64>,
     /// How it is connected.
@@ -179,6 +183,7 @@ impl DriveInfo {
             |key| drive.id(key),
         );
         Self {
+            is_hash_of_one_serial: id.serial_hash.is_some() && drive.is_known_by_one_serial(),
             id,
             size: drive.size,
             transport: drive.transport,

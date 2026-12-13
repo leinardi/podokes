@@ -23,7 +23,7 @@
 //! every Rust source of `src/`, listed or not, so a file that gains its first translatable string is
 //! already clean. The rules of the list are those of Cautes.
 
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 use meta::repo;
 use repo_meta::flatpak::string_continuation_problems;
@@ -137,4 +137,46 @@ fn rust_sources_have_no_string_continuations() {
         .1
         .push_str("\nconst TEXT: &str = \"it may \\\n    never be translated\";\n");
     assert_eq!(string_continuation_problems(&sources).len(), 1);
+}
+
+/// The singulars that two calls give different plurals. A catalogue has one entry for a singular, so one of the two
+/// would get the translation of the other.
+fn plural_problems(sources: &[(String, String)]) -> Vec<String> {
+    let calls = pattern(
+        r#"\bngettext(?:_f)?\(\s*(?://[^\n]*\s*)*"((?:[^"\\]|\\.)*)",\s*(?://[^\n]*\s*)*"((?:[^"\\]|\\.)*)""#,
+    );
+    let mut plurals: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut problems = Vec::new();
+    for (path, content) in sources {
+        for call in calls.captures_iter(content) {
+            let (singular, plural) = (call[1].to_owned(), call[2].to_owned());
+            let (first, there) = plurals
+                .entry(singular.clone())
+                .or_insert_with(|| (plural.clone(), path.clone()));
+            if *first != plural {
+                problems.push(format!(
+                    "{path}: \"{singular}\" has the plural \"{plural}\", and \"{first}\" in {there}"
+                ));
+            }
+        }
+    }
+    problems
+}
+
+#[test]
+fn a_singular_has_one_plural() {
+    let mut sources = sources();
+    sources.retain(|(path, _)| has_extension(path, "rs"));
+    let problems = plural_problems(&sources);
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+
+    // The negative control: another plural of a singular that is there, with a comment for translators before it.
+    let (_, results) = sources
+        .iter_mut()
+        .find(|(path, _)| path == "src/words/result.rs")
+        .unwrap_or_else(|| panic!("src/words/result.rs is gone"));
+    results.push_str(
+        "\nngettext_f(\n    // Translators: a sample.\n    \"{count} repeat\",\n    \"All {count} repeats\",\n);\n",
+    );
+    assert_eq!(plural_problems(&sources).len(), 1);
 }

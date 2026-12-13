@@ -561,7 +561,8 @@ When the record is on the drive under test, or that is not known, it waits in me
 and is written between two, so that it does not disturb the measurement.
 
 The drive is in the record by its `DriveId`: the model, and a hash of the serial number with the key
-of this installation, `identity.key`, which the first run makes. Notes and the baseline of each
+of this installation, `identity.key`, which the first run makes. `is_hash_of_one_serial` says whether
+the hash covers one serial number and nothing else. Notes and the baseline of each
 place are kept apart from the records, in `$XDG_DATA_HOME/podokes/history.json`, so that a record is
 never rewritten.
 
@@ -788,7 +789,8 @@ A field that is allowed can still hold what is not, so the texts are checked:
   login and the home folder of its user, and the identifiers of the drives that are there.
   `Identity::read` and `Inventory::gather` say what they could not read; a file that does not exist
   is not missing. A record without a serial hash is incomplete, unless its drive is there and has no
-  serial number.
+  serial number. So is that of a USB drive whose hash covers more than one serial number, or does not
+  say so, unless that drive is there: nothing in a model can be compared with such a hash.
 - With a hit, or with something missing, the model is "Drive". The dialog says why, and the commands
   do on standard error. A name that the computer had once is not found, so nothing promises more
   than that the model is shared as the drive reports it.
@@ -796,12 +798,17 @@ A field that is allowed can still hold what is not, so the texts are checked:
 
 **JSON** has `"format": 1` of its own and everything that was measured: the kind and the settings,
 the fields `podokes` and `fio` with the versions that measured (null when not known), the start in
-UTC, each repeat with its job, counters and check, the seconds, the gaps and the end.
+UTC, each repeat with its job, counters and check, the seconds, the gaps and the end. Amounts are in
+bytes, and a time is an object with `secs` and `nanos`, as in what `podokes run` prints. `note` is
+there only when it is asked for.
 
 **CSV** is in English, with fixed columns, decimal points and the quotes of RFC 4180. Its columns
-include `podokes_version` and `fio_version`; the seconds of a sustained write have
-`drive_wrote_bytes`. The note, when it is asked for, is the last column, and one that a spreadsheet
-would take for a formula gets an apostrophe before it.
+include `podokes_version` and `fio_version`. What is said of the whole test comes first and is the
+same in every line. Then a quick test and block sizes have a line for each repeat, and a sustained
+write one for each second and each gap. Its `drive_wrote_bytes` is what the drive had written since
+the start; it is empty from the first gap on whose bytes are not known. A sustained write without a
+second has one line. The note, when it is asked for, is the last column. A note or a model that a
+spreadsheet would take for a formula gets an apostrophe before it.
 
 ## Desktop integration
 

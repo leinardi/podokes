@@ -239,7 +239,7 @@ fn line(snapshot: &gtk::Snapshot, from: (f32, f32), to: (f32, f32), colour: &gdk
 }
 
 /// A closed or an open line through `points`.
-fn path(points: impl IntoIterator<Item = (f32, f32)>, is_closed: bool) -> gsk::Path {
+pub(super) fn path(points: impl IntoIterator<Item = (f32, f32)>, is_closed: bool) -> gsk::Path {
     let path = gsk::PathBuilder::new();
     for (index, (x, y)) in points.into_iter().enumerate() {
         if index == 0 {

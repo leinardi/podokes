@@ -351,6 +351,13 @@ impl Hardware {
                 self.usb_drive(&mut machine, Usb::Card, 2);
             }
         }
+        // Who uses it: what is shared of a result is compared with these names.
+        machine.file("/proc/sys/kernel/hostname", "workbench\n");
+        machine.file("/proc/self/status", "Uid:\t1000\t1000\t1000\t1000\n");
+        machine.file(
+            "/etc/passwd",
+            "alex:x:1000:1000:Alex:/home/alex:/bin/bash\n",
+        );
         if !self.needs_restart {
             machine.folder("/run/media/alex");
         }

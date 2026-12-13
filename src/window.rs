@@ -52,11 +52,13 @@ mod past_row;
 mod place_page;
 mod preferences;
 mod result_actions;
+mod result_card;
 mod result_cell;
 mod result_dialog;
 mod result_row;
 mod results_table;
 mod run_page;
+mod share_dialog;
 mod shown;
 mod sidebar;
 mod sparkline;
@@ -64,8 +66,10 @@ mod spread_strip;
 mod start_dialog;
 mod write_curve;
 
-pub(crate) use self::shown::Shown;
+#[cfg(test)]
+pub(crate) use self::share_dialog::{Format, ShareDialog};
 use self::start_dialog::StartDialog;
+pub(crate) use self::{result_card::ImageStyle, share_dialog::Part, shown::Shown};
 
 /// The ids of the responses of "Stop the Test?", in their order.
 const KEEP: &str = "keep";
@@ -80,8 +84,8 @@ mod imp {
 
     use super::{
         comparison_dialog::ComparisonDialog, history_page::HistoryPage, place_page::PlacePage,
-        result_dialog::ResultDialog, run_only, run_page::RunPage, sidebar::Rows,
-        start_dialog::StartDialog,
+        result_dialog::ResultDialog, run_only, run_page::RunPage, share_dialog::ShareDialog,
+        sidebar::Rows, start_dialog::StartDialog,
     };
     use crate::{
         closing::Close, config, place_entry::PlaceKey, start_view::Setup, words::result as results,
@@ -151,6 +155,8 @@ mod imp {
         pub(super) result: glib::WeakRef<ResultDialog>,
         /// The comparison that was opened last, while it is open.
         pub(super) comparison: glib::WeakRef<ComparisonDialog>,
+        /// "Share Result" as it was opened last, while it is open.
+        pub(super) share: glib::WeakRef<ShareDialog>,
         /// The dialog before a test, while it is open.
         pub(super) start: glib::WeakRef<StartDialog>,
         /// The place whose page was shown last.

@@ -17,12 +17,42 @@
 
 use std::{collections::BTreeSet, fmt};
 
-use crate::root::{Bound, Root};
+use crate::root::{Bound, Failure, Root};
 
 /// Where the kernel gives the host name.
 const HOST_NAME: &str = "/proc/sys/kernel/hostname";
 /// The user database: a line per account, a few hundred bytes each at most.
 const PASSWD_BOUND: Bound = Bound::bytes(1024 * 1024);
+
+/// Something that a lookup of private values did not get, so that what it gives is not all there is.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Missing {
+    /// The name of the computer.
+    ComputerName,
+    /// The ID of the user this process runs as.
+    UserId,
+    /// The account of that user, which the user database does not have.
+    Account,
+    /// A file or a folder that is there and cannot be read, by its path.
+    File(String),
+}
+
+/// What keeps the file `path` from telling its value, if `failure` does. One that is not there, or that has no value,
+/// holds nothing back.
+pub(crate) fn hidden_by(failure: Failure, path: &str) -> Option<Missing> {
+    /// "No such device or address": what a drive without this identifier answers.
+    const ENXIO: i32 = 6;
+    match failure {
+        Failure::Absent
+        | Failure::NotRecorded
+        | Failure::NoValueNow
+        | Failure::Unreadable { errno: Some(ENXIO) } => None,
+        Failure::Denied
+        | Failure::TooLarge { .. }
+        | Failure::NotText
+        | Failure::Unreadable { .. } => Some(Missing::File(path.to_owned())),
+    }
+}
 
 /// The names of the computer and of its user.
 #[derive(Clone, Default, PartialEq, Eq)]
@@ -30,27 +60,45 @@ pub struct Identity {
     host: Option<String>,
     logins: BTreeSet<String>,
     homes: BTreeSet<String>,
+    missing: BTreeSet<Missing>,
 }
 
 impl Identity {
     /// The host name, and the login name and home directory of the user this process runs as, from
     /// the user database. An account that is not in it (a directory service's) has to be added with
-    /// [`Identity::add_account`]. `root` must be live: what is read here enters no recording.
+    /// [`Identity::add_account`]. What could not be read is in [`Identity::missing`]. `root` must be live: what is
+    /// read here enters no recording.
     #[must_use]
     pub fn read(root: &Root) -> Self {
         let mut identity = Self::default();
-        if let Ok(host) = root.read_text(HOST_NAME, Bound::ATTRIBUTE) {
-            identity.set_host(&host);
-        }
-        if let Some(user) = user_id(root) {
-            for (login, id, home) in accounts(root) {
-                if id == user {
-                    identity.add_login(&login);
-                    identity.add_home(&home);
-                }
+        match root.read_text(HOST_NAME, Bound::ATTRIBUTE) {
+            Ok(host) if !host.trim().is_empty() => identity.set_host(&host),
+            Ok(_) | Err(_) => {
+                identity.missing.insert(Missing::ComputerName);
             }
         }
+        let Some(user) = user_id(root) else {
+            identity.missing.insert(Missing::UserId);
+            return identity;
+        };
+        let mut has_account = false;
+        for (login, id, home) in accounts(root) {
+            if id == user {
+                has_account = true;
+                identity.add_login(&login);
+                identity.add_home(&home);
+            }
+        }
+        if !has_account {
+            identity.missing.insert(Missing::Account);
+        }
         identity
+    }
+
+    /// What [`Identity::read`] could not read. A name that names no computer, such as "localhost", is not missing.
+    #[must_use]
+    pub const fn missing(&self) -> &BTreeSet<Missing> {
+        &self.missing
     }
 
     /// Adds the login name `login`, and its home directory if the user database of `root` has it.
@@ -110,6 +158,7 @@ impl fmt::Debug for Identity {
             .field("host", &self.host.is_some())
             .field("logins", &self.logins.len())
             .field("homes", &self.homes.len())
+            .field("missing", &self.missing)
             .finish()
     }
 }

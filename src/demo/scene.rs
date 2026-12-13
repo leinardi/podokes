@@ -16,14 +16,17 @@
 //! The states of the review controls (ui.md, "The states of the review controls") that the milestones so far
 //! show, and what each is made of. The table of the roadmap says which places each is for.
 
-use bench::{event::Failure, test::Test};
+use bench::{
+    event::Failure,
+    test::{Kind, Test},
+};
 use gettextrs::gettext;
 
 use super::{
     hardware::{Computer, PlaceId, Usb},
     stage::{sustained_write, usual_test},
 };
-use crate::start_view::BLOCK_SIZES;
+use crate::{start_view::BLOCK_SIZES, window::Part};
 
 /// A state of the review controls.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -72,6 +75,11 @@ pub(crate) enum State {
     CompareUnlike,
     CompareBlocks,
     CompareSustained,
+    ShareQuick,
+    ShareBlocks,
+    ShareSustained,
+    ShareText,
+    ShareNoFio,
     BlocksStart,
     BlocksRunning,
     BlocksFinished,
@@ -114,7 +122,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 49] = [
+    pub(crate) const ALL: [Self; 54] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -155,6 +163,11 @@ impl State {
         Self::CompareUnlike,
         Self::CompareBlocks,
         Self::CompareSustained,
+        Self::ShareQuick,
+        Self::ShareBlocks,
+        Self::ShareSustained,
+        Self::ShareText,
+        Self::ShareNoFio,
         Self::BlocksStart,
         Self::BlocksRunning,
         Self::BlocksFinished,
@@ -209,6 +222,11 @@ impl State {
             Self::CompareUnlike => "compare-unlike",
             Self::CompareBlocks => "compare-blocks",
             Self::CompareSustained => "compare-sustained",
+            Self::ShareQuick => "share-quick",
+            Self::ShareBlocks => "share-blocks",
+            Self::ShareSustained => "share-sustained",
+            Self::ShareText => "share-text",
+            Self::ShareNoFio => "share-no-fio",
             Self::BlocksStart => "blocks-start",
             Self::BlocksRunning => "blocks-running",
             Self::BlocksFinished => "blocks-finished",
@@ -270,6 +288,11 @@ impl State {
             Self::CompareUnlike => gettext("Compare · Not comparable"),
             Self::CompareBlocks => gettext("Compare · Block sizes, overlaid"),
             Self::CompareSustained => gettext("Compare · Sustained writes, overlaid"),
+            Self::ShareQuick => gettext("Share · A quick test"),
+            Self::ShareBlocks => gettext("Share · Block sizes"),
+            Self::ShareSustained => gettext("Share · A sustained write"),
+            Self::ShareText => gettext("Share · Text for forums"),
+            Self::ShareNoFio => gettext("Share · fio version missing"),
             Self::BlocksStart => gettext("Block sizes · Before the start"),
             Self::BlocksRunning => gettext("Block sizes · Running"),
             Self::BlocksFinished => gettext("Block sizes · Finished"),
@@ -333,9 +356,16 @@ impl State {
             Self::Untestable => one_of(&[GFull, GReadOnly, GNotMounted, GNoAccess], GFull),
             Self::Gone | Self::FailedUnplugged => one_of(&[UsbSsd, Stick, HardDisk], Stick),
             Self::ReadyOther => Target::place(Steam),
-            Self::Plugged | Self::CompareNothing | Self::CompareSame | Self::CompareBlocks => {
-                Target::place(Home)
-            }
+            Self::Plugged
+            | Self::CompareNothing
+            | Self::CompareSame
+            | Self::CompareBlocks
+            | Self::ShareQuick
+            | Self::ShareText
+            | Self::ShareNoFio => Target::place(Home),
+            // Those with such a run.
+            Self::ShareBlocks => one_of(&[Home, Laptop], Home),
+            Self::ShareSustained => one_of(&[Stick, Laptop], Stick),
             // The drives whose runs are like that.
             Self::CompareMixed | Self::CompareSustained => Target::place(Laptop),
             Self::CompareThree => Target::place(HardDisk),
@@ -397,6 +427,7 @@ impl State {
             test: usual_test(),
             run: None,
             is_from_memory: false,
+            lacks_fio_version: false,
             has_leftover: false,
             comes_late: None,
         };
@@ -471,6 +502,11 @@ impl State {
             Self::CompareUnlike => with_page(Page::Compare(Comparison::Unlike)),
             Self::CompareBlocks => with_page(Page::Compare(Comparison::BlockSizes)),
             Self::CompareSustained => with_page(Page::Compare(Comparison::Sustained)),
+            Self::ShareQuick
+            | Self::ShareBlocks
+            | Self::ShareSustained
+            | Self::ShareText
+            | Self::ShareNoFio => self.of_sharing(base),
             Self::BlocksStart => with_page(Page::Before(Before::BlockSizes)),
             Self::SustainedStart => with_page(Page::Before(Before::SustainedWrite)),
             Self::SustainedLarge => with_page(Page::Before(Before::LargeWrite)),
@@ -486,6 +522,32 @@ impl State {
 }
 
 impl State {
+    /// What it is made of as one of the states of "Share Result", from `base`.
+    fn of_sharing(self, base: Scene) -> Scene {
+        if self == Self::ShareBlocks || self == Self::ShareSustained {
+            let test = if self == Self::ShareBlocks {
+                BLOCK_SIZES
+            } else {
+                sustained_write()
+            };
+            return Scene {
+                page: Page::ShareNewest(test.kind),
+                ..base
+            };
+        }
+        let part = if self == Self::ShareText {
+            Part::Text
+        } else {
+            Part::Image
+        };
+        Scene {
+            page: Page::ShareTest(part),
+            run: Some(RunScene::Finished),
+            lacks_fio_version: self == Self::ShareNoFio,
+            ..base
+        }
+    }
+
     /// What it is made of as one of the states of the history, from `base`.
     fn of_history(self, base: Scene) -> Scene {
         let history = if self == Self::HistoryEmpty {
@@ -526,6 +588,8 @@ pub(crate) struct Scene {
     pub(crate) run: Option<RunScene>,
     /// Whether the small reads of the run come from memory.
     pub(crate) is_from_memory: bool,
+    /// Whether the record of the run does not name the version of fio.
+    pub(crate) lacks_fio_version: bool,
     /// Whether a test file of an interrupted test was removed.
     pub(crate) has_leftover: bool,
     /// The drive that is plugged in once the rest is shown.
@@ -550,6 +614,10 @@ pub(crate) enum Page {
     Result,
     /// The history, with some of its results beside each other.
     Compare(Comparison),
+    /// The test that has ended, with this part of "Share Result".
+    ShareTest(Part),
+    /// The history, with "Share Result" of the newest test of the drive that is of this kind.
+    ShareNewest(Kind),
     /// The page of the place, with the dialog before a test.
     Before(Before),
 }

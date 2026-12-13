@@ -48,6 +48,7 @@ use self::{
 use super::{
     hardware::{Computer, PlaceId},
     scene::{State, Target},
+    script::FIO,
     seed::{AFTER, MANY},
     stage::{Stage, sustained_write, usual_test},
 };
@@ -62,7 +63,7 @@ use crate::{
         format::{self, NOTHING},
         graph, history, live,
         place::{self as sentences, Tag},
-        places as words, result as results, run, start, sustained, window as questions,
+        places as words, result as results, run, share, start, sustained, window as questions,
     },
     write_limit::WriteLimit,
     write_result::WriteFacts,
@@ -209,6 +210,9 @@ fn results(state: State, target: Target) -> usize {
         | State::FailedRead
         | State::FailedWrite
         | State::Plugged
+        | State::ShareQuick
+        | State::ShareText
+        | State::ShareNoFio
         | State::BlocksFinished
         | State::SustainedDrop
         | State::SustainedSteady
@@ -238,6 +242,8 @@ fn results(state: State, target: Target) -> usize {
         | State::CompareUnlike
         | State::CompareBlocks
         | State::CompareSustained
+        | State::ShareBlocks
+        | State::ShareSustained
         | State::BlocksStart
         | State::BlocksRunning
         | State::SustainedStart
@@ -700,7 +706,10 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::Baseline
         | State::NoBaseline
         | State::NotFromDrive
-        | State::Plugged => {
+        | State::Plugged
+        | State::ShareQuick
+        | State::ShareText
+        | State::ShareNoFio => {
             vec![run::title(usual_test().kind, &How::Finished)]
         }
         State::Stopped => (1..=5).map(|round| live::stopped(round, 5)).collect(),
@@ -738,6 +747,8 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::CompareUnlike
         | State::CompareBlocks
         | State::CompareSustained
+        | State::ShareBlocks
+        | State::ShareSustained
         | State::BlocksStart
         | State::BlocksRunning
         | State::BlocksFinished
@@ -812,6 +823,54 @@ const fn is_of_history(state: State) -> bool {
             | State::HistoryDamaged
             | State::HistoryResult
     ) || is_comparison(state)
+        || matches!(state, State::ShareBlocks | State::ShareSustained)
+}
+
+const fn is_shared(state: State) -> bool {
+    matches!(
+        state,
+        State::ShareQuick
+            | State::ShareBlocks
+            | State::ShareSustained
+            | State::ShareText
+            | State::ShareNoFio
+    )
+}
+
+/// Whether `dialog` is "Share Result" of the test of `state` on `place`, with the part that the state is for.
+fn dialog_of_share(state: State, place: PlaceId, dialog: &[String]) -> Readiness {
+    let has = |text: &str| dialog.iter().any(|label| label == text);
+    check(
+        has(&gettext("Share Result")) && has(&gettext("Include the Note")),
+        "the dialog is that of a shared result",
+    )?;
+    let version = (state != State::ShareNoFio).then_some(FIO);
+    let measured_with = share::measured_with(version);
+    if state == State::ShareText {
+        // It is one text, whose last line that is.
+        let end = share::sentence(&measured_with);
+        return check(
+            has(&gettext("Copy Text"))
+                && dialog
+                    .iter()
+                    .any(|text| text.contains(&model(place)) && text.ends_with(&end)),
+            "the dialog has the text of the result",
+        );
+    }
+    let test = if state == State::ShareBlocks {
+        Kind::BlockSizes
+    } else if state == State::ShareSustained {
+        sustained_write().kind
+    } else {
+        usual_test().kind
+    };
+    check(
+        has(&gettext("Copy Image"))
+            && has(&sentences::kind(test))
+            && has(&model(place))
+            && has(&measured_with),
+        "the dialog has the card of the result, with its drive and fio",
+    )
 }
 
 const fn is_comparison(state: State) -> bool {
@@ -941,6 +1000,8 @@ fn page_of_history(state: State, target: Target, shown: &Shown) -> Readiness {
         dialog_of_result(target.computer, &shown.dialog)
     } else if is_comparison(state) {
         dialog_of_comparison(state, &shown.dialog)
+    } else if let Some(place) = target.place.filter(|_| is_shared(state)) {
+        dialog_of_share(state, place, &shown.dialog)
     } else {
         Ok(())
     }
@@ -988,7 +1049,10 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     check(
         if shot.state == State::Closing {
             is_asked
-        } else if shot.state == State::HistoryResult || is_comparison(shot.state) {
+        } else if shot.state == State::HistoryResult
+            || is_comparison(shot.state)
+            || is_shared(shot.state)
+        {
             // Its page knows what is in the dialog.
             !is_asked
         } else if shot.state == State::BlocksStart {
@@ -1130,6 +1194,10 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
         | State::FailedWrite
         | State::FailedStart
         | State::Plugged => page_of_answer(shot.state, place?, shown),
+        State::ShareQuick | State::ShareText | State::ShareNoFio => {
+            page_of_answer(State::Finished, place?, shown)?;
+            dialog_of_share(shot.state, place?, &shown.dialog)
+        }
         // The history has a page of its own.
         State::HistoryEmpty
         | State::History
@@ -1144,7 +1212,9 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
         | State::CompareThree
         | State::CompareUnlike
         | State::CompareBlocks
-        | State::CompareSustained => Err(unknown),
+        | State::CompareSustained
+        | State::ShareBlocks
+        | State::ShareSustained => Err(unknown),
     }
 }
 
