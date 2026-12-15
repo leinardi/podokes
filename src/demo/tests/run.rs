@@ -789,7 +789,10 @@ fn a_test_that_broke_off_keeps_its_values() {
     let mut early = bed(PlaceId::Home, usual_test(), History::Seeded);
     early.run.give_up("There is no fio.".to_owned());
     assert_eq!(early.answer().title, "The Test Could Not Start");
-    assert_eq!(early.body(), "There is no fio.");
+    assert_eq!(
+        early.body(),
+        "There is no fio. A support report helps the developer find out why."
+    );
     assert_eq!(RunView::of(&early.run, true, NOW_MS, true).table, None);
     assert!(!early.run.can_stop());
 

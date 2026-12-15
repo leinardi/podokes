@@ -34,7 +34,7 @@ pub(super) struct Task {
 #[cfg(test)]
 pub(super) const CURRENT_TASK: Task = Task {
     milestone: 6,
-    number: 6,
+    number: 7,
 };
 
 /// What a state is taken on: a place, or the computer where it has none.
@@ -449,6 +449,22 @@ pub(super) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::ShareNoFio,
         on: &[On::Place(PlaceId::Home)],
+    },
+    Entry {
+        state: State::Preferences,
+        on: &[On::Computer(Computer::Desktop)],
+    },
+    Entry {
+        state: State::Report,
+        on: &[On::Computer(Computer::Desktop)],
+    },
+    Entry {
+        state: State::Shortcuts,
+        on: &[On::Computer(Computer::Desktop)],
+    },
+    Entry {
+        state: State::About,
+        on: &[On::Computer(Computer::Desktop)],
     },
     Entry {
         state: State::BlocksStart,

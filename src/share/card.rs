@@ -154,7 +154,7 @@ impl Card {
 }
 
 /// The `model` in the files, which are in English.
-pub(super) fn shown_model(model: &Model) -> &str {
+pub(crate) fn shown_model(model: &Model) -> &str {
     match model {
         Model::Known(name) => name,
         Model::Nameless | Model::LeftOut(_) => "Drive",

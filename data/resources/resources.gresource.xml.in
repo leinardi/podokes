@@ -10,12 +10,14 @@
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/history_page.ui">history_page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/place_page.ui">place_page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/preferences.ui">preferences.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/report_dialog.ui">report_dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/result_cell.ui">result_cell.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/result_dialog.ui">result_dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/result_row.ui">result_row.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/results_table.ui">results_table.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/run_page.ui">run_page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/share_dialog.ui">share_dialog.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/shortcuts.ui">shortcuts.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/start_dialog.ui">start_dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/write_curve.ui">write_curve.ui</file>

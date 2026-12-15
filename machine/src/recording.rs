@@ -169,12 +169,26 @@ impl Recording {
     pub fn load(dir: &Path) -> Result<Self, LoadRecordingError> {
         let manifest_path = dir.join(MANIFEST);
         let text = fs::read(&manifest_path).map_err(|source| LoadRecordingError::Read {
-            path: manifest_path.clone(),
+            path: manifest_path,
             source,
         })?;
+        Self::read_from(dir, &text, |file| fs::read(file))
+    }
+
+    /// The recording in `dir` whose manifest is `manifest`. `read` gives each file that it lists, from the disk or from
+    /// an archive in memory.
+    ///
+    /// # Errors
+    ///
+    /// A [`LoadRecordingError`] when `read` fails or the manifest is invalid.
+    pub fn read_from(
+        dir: &Path,
+        manifest: &[u8],
+        read: impl Fn(&Path) -> io::Result<Vec<u8>>,
+    ) -> Result<Self, LoadRecordingError> {
         let manifest: Manifest =
-            serde_json::from_slice(&text).map_err(|source| LoadRecordingError::Manifest {
-                path: manifest_path,
+            serde_json::from_slice(manifest).map_err(|source| LoadRecordingError::Manifest {
+                path: dir.join(MANIFEST),
                 source,
             })?;
         if manifest.format != FORMAT {
@@ -183,15 +197,15 @@ impl Recording {
             });
         }
         manifest.check_paths()?;
-        let read = |path: &str, version| {
+        let read_one = |path: &str, version| {
             let file = location(dir, path, version).ok_or_else(|| LoadRecordingError::Path {
                 path: path.to_owned(),
             })?;
-            fs::read(&file).map_err(|source| LoadRecordingError::Read { path: file, source })
+            read(&file).map_err(|source| LoadRecordingError::Read { path: file, source })
         };
         let mut contents = BTreeMap::new();
         for path in &manifest.files {
-            contents.insert(path.clone(), read(path, None)?);
+            contents.insert(path.clone(), read_one(path, None)?);
         }
         let mut fresh = BTreeMap::new();
         for (path, outcomes) in &manifest.fresh {
@@ -201,7 +215,7 @@ impl Recording {
                 observed.push(match outcome {
                     Ok(version) => {
                         if *version == versions.len() {
-                            versions.push(read(path, Some(*version))?);
+                            versions.push(read_one(path, Some(*version))?);
                         }
                         Ok(versions
                             .get(*version)

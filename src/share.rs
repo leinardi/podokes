@@ -322,7 +322,7 @@ fn fio_version(version: FioVersion) -> String {
 }
 
 /// The start in the files: ISO 8601, in UTC.
-fn started(milliseconds: u64) -> Option<String> {
+pub(crate) fn started(milliseconds: u64) -> Option<String> {
     let seconds = i64::try_from(milliseconds / 1000).ok()?;
     let start = glib::DateTime::from_unix_utc(seconds).ok()?;
     start.format("%Y-%m-%dT%H:%M:%SZ").ok().map(Into::into)
@@ -342,4 +342,4 @@ pub(crate) fn file_stem(shared: &Shared) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -37,9 +37,13 @@
 //! | The path of a mount that is no place, below its first folder: it names a package, a container or a service | the mount table | `REDACTED-PATH-<n>` for each folder |
 //! | A MAC address | any text of that form | `REDACTED-MAC-<n>` |
 //!
+//! With [`Redactor::hide_places`] also what the user calls the places is replaced, by `REDACTED-PLACE-<n>` for each name:
+//! the folders of their paths and of what is mounted there, but for those that every system has, and the labels of the
+//! volumes. A label can be a word of the model of a drive, so it is only replaced where it is the label.
+//!
 //! Names are not replaced in the paths and the attributes of `/sys` and `/proc`, where a word equal
-//! to one is the kernel's; the names of device-mapper devices are the exception. Volume labels are
-//! kept, since the interface shows them. [`crate::validate`] checks the result on its own.
+//! to one is the kernel's; the names of device-mapper devices are the exception. Without `hide_places` the
+//! labels are kept, since the interface shows them. [`crate::validate`] checks the result on its own.
 
 use std::{cmp::Reverse, collections::BTreeMap, fmt};
 
@@ -61,6 +65,8 @@ const HOST_NAME: &str = "redacted-host";
 const LOGIN: &str = "USER";
 /// What stands for a file that is not text: it is none either, so a reader draws the same conclusion.
 const NOT_TEXT: &[u8] = &[0xFF];
+/// The field of a snapshot that has the label of a volume.
+pub(crate) const LABEL: &str = "label";
 /// The shortest value replaced inside a longer word: a shorter one is replaced as a whole word only.
 const UNBOUNDED: usize = 8;
 /// The shortest hexadecimal run that is replaced: a container's or a checksum's.
@@ -78,6 +84,7 @@ enum Kind {
     Mac,
     Path,
     Dataset,
+    Place,
 }
 
 impl Kind {
@@ -91,6 +98,7 @@ impl Kind {
             Self::Mac => "MAC",
             Self::Path => "PATH",
             Self::Dataset => "DATASET",
+            Self::Place => "PLACE",
         }
     }
 }
@@ -148,6 +156,8 @@ pub struct Redactor {
     /// decide which mounts are places.
     own_storage: String,
     is_flatpak: bool,
+    /// Whether the names that the user gave the places are replaced too.
+    hides_places: bool,
 }
 
 impl fmt::Debug for Redactor {
@@ -168,6 +178,7 @@ impl Redactor {
             replacements: BTreeMap::new(),
             own_storage: String::new(),
             is_flatpak: false,
+            hides_places: false,
         };
         if let Some(host) = identity.host() {
             redactor.add_name(host, HOST_NAME);
@@ -182,6 +193,11 @@ impl Redactor {
         redactor
     }
 
+    /// Replaces also what the user calls the places: the folders of their paths and the labels of their volumes.
+    pub const fn hide_places(&mut self) {
+        self.hides_places = true;
+    }
+
     /// Learns every private value of the mapping, also those that are not in what is redacted now.
     pub fn learn_mapped(&mut self) {
         for (kind, values) in self.mapping.numbers.clone() {
@@ -194,8 +210,9 @@ impl Redactor {
                         self.add_name(&value, &placeholder);
                     }
                     Kind::Serial | Kind::Uuid | Kind::Id | Kind::Mac => self.learn(kind, &value),
-                    // Private as the path of such a mount only: the sandbox has `/media` as one.
-                    Kind::Path => {}
+                    // Private as the path of such a mount only: the sandbox has `/media` as one. And the name of
+                    // a place is one only there and as a label.
+                    Kind::Path | Kind::Place => {}
                     Kind::Dataset => self.learn_dataset(&value),
                 }
             }
@@ -245,6 +262,9 @@ impl Redactor {
                     "ID_FS_UUID" | "ID_FS_UUID_SUB" | "ID_PART_ENTRY_UUID"
                     | "ID_PART_TABLE_UUID" => self.learn(Kind::Uuid, value),
                     "DM_UUID" => self.learn_dm_uuid(value),
+                    udev::FS_LABEL if self.hides_places && !value.is_empty() => {
+                        self.mapping.placeholder(Kind::Place, value.to_owned());
+                    }
                     _ => {}
                 }
             }
@@ -258,6 +278,9 @@ impl Redactor {
                 }
             }
             self.learn_hidden_mounts(&text);
+            if self.hides_places {
+                self.learn_places(&text);
+            }
             for line in text.lines() {
                 self.learn_shapes(line);
             }
@@ -317,7 +340,12 @@ impl Redactor {
                 if key == udev::PARTITION_TYPE {
                     return Some(line.to_owned());
                 }
-                Some(format!("E:{key}={}", self.replace(value, false)))
+                let value = if key == udev::FS_LABEL {
+                    self.label(value)
+                } else {
+                    self.replace(value, false)
+                };
+                Some(format!("E:{key}={value}"))
             })
         } else if path == mountinfo::PATH {
             let table = String::from_utf8_lossy(contents);
@@ -354,10 +382,24 @@ impl Redactor {
             Value::Array(items) => items.into_iter().map(|item| self.json(item)).collect(),
             Value::Object(fields) => fields
                 .into_iter()
-                .map(|(name, field)| (self.text(&name), self.json(field)))
+                .map(|(name, field)| {
+                    let field = match field.as_str().filter(|_| name == LABEL) {
+                        Some(label) => Value::String(self.label(label)),
+                        None => self.json(field),
+                    };
+                    (self.text(&name), field)
+                })
                 .collect(),
             Value::Null | Value::Bool(_) | Value::Number(_) => value,
         }
+    }
+
+    /// The label of a volume, redacted.
+    fn label(&self, label: &str) -> String {
+        let hidden = self.mapping.known(Kind::Place, label);
+        hidden
+            .filter(|_| self.hides_places)
+            .unwrap_or_else(|| self.replace(label, false))
     }
 
     /// Learns a value of `kind`, unless it identifies nothing.
@@ -472,6 +514,52 @@ impl Redactor {
                 continue;
             }
             replaced.push_str(&self.mapping.placeholder(Kind::Dataset, folder.clone()));
+            self.add(mountinfo::escape(&folder), &replaced, true);
+            self.add(folder.clone(), &replaced, true);
+        }
+        if replaced != path {
+            // As the kernel wrote it, which can escape more than `escape` does.
+            self.add(field.to_owned(), &replaced, true);
+        }
+    }
+
+    /// Learns what the places of the mount table `table` are called, and the folder of the application.
+    fn learn_places(&mut self, table: &str) {
+        for line in self.shown(table) {
+            // The names of ZFS are those of datasets.
+            if line.fs_type != "zfs" {
+                self.learn_place(line.mount_point);
+                self.learn_place(line.root);
+            }
+        }
+        let own_storage = self.own_storage.clone();
+        self.learn_place(&own_storage);
+    }
+
+    /// Learns the path `field` of the mount table, folder by folder. One name has one placeholder, so that a folder is
+    /// still seen to have the name of its volume.
+    fn learn_place(&mut self, field: &str) {
+        let path = mountinfo::unescape(field);
+        let mut folder = String::new();
+        let mut replaced = String::new();
+        for (depth, part) in path.split('/').enumerate() {
+            if depth > 0 {
+                folder.push('/');
+                replaced.push('/');
+            }
+            folder.push_str(part);
+            // The subvolumes that installers make are named after the folders of every system.
+            let name = part.trim_start_matches('@');
+            if name.is_empty() || mountinfo::is_system_folder(name) {
+                replaced.push_str(part);
+                continue;
+            }
+            let known = self.replace(part, false);
+            if known == part {
+                replaced.push_str(&self.mapping.placeholder(Kind::Place, part.to_owned()));
+            } else {
+                replaced.push_str(&known);
+            }
             self.add(mountinfo::escape(&folder), &replaced, true);
             self.add(folder.clone(), &replaced, true);
         }
@@ -634,7 +722,7 @@ pub(crate) fn without_placeholders(text: &[u8]) -> Vec<u8> {
 
 /// The length of the placeholder `text` starts with, 0 for none.
 fn placeholder_at(text: &[u8]) -> usize {
-    const KINDS: [Kind; 8] = [
+    const KINDS: [Kind; 9] = [
         Kind::Serial,
         Kind::Uuid,
         Kind::Server,
@@ -643,6 +731,7 @@ fn placeholder_at(text: &[u8]) -> usize {
         Kind::Mac,
         Kind::Path,
         Kind::Dataset,
+        Kind::Place,
     ];
     // As they are, and as device-mapper writes them, with their hyphens doubled.
     for hyphen in ["-", "--"] {

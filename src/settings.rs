@@ -22,7 +22,7 @@ use bench::test::{
     Amount, Directions, FileSize, FileSizeSetting, Kind, Quick, Rounds, SustainedWrite, Test,
     Workloads,
 };
-use gtk::{gio, prelude::*};
+use gtk::{gio, glib, prelude::*};
 
 pub(crate) const FILE_SIZE: &str = "test-file-size";
 pub(crate) const REPEATS: &str = "repeats";
@@ -31,6 +31,8 @@ pub(crate) const SUSTAINED_MINUTES: &str = "sustained-minutes";
 pub(crate) const SUSTAINED_SHARE: &str = "sustained-share";
 /// The style of the image of a result: "window" until one was chosen.
 pub(crate) const IMAGE_STYLE: &str = "image-style";
+/// How long the results of the history are kept.
+pub(crate) const KEEP_RESULTS: &str = "keep-results";
 /// The keys of the tests.
 pub(crate) const TEST_KEYS: [&str; 5] = [
     FILE_SIZE,
@@ -49,6 +51,54 @@ pub(crate) const FILE_SIZES: [(&str, FileSizeSetting); 5] = [
     ("1-gib", FileSizeSetting::Fixed(FileSize::Gib1)),
     ("4-gib", FileSizeSetting::Fixed(FileSize::Gib4)),
 ];
+
+/// How long the results of the history are kept.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum KeepResults {
+    #[default]
+    Forever,
+    Year,
+    ThreeMonths,
+}
+
+impl KeepResults {
+    /// The choices, in the order of the list.
+    pub(crate) const ALL: [Self; 3] = [Self::Forever, Self::Year, Self::ThreeMonths];
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Forever => "forever",
+            Self::Year => "year",
+            Self::ThreeMonths => "three-months",
+        }
+    }
+
+    pub(crate) fn read(settings: &gio::Settings) -> Self {
+        let name = settings.string(KEEP_RESULTS);
+        let found = Self::ALL.into_iter().find(|keep| keep.name() == name);
+        found.unwrap_or_default()
+    }
+
+    /// Keeps the results like this from the next start on.
+    ///
+    /// # Errors
+    ///
+    /// The settings cannot be written.
+    pub(crate) fn write(self, settings: &gio::Settings) -> Result<(), glib::BoolError> {
+        settings.set_string(KEEP_RESULTS, self.name())
+    }
+
+    /// Before when a test must have begun for its result to go, in milliseconds since 1970. None when all are kept.
+    pub(crate) const fn older_than(self, now_ms: u64) -> Option<u64> {
+        const DAY_MS: u64 = 24 * 60 * 60 * 1_000;
+        let days = match self {
+            Self::Forever => return None,
+            Self::Year => 365,
+            Self::ThreeMonths => 91,
+        };
+        Some(now_ms.saturating_sub(days * DAY_MS))
+    }
+}
 
 /// How the tests are run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,5 +167,21 @@ impl TestSettings {
             }),
             limit: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_result_goes_when_it_is_older_than_the_period() {
+        let day = 86_400_000;
+        let now = 1_000 * day;
+        assert_eq!(KeepResults::Forever.older_than(now), None);
+        assert_eq!(KeepResults::Year.older_than(now), Some(635 * day));
+        assert_eq!(KeepResults::ThreeMonths.older_than(now), Some(909 * day));
+        // A clock that was never set deletes nothing.
+        assert_eq!(KeepResults::Year.older_than(day), Some(0));
     }
 }

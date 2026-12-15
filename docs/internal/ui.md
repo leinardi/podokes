@@ -554,6 +554,9 @@ action button, or when dismissed. (Main 309-313, 1409-1411)
 | "The folder could not be read" | none | the folder picked in the file chooser cannot be read | not in the prototype |
 | "Result deleted" | "Undo" | one result deleted | Main 1423 |
 | "{n} results deleted" (ngettext) | "Undo" | several results deleted | Main 1423 |
+| "The report is not saved: it still had something private in it." | none | in the dialog of the support report: a private name or number was found in one of its files | not in the prototype |
+| "The report is not saved: the names that have to be left out could not be read." | none | in the same dialog: the name of the computer or of its user is not known | not in the prototype |
+| "The report could not be made" | none | in the same dialog: any other reason | not in the prototype |
 | "History cleared" | none | "Clear History" in the alert of Preferences | Main 1406 |
 | "Marked as the {kind} baseline of {place}" | none | "Mark as Baseline"; {kind} is "quick test", "block sizes" or "sustained write" | Main 1431, 557 |
 | "Baseline removed" | none | "Remove Baseline" | Main 1431 |
@@ -1745,7 +1748,8 @@ result dialog is described in its own part.
 - The body of a stopped test leaves the baseline to the note "Fewer repeats:", which has it. That of
   a full drive asks for some space without an amount, which depends on the test. Every body says
   whether the temporary file was removed or is still there.
-- "Save Support Report…" and the sentence about it come with task 7 of M6.
+- "Save Support Report…" is on the page only. A test that could not start is no result, so the dialog
+  of a result never has it.
 
 ### Reading only
 
@@ -2002,7 +2006,7 @@ In the application (M5, task 2):
 - The average for "Probably about" is that of the newest sustained write on the drive that finished,
   whose record is whole and whose value came from the drive.
 - The time and the share of the capacity that the row starts with are the settings
-  `sustained-minutes` and `sustained-share`. Their rows in the Preferences come with M6.
+  `sustained-minutes` and `sustained-share`, which the Preferences have too.
 
 **Amounts** are written "{n} GB" with at most one decimal below 10 GB ("1.6 GB", "2 GB") and whole
 from 10 GB up ("400 GB"), and "{n} TB" with at most one decimal from 1,000 GB ("1.2 TB", "4 TB")
@@ -3319,10 +3323,8 @@ An AdwPreferencesDialog with two pages, opened from the primary menu, with Ctrl+
 page's "Quick Test Settings…" (Main 262-284, 1442, 1473, 1608). Every change applies at once to the
 next test and to the estimates on the place page (Main 1742-1752).
 
-The application has the groups of the tests that are there: "Quick Test" since M3, with sizes in
-binary units (rule 3) and "Up to {amount} on a fast drive, shown before every start", computed from
-the schedule. The group "Sustained Write" and the page "History" come in M6; its two settings are
-there since M5, with their defaults.
+In the application the sizes are in binary units (rule 3), and "Written by a quick test" says "Up to
+{amount} on a fast drive, shown before every start", computed from the schedule.
 
 #### Page "Tests" (icon `preferences-system`)
 
@@ -3374,6 +3376,10 @@ In the application (M6):
 - The body of the alert is "Every earlier result is deleted, with its notes and baselines, and what
   Undo could still bring back. This can’t be undone." When the notes and baselines could not be read
   it adds "The file with them is replaced."
+- The row shows "Forever" as long as it is not certain, whatever was chosen before.
+- A period that is chosen deletes nothing at once: that happens at the next start.
+- When the file with the baselines cannot be read, no period can be chosen, with the reason as the
+  tooltip. "Clear History…" stays, since it makes a new file.
 - Both rows are insensitive while a test runs (rule 44).
 
 ### Support report
@@ -3413,6 +3419,28 @@ every character after the first replaced by *} · {model} · {connection} · {fi
 "H*** · Samsung SSD 990 PRO 4TB · NVMe, PCIe 3.0 · ext4"; and one line per recent result, "{Kind} ·
 {day} · {model} · {main result}". The values are samples (gap H10 and H11).
 
+#### In the application (M6)
+
+- The summary is in English, as the whole report is, with a line for each fact: Podokes and its
+  build, fio, Flatpak and the runtime, the architecture, the kernel and the distribution. Then come
+  a line for each place and one for each of the last five results:
+
+  ```text
+  - Samsung SSD 990 PRO 4TB · NVMe, PCIe 3.0 · 4000.7 GB · ext4, encrypted · 115.0 GB of 771.0 GB free
+  - Quick test · 2026-03-14T10:20:00Z · Samsung SSD 990 PRO 4TB · finished
+  ```
+
+  A place has no name, not even its first character. A text of others in which a private name is
+  found is "left out, a private name is in it", and a model "Drive".
+- The dialog opens at once. "Show the Report" is insensitive and says "Reading the drives…" until
+  the summary is there, or "The report could not be made".
+- **While a test runs** the dialog opens, but nothing is read for it and nothing is saved: "Show the
+  Report" and the tooltip of "Save…" say "Not while a test runs". Both follow when the test has
+  ended.
+- The last test is the newest result of the history. With one result the row says "without its
+  note".
+- What was not saved is said in a toast of the dialog, which stays open.
+
 ### Keyboard Shortcuts dialog
 
 An AdwShortcutsDialog with three sections, opened from the primary menu and with Ctrl+? (Main
@@ -3433,7 +3461,8 @@ An AdwShortcutsDialog with three sections, opened from the primary menu and with
 | "General" | "Quit" | Ctrl+Q | The same as Ctrl+W in the prototype (gap H14). |
 
 The prototype handles the keys on the window and does not check whether a dialog is open
-(Main 23, 1438; gap H15).
+(Main 23, 1438; gap H15). In the application the keys do nothing while a dialog is open (rule 6).
+Ctrl+Enter of the keypad starts the quick test too, which the dialog does not list.
 
 ### About dialog
 
@@ -3449,7 +3478,8 @@ An AdwAboutDialog, opened with "About Podokes" (Main 306, 1754-1755):
 - Acknowledgement section "Measures With": "fio, by Jens Axboe and contributors", linked to
   "https://github.com/axboe/fio".
 - Copyright: "© 2026 Roberto Leinardi". Licence: GPL-3.0-or-later.
-- No release notes and no legal sections (gap H16).
+- No release notes and no legal sections in the prototype (gap H16). The application has a legal
+  section for fio (GPL-2.0-only) and one for libaio (LGPL-2.1) in the Flatpak, which brings both.
 
 ### Prototype states for this area (prototype only)
 

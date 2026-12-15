@@ -19,6 +19,8 @@
 //! `PodokesWindow`: the main window (ui.md, "The window as a whole"): the places in a sidebar and what is
 //! selected there beside it. It shows the state of the application and keeps its size in `GSettings`.
 
+use std::path::PathBuf;
+
 use adw::{prelude::*, subclass::prelude::*};
 use bench::test::{Workload, Workloads};
 use gettextrs::gettext;
@@ -32,7 +34,9 @@ use crate::{
     settings::TestSettings,
     shell::{Content, Notice},
     start_view::Setup,
-    words::{format::NOTHING, history as history_words, places as words, window as window_words},
+    words::{
+        format::NOTHING, history as history_words, places as words, share, window as window_words,
+    },
 };
 
 mod answer_card;
@@ -47,10 +51,12 @@ mod history_page;
 mod history_row;
 mod history_selection;
 mod line_sample;
+mod menu_dialogs;
 mod notes;
 mod past_row;
 mod place_page;
-mod preferences;
+pub(crate) mod preferences;
+pub(crate) mod report_dialog;
 mod result_actions;
 mod result_card;
 mod result_cell;
@@ -159,6 +165,8 @@ mod imp {
         pub(super) share: glib::WeakRef<ShareDialog>,
         /// The dialog before a test, while it is open.
         pub(super) start: glib::WeakRef<StartDialog>,
+        /// The dialog of the primary menu that was opened last, while it is open.
+        pub(super) menu_dialog: glib::WeakRef<adw::Dialog>,
         /// The place whose page was shown last.
         pub(super) shown_place: RefCell<Option<PlaceKey>>,
         pub settings: OnceCell<gio::Settings>,
@@ -205,11 +213,7 @@ mod imp {
                     window.pick_folder().await;
                 }
             });
-            klass.install_action("win.preferences", None, |window, _, _| {
-                if !window.has_dialog() {
-                    window.show_preferences();
-                }
-            });
+            super::menu_dialogs::install_actions(klass);
             klass.install_action("win.start-test", None, |window, _, _| {
                 window.start_quick_test(Workloads::All);
             });
@@ -410,6 +414,7 @@ impl Window {
         }
         self.update_start(&app);
         self.update_result(&app);
+        self.update_menu_dialog(&app);
         self.update_sidebar(&app);
         imp.restart_note
             .set_visible(app.shell().seen().needs_restart);
@@ -725,11 +730,6 @@ impl Window {
         }
     }
 
-    fn show_preferences(&self) {
-        // The dialog gets settings of its own, whose handlers end with it.
-        preferences::Preferences::new(gio::Settings::new(config::APP_ID)).present(Some(self));
-    }
-
     /// What there is to show where there is no page of its own for it.
     fn page(app: &Application) -> Page {
         let shell = app.shell();
@@ -869,6 +869,28 @@ impl Window {
             Err(error) => {
                 tracing::warn!("The file chooser cannot be opened: {error}");
                 self.toast(&window_words::no_file_chooser(), None);
+            }
+        }
+    }
+
+    /// Lets the user choose where a file is saved, which is called `name` if they do not name it. None when they do not
+    /// want to; the error is what they have to be told.
+    async fn choose_file(&self, title: &str, name: &str) -> Result<Option<PathBuf>, String> {
+        let chooser = gtk::FileDialog::builder()
+            .title(title)
+            .accept_label(gettext("Save"))
+            .initial_name(name)
+            .modal(true)
+            .build();
+        match chooser.save_future(Some(self)).await {
+            Ok(file) => match file.path() {
+                Some(path) => Ok(Some(path)),
+                None => Err(share::not_saved(name)),
+            },
+            Err(error) if error.matches(gtk::DialogError::Dismissed) => Ok(None),
+            Err(error) => {
+                tracing::warn!("The file chooser cannot be opened: {error}");
+                Err(window_words::no_file_chooser())
             }
         }
     }

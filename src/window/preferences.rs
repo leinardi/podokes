@@ -13,8 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `PodokesPreferences`: the dialog with the settings of the tests (ui.md, "Preferences dialog"). Every
-//! change is in the settings at once, and the page of the place follows those.
+//! `PodokesPreferences`: the dialog with the settings of the tests and how long results are kept (ui.md,
+//! "Preferences dialog"). Every change is in the settings at once, and the page of the place follows those.
 
 use adw::{prelude::*, subclass::prelude::*};
 use gettextrs::gettext;
@@ -23,13 +23,22 @@ use gtk::{
     glib::{self, clone},
 };
 
+use super::Window;
 use crate::{
-    settings::{FILE_SIZE, FILE_SIZES, READING_ONLY, REPEATS, TEST_KEYS, TestSettings},
-    words::preferences as words,
+    application::results::Kept,
+    history_view::Obstacle,
+    settings::{
+        FILE_SIZE, FILE_SIZES, KeepResults, READING_ONLY, REPEATS, SUSTAINED_MINUTES,
+        SUSTAINED_SHARE, TEST_KEYS, TestSettings,
+    },
+    words::{
+        history::{not_changed, not_while_testing},
+        preferences as words,
+    },
 };
 
 mod imp {
-    use std::cell::OnceCell;
+    use std::cell::{Cell, OnceCell};
 
     use adw::subclass::prelude::*;
     use gtk::{gio, glib};
@@ -47,6 +56,18 @@ mod imp {
         pub written: TemplateChild<adw::ActionRow>,
         #[template_child]
         pub reset: TemplateChild<adw::ButtonRow>,
+        #[template_child]
+        pub minutes: TemplateChild<adw::SpinRow>,
+        #[template_child]
+        pub capacity: TemplateChild<adw::SpinRow>,
+        #[template_child]
+        pub history: TemplateChild<adw::PreferencesGroup>,
+        #[template_child]
+        pub keep: TemplateChild<adw::ComboRow>,
+        #[template_child]
+        pub clear: TemplateChild<adw::ButtonRow>,
+        /// Whether the row "Keep Results" follows what is kept, and nobody chooses.
+        pub(super) is_following: Cell<bool>,
         pub settings: OnceCell<gio::Settings>,
     }
 
@@ -105,6 +126,13 @@ impl Preferences {
         settings
             .bind(READING_ONLY, &*imp.reading_only, "active")
             .build();
+        settings
+            .bind(SUSTAINED_MINUTES, &*imp.minutes, "value")
+            .build();
+        settings
+            .bind(SUSTAINED_SHARE, &*imp.capacity, "value")
+            .build();
+        dialog.set_up_history();
         settings.connect_changed(
             None,
             clone!(
@@ -121,6 +149,116 @@ impl Preferences {
         ));
         imp.settings.get_or_init(|| settings);
         dialog
+    }
+
+    fn set_up_history(&self) {
+        let keep = &self.imp().keep;
+        let names = KeepResults::ALL.map(words::keep);
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        // Before the first look nobody chooses either.
+        self.imp().is_following.set(true);
+        keep.set_model(Some(&gtk::StringList::new(&names)));
+        keep.connect_selected_notify(clone!(
+            #[weak(rename_to = dialog)]
+            self,
+            move |keep| {
+                let chosen = usize::try_from(keep.selected()).ok();
+                let chosen = chosen.and_then(|index| KeepResults::ALL.get(index));
+                if let Some(period) = chosen.filter(|_| !dialog.imp().is_following.get()) {
+                    glib::spawn_future_local(dialog.clone().keep_results(*period));
+                }
+            }
+        ));
+    }
+
+    /// Follows the history: how many results it has, how long they are kept, and whether that can be changed now.
+    pub(super) fn follow(&self, kept: Kept) {
+        let imp = self.imp();
+        imp.history.set_description(Some(&words::kept(kept.count)));
+        imp.keep.set_subtitle(&if kept.is_uncertain {
+            words::not_certain()
+        } else {
+            words::baselines_stay()
+        });
+        let index = KeepResults::ALL
+            .iter()
+            .position(|period| *period == kept.period);
+        imp.is_following.set(true);
+        imp.keep.set_selected(
+            index
+                .and_then(|index| u32::try_from(index).ok())
+                .unwrap_or(0),
+        );
+        imp.is_following.set(false);
+        let why = kept.obstacle.map(Obstacle::why);
+        imp.keep.set_sensitive(why.is_none());
+        imp.keep.set_tooltip_text(why.as_deref());
+        // Its action says whether it is sensitive.
+        let is_testing = kept.obstacle == Some(Obstacle::Test);
+        imp.clear
+            .set_tooltip_text(is_testing.then(not_while_testing).as_deref());
+    }
+
+    async fn keep_results(self, period: KeepResults) {
+        let window = self.root().and_downcast::<Window>();
+        let Some(app) = window.and_then(|window| window.app()) else {
+            return;
+        };
+        if let Err(error) = app.keep_results(period).await {
+            tracing::warn!("The results are kept as before: {error}");
+            self.add_toast(adw::Toast::new(&not_changed()));
+        }
+        self.follow(app.kept());
+    }
+
+    /// Sets the rows of the tests, as the user does: the size of the file by its place in the list, the minutes and the
+    /// share.
+    #[cfg(test)]
+    pub(crate) fn set_tests(&self, size: u32, minutes: f64, share: f64) {
+        let imp = self.imp();
+        imp.file_size.set_selected(size);
+        imp.minutes.set_value(minutes);
+        imp.capacity.set_value(share);
+    }
+
+    /// What the rows of the tests show, in the same order.
+    #[cfg(test)]
+    pub(crate) fn tests(&self) -> (u32, f64, f64) {
+        let imp = self.imp();
+        (
+            imp.file_size.selected(),
+            imp.minutes.value(),
+            imp.capacity.value(),
+        )
+    }
+
+    /// Presses "Reset to Defaults".
+    #[cfg(test)]
+    pub(crate) fn press_reset(&self) {
+        self.reset();
+    }
+
+    /// Opens the page of the history.
+    #[cfg(test)]
+    pub(crate) fn open_history(&self) {
+        self.set_visible_page_name("history");
+    }
+
+    /// Chooses `period` as the user does.
+    #[cfg(test)]
+    pub(crate) fn choose(&self, period: KeepResults) {
+        let index = KeepResults::ALL.iter().position(|found| *found == period);
+        let index = index.and_then(|index| u32::try_from(index).ok());
+        self.imp().keep.set_selected(index.expect("a choice"));
+    }
+
+    /// The period that is shown, whether another can be chosen, and whether the history can be cleared.
+    #[cfg(test)]
+    pub(crate) fn kept(&self) -> (Option<KeepResults>, bool, bool) {
+        let imp = self.imp();
+        let index = usize::try_from(imp.keep.selected()).ok();
+        let shown = index.and_then(|index| KeepResults::ALL.get(index).copied());
+        (shown, imp.keep.is_sensitive(), imp.clear.is_sensitive())
     }
 
     /// Says what the settings mean.

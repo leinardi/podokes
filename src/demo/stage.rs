@@ -44,7 +44,7 @@ use super::{
     controls::{Controls, plugged},
     hardware::{Computer, FOLDER, Hardware, Load, PlaceId, Usb},
     player::Player,
-    scene::{Before, Page, RunScene, Scene, State, Target},
+    scene::{Before, MenuDialog, Page, RunScene, Scene, State, Target},
     script::{AS_USUAL, Evidence, FIO},
     seed::{Ground, Seeder, TICK, compared, selected},
 };
@@ -585,7 +585,8 @@ impl Stage {
             | Page::Compare(_)
             | Page::ShareTest(_)
             | Page::ShareNewest(_)
-            | Page::Before(_) => {}
+            | Page::Before(_)
+            | Page::Menu(_) => {}
         }
         window.refresh();
         if self.chosen.get() == State::Window {
@@ -874,6 +875,17 @@ fn open_dialog(app: &Application, window: Window, page: Page, entry: Option<&Pla
             Before::SustainedWrite => Setup::SustainedWrite(None),
             Before::LargeWrite => Setup::SustainedWrite(entry.and_then(large_write)),
         }),
+        Page::Menu(dialog) => {
+            let item = match dialog {
+                MenuDialog::Preferences => "win.preferences",
+                MenuDialog::Report => "win.support-report",
+                MenuDialog::Shortcuts => "win.shortcuts",
+                MenuDialog::About => "win.about",
+            };
+            if let Err(error) = WidgetExt::activate_action(&window, item, None) {
+                tracing::error!("The menu has no such item: {error}");
+            }
+        }
         Page::Place
         | Page::Loading
         | Page::Unplugged

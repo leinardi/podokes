@@ -21,7 +21,7 @@ use gtk::glib;
 
 use super::{notes, set_class};
 use crate::{
-    answer::{Answer, Figure},
+    answer::{Answer, EndGlyph, Figure},
     beside::Offer,
     history_view::Obstacle,
     words::{format::unbroken, result as words},
@@ -62,6 +62,8 @@ mod imp {
         pub done: TemplateChild<gtk::Button>,
         #[template_child]
         pub run_again: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub report: TemplateChild<gtk::Button>,
         #[template_child]
         pub share: TemplateChild<gtk::Button>,
         #[template_child]
@@ -143,6 +145,9 @@ impl AnswerCard {
         imp.done.set_visible(!is_in_dialog);
         imp.run_again
             .set_visible(!is_in_dialog && answer.has_run_again);
+        // Nothing is left of such a test but what the report has.
+        imp.report
+            .set_visible(!is_in_dialog && answer.glyph == EndGlyph::NotStarted);
         imp.share.set_visible(answer.has_values);
         imp.mark.set_visible(can_mark);
         imp.compare.set_visible(can_compare);

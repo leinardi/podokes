@@ -21,10 +21,11 @@
 use std::path::Path;
 
 use bench::record::{DriveInfo, PlaceInfo, known_identity_key};
+use gtk::glib;
 use machine::{
     Reading, Root,
     drives::{self, Behind, Drive, IdentityKey, Layer, NotOneDrive, Transport},
-    identity::Identity,
+    identity::{Identity, Missing},
     inventory::{Inventory, Words},
     places::{PlaceIdentity, names_in},
 };
@@ -82,9 +83,33 @@ pub(crate) enum Model {
     None(Stand),
 }
 
+/// The user as the desktop knows them: a directory service has users that are not in the list of accounts.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct User {
+    pub(crate) login: Option<String>,
+    pub(crate) home: Option<String>,
+}
+
+impl User {
+    /// The one who uses this desktop.
+    pub(crate) fn live() -> Self {
+        let login = glib::user_name().to_string_lossy().into_owned();
+        Self {
+            // What GLib says when it does not know.
+            login: Some(login).filter(|login| login != "somebody"),
+            home: glib::home_dir().to_str().map(str::to_owned),
+        }
+    }
+}
+
 /// The private names of this computer, with what keeps them from being complete.
 pub(crate) struct Computer {
+    /// The name of the computer, the login of its user and the folders of their home.
     names: Vec<String>,
+    /// The home folders, as paths.
+    homes: Vec<String>,
+    /// Whether the name of the computer and the login of the user are among them, if they have one.
+    knows_names: bool,
     inventory: Inventory,
     /// None when they could not be read.
     drives: Option<Vec<Drive>>,
@@ -96,7 +121,21 @@ impl Computer {
     /// Reads the computer `root`, and the key in the application's directory `data`. It reads files, so it is called off
     /// the main thread.
     pub(crate) fn read(root: &Root, data: &Path) -> Self {
-        let identity = Identity::read(root);
+        Self::read_for(&User::default(), root, data)
+    }
+
+    /// The same, with what the desktop knows of the `user`.
+    pub(crate) fn read_for(user: &User, root: &Root, data: &Path) -> Self {
+        let mut identity = Identity::read(root);
+        if let Some(login) = &user.login {
+            identity.add_account(root, login);
+        }
+        if let Some(home) = &user.home {
+            identity.add_home(home);
+        }
+        let is_missing = |what: &[Missing]| what.iter().any(|one| identity.missing().contains(one));
+        let knows_user = user.login.is_some() || !is_missing(&[Missing::UserId, Missing::Account]);
+        let knows_names = knows_user && !is_missing(&[Missing::ComputerName]);
         let homes = identity.homes().flat_map(names_in);
         let names = identity.host().into_iter().chain(identity.logins());
         let names = names.chain(homes).map(str::to_owned).collect();
@@ -109,6 +148,8 @@ impl Computer {
         }
         Self {
             names,
+            homes: identity.homes().map(str::to_owned).collect(),
+            knows_names,
             inventory,
             drives: match drives::read(root) {
                 Reading::Value(drives) => Some(drives),
@@ -147,10 +188,38 @@ impl Computer {
         knows_serial && self.inventory.missing().is_empty()
     }
 
-    /// Whether one of the names of the computer or of the identifiers of its drives is in `model`.
-    fn is_in(&self, model: &str) -> bool {
-        self.names.iter().any(|name| holds_name(model, name))
-            || self.inventory.found_in(model.as_bytes(), Words::Users)
+    /// Whether one of the names of the computer or of the identifiers of its drives is in `text`, which somebody else
+    /// wrote.
+    pub(crate) fn is_in(&self, text: &str) -> bool {
+        self.names.iter().any(|name| holds_name(text, name))
+            || self.inventory.found_in(text.as_bytes(), Words::Users)
+    }
+
+    /// Whether an identifier of the computer or a home folder is in `contents`. Its names are not looked for: they can
+    /// be words of Podokes too.
+    pub(crate) fn is_identified_in(&self, contents: &[u8]) -> bool {
+        let holds = |home: &String| {
+            contents
+                .windows(home.len())
+                .any(|part| part == home.as_bytes())
+        };
+        self.homes.iter().any(holds) || self.inventory.found_in(contents, Words::Fixed)
+    }
+
+    /// Whether the name of the computer and the login of the user are known, or known to be none.
+    pub(crate) const fn knows_names(&self) -> bool {
+        self.knows_names
+    }
+
+    /// How many values [`Self::is_identified_in`] looks for.
+    pub(crate) const fn identifiers(&self) -> usize {
+        self.homes.len() + self.inventory.identifiers()
+    }
+
+    /// How many files could not be read that may have more of them.
+    pub(crate) fn unread(&self) -> usize {
+        let is_file = |missing: &&Missing| matches!(missing, Missing::File(_));
+        self.inventory.missing().iter().filter(is_file).count()
     }
 }
 
@@ -170,31 +239,57 @@ impl Model {
                 Behind::Drive { .. } | Behind::Unknown(_) => Stand::Unknown,
             });
         };
-        match drive.transport {
+        let is_private = |model: &str| {
+            names_of(place).iter().any(|name| holds_name(model, name))
+                || computer.is_in(model)
+                || drive.id.serial_hash.as_ref().is_some_and(|hash| {
+                    let key = computer.key.as_ref();
+                    key.is_some_and(|key| holds_serial(model, key, hash))
+                })
+        };
+        let is_complete = computer.is_complete_for(drive);
+        Self::checked(
+            drive.transport,
+            drive.id.model.as_deref(),
+            is_private,
+            is_complete,
+        )
+    }
+
+    /// The model of `drive`, which is there: its serial number is among the identifiers of the computer. `place` is on
+    /// it, if it is one that is mounted.
+    pub(crate) fn of_drive(drive: &Drive, place: Option<&PlaceInfo>, computer: &Computer) -> Self {
+        let names = place.map_or_else(Vec::new, names_of);
+        let is_private =
+            |model: &str| names.iter().any(|name| holds_name(model, name)) || computer.is_in(model);
+        let is_complete = computer.inventory.missing().is_empty();
+        let model = drive.model.value().map(String::as_str);
+        Self::checked(drive.transport, model, is_private, is_complete)
+    }
+
+    /// `model`, unless a private name is in it, or not everything is known that it `is_private` with.
+    fn checked(
+        transport: Transport,
+        model: Option<&str>,
+        is_private: impl Fn(&str) -> bool,
+        is_complete: bool,
+    ) -> Self {
+        match transport {
             Transport::Nvme | Transport::Sata | Transport::Usb | Transport::Mmc => {}
             Transport::Virtio | Transport::Other => return Self::LeftOut(LeftOut::Kind),
         }
         // The commands of drives have no other characters in a model. Only what is given is searched.
-        let model: String = drive
-            .id
-            .model
-            .iter()
-            .flat_map(|model| model.chars())
+        let model: String = model
+            .unwrap_or_default()
+            .chars()
             .filter(|character| matches!(character, ' '..='~'))
             .collect();
         let model = model.trim();
         if model.is_empty() {
-            return Self::Nameless;
-        }
-        let is_private = names_of(place).iter().any(|name| holds_name(model, name))
-            || computer.is_in(model)
-            || drive.id.serial_hash.as_ref().is_some_and(|hash| {
-                let key = computer.key.as_ref();
-                key.is_some_and(|key| holds_serial(model, key, hash))
-            });
-        if is_private {
+            Self::Nameless
+        } else if is_private(model) {
             Self::LeftOut(LeftOut::Private)
-        } else if computer.is_complete_for(drive) {
+        } else if is_complete {
             let shown: String = model.chars().take(LONGEST).collect();
             Self::Known(shown.trim_end().to_owned())
         } else {

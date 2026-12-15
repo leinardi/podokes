@@ -8,11 +8,13 @@ data/resources/ui/comparison_dialog.blp
 data/resources/ui/history_page.blp
 data/resources/ui/place_page.blp
 data/resources/ui/preferences.blp
+data/resources/ui/report_dialog.blp
 data/resources/ui/result_cell.blp
 data/resources/ui/result_dialog.blp
 data/resources/ui/results_table.blp
 data/resources/ui/run_page.blp
 data/resources/ui/share_dialog.blp
+data/resources/ui/shortcuts.blp
 data/resources/ui/start_dialog.blp
 data/resources/ui/window.blp
 data/resources/ui/write_curve.blp
@@ -28,7 +30,6 @@ src/window/comparison_table.rs
 src/window/history_row.rs
 src/window/preferences.rs
 src/window/result_card.rs
-src/window/share_dialog.rs
 src/window/sidebar.rs
 src/words/cli.rs
 src/words/comparison.rs
@@ -39,6 +40,7 @@ src/words/live.rs
 src/words/place.rs
 src/words/places.rs
 src/words/preferences.rs
+src/words/report.rs
 src/words/result.rs
 src/words/run.rs
 src/words/share.rs

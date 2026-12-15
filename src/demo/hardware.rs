@@ -351,6 +351,16 @@ impl Hardware {
                 self.usb_drive(&mut machine, Usb::Card, 2);
             }
         }
+        // What the support report says of it.
+        machine.file("/proc/sys/kernel/osrelease", "6.18.0\n");
+        machine.file(
+            "/.flatpak-info",
+            "[Application]\nruntime=runtime/org.gnome.Platform/x86_64/51\n\n[Instance]\nflatpak-version=1.16.1\n",
+        );
+        machine.file(
+            "/run/host/os-release",
+            "ID=fedora\nPRETTY_NAME=\"Fedora Linux 44 (Workstation Edition)\"\n",
+        );
         // Who uses it: what is shared of a result is compared with these names.
         machine.file("/proc/sys/kernel/hostname", "workbench\n");
         machine.file("/proc/self/status", "Uid:\t1000\t1000\t1000\t1000\n");

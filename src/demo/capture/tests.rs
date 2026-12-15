@@ -815,6 +815,50 @@ fn the_shared_results_are_told_apart() {
     }
 }
 
+/// Each dialog of the primary menu is looked for with everything that tells it from the others.
+#[test]
+fn the_dialogs_of_the_menu_are_told_apart() {
+    let states = [
+        State::Preferences,
+        State::Report,
+        State::Shortcuts,
+        State::About,
+    ];
+    let of = |state: State| match states.iter().position(|other| *other == state) {
+        Some(0) => texts(&["Test File Size", "Sustained Write", "Reset to Defaults"]),
+        Some(1) => vec![
+            "Save Support Report".to_owned(),
+            report::left_out(),
+            "Show the Report".to_owned(),
+            report::drives(places(Computer::Desktop).len(), 8),
+        ],
+        Some(2) => texts(&["Start the Quick Test", "Share the Result", "Quit"]),
+        _ => texts(&["Roberto Leinardi", crate::demo::VERSION]),
+    };
+    let desktop = Computer::Desktop;
+    for state in states {
+        for other in states {
+            assert_eq!(
+                super::dialog_of_menu(state, desktop, &of(other)),
+                state == other,
+                "{} while {} is shown",
+                state.id(),
+                other.id()
+            );
+        }
+        for part in 0..of(state).len() {
+            let mut without = of(state);
+            without.remove(part);
+            assert!(!super::dialog_of_menu(state, desktop, &without), "{part}");
+        }
+    }
+    for not_yet in [report::last_test(None), report::reading()] {
+        let mut early = of(State::Report);
+        early.push(not_yet);
+        assert!(!super::dialog_of_menu(State::Report, desktop, &early));
+    }
+}
+
 /// The page of a place is no picture of the dialog before block sizes, and the dialog alone is none either.
 #[test]
 fn the_dialog_before_block_sizes_is_looked_for() {

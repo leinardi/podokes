@@ -245,6 +245,7 @@ impl Window {
         self.drop_start();
         self.drop_share();
         self.drop_comparison();
+        self.drop_menu_dialog();
         match self.open_result() {
             Some(dialog) => dialog.leave(Some(Box::new(clone!(
                 #[weak(rename_to = window)]

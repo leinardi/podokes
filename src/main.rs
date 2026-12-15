@@ -39,6 +39,7 @@ mod history_worker;
 mod i18n;
 mod live_run;
 mod live_write;
+mod log;
 mod mount_watch;
 mod note;
 mod pacer;
@@ -46,6 +47,7 @@ mod paths;
 mod place_entry;
 mod place_view;
 mod places_worker;
+mod report;
 mod result_view;
 mod results_table;
 mod run_view;
@@ -71,9 +73,16 @@ use std::{
 };
 
 use gtk::{gio, glib, prelude::*};
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{
+    EnvFilter, Layer as _, filter::filter_fn, layer::SubscriberExt as _,
+    util::SubscriberInitExt as _,
+};
 
-use self::{application::Application, paths::Paths};
+use self::{
+    application::Application,
+    log::{DiagnosticLayer, diagnostic},
+    paths::Paths,
+};
 
 /// Sets the locale of the process from the environment (`LANG`, `LC_ALL`, `LC_MESSAGES`...), so that
 /// gettext translates what is said before GTK starts, the words of the commands above all.
@@ -94,9 +103,11 @@ fn main() -> glib::ExitCode {
     // INFO for this crate and WARN for everything else; override with RUST_LOG.
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new(concat!(env!("CARGO_CRATE_NAME"), "=info,warn")));
-    tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_writer(io::stderr)
+    let written = tracing_subscriber::fmt::layer().with_writer(io::stderr);
+    let kept = DiagnosticLayer::new().with_filter(filter_fn(log::is_diagnostic));
+    tracing_subscriber::registry()
+        .with(written.with_filter(filter))
+        .with(kept)
         .init();
 
     init_i18n(Path::new(config::LOCALEDIR));
@@ -106,6 +117,7 @@ fn main() -> glib::ExitCode {
     }
     // Not for a command, whose standard error is for its own words.
     tracing::info!("Podokes {} ({})", config::VERSION, config::APP_ID);
+    diagnostic!("started", version = log::Version::APP);
     if config::is_devel()
         && let Some(status) = harness::run(env::args_os().skip(1))
     {

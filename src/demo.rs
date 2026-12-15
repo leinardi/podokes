@@ -42,7 +42,10 @@ use self::{
     hardware::{Computer, OWN_STORAGE, PlaceId},
     scene::{State, Target},
 };
-pub(crate) use self::{seed::NOW_MS, stage::Stage};
+pub(crate) use self::{script::FIO, seed::NOW_MS, stage::Stage};
+
+/// The version that Podokes has in the demo.
+pub(crate) const VERSION: &str = "0.1.0";
 
 /// The same with hundreds of runs.
 #[cfg(test)]

@@ -22,7 +22,10 @@ use bench::{
 use gettextrs::gettext;
 
 use super::format::{NOTHING, amount, binary_size};
-use crate::{i18n::gettext_f, settings::TestSettings};
+use crate::{
+    i18n::{gettext_f, ngettext_f},
+    settings::{KeepResults, TestSettings},
+};
 
 /// The name of a size of the test file.
 pub(crate) fn file_size(size: FileSizeSetting) -> String {
@@ -67,6 +70,62 @@ pub(crate) fn written(settings: TestSettings) -> String {
         "Up to {amount} on a fast drive, shown before every start",
         &[("amount", &bytes)],
     )
+}
+
+/// The name of a choice of "Keep Results".
+pub(crate) fn keep(period: KeepResults) -> String {
+    match period {
+        KeepResults::Forever => gettext("Forever"),
+        KeepResults::Year => gettext("For a year"),
+        KeepResults::ThreeMonths => gettext("For 3 months"),
+    }
+}
+
+pub(crate) fn baselines_stay() -> String {
+    gettext("Baselines are kept until you remove them")
+}
+
+/// Why no result is deleted for its age though that was chosen, and what helps.
+pub(crate) fn not_certain() -> String {
+    gettext(
+        "Nothing is deleted: Podokes does not know every baseline. Choose the period again to start.",
+    )
+}
+
+/// How many results the history has.
+pub(crate) fn kept(count: usize) -> String {
+    ngettext_f(
+        "{count} result kept.",
+        "{count} results kept.",
+        u64::try_from(count).unwrap_or(u64::MAX),
+        &[("count", &count.to_string())],
+    )
+}
+
+/// The question before the history is cleared: its heading, and what goes. `has_marks` is whether the notes and the
+/// baselines can be read.
+pub(crate) fn clear(has_marks: bool) -> (String, String) {
+    let mut body = gettext(
+        "Every earlier result is deleted, with its notes and baselines, and what Undo could still bring back. This can’t be undone.",
+    );
+    if !has_marks {
+        body.push(' ');
+        body.push_str(&gettext("The file with them is replaced."));
+    }
+    (gettext("Clear the History?"), body)
+}
+
+pub(crate) fn cancel() -> String {
+    gettext("Cancel")
+}
+
+pub(crate) fn clear_history() -> String {
+    gettext("Clear History")
+}
+
+/// The toast after that.
+pub(crate) fn cleared() -> String {
+    gettext("History cleared")
 }
 
 #[cfg(test)]

@@ -27,7 +27,7 @@ use std::{
 
 use common::{DRIVE, machine_fakes, machine_tree, read_all};
 use machine::{
-    Bound, Root,
+    Bound, Root, Snapshot,
     capture::{CheckError, Source, to_json},
     identity::Identity,
     inventory::{Inventory, Words},
@@ -301,6 +301,95 @@ fn a_share_is_checked_by_its_servers_name() {
         format!("{:?}", root.writable("/mnt/attic"))
     });
     assert_eq!(kinds, [FindingKind::PrivateValue]);
+}
+
+/// The support report names no folder and no volume, and the readers still find the same places on the same drives. A
+/// label can be a word of the model of its drive, which stays.
+#[test]
+fn the_names_of_places_can_be_hidden() {
+    let tree = machine_tree();
+    let table = "\
+22 1 259:2 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p2 rw,errors=remount-ro
+40 22 8:1 / /run/media/alexandra/Secret\\040Films rw,nosuid shared:9 - vfat /dev/sda1 rw,uid=1000
+41 22 8:2 /Harbor /media/Samsung rw - ext4 /dev/sdb1 rw
+42 22 0:45 /@home /mnt/pool rw - btrfs /dev/sdc1 rw,subvol=/@home
+";
+    tree.file("/proc/self/mountinfo", table)
+        .dir("/run/media/alexandra/Secret Films")
+        .dir("/media/Samsung")
+        .dir("/mnt/pool")
+        .file(
+            "/run/udev/data/b8:2",
+            "E:ID_FS_LABEL=Samsung\nE:ID_FS_TYPE=ext4\n",
+        )
+        .file("/run/udev/data/b8:1", "E:ID_FS_LABEL=Secret_Films\n");
+    let source = Source::new(tree.path(), OWN_STORAGE);
+    let read = |root: &Root, own_storage: &str| {
+        let model = root.read_text("/sys/class/nvme/nvme0/model", Bound::ATTRIBUTE);
+        (Snapshot::read(root, own_storage), model)
+    };
+    let known = publish::snapshot(&source, read).expect("a clean capture");
+    let all = |capture: &machine::capture::Capture| {
+        let mut all = capture.recording.manifest_json() + &capture.snapshot;
+        for file in capture.recording.files() {
+            all.push_str(&String::from_utf8_lossy(file.contents));
+        }
+        all
+    };
+    for name in ["Secret\\040Films", "Secret_Films", "Harbor", "/mnt/pool"] {
+        assert!(all(&known).contains(name), "{name} is there without it");
+    }
+    let hidden = publish::snapshot(&source.without_place_names(), read).expect("a clean capture");
+    let all = all(&hidden);
+    for name in [
+        "Secret",
+        "Films",
+        "Harbor",
+        "pool",
+        "podokes",
+        "/media/Samsung",
+    ] {
+        assert!(!all.contains(name), "{name} is in {all}");
+    }
+    assert!(all.contains("Samsung SSD 990 PRO 2TB") && all.contains("/@home"));
+    let places = |capture: &machine::capture::Capture| {
+        let snapshot: serde_json::Value =
+            serde_json::from_str(&capture.snapshot).expect("a snapshot");
+        snapshot[0]["places"]["value"]
+            .as_array()
+            .map_or(0, Vec::len)
+    };
+    assert_eq!(places(&hidden), places(&known));
+    // The own storage, and the four mounts.
+    assert_eq!(places(&hidden), 5);
+}
+
+/// The check knows the places by itself: what the redactor was not told is found.
+#[test]
+fn a_place_that_was_missed_is_refused() {
+    let tree = machine_tree();
+    tree.dir("/mnt/attic")
+        .file("/run/udev/data/b8:1", "E:ID_FS_LABEL=Holiday\n");
+    let table = "41 22 8:2 / /mnt/attic rw - ext4 /dev/sdb1 rw\n";
+    tree.file("/proc/self/mountinfo", table);
+    // The mount table is not read, so the redactor does not know the place.
+    let source = Source::new(tree.path(), OWN_STORAGE).without_place_names();
+    let captured = publish::snapshot(&source, |root: &Root, _: &str| {
+        root.writable("/mnt/attic").is_ok()
+    });
+    let Err(CheckError::Findings(findings)) = captured else {
+        panic!("{captured:?}");
+    };
+    assert_eq!(findings[0].kind, FindingKind::PrivateValue);
+    // And a label that is only in the snapshot.
+    let captured = publish::snapshot(
+        &source,
+        |_: &Root, _: &str| serde_json::json!({ "label": "Holiday" }),
+    );
+    assert!(
+        matches!(captured, Err(CheckError::Findings(_))),
+        "{captured:?}"
+    );
 }
 
 #[test]

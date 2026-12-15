@@ -1,0 +1,72 @@
+using Gtk 4.0;
+using Adw 1;
+// Not shortcuts-dialog: libadwaita would open that by itself, also over another dialog.
+Adw.ShortcutsDialog shortcuts {
+  Adw.ShortcutsSection {
+    title: _("Tests");
+
+    Adw.ShortcutsItem {
+      title: _("Start the Quick Test");
+      // Its second key, Enter of the keypad, would be shown as "KP_Enter".
+      accelerator: "<Control>Return";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Stop the Test");
+      action-name: "win.stop-test";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Test Another Folder");
+      action-name: "win.another-folder";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: _("Results");
+
+    Adw.ShortcutsItem {
+      title: _("Show History");
+      action-name: "win.history";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Search History");
+      action-name: "win.search-history";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Share the Result");
+      action-name: "win.share";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: _("General");
+
+    Adw.ShortcutsItem {
+      title: _("Preferences");
+      action-name: "win.preferences";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Main Menu");
+      accelerator: "F10";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Keyboard Shortcuts");
+      action-name: "win.shortcuts";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Close Window");
+      action-name: "win.close";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Quit");
+      action-name: "app.quit";
+    }
+  }
+}

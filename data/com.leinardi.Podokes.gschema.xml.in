@@ -43,6 +43,16 @@
       <default>10</default>
       <summary>How much of the drive a sustained write writes at most, in percent</summary>
     </key>
+    <key name="keep-results" type="s">
+      <choices>
+        <choice value="forever"/>
+        <choice value="year"/>
+        <choice value="three-months"/>
+      </choices>
+      <default>'forever'</default>
+      <summary>How long the results of the history are kept</summary>
+      <description>Older ones are deleted when the application starts, but for the baselines.</description>
+    </key>
     <key name="image-style" type="s">
       <choices>
         <choice value="window"/>

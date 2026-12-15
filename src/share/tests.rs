@@ -32,18 +32,18 @@ use super::{card::Card, csv::csv, json::json, text::text, *};
 use crate::{note::Glyph, test_machine::volume, test_records::copy_into};
 
 /// The private names, all of them made up.
-pub(super) const HOST: &str = "kelpforest";
-pub(super) const USER: &str = "casimira";
-pub(super) const LABEL: &str = "Harborlight";
-pub(super) const SERVER: &str = "driftwood.example.org";
-pub(super) const SHARE: &str = "ledger-2019";
-pub(super) const SERIAL: &str = "QX7PLANTED42Z";
-pub(super) const UUID: &str = "5b1f0c3a-77aa-4d0e-9b3c-0123456789ab";
+pub(crate) const HOST: &str = "kelpforest";
+pub(crate) const USER: &str = "casimira";
+pub(crate) const LABEL: &str = "Harborlight";
+pub(crate) const SERVER: &str = "driftwood.example.org";
+pub(crate) const SHARE: &str = "ledger-2019";
+pub(crate) const SERIAL: &str = "QX7PLANTED42Z";
+pub(crate) const UUID: &str = "5b1f0c3a-77aa-4d0e-9b3c-0123456789ab";
 /// The drive of the computer.
-pub(super) const DRIVE: &str = "Acme Fast 1TB";
+pub(crate) const DRIVE: &str = "Acme Fast 1TB";
 
 /// A computer whose user, name and drive are known.
-pub(super) fn machine(model: &'static str) -> Machine {
+pub(crate) fn machine(model: &'static str) -> Machine {
     let mut machine = Machine::new();
     machine.file("/proc/sys/kernel/hostname", format!("{HOST}\n"));
     machine.file("/proc/self/status", "Uid:\t1000\t1000\t1000\t1000\n");
@@ -77,7 +77,7 @@ pub(super) fn machine(model: &'static str) -> Machine {
 }
 
 /// A data directory with the key of the drives.
-pub(super) fn data() -> TempDir {
+pub(crate) fn data() -> TempDir {
     let data = tempfile::tempdir().expect("a directory");
     let lock = ActiveRun::acquire(data.path()).expect("no other run");
     identity_key(data.path(), &lock).expect("a key");
@@ -85,13 +85,13 @@ pub(super) fn data() -> TempDir {
 }
 
 /// The hash that the records in `data` have of the serial number of the drive.
-pub(super) fn hash(data: &Path) -> Option<String> {
+pub(crate) fn hash(data: &Path) -> Option<String> {
     let key = bench::record::known_identity_key(data).expect("it can be read");
     key.expect("a key").hash(SERIAL)
 }
 
 /// The records of real tests, by their names.
-pub(super) fn records() -> BTreeMap<String, Loaded> {
+pub(crate) fn records() -> BTreeMap<String, Loaded> {
     let data = tempfile::tempdir().expect("a directory");
     let runs = data.path().join("runs");
     let copies = copy_into(&runs);

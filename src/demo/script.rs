@@ -35,7 +35,7 @@ use machine::counters::Counters;
 use super::performance::{Course, Performance, Repeats, sway};
 
 /// The fio of the demo.
-pub(super) const FIO: FioVersion = FioVersion {
+pub(crate) const FIO: FioVersion = FioVersion {
     major: 3,
     minor: 43,
 };

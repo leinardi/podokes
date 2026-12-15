@@ -1211,7 +1211,14 @@ to 37 and 44, and the sections "In the application (M6)") and in
    Preferences that are missing, the report and where it is offered, and the licence of fio in the
    About dialog.
    - Done when: DW, plus every setting takes effect without a restart; the same test as for sharing
-     finds nothing private in the report; the states 51 to 54 are in the capture.
+     finds nothing private in the report; the states 51 to 54 are in the capture. **Done** on
+     2026-12-09: all of it holds. A report of this computer has 209 files and 22 kB; none of the 79
+     serial numbers, UUIDs, labels and names of the computer, its user and its places is in it. The
+     recording kept the names of the places at first, which the dialog says are left out: they are
+     hidden in the reports now. `make demo-check` opens each dialog, chooses a period, clears the
+     history and saves a report, also around a test. It showed that the report opened late, over what
+     had been opened meanwhile, and that "Clear History…" could be pressed during a test; both are
+     corrected. The capture has 457 pictures, 16 more than before.
    - Decided: the report is adapted from Cautes, with `tar` and `flate2`.
 8. **(code) The rest of the command line.** `places`, `history`, `export` and `report`, which use
    what the window uses.

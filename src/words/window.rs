@@ -48,3 +48,19 @@ pub(crate) fn no_files() -> String {
 pub(crate) fn folder_unreadable() -> String {
     gettext("The folder could not be read")
 }
+
+/// What Podokes is for, in "About Podokes".
+pub(crate) fn about() -> String {
+    gettext(
+        "Measure how fast a drive reads and writes, and check that every number really came from the drive.",
+    )
+}
+
+/// The title above who made fio.
+pub(crate) fn measures_with() -> String {
+    gettext("Measures With")
+}
+
+pub(crate) fn fio() -> String {
+    gettext("fio, by Jens Axboe and contributors")
+}

@@ -24,7 +24,7 @@ use std::{cell::Ref, fmt, mem::discriminant, path::PathBuf, sync::Arc};
 use adw::{prelude::*, subclass::prelude::*};
 use bench::{
     file::RunId,
-    record::ChangeError,
+    record::{ChangeError, Retention},
     test::Kind,
     time::{Clock as _, SystemClock},
 };
@@ -39,6 +39,7 @@ use crate::{
     history_view::{Filter, HistoryView, SelectionView},
     history_worker::{Answer, Change, Changed, HistoryWorker, is_busy},
     live_run::LiveRun,
+    log::{NotChanged, diagnostic},
     mount_watch::MountWatch,
     paths::Paths,
     place_entry::{PlaceEntry, Target},
@@ -52,6 +53,7 @@ use crate::{
     window::Window,
 };
 
+pub(crate) mod reporting;
 pub(crate) mod results;
 mod testing;
 
@@ -98,6 +100,7 @@ mod imp {
         places_worker::PlacesWorker,
         run_view::Notification,
         run_worker::Bench,
+        settings::KeepResults,
         shell::Shell,
         window::Window,
     };
@@ -175,7 +178,11 @@ mod imp {
                     obj,
                     async move {
                         obj.load_history().await;
-                        obj.settle_history().await;
+                        // Where nothing was tested yet there is nothing to delete, and no file is made for it.
+                        let has_results = obj.results() > 0;
+                        let keep = KeepResults::read(obj.settings());
+                        let older_than = keep.older_than(obj.now_ms()).filter(|_| has_results);
+                        obj.settle_history(older_than).await;
                     }
                 ));
             }
@@ -303,6 +310,7 @@ impl Application {
         self.set_accels_for_action("win.search-history", &["<Control>f"]);
         self.set_accels_for_action("win.another-folder", &["<Control>o"]);
         self.set_accels_for_action("win.preferences", &["<Control>comma"]);
+        self.set_accels_for_action("win.shortcuts", &["<Control>question"]);
         self.set_accels_for_action("win.share", &["<Shift><Control>s"]);
         self.set_accels_for_action("win.start-test", &["<Control>Return", "<Control>KP_Enter"]);
         self.set_accels_for_action("win.stop-test", &["<Control>period"]);
@@ -417,6 +425,15 @@ impl Application {
                 .profiles
                 .get()
                 .is_some_and(PowerProfileMonitorExt::is_power_saver_enabled),
+        }
+    }
+
+    /// The version of Podokes. That of the demo stays the same, as its pictures have to.
+    pub(crate) fn version(&self) -> &'static str {
+        if self.is_demo() {
+            crate::demo::VERSION
+        } else {
+            config::VERSION
         }
     }
 
@@ -541,6 +558,7 @@ impl Application {
             window.drop_question();
             window.drop_result();
             window.drop_start();
+            window.drop_menu_dialog();
             window.drop_toasts();
             window.drop_history();
             window.refresh();
@@ -558,6 +576,15 @@ impl Application {
         imp.not_started
             .borrow_mut()
             .take_if(|refused| !refused.outlives_reading());
+        diagnostic!(
+            "places_read",
+            places = seen.entries.len(),
+            can_be_tested = seen
+                .entries
+                .iter()
+                .filter(|entry| entry.can_be_tested())
+                .count(),
+        );
         let notices = imp.shell.borrow_mut().update(seen, busy);
         if let Some(window) = window {
             window.refresh();
@@ -609,7 +636,7 @@ impl Application {
             self,
             async move {
                 app.load_history().await;
-                app.settle_history().await;
+                app.settle_history(None).await;
                 drop(hold);
             }
         ));
@@ -629,6 +656,9 @@ impl Application {
             return Ok(Changed::Nothing);
         };
         let answer = worker.change(change).await;
+        if let Err(error) = &answer {
+            diagnostic!("not_changed", why = NotChanged::from(error));
+        }
         match &answer {
             // Every change finishes first what was cut off.
             Ok(_) => {
@@ -671,13 +701,6 @@ impl Application {
     }
 
     /// Deletes the whole history, and nothing of it can be undone.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "its row is in the Preferences, which come with task 7 of M6"
-        )
-    )]
     pub(crate) async fn clear_history(&self) -> Answer {
         let answer = self.change_history(Change::Clear).await;
         if answer.is_ok() {
@@ -687,13 +710,15 @@ impl Application {
         answer
     }
 
-    /// Finishes the changes of the history that were cut off, or refused because a test ran.
-    pub(crate) async fn settle_history(&self) {
-        match self
-            .change_history(Change::Settle { older_than: None })
-            .await
-        {
+    /// Finishes the changes of the history that were cut off, or refused because a test ran, and deletes what began
+    /// before `older_than`.
+    pub(crate) async fn settle_history(&self, older_than: Option<u64>) {
+        match self.change_history(Change::Settle { older_than }).await {
             Ok(Changed::Nothing) => {}
+            Ok(Changed::Kept(Retention::NotCertain)) => {
+                // The Preferences say so.
+                tracing::info!("No old result is deleted: not every baseline is known");
+            }
             Ok(_) => self.load_history().await,
             // It is tried again after the next test and at the next start.
             Err(error) if is_busy(&error) => {

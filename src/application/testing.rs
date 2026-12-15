@@ -37,6 +37,7 @@ use crate::{
     beside::not_saved,
     closing::Answer,
     live_run::LiveRun,
+    log::{End, NotStarted as NotStartedKind, diagnostic},
     place_entry::{PlaceEntry, Target},
     place_view::{NotStarted, schedule},
     run_view::{Card, Notification, RunView},
@@ -342,12 +343,22 @@ impl Application {
     pub(crate) fn test_ended(&self, ended: Ended) {
         let error = match ended {
             Ok(finished) => {
+                if let Some(end) = &finished.state.end {
+                    diagnostic!(
+                        "test_ended",
+                        kind = finished.info.test.kind,
+                        how = End::from(&end.how),
+                        after = end.after,
+                        is_recorded = finished.record.is_some(),
+                    );
+                }
                 let id = finished.info.id;
                 return self.test_finished(finished.record.map(|_| id));
             }
             Err(error) => error,
         };
         tracing::warn!("The test did not begin: {error}");
+        diagnostic!("test_not_started", why = NotStartedKind::from(&error));
         let imp = self.imp();
         if NotStarted::is_of_installation(&error)
             && let Some(run) = imp.run.borrow_mut().as_mut()

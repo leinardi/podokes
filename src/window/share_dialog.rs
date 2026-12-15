@@ -21,7 +21,6 @@ use std::path::PathBuf;
 
 use adw::{prelude::*, subclass::prelude::*};
 use bench::file::RunId;
-use gettextrs::gettext;
 use gtk::{
     gio,
     glib::{self, clone},
@@ -360,22 +359,10 @@ impl ShareDialog {
             return;
         };
         let name = format!("{}.{}", file_stem(shared), format.extension());
-        let chooser = gtk::FileDialog::builder()
-            .title(words::save())
-            .accept_label(gettext("Save"))
-            .initial_name(&name)
-            .modal(true)
-            .build();
-        match chooser.save_future(Some(&window)).await {
-            Ok(file) => match file.path() {
-                Some(path) => self.save_to(path, format).await,
-                None => self.tell(&words::not_saved(&name)),
-            },
-            Err(error) if error.matches(gtk::DialogError::Dismissed) => {}
-            Err(error) => {
-                tracing::warn!("The file chooser cannot be opened: {error}");
-                self.tell(&super::window_words::no_file_chooser());
-            }
+        match window.choose_file(&words::save(), &name).await {
+            Ok(Some(path)) => self.save_to(path, format).await,
+            Ok(None) => {}
+            Err(said) => self.tell(&said),
         }
     }
 

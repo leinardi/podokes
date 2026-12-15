@@ -23,8 +23,10 @@ use std::{collections::BTreeSet, fmt};
 use crate::{
     drive_id::hexadecimal,
     identity::{Identity, Missing, hidden_by},
-    mountinfo::{self, Line},
+    mountinfo::{self, Line, Mount},
+    places,
     root::{Bound, Outcome, Root},
+    udev,
 };
 
 /// The attributes of a drive, of its namespaces and of the device it hangs from that identify it.
@@ -86,7 +88,12 @@ pub enum Words {
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Inventory {
     needles: BTreeSet<Needle>,
+    /// The labels of the volumes, if places are private. They are looked for as labels only: one can be a word of the
+    /// model of a drive.
+    labels: BTreeSet<String>,
     values: usize,
+    /// How many of the values are names, which can be ordinary words.
+    names: usize,
     missing: BTreeSet<Missing>,
 }
 
@@ -140,6 +147,48 @@ impl Inventory {
         }
     }
 
+    /// Adds what the user calls the places below `root`: the paths of those that a machine with the application's data in
+    /// `own_storage` has, and the labels of the volumes.
+    pub fn add_places(&mut self, root: &Root, own_storage: &str) {
+        let table = root.read_bytes(mountinfo::PATH, Bound::MOUNTINFO);
+        let table = self.found(mountinfo::PATH, table).unwrap_or_default();
+        let table = String::from_utf8_lossy(&table).into_owned();
+        let mounts: Vec<Mount> = table
+            .lines()
+            .filter_map(Line::parse)
+            .filter_map(|line| Mount::new(&line))
+            .collect();
+        let listed = places::listed(&mounts, own_storage, root.is_flatpak());
+        let paths = mounts
+            .iter()
+            .filter(|mount| listed.contains(&mount.id))
+            .map(|mount| mount.point.as_str());
+        for path in paths.chain([own_storage]) {
+            if !places::names_in(path).is_empty() {
+                self.add_name(path);
+                self.add_name(&mountinfo::escape(path));
+            }
+        }
+        for name in self.list(root, "/run/udev/data") {
+            let path = format!("/run/udev/data/{name}");
+            if name.starts_with('b')
+                && let Some(data) = self.found(&path, root.read_bytes(&path, Bound::UDEV_DATA))
+            {
+                let data = String::from_utf8_lossy(&data);
+                let properties = data.lines().filter_map(udev::property);
+                let labels =
+                    properties.filter(|(key, value)| *key == udev::FS_LABEL && !value.is_empty());
+                self.labels
+                    .extend(labels.map(|(_, label)| label.to_owned()));
+            }
+        }
+    }
+
+    /// Whether `label`, that of a volume, is one that is private.
+    pub(crate) fn has_label(&self, label: &str) -> bool {
+        self.labels.contains(label)
+    }
+
     /// What is not in it because it could not be read: the parts of the identity, and each file that is there.
     #[must_use]
     pub const fn missing(&self) -> &BTreeSet<Missing> {
@@ -150,6 +199,12 @@ impl Inventory {
     #[must_use]
     pub const fn len(&self) -> usize {
         self.values
+    }
+
+    /// How many of the values identify by themselves: those that [`Words::Fixed`] looks for.
+    #[must_use]
+    pub const fn identifiers(&self) -> usize {
+        self.values - self.names
     }
 
     /// Whether there is no value.
@@ -347,6 +402,7 @@ impl Inventory {
     /// Adds a name, which is only one as a whole word.
     fn add_name(&mut self, name: &str) {
         self.values += 1;
+        self.names += 1;
         for form in [name.to_owned(), name.replace('-', "--")] {
             self.insert(form.as_bytes(), Needle::name);
         }

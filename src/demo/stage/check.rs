@@ -49,6 +49,7 @@ use crate::{
 
 mod comparison;
 mod history;
+mod menu;
 mod results;
 mod sharing;
 
@@ -60,6 +61,7 @@ const PLANTED: &str = "PODOKES_DEMO_CHECK_PLANTED";
 const PATIENCE: Duration = Duration::from_secs(10);
 
 /// Lets the application run until `condition` holds, and fails with what it says is missing.
+#[track_caller]
 fn until(what: &str, condition: impl Fn() -> Result<(), String>) {
     let context = glib::MainContext::default();
     let is_late = Rc::new(Cell::new(false));
@@ -195,6 +197,8 @@ fn the_demo_shows_what_its_menu_says() {
     history::the_history_is_changed(&demo);
     comparison::results_are_compared(&demo);
     sharing::results_are_shared(&demo);
+    menu::the_menu_opens_its_dialogs(&demo);
+    // It closes the window.
     results::what_a_result_has_is_changed(&demo);
 
     demo.window.destroy();

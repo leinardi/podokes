@@ -34,7 +34,7 @@ use crate::{
         format::{NOTHING, amount, duration, speed},
         live,
         place::{Tag, line, tag, when},
-        result as words, run, summary, sustained,
+        report, result as words, run, summary, sustained,
     },
     write_result::{WriteFacts, notes_without_curve},
 };
@@ -194,7 +194,7 @@ impl Answer {
             caption: caption(measured, moment),
             title: words::could_not_start(),
             sentence: None,
-            body: Some(why.to_owned()),
+            body: Some(format!("{why} {}", report::helps())),
             figures: Vec::new(),
             about_figures: None,
             notes: Vec::new(),

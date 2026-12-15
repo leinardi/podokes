@@ -15,9 +15,12 @@
 
 //! What the user does with a result of the history: its note, its mark as a baseline, and its test once more.
 
+use std::io;
+
 use adw::subclass::prelude::*;
 use bench::{
     file::RunId,
+    record::ChangeError,
     test::{Kind, Test},
 };
 use gtk::gio;
@@ -31,11 +34,26 @@ use crate::{
     history_worker::{Answer, Change, Changed},
     live_run::LiveRun,
     place_entry::{PlaceEntry, Target},
-    settings::TestSettings,
+    settings::{KeepResults, TestSettings},
     share::{Shared, model::Computer},
     start_view::Setup,
     write_limit,
 };
+
+/// What the Preferences say of the history.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Kept {
+    /// How many results there are.
+    pub(crate) count: usize,
+    /// How long they are kept.
+    pub(crate) period: KeepResults,
+    /// Whether another period was chosen, and none is deleted because not every baseline is known.
+    pub(crate) is_uncertain: bool,
+    /// Whether the notes and the baselines can be read.
+    pub(crate) has_marks: bool,
+    /// What keeps the period from being chosen now.
+    pub(crate) obstacle: Option<Obstacle>,
+}
 
 /// What running a test of the past again leads to.
 #[derive(Debug)]
@@ -61,6 +79,45 @@ impl Application {
         } else {
             None
         }
+    }
+
+    /// What the Preferences say of the history.
+    pub(crate) fn kept(&self) -> Kept {
+        let imp = self.imp();
+        let history = imp.history.borrow();
+        let has_marks = history.marks_trouble.is_none();
+        let chosen = KeepResults::read(self.settings());
+        let is_uncertain = chosen != KeepResults::Forever && !history.knows_every_baseline;
+        Kept {
+            count: history.count(),
+            // Nothing is deleted then, whatever was chosen.
+            period: if is_uncertain {
+                KeepResults::Forever
+            } else {
+                chosen
+            },
+            is_uncertain,
+            has_marks,
+            obstacle: self.obstacle().or((!has_marks).then_some(Obstacle::Marks)),
+        }
+    }
+
+    /// Keeps the results for `period` from the next start on. Who chooses one says with it that every result which is
+    /// not a baseline may go.
+    pub(crate) async fn keep_results(&self, period: KeepResults) -> Answer {
+        let settings = self.settings();
+        let not_written = |error| ChangeError::Io(io::Error::other(error));
+        let before = KeepResults::read(settings);
+        period.write(settings).map_err(not_written)?;
+        if period == KeepResults::Forever {
+            return Ok(Changed::Done);
+        }
+        // Until that is written nothing is deleted.
+        let answer = self.change_and_read(Change::KnowEveryBaseline).await;
+        if answer.is_err() {
+            before.write(settings).map_err(not_written)?;
+        }
+        answer
     }
 
     /// What the history says of the result `id`; None when it does not have it, or not any more.

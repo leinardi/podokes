@@ -44,6 +44,7 @@ pub struct Source {
     identity: Identity,
     private_list: String,
     mapping: Mapping,
+    hides_places: bool,
 }
 
 /// What [`Source::record`] gives.
@@ -71,6 +72,7 @@ impl Source {
             own_storage: own_storage.into(),
             private_list: String::new(),
             mapping: Mapping::default(),
+            hides_places: false,
         }
     }
 
@@ -93,6 +95,13 @@ impl Source {
     #[must_use]
     pub fn with_mapping(mut self, mapping: Mapping) -> Self {
         self.mapping = mapping;
+        self
+    }
+
+    /// Replaces also what the user calls the places: the folders of their paths and the labels of their volumes.
+    #[must_use]
+    pub const fn without_place_names(mut self) -> Self {
+        self.hides_places = true;
         self
     }
 
@@ -130,6 +139,9 @@ impl Source {
         let recorder = Recorder::with(self.base.clone(), self.fakes.clone());
         let seen = to_value(&read(recorder.root(), &self.own_storage))?;
         let mut redactor = Redactor::new(&self.identity, self.mapping.clone());
+        if self.hides_places {
+            redactor.hide_places();
+        }
         // What an earlier capture knew to be private is so here too, where nothing may say it.
         redactor.learn_mapped();
         let recording = recorder.finish(&self.own_storage, &mut redactor);
@@ -138,8 +150,12 @@ impl Source {
         if redactor.json(seen) != to_value(&replayed)? {
             return Err(CheckError::Changed);
         }
-        let mut inventory = Inventory::gather(&Root::live(&self.base), &self.identity);
+        let live = Root::live(&self.base);
+        let mut inventory = Inventory::gather(&live, &self.identity);
         inventory.add_list(&self.private_list);
+        if self.hides_places {
+            inventory.add_places(&live, &self.own_storage);
+        }
         Ok(Capture {
             snapshot: to_json(&replayed)?,
             recording,

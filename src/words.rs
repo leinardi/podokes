@@ -24,6 +24,7 @@ pub(crate) mod live;
 pub(crate) mod place;
 pub(crate) mod places;
 pub(crate) mod preferences;
+pub(crate) mod report;
 pub(crate) mod result;
 pub(crate) mod run;
 pub(crate) mod share;

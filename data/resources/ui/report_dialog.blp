@@ -1,0 +1,134 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesReportDialog: Adw.Dialog {
+  title: _("Save Support Report");
+  follows-content-size: true;
+  width-request: 340;
+  height-request: 200;
+
+  child: Adw.ToastOverlay toasts {
+    // The dialog follows the size of its content, which has no width of its own.
+    child: Adw.Clamp {
+      maximum-size: 540;
+      tightening-threshold: 540;
+
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: ScrolledWindow {
+          hscrollbar-policy: never;
+          propagate-natural-width: true;
+          propagate-natural-height: true;
+
+          child: Box {
+            orientation: vertical;
+            spacing: 18;
+            margin-start: 24;
+            margin-end: 24;
+            margin-top: 12;
+            margin-bottom: 24;
+
+            Label {
+              label: _(
+                "When Podokes misbehaves, this file gives its developer the facts that are hard to collect by hand. Save it and attach it to a bug report; Podokes sends nothing by itself."
+              );
+              wrap: true;
+              xalign: 0;
+            }
+
+            Adw.PreferencesGroup {
+              title: _("Contents");
+
+              Adw.ActionRow {
+                title: _("System");
+                subtitle: _("Distribution, kernel, Podokes and fio versions, and how Podokes is installed");
+
+                [prefix]
+                Image {
+                  icon-name: "computer-symbolic";
+                  accessible-role: presentation;
+                }
+              }
+
+              Adw.ActionRow drives {
+                title: _("Drives");
+
+                [prefix]
+                Image {
+                  icon-name: "drive-harddisk-symbolic";
+                  accessible-role: presentation;
+                }
+              }
+
+              Adw.ActionRow last_test {
+                title: _("Last Test");
+                use-markup: false;
+
+                [prefix]
+                Image {
+                  icon-name: "dialog-information-symbolic";
+                  accessible-role: presentation;
+                }
+              }
+
+              Adw.ActionRow last_results {
+                title: _("Last Five Results");
+
+                [prefix]
+                Image {
+                  icon-name: "document-open-recent-symbolic";
+                  accessible-role: presentation;
+                }
+              }
+
+              Adw.ExpanderRow preview {
+                title: _("Show the Report");
+                sensitive: false;
+
+                Adw.PreferencesRow {
+                  activatable: false;
+                  focusable: false;
+
+                  child: ScrolledWindow {
+                    vscrollbar-policy: never;
+
+                    child: Label summary {
+                      selectable: true;
+                      xalign: 0;
+                      margin-start: 12;
+                      margin-end: 12;
+                      margin-top: 12;
+                      margin-bottom: 12;
+
+                      styles [
+                        "monospace",
+                        "caption",
+                      ]
+                    };
+                  };
+                }
+              }
+            }
+
+            Box privacy {
+              orientation: vertical;
+              spacing: 9;
+            }
+
+            Button save {
+              label: _("Save…");
+              action-name: "report.save";
+              halign: end;
+
+              styles [
+                "suggested-action",
+              ]
+            }
+          };
+        };
+      };
+    };
+  };
+}

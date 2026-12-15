@@ -80,6 +80,10 @@ pub(crate) enum State {
     ShareSustained,
     ShareText,
     ShareNoFio,
+    Preferences,
+    Report,
+    Shortcuts,
+    About,
     BlocksStart,
     BlocksRunning,
     BlocksFinished,
@@ -122,7 +126,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 54] = [
+    pub(crate) const ALL: [Self; 58] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -168,6 +172,10 @@ impl State {
         Self::ShareSustained,
         Self::ShareText,
         Self::ShareNoFio,
+        Self::Preferences,
+        Self::Report,
+        Self::Shortcuts,
+        Self::About,
         Self::BlocksStart,
         Self::BlocksRunning,
         Self::BlocksFinished,
@@ -227,6 +235,10 @@ impl State {
             Self::ShareSustained => "share-sustained",
             Self::ShareText => "share-text",
             Self::ShareNoFio => "share-no-fio",
+            Self::Preferences => "preferences",
+            Self::Report => "report",
+            Self::Shortcuts => "shortcuts",
+            Self::About => "about",
             Self::BlocksStart => "blocks-start",
             Self::BlocksRunning => "blocks-running",
             Self::BlocksFinished => "blocks-finished",
@@ -293,6 +305,10 @@ impl State {
             Self::ShareSustained => gettext("Share · A sustained write"),
             Self::ShareText => gettext("Share · Text for forums"),
             Self::ShareNoFio => gettext("Share · fio version missing"),
+            Self::Preferences => gettext("Dialogs · Preferences"),
+            Self::Report => gettext("Dialogs · Support report"),
+            Self::Shortcuts => gettext("Dialogs · Keyboard shortcuts"),
+            Self::About => gettext("Dialogs · About"),
             Self::BlocksStart => gettext("Block sizes · Before the start"),
             Self::BlocksRunning => gettext("Block sizes · Running"),
             Self::BlocksFinished => gettext("Block sizes · Finished"),
@@ -345,7 +361,11 @@ impl State {
             | Self::HistorySearch
             | Self::HistorySelect
             | Self::HistoryDamaged
-            | Self::HistoryResult => {
+            | Self::HistoryResult
+            | Self::Preferences
+            | Self::Report
+            | Self::Shortcuts
+            | Self::About => {
                 if asked.computer == Computer::None {
                     Target::default()
                 } else {
@@ -507,6 +527,7 @@ impl State {
             | Self::ShareSustained
             | Self::ShareText
             | Self::ShareNoFio => self.of_sharing(base),
+            Self::Preferences | Self::Report | Self::Shortcuts | Self::About => self.of_menu(base),
             Self::BlocksStart => with_page(Page::Before(Before::BlockSizes)),
             Self::SustainedStart => with_page(Page::Before(Before::SustainedWrite)),
             Self::SustainedLarge => with_page(Page::Before(Before::LargeWrite)),
@@ -522,6 +543,23 @@ impl State {
 }
 
 impl State {
+    /// What it is made of as one of the states of the dialogs of the menu, from `base`.
+    fn of_menu(self, base: Scene) -> Scene {
+        let dialog = if self == Self::Preferences {
+            MenuDialog::Preferences
+        } else if self == Self::Report {
+            MenuDialog::Report
+        } else if self == Self::Shortcuts {
+            MenuDialog::Shortcuts
+        } else {
+            MenuDialog::About
+        };
+        Scene {
+            page: Page::Menu(dialog),
+            ..base
+        }
+    }
+
     /// What it is made of as one of the states of "Share Result", from `base`.
     fn of_sharing(self, base: Scene) -> Scene {
         if self == Self::ShareBlocks || self == Self::ShareSustained {
@@ -620,6 +658,17 @@ pub(crate) enum Page {
     ShareNewest(Kind),
     /// The page of the place, with the dialog before a test.
     Before(Before),
+    /// The page of the place, with a dialog of the primary menu.
+    Menu(MenuDialog),
+}
+
+/// A dialog of the primary menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MenuDialog {
+    Preferences,
+    Report,
+    Shortcuts,
+    About,
 }
 
 /// The results that are compared.

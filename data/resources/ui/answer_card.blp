@@ -121,6 +121,16 @@ template $PodokesAnswerCard: Adw.Bin {
         ]
       }
 
+      Button report {
+        label: _("Save Support Report…");
+        action-name: "win.support-report";
+        visible: false;
+
+        styles [
+          "pill",
+        ]
+      }
+
       Button share {
         label: _("Share…");
         action-name: "win.share-test";

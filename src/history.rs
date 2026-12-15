@@ -433,6 +433,8 @@ pub(crate) struct History {
     pub(crate) unreadable: Unreadable,
     /// Why the notes and the baselines are not known, when they cannot be read.
     pub(crate) marks_trouble: Option<MarksTrouble>,
+    /// Whether each baseline is known, so that what is none can be deleted for its age.
+    pub(crate) knows_every_baseline: bool,
     /// Why no test is known, when a "Clear History" goes on and what it removes cannot be told.
     pub(crate) clearing_trouble: Option<String>,
     /// When it was read, in milliseconds since 1970.
@@ -506,6 +508,11 @@ impl History {
             by_time.then_with(|| other.id.as_str().cmp(one.id.as_str()))
         });
         Self {
+            // Without a result there is no baseline either.
+            knows_every_baseline: marks_trouble.is_none()
+                && marks
+                    .as_ref()
+                    .map_or(runs.is_empty(), Marks::knows_every_baseline),
             runs,
             unreadable,
             marks_trouble,

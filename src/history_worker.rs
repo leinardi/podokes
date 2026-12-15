@@ -39,13 +39,6 @@ pub(crate) struct Ticket(u64);
 
 /// What is asked of the worker.
 #[derive(Clone, Debug)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the page of the history and the dialogs ask for it, which come with the next tasks of M6"
-    )
-)]
 pub(crate) enum Change {
     /// Finishes what was cut off or refused, and deletes the results that are older than a time, in milliseconds
     /// since 1970.

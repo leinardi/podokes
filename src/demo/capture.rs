@@ -63,7 +63,8 @@ use crate::{
         format::{self, NOTHING},
         graph, history, live,
         place::{self as sentences, Tag},
-        places as words, result as results, run, share, start, sustained, window as questions,
+        places as words, report, result as results, run, share, start, sustained,
+        window as questions,
     },
     write_limit::WriteLimit,
     write_result::WriteFacts,
@@ -244,6 +245,10 @@ fn results(state: State, target: Target) -> usize {
         | State::CompareSustained
         | State::ShareBlocks
         | State::ShareSustained
+        | State::Preferences
+        | State::Report
+        | State::Shortcuts
+        | State::About
         | State::BlocksStart
         | State::BlocksRunning
         | State::SustainedStart
@@ -749,6 +754,10 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::CompareSustained
         | State::ShareBlocks
         | State::ShareSustained
+        | State::Preferences
+        | State::Report
+        | State::Shortcuts
+        | State::About
         | State::BlocksStart
         | State::BlocksRunning
         | State::BlocksFinished
@@ -871,6 +880,56 @@ fn dialog_of_share(state: State, place: PlaceId, dialog: &[String]) -> Readiness
             && has(&measured_with),
         "the dialog has the card of the result, with its drive and fio",
     )
+}
+
+/// Whether `state` is that of a dialog of the primary menu.
+const fn is_of_menu(state: State) -> bool {
+    matches!(
+        state,
+        State::Preferences | State::Report | State::Shortcuts | State::About
+    )
+}
+
+/// Whether `dialog` is that of the menu which `state` is for, on `computer`.
+fn dialog_of_menu(state: State, computer: Computer, dialog: &[String]) -> bool {
+    let has = |text: &str| dialog.iter().any(|label| label == text);
+    let of_settings = [
+        gettext("Test File Size"),
+        gettext("Sustained Write"),
+        gettext("Reset to Defaults"),
+    ];
+    let of_report = [
+        report::title(),
+        report::left_out(),
+        gettext("Show the Report"),
+    ];
+    let of_shortcuts = [
+        gettext("Start the Quick Test"),
+        gettext("Share the Result"),
+        gettext("Quit"),
+    ];
+    // Its comment is on a page of the dialog that is not shown yet.
+    let of_about = ["Roberto Leinardi", crate::demo::VERSION].map(str::to_owned);
+    let has_all = |texts: &[String]| texts.iter().all(|text| has(text));
+    let parts = [
+        (State::Preferences, has_all(&of_settings)),
+        (
+            State::Report,
+            // The places of the system have been read, and the history.
+            has_all(&of_report)
+                && dialog.iter().any(|label| {
+                    let count = places(computer).len().to_string();
+                    label.starts_with(&format!("{count} "))
+                })
+                && !has(&report::last_test(None))
+                && !has(&report::reading()),
+        ),
+        (State::Shortcuts, has_all(&of_shortcuts)),
+        (State::About, has_all(&of_about)),
+    ];
+    parts
+        .iter()
+        .all(|(of, is_shown)| (*of == state) == *is_shown)
 }
 
 const fn is_comparison(state: State) -> bool {
@@ -1055,6 +1114,8 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
         {
             // Its page knows what is in the dialog.
             !is_asked
+        } else if is_of_menu(shot.state) {
+            dialog_of_menu(shot.state, target.computer, &shown.dialog)
         } else if shot.state == State::BlocksStart {
             is_before_block_sizes(shown)
         } else if matches!(shot.state, State::SustainedStart | State::SustainedLarge) {
@@ -1171,6 +1232,10 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
         | State::ReadyOther
         | State::Warnings
         | State::Leftover
+        | State::Preferences
+        | State::Report
+        | State::Shortcuts
+        | State::About
         | State::BlocksStart
         | State::SustainedStart
         | State::SustainedLarge => page_of_place(shot.state, place?, shown),

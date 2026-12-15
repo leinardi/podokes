@@ -839,26 +839,45 @@ can be wrong.
 
 - `thiserror` enums in every crate; no `anyhow`.
 - `tracing` to standard error, filter from `RUST_LOG`, logged once where an error is handled.
+- **The diagnostic log** (`src/log.rs`) is a ring in memory of the last events since the start, and
+  the only log that a support report has. `diagnostic!` adds an event with a name and fields. A field
+  takes a type of the sealed trait `Safe` only: a count, a flag, a version or one of a few kinds. A
+  text does not compile, so no path, name or message of an error can get there. Nothing else that is
+  logged enters it.
 - What reaches the user: a toast for something that happened, a banner for a condition that lasts, a
   dialog when a decision is needed, a status page when a page has nothing to show and can say why.
 - A problem during a test is a result of the run (failed, with the reason), not an error dialog.
 
 ### The support report
 
-"Save Support Report…" and `podokes report` make one archive in English,
+"Save Support Report…" and `podokes report` make one archive in English (`src/report.rs`),
 `podokes-report-<date>.tar.gz`, for whoever reads the issue, as in Cautes:
 
-- the summary, which "Show the Report" shows: the versions of Podokes, fio, the runtime and the
-  kernel, the architecture, and the places and drives without serial numbers or place names;
-- the recording of `machine`'s tree, by `machine::capture`, which checks itself;
-- the diagnostic log of the session, a ring that takes no free text. A test that could not start is
-  no record, so only this has it;
-- the last test with its settings, its values and how it ended, and the last five results, read
-  field by field into the allowlist of [what is shared](#what-is-shared), without notes. fio's own
+- `README.txt` begins with the summary, which "Show the Report" shows: the versions of Podokes, fio,
+  the runtime, Flatpak and the kernel, the distribution, the architecture, the places and drives
+  without serial numbers or place names, and the last results. Then it says what each file is and
+  what was left out.
+- `recording/` is what Podokes reads of the machine, by `machine::capture`, which is read back from
+  the archive's files and checks itself. Unlike the recordings of the test data it has no names of
+  places either: `Source::without_place_names` replaces the folders and the labels of the places.
+  Names of logical volumes stay.
+- `log.txt` is [the diagnostic log](#errors-and-logging) of the session. A test that could not start
+  is no record, so only this has it.
+- `results/result-<n>.json` are the last five results, the last test first, with their settings,
+  their values and how they ended, as [what is shared](#what-is-shared), without notes. fio's own
   output is not kept, so it is not there.
 
-Every file is searched for every private value before the archive is made; a hit refuses the
-report.
+**Before the archive is made** every file and its name are searched for what identifies the
+computer: the serial numbers and the other identifiers of its drives, and the home folders. The
+names of the computer and of its user can be ordinary words, which a kernel file may have by
+chance. They are looked for as whole words in every text that others wrote, and in the recording
+by the check of `machine::capture`. `README.txt` says so, and counts only what every file was
+searched for. A hit refuses the report, and so does a name of the computer or
+the user that is not known. An archive above 20 MiB is refused too, since it could not be attached
+to an issue.
+
+It is made on the blocking pool, never while a test runs, and saved by the history's worker. A demo
+has no recording, because its computer is made up.
 
 ## Sandbox, distributions and architectures
 

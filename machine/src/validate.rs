@@ -204,7 +204,13 @@ impl Check<'_> {
         let text = String::from_utf8_lossy(contents);
         if path.starts_with(udev::DATA) {
             for line in text.lines() {
-                let public = udev::property(line)
+                let property = udev::property(line);
+                if property.is_some_and(|(key, value)| {
+                    key == udev::FS_LABEL && self.inventory.has_label(value)
+                }) {
+                    self.push(path, FindingKind::PrivateValue);
+                }
+                let public = property
                     .is_some_and(|(key, _)| [udev::PARTITION_TYPE, udev::MODEL].contains(&key));
                 if !public {
                     self.shapes(path, line.as_bytes(), shown);
@@ -234,6 +240,9 @@ impl Check<'_> {
                     words
                 };
                 let shown = self.private(place, text.as_bytes(), words);
+                if field == Some(redact::LABEL) && self.inventory.has_label(text) {
+                    self.push(place, FindingKind::PrivateValue);
+                }
                 if field != Some("model") {
                     self.components(place, text, shown);
                 }

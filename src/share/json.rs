@@ -92,7 +92,7 @@ pub(super) const fn evidence(evidence: Evidence) -> &'static str {
 }
 
 /// The word for `how` a test ended.
-pub(super) const fn how(how: &How) -> &'static str {
+pub(crate) const fn how(how: &How) -> &'static str {
     match how {
         How::Finished => "finished",
         How::Stopped => "stopped",
@@ -102,7 +102,7 @@ pub(super) const fn how(how: &How) -> &'static str {
 }
 
 /// The word for what made a test fail, without the text of it.
-pub(super) const fn failure(how: &How) -> Option<&'static str> {
+pub(crate) const fn failure(how: &How) -> Option<&'static str> {
     let failure = match how {
         How::Finished | How::Stopped | How::LimitReached => return None,
         How::Failed(failure) => failure,
