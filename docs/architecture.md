@@ -1005,20 +1005,31 @@ is not.
 - `podokes run TEST [OPTIONS]` runs a test as the window does, records it in the history, and prints
   its progress and results. TEST is `quick`, `block-sizes` or `sustained-write`.
 - `podokes help [COMMAND]` and `--help` print the options.
-- The rest comes with M6, task 8. None of these changes the history:
+- The others use what the window uses, need no display and change nothing in the history:
   - `podokes places [--json]` lists the places with their drives and, for each test, whether it can
-    run there or why not, in the words of the window. It has no serial number.
-  - `podokes history [--json]` lists the results; `podokes history <id> [--note]` prints one as the
-    text for forums.
-  - `podokes export <id> [--csv] [--note]` prints its JSON or CSV to standard output, which works
-    from the Flatpak too.
+    run there with the usual settings or why not, in the words of the window. As there, no test runs
+    in a place without room for the quick test. In the JSON the reason is in English. No serial
+    number is in it.
+  - `podokes history [--json]` lists the results with their notes, each with as many digits of its ID
+    as name it; `podokes history <id> [--note]` prints one as the text for forums, with a line end
+    after it.
+  - `podokes export <id> [--csv] [--note]` prints the bytes of its JSON or CSV file to standard
+    output, which works from the Flatpak too.
   - `podokes report [-o FILE]` saves the support report, without `-o` in the current directory, and
-    in the Flatpak in the application's data directory, whose path it prints. While a test runs it
-    ends with status 4 and writes nothing.
-  - The help of `history` and `export` says "The drive's model is shared as the drive reports it",
-    and that of `--note` "The note is shared as you wrote it".
+    in the Flatpak in the directory of the history, whose path is the same outside of the sandbox.
+    It prints where. There it replaces nothing: a second one of the day gets a number. FILE is
+    replaced if it is there. In the Flatpak it has to be below `/media`, `/run/media`, `/mnt` or the
+    directory of the history. Any other folder, such as the `/tmp` of the sandbox, would be gone
+    with it, so it is refused with status 1. It holds `history.lock`, so no test starts meanwhile;
+    while one runs it ends with status 4 and writes nothing.
+  - The help of `history` and `export` says "The drive’s model is shared as the drive reports it",
+    and that of `--note` "The note is shared as you wrote it". That a model is left out, and why, is
+    said on standard error, as is a note that was asked for and is not there. When the notes cannot
+    be read, `--note` prints nothing and ends with status 1.
   - An ID can be shortened to 8 or more digits as long as only one result has it. One that fits two
-    names both, and ends with status 1, as one that is not found does.
+    names both, and ends with status 1, as one that is not found does. What a "Clear History" that
+    was cut off removes is not found either.
+  - The JSON of `places` and of the list of `history` have `"format": 1` of their own.
 
 | Option of `run` | For | Meaning |
 | --- | --- | --- |

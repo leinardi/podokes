@@ -26,6 +26,10 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[features]
+# For tests of other crates: something that happens in the middle of a reading (test_util).
+test-util = []
+
 # The places and what is behind them (machine); a fast generator for the test file (rand_xoshiro);
 # direct I/O, folders opened relative to each other, the attribute against copy-on-write, the locks and
 # the keys of a terminal (rustix); the application's own files (serde, serde_json); thiserror for the error types, tracing for

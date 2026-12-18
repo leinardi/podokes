@@ -28,6 +28,7 @@ use super::{
     until, window_action,
 };
 use crate::{
+    cli,
     demo::{capture::manifest::On, hardware::PlaceId, scene::State},
     settings::IMAGE_STYLE,
     share::{
@@ -205,6 +206,16 @@ fn what_is_shown_is_copied_and_saved(demo: &Demo) {
         let dialog = share(demo, &id);
         let shared = dialog.shared().expect("what it shares").clone();
         assert_eq!(dialog.text(), text(&shared, None));
+        // The command line prints the same.
+        let of_command = |has_note| {
+            let paths = demo.stage.session.paths();
+            cli::printed(&demo.stage.root(), &paths, &id, has_note)
+        };
+        let [printed, printed_json, printed_csv] = of_command(false);
+        assert_eq!(printed, format!("{}\n", dialog.text()));
+        dialog.include_note(true);
+        assert_eq!(of_command(true)[0], format!("{}\n", dialog.text()));
+        dialog.include_note(false);
         WidgetExt::activate_action(&dialog, "share.copy-text", None).expect("the action");
         until("the text on the clipboard", || {
             says_in_dialog(demo, "Text copied")?;
@@ -243,8 +254,14 @@ fn what_is_shown_is_copied_and_saved(demo: &Demo) {
                     let image = image.expect("an image");
                     assert_eq!((image.width(), image.height()), (800, 450));
                 }
-                Format::Json => assert_eq!(written, json(&shared, None).into_bytes()),
-                Format::Csv => assert_eq!(written, csv(&shared, None).into_bytes()),
+                Format::Json => {
+                    assert_eq!(written, json(&shared, None).into_bytes());
+                    assert_eq!(written, printed_json.as_bytes());
+                }
+                Format::Csv => {
+                    assert_eq!(written, csv(&shared, None).into_bytes());
+                    assert_eq!(written, printed_csv.as_bytes());
+                }
             }
         }
         let nowhere = folder.path().join("no such folder/lost.json");

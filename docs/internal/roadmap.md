@@ -1223,7 +1223,12 @@ to 37 and 44, and the sections "In the application (M6)") and in
 8. **(code) The rest of the command line.** `places`, `history`, `export` and `report`, which use
    what the window uses.
    - Done when: DW, plus the text and the files are those of the window, byte for byte; each command
-     works in the Flatpak without a display.
+     works in the Flatpak without a display. **Done** on 2026-12-18: all of it holds. `make demo-check`
+     compares what is printed with what the dialog shows and saves, and a test does so for the 19
+     records of real drives; the reasons of `places` are compared with the pages of all places of the
+     demo. `make smoke-test` runs the four commands on the record of its own test, without a display,
+     and once with a data directory that is read-only. A report made on this computer has none of its
+     serial numbers, UUIDs and names.
 9. **(devices) Real results.** A run recorded by the command line is opened, noted, compared and
    shared in the window, from a bundle, and the same drive is measured again and again to see how
    often two equal runs are called different.

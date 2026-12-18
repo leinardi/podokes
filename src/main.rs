@@ -112,12 +112,12 @@ fn main() -> glib::ExitCode {
 
     init_i18n(Path::new(config::LOCALEDIR));
 
+    diagnostic!("started", version = log::Version::APP);
     if let Some(status) = cli::run(env::args_os().skip(1)) {
         return glib::ExitCode::from(status);
     }
     // Not for a command, whose standard error is for its own words.
     tracing::info!("Podokes {} ({})", config::VERSION, config::APP_ID);
-    diagnostic!("started", version = log::Version::APP);
     if config::is_devel()
         && let Some(status) = harness::run(env::args_os().skip(1))
     {

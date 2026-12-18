@@ -19,9 +19,14 @@
 //! The command line (docs/architecture.md, "The command line"): the commands taken before the harness
 //! and GTK, in every build. What they print as text is translated; what they print as JSON is not.
 
+mod history;
 pub(crate) mod options;
+mod places;
 mod printer;
+mod report;
 mod run;
+#[cfg(test)]
+mod tests;
 
 use std::{
     ffi::OsString,
@@ -30,6 +35,7 @@ use std::{
 
 #[cfg(test)]
 pub(crate) use self::{
+    history::printed,
     options::Options,
     run::{last_line_of_json, start_on},
 };
@@ -58,18 +64,37 @@ mod status {
 pub(crate) enum Command {
     /// `podokes run`.
     Run,
+    /// `podokes places`.
+    Places,
+    /// `podokes history`.
+    History,
+    /// `podokes export`.
+    Export,
+    /// `podokes report`.
+    Report,
     /// `podokes help`.
     Help,
 }
 
 impl Command {
     /// Every command, in the order the help lists them.
-    const ALL: [Self; 2] = [Self::Run, Self::Help];
+    const ALL: [Self; 6] = [
+        Self::Run,
+        Self::Places,
+        Self::History,
+        Self::Export,
+        Self::Report,
+        Self::Help,
+    ];
 
     /// Its name on the command line.
     pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::Run => "run",
+            Self::Places => "places",
+            Self::History => "history",
+            Self::Export => "export",
+            Self::Report => "report",
             Self::Help => "help",
         }
     }
@@ -77,38 +102,96 @@ impl Command {
     fn of(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|command| command.name() == name)
     }
+
+    fn help(self) -> String {
+        match self {
+            Self::Run => words::help_of_run(config::APP_ID),
+            Self::Places => words::help_of_places(config::APP_ID),
+            Self::History => words::help_of_history(config::APP_ID),
+            Self::Export => words::help_of_export(config::APP_ID),
+            Self::Report => words::help_of_report(config::APP_ID),
+            Self::Help => words::help(),
+        }
+    }
+}
+
+/// What a command that runs no test says.
+#[derive(Debug, PartialEq, Eq)]
+struct Told {
+    /// What goes to standard output, as it is.
+    text: String,
+    /// What goes to standard error, a line for each.
+    said: Vec<String>,
+    status: u8,
+}
+
+impl Told {
+    /// That something went wrong, and `message`, which says what.
+    fn error(message: String) -> Self {
+        Self {
+            text: String::new(),
+            said: vec![message],
+            status: status::ERROR,
+        }
+    }
 }
 
 /// Runs the command that `arguments` start with and gives the exit status; `None` when they start with
 /// none, and the application goes on.
 pub(crate) fn run(arguments: impl IntoIterator<Item = OsString>) -> Option<u8> {
-    let mut arguments = arguments
-        .into_iter()
-        .map(|argument| argument.to_string_lossy().into_owned());
-    let command = Command::of(&arguments.next()?)?;
-    let arguments: Vec<String> = arguments.collect();
+    let mut arguments = arguments.into_iter();
+    let command = Command::of(arguments.next()?.to_str()?)?;
+    // The name of a file can be any bytes.
+    let given: Vec<OsString> = arguments.collect();
+    let arguments: Vec<String> = given
+        .iter()
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
     let asks_help = arguments
         .iter()
         .any(|argument| argument == "--help" || argument == "-h");
     Some(match (command, arguments.as_slice()) {
-        (Command::Run, _) if asks_help => print(&words::help_of_run(config::APP_ID)),
-        (Command::Run, arguments) => run::run(arguments),
-        (Command::Help, []) => print(&words::help()),
+        (Command::Help, []) => print(&command.help()),
         (Command::Help, [name]) => match Command::of(name) {
-            Some(Command::Run) => print(&words::help_of_run(config::APP_ID)),
-            Some(Command::Help) => print(&words::help()),
-            None if asks_help => print(&words::help()),
-            None => usage_error(Command::Help, &words::unknown(name)),
+            Some(of) => print(&of.help()),
+            None if asks_help => print(&command.help()),
+            None => usage_error(command, &words::unknown(name)),
         },
-        (Command::Help, [_, extra, ..]) => usage_error(Command::Help, &words::unknown(extra)),
+        (Command::Help, [_, extra, ..]) => usage_error(command, &words::unknown(extra)),
+        (command, _) if asks_help => print(&command.help()),
+        (Command::Run, arguments) => run::run(arguments),
+        (Command::Places, arguments) => places::run(arguments),
+        (Command::History, arguments) => history::run(command, history::parse_history(arguments)),
+        (Command::Export, arguments) => history::run(command, history::parse_export(arguments)),
+        (Command::Report, _) => report::run(&given),
     })
 }
 
 fn print(text: &str) -> u8 {
+    if write_out(&format!("{text}\n")) {
+        status::SUCCESS
+    } else {
+        status::ERROR
+    }
+}
+
+/// Writes `text` to standard output, and gives whether that took all of it.
+fn write_out(text: &str) -> bool {
     let mut stdout = io::stdout().lock();
-    match writeln!(stdout, "{text}").and_then(|()| stdout.flush()) {
-        Ok(()) => status::SUCCESS,
-        Err(_) => status::ERROR,
+    let written = stdout.write_all(text.as_bytes());
+    written.and_then(|()| stdout.flush()).is_ok()
+}
+
+/// Says what `command` has `told`, and gives its exit status.
+fn tell(command: Command, told: &Told) -> u8 {
+    let has_written = write_out(&told.text);
+    for message in &told.said {
+        complain(command, message);
+    }
+    if has_written {
+        told.status
+    } else {
+        status::ERROR
     }
 }
 
@@ -123,22 +206,4 @@ fn usage_error(command: Command, message: &str) -> u8 {
         &format!("{message}\n{}", words::try_help(command.name())),
     );
     status::USAGE
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_command_is_taken() {
-        let run = |arguments: &[&str]| run(arguments.iter().map(OsString::from));
-        assert_eq!(run(&[]), None);
-        assert_eq!(run(&["--gapplication-service"]), None);
-        assert_eq!(run(&["harness", "clean"]), None);
-        assert_eq!(run(&["help"]), Some(status::SUCCESS));
-        assert_eq!(run(&["help", "run"]), Some(status::SUCCESS));
-        assert_eq!(run(&["run", "quick", "--help"]), Some(status::SUCCESS));
-        assert_eq!(run(&["help", "other"]), Some(status::USAGE));
-        assert_eq!(run(&["run", "other"]), Some(status::USAGE));
-    }
 }

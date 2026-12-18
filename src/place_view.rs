@@ -258,6 +258,16 @@ pub(crate) fn schedule(entry: &PlaceEntry, test: Test) -> Result<Schedule, Refus
     Schedule::new(test, &facts, Some(OLDEST_FIO))
 }
 
+/// Why each test cannot start in `entry` with `settings`, if it cannot: the quick test, block sizes and the sustained
+/// write.
+pub(crate) fn refusals(entry: &PlaceEntry, settings: TestSettings) -> [Option<Refusal>; 3] {
+    [
+        schedule(entry, settings.quick_test(Workloads::All)).err(),
+        schedule(entry, BLOCK_SIZES).err(),
+        Offer::of(entry, settings).err(),
+    ]
+}
+
 /// What a schedule has to know of `entry`.
 pub(crate) fn facts_of(entry: &PlaceEntry) -> Option<PlaceFacts> {
     let drives = entry.storage.drive().map_or(&[][..], std::slice::from_ref);
@@ -346,8 +356,9 @@ fn tag(entry: &PlaceEntry) -> Option<PlaceTag> {
     }
 }
 
-/// The path of the folder, the connection, the size of the drive, the filesystem and what is free.
-fn facts(entry: &PlaceEntry) -> Vec<String> {
+/// What is said of `entry` below the model of its drive: the path of the folder, the connection, the size of the drive,
+/// the filesystem and what is free.
+pub(crate) fn facts(entry: &PlaceEntry) -> Vec<String> {
     let mount = entry.place.as_ref().and_then(|place| place.mount.value());
     let mut facts = Vec::new();
     // Behind the service the path is one of its own, which tells nothing.

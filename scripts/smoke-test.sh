@@ -20,8 +20,8 @@
 # user installation of its own, starts it on a private headless weston inside a private D-Bus session,
 # waits for the window to map, quits it through app.quit and requires exit status 0. Then it runs
 # scripts/fio-check.sh with the bundled fio in the application's sandbox, on a file in its private data
-# directory, and a short test with `podokes run`, whose record has to give the results it printed. It
-# tests the bundle just built, never what is installed on the machine. The GNOME runtime
+# directory, and a short test with `podokes run`, whose record has to give the results it printed. The
+# other commands have to work with that record, without a display. It tests the bundle just built, never what is installed on the machine. The GNOME runtime
 # comes from the system installation, or is installed from Flathub into the temporary one when it is
 # absent. Everything temporary is removed on exit.
 #
@@ -174,7 +174,8 @@ flatpak run --user --die-with-parent --no-documents-portal --command=bash "$APP_
 # record. It reads only, after it has written its test file of 64 MiB. Whether its value is verified
 # depends on the computer, so that is only shown.
 podokes() {
-	flatpak run --user --die-with-parent --no-documents-portal "$APP_ID" "$@"
+	flatpak run --user --die-with-parent --no-documents-portal --nosocket=wayland --nosocket=x11 \
+		--nosocket=fallback-x11 "$APP_ID" "$@"
 }
 podokes run quick --reading-only --rounds 1 --file-size 64MiB --workload large-one --json >"$work/run.jsonl" ||
 	die "podokes run ended with status $?"
@@ -200,4 +201,66 @@ assert replay["ended"] and not replay["damaged"], replay
 assert end["results"] == replay["results"] == replay["replayed"], replay
 [value] = end["results"]["values"]
 print(f"smoke-test: podokes run read {value['summary']['median'] / 1e6:.0f} MB/s ({value['trust']})")
+EOF
+
+# The other commands, with the record of that test.
+id=${run:0:8}
+podokes places --json >"$work/places.json" || die "podokes places ended with status $?"
+# /app is read-only, so nothing can be tested in a data directory there.
+flatpak run --user --die-with-parent --no-documents-portal --command=env "$APP_ID" \
+	XDG_DATA_HOME=/app/share podokes places --json >"$work/read-only.json" ||
+	die "podokes places with a data directory that is read-only ended with status $?"
+podokes history --json >"$work/history.json" || die "podokes history ended with status $?"
+podokes history "$id" >"$work/result.txt" || die "podokes history $id ended with status $?"
+podokes export "$id" >"$work/result.json" || die "podokes export ended with status $?"
+podokes export "$id" --csv >"$work/result.csv" || die "podokes export --csv ended with status $?"
+saved=$(podokes report) || die "podokes report ended with status $?"
+reports=("$HOME/.var/app/$APP_ID/data"/*/podokes-report-*.tar.gz)
+[[ ${#reports[@]} -eq 1 && -f ${reports[0]} ]] || die "there is no report in the data directory"
+[[ $saved == *"${reports[0]}"* ]] || die "podokes report does not say where the report is: $saved"
+status=0
+podokes report -o /tmp/report.tar.gz >"$work/lost.txt" 2>&1 || status=$?
+[[ $status -eq 1 ]] || die "podokes report into the /tmp of the sandbox ended with status $status"
+python3 - "$work" "$run" "${reports[0]}" <<'EOF' || die "a command says something else than it should"
+import csv
+import json
+import sys
+import tarfile
+
+work, run, report = sys.argv[1:]
+
+
+def load(name):
+    with open(f"{work}/{name}") as file:
+        return json.load(file)
+
+
+def own_storage(name):
+    [place] = [place for place in load(name)["places"] if place["is_own_storage"]]
+    return place["tests"]
+
+
+assert own_storage("places.json")["quick"] == {"can_run": True, "reason": None}
+read_only = {"can_run": False, "reason": "the place is read-only"}
+assert all(test == read_only for test in own_storage("read-only.json").values())
+
+history = load("history.json")
+assert [result["id"] for result in history["results"]] == [run], history
+result = load("result.json")
+[value] = result["values"]
+assert result["format"] == 1 and result["fio"], result
+with open(f"{work}/run.jsonl") as lines:
+    end = json.loads(lines.readlines()[-1])["end"]
+assert value["summary"] == end["results"]["values"][0]["summary"], value
+with open(f"{work}/result.csv", newline="") as table:
+    [row] = csv.DictReader(table)
+assert row["fio_version"] == result["fio"], row
+with open(f"{work}/result.txt") as text:
+    assert f"fio {result['fio']}" in text.read()
+
+with tarfile.open(report) as archive:
+    names = {name.split("/", 1)[1] for name in archive.getnames() if "/" in name}
+expected = {"README.txt", "log.txt", "results/result-1.json", "recording/snapshot.json"}
+assert expected <= names, names
+print(f"smoke-test: places, history, export and report work without a display ({len(names)} files)")
 EOF

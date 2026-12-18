@@ -99,27 +99,25 @@ pub(crate) const fn survive(_point: Point) -> io::Result<()> {
 }
 
 /// Lets a test do something at `point`, while the code that passes it waits.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "test-util")))]
 pub(crate) const fn pass(_point: Point) {}
 
+#[cfg(any(test, feature = "test-util"))]
+pub(crate) use self::happening::pass;
 #[cfg(test)]
-pub(crate) use self::tests::{pass, survive};
+pub(crate) use self::tests::survive;
 
-#[cfg(test)]
-pub(crate) mod tests {
-    use std::cell::{Cell, RefCell};
+/// What happens in between, for the tests of this crate and of those that use it.
+#[cfg(any(test, feature = "test-util"))]
+pub(crate) mod happening {
+    use std::cell::RefCell;
 
-    use super::{Point, io};
+    use super::Point;
 
     /// What happens once at a point.
     type Happening = (Point, Box<dyn FnOnce()>);
 
     thread_local! {
-        /// Where this thread dies, and how often it passes that point before.
-        static DIES_AT: Cell<Option<(Point, usize)>> = const { Cell::new(None) };
-        /// Where this thread meets an error once, one after the other, and lives on.
-        static FAILS_AT: RefCell<Vec<Point>> = const { RefCell::new(Vec::new()) };
-        static IS_DEAD: Cell<bool> = const { Cell::new(false) };
         /// What happens once when this thread passes a point.
         static HAPPENS_AT: RefCell<Option<Happening>> = const { RefCell::new(None) };
     }
@@ -138,10 +136,31 @@ pub(crate) mod tests {
         happens: impl FnOnce() + 'static,
         work: impl FnOnce() -> T,
     ) -> T {
-        HAPPENS_AT.set(Some((point, Box::new(happens))));
+        happens_next(point, happens);
         let value = work();
         assert!(HAPPENS_AT.take().is_none(), "{point:?} was not passed");
         value
+    }
+
+    /// Lets `happens` come in between the next time that this thread passes `point`.
+    pub(crate) fn happens_next(point: Point, happens: impl FnOnce() + 'static) {
+        HAPPENS_AT.set(Some((point, Box::new(happens))));
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::cell::{Cell, RefCell};
+
+    pub(crate) use super::happening::happening_at;
+    use super::{Point, happening::pass, io};
+
+    thread_local! {
+        /// Where this thread dies, and how often it passes that point before.
+        static DIES_AT: Cell<Option<(Point, usize)>> = const { Cell::new(None) };
+        /// Where this thread meets an error once, one after the other, and lives on.
+        static FAILS_AT: RefCell<Vec<Point>> = const { RefCell::new(Vec::new()) };
+        static IS_DEAD: Cell<bool> = const { Cell::new(false) };
     }
 
     pub(crate) fn survive(point: Point) -> io::Result<()> {

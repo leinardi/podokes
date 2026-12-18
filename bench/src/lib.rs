@@ -37,5 +37,7 @@ pub mod speed;
 pub mod state;
 pub mod terminal;
 pub mod test;
+#[cfg(feature = "test-util")]
+pub mod test_util;
 pub mod time;
 pub mod verify;

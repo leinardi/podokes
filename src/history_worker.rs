@@ -217,10 +217,15 @@ impl Writer {
     /// The user has chosen the file, which can be on the drive under test.
     fn save(&self, path: &Path, contents: &[u8]) -> Result<(), ChangeError> {
         let _lock = HistoryLock::acquire(&self.data)?;
-        let mut file = File::create(path)?;
-        file.write_all(contents)?;
-        Ok(file.sync_all()?)
+        Ok(write_file(path, contents)?)
     }
+}
+
+/// Writes `contents` into the file `path`, which the user chose, until they are on the disk.
+pub(crate) fn write_file(path: &Path, contents: &[u8]) -> io::Result<()> {
+    let mut file = File::create(path)?;
+    file.write_all(contents)?;
+    file.sync_all()
 }
 
 fn fulfil(changes: &Changes, deleted: &Deleted, wish: Wish) -> Result<(), ChangeError> {

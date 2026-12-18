@@ -23,7 +23,7 @@
 
 mod capture;
 mod controls;
-mod hardware;
+pub(crate) mod hardware;
 mod performance;
 mod player;
 mod scene;

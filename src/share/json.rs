@@ -73,7 +73,7 @@ pub(crate) fn json(shared: &Shared, note: Option<&str>) -> String {
     text
 }
 
-fn link(rate: Rate) -> Value {
+pub(crate) fn link(rate: Rate) -> Value {
     match rate {
         Rate::Pcie(generation) => json!({ "pcie_generation": generation }),
         Rate::Megabits(speed) => json!({ "megabits_per_second": speed }),

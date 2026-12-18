@@ -102,6 +102,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [dev-dependencies]
+bench = { path = "bench", features = ["test-util"] }
 machine = { path = "machine", features = ["test-util"] }
 
 [lints]

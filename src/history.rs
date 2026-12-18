@@ -56,6 +56,18 @@ pub(crate) enum Ending {
     Failed(Failure),
 }
 
+impl Ending {
+    /// As a record says it.
+    pub(crate) fn how(&self) -> How {
+        match self {
+            Self::Finished => How::Finished,
+            Self::Stopped => How::Stopped,
+            Self::AtLimit => How::LimitReached,
+            Self::Failed(failure) => How::Failed(failure.clone()),
+        }
+    }
+}
+
 /// A test of the past.
 #[derive(Clone, Debug)]
 pub(crate) struct PastRun {
@@ -238,13 +250,7 @@ impl PastRun {
 
     /// What it found, if it is a sustained write and that can be said.
     pub(crate) fn finding(&self) -> Option<Finding> {
-        let how = match &self.ending {
-            Ending::Finished => How::Finished,
-            Ending::Stopped => How::Stopped,
-            Ending::AtLimit => How::LimitReached,
-            Ending::Failed(failure) => How::Failed(failure.clone()),
-        };
-        self.results.finding(&how, self.is_damaged)
+        self.results.finding(&self.ending.how(), self.is_damaged)
     }
 
     /// The size of its test files, once it was settled.
