@@ -360,6 +360,8 @@ impl Past {
             &place,
             &kind,
             &when,
+            // Today's say "Today", but have a date in their dialog and in what is shared.
+            &place::day(run.started_ms),
         ]
         .join(" ")
         .to_lowercase();

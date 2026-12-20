@@ -161,6 +161,20 @@ fn a_search_looks_at_everything_that_is_said_and_the_filter_at_one_drive() {
     }
     assert!(look("firmware 2019", None).has_no_match());
 
+    // One of today is found by its date too, which its row does not say.
+    let day = "2 nov 2025";
+    let one = history.runs().iter().find(|past| past.has(day));
+    let that_day = History::first(&paths, one.expect("one of that day").run.started_ms);
+    let found = |text: &str| {
+        that_day
+            .runs()
+            .iter()
+            .filter(|past| past.has(text))
+            .map(|past| past.run.id.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!((found(day).len(), found("today")), (2, found(day)));
+
     let all = look("", None);
     let nvme = all
         .choices

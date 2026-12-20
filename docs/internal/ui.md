@@ -2623,6 +2623,7 @@ At the top, in one row that wraps (the search entry grows from 240 px, css 249-2
   accessible label "Search results". It filters as one types. A run matches when the text, ignoring
   case, occurs anywhere in its note, its drive model, its place name, its kind ("Quick test") and
   its date as displayed ("Today, 10:03", "14 Mar 2026, 10:03"), joined by spaces (Main 1518-1520).
+  One of today matches its date too ("14 Mar 2026"), as its dialog and what is shared give it.
 - A GtkDropDown with the accessible label "Drive": "All Drives" (default), then the model of every
   drive that has runs, in the order of the places (Main 1517, 1536). Choosing a drive shows only its
   group.
