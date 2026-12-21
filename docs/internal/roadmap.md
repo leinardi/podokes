@@ -1233,6 +1233,26 @@ to 37 and 44, and the sections "In the application (M6)") and in
    shared in the window, from a bundle, and the same drive is measured again and again to see how
    often two equal runs are called different.
    - Done when: DW, plus the condition of the milestone below holds, and M7 has its task list.
+     **Done** on 2026-12-21: all of it holds. Ten quick tests with the usual settings ran on the
+     SATA SSD, one minute apart, from the command line of the bundle. All ten finished whole and
+     verified, and Podokes wrote 115.8 GB, of at most 120; the drive counted as much, and 343.7 GB
+     read. No run folder was left. Each of the 45 pairs can be compared, and none of the 360
+     comparisons is called different, in any of the eight rows, beside at most 0.8 % in [spike
+     4](research/spikes/04-repeatability.md#the-rule). The same program calls all eight values of
+     another drive slower. The rule needs both of its halves: the medians of random 4 KiB writes at
+     depth 32 are more than 5 % apart in 6 of their 45 pairs, 7.8 % at most, and only their ranges,
+     which overlap, keep these from being called different. All ten are of one evening, so tests of
+     different days stay an open question, for M7. In the window of the bundle, with a copy of that
+     history and the sustained writes of M5: a result of the command line was opened, noted, made
+     the baseline and compared with another; it was saved as image, JSON and CSV through the file
+     chooser portal and copied as text; it was deleted, and Undo gave the same bytes back, with its
+     note and its mark; and the four long writes of M5 were laid over each other. A list of 79
+     names, serial numbers and UUIDs of this computer finds nothing in what was shared or in the
+     support report, and neither is the note there; the same list finds three in the record itself.
+     The first save failed, but not because of Podokes: the check ran in a session of its own with
+     another runtime directory, so the path that the portal gave did not exist in the sandbox. With
+     that path there, every save worked. It showed a defect, which is corrected: a result of today
+     was found by "today", but not by its date, which its dialog and the shared files give.
 
 **The pairs of state and place that M6 adds**, in the form of the table of M3:
 
@@ -1268,6 +1288,14 @@ what was shared, but a note that was asked for; the model is the text of the dri
 **By hand**: the partition of the SATA SSD mounted for task 9, with 30 GB free; a look at the
 screenshots.
 
+**Done** on 2026-12-21: all of it holds (tasks 1 to 9), but for the maintainer's look at the
+pictures. Checked as a whole the same day: `make verify`, `make check`, `make meson-test`, `make
+demo-check` with its planted error, `make demo-capture` with its 457 pictures,
+`scripts/demo-capture.sh --never-ready`, `make smoke-test`, `make flatpak-build-stable` and the six
+ignored tests with the real fio. Of 119 identifiers of the development machine and its drives, and
+its name, no serial number, UUID or name is in the tree, in any object of the history or in a commit
+message; the only two hits are PCI addresses that USB root hubs give as their "serial".
+
 ## M7: public, `0.9.0` and `1.0.0`
 
 - **Going public, first**: every file and commit scanned for private data (the drive serial numbers
@@ -1279,6 +1307,75 @@ screenshots.
 - The metainfo as Flathub's quality guidelines review it, whether or not a submission follows.
 - The application icon, designed with the GNOME icon guidelines.
 - An audit of the whole application against ui.md and the brief's states.
+
+Planned on 2026-12-21, at the end of M6. The features are done, so the milestone adds none. What a
+stranger sees comes first and is checked before it can be seen; then the release that brings the
+first users; then what `1.0.0` promises them. DW stands for the same checks as in M3, and from task
+3 on for a green CI run of the pull request as well.
+
+1. **(code) Ready to be seen.** Everything that has to be right before the repository is public,
+   made and checked while it is still private.
+   - The scan of every reachable blob, path, commit message and identity, for the serial numbers,
+     UUIDs and names of every computer and drive the project was tested on. The list is kept out of
+     the repository; the scan has a control, a planted value that it finds.
+   - The triggers of `ci.yaml` and of the warm-up, the jobs that only serve pull requests and the
+     scheduled scan, from GX52 and Cautes. The `meta` tests that refuse every trigger until M7 now
+     ask for the right ones.
+   - The README is written, there is none yet, and `CONTRIBUTING.md` and `SECURITY.md` say what is
+     true of a public repository. No badge shows something that does not exist.
+   - Done when: DW, plus the scan finds nothing, and its control is found; each trigger that is
+     missing or too many fails a `meta` test.
+2. **Public.** The maintainer creates the repository and pushes; nothing is pushed before.
+   - `main` is protected with `ci-result` as the check it asks for, private reports of
+     vulnerabilities are on, and Dependabot runs.
+   - The first run of CI, on x86-64 and aarch64. It is the first time that the bundled fio runs on a
+     real aarch64 machine, with io_uring or libaio (M0 task 4b).
+   - Done when: a push and a pull request each have a green run on both architectures, and a direct
+     push to `main` is refused.
+3. **(code) The release pipeline.** `release.sh`, `release-policy.sh` and the release workflows,
+   `RELEASING.md` and `docs/internal/release.md`.
+   - A release is a tag, a GitHub release and the Flatpak bundle of each architecture, built by CI
+     from the tag. The version is set by hand until `1.0.0`.
+   - Done when: DW, plus `make release-dry-run` says what a release would do and changes nothing;
+     the version, the tag, the metainfo and the bundle agree, and each one that does not fails a
+     test.
+4. **(devices) `0.9.0`.** Released with the pipeline.
+   - Done when: the bundle downloaded from the release installs on a computer that never had
+     Podokes, runs a quick test there, and leaves no file behind.
+5. **(code) The icon.** The application icon, its symbolic form and the one of the Devel build, with
+   the `gnome-app-icon` skill, in place of the three placeholders.
+   - Done when: DW, plus the three are told apart at 16 pixels, on a light and on a dark background,
+     and the maintainer has chosen the design.
+6. **(code) The audit.** Every rule and every state of [ui.md](ui.md) and of the brief is held
+   against the application: the demo, the real window, a narrow one, the dark style, large text, the
+   keyboard alone and a screen reader.
+   - What differs is corrected, or ui.md says what was decided instead and why.
+   - Every value that is marked provisional in ui.md or in the code is measured, or stays marked.
+   - Done when: DW, plus a table names each rule and state with where it was seen, and none is open.
+7. **(code) The documentation.** The site from GX52's setup, with pages for users: what the three
+   tests measure, what "verified" means and what it does not, what a test writes to the drive, how
+   two results are compared, the command line, and what a shared result and a report hold.
+   - The README and the site take their screenshots from the demo mode, by a command.
+   - Done when: DW, plus every command and every number on the pages is checked against the code,
+     and the site is built without a warning and served by GitHub Pages.
+8. **(code) The metainfo.** The description, the screenshots, the brand colours and the release
+   notes, by Flathub's quality guidelines.
+   - Done when: DW, plus `flatpak-builder-lint` passes on the manifest and on the built repository
+     without an exception that is not explained, and each guideline is answered in a list.
+9. **(devices) The gate.** The conditions below, each with its evidence, from the bundle of `0.9.0`
+   or a later one, on the development machine, a laptop and a USB drive.
+   - Ten quick tests on the SATA SSD again, on another day than those of M6 task 9, and compared
+     with them: whether two equal tests of different days are called different has been open since
+     spike 4. They write up to 116 GB, which the maintainer approves first.
+   - Done when: every condition of the gate has a dated result.
+10. **`1.0.0`.** Released with the pipeline, once the gate is passed and the decision on Flathub is
+    taken. From then on the version follows from the types of the commits.
+    - Done when: the bundle of the release has passed task 4's check, and, if the decision is yes,
+      the maintainer has opened the submission.
+
+**By hand** (maintainer): the public repository and its settings (task 2), the choice of the icon
+(5), the releases (4 and 10), GitHub Pages switched on (7), the laptop, the USB drive and a drive
+that slows down in a sustained write (9), and the decision on Flathub (10).
 
 ### Gate for `1.0.0`
 
