@@ -37,13 +37,13 @@ test-util = []
 [dependencies]
 machine = { path = "../machine" }
 # The guard: the signals it catches, and its signal mask, which rustix offers only through unsafe.
-nix = { version = "0.31.4", default-features = false, features = ["signal"] }
+nix = { version = "0.32.0", default-features = false, features = ["signal"] }
 rand_xoshiro = "0.8"
 rustix = { version = "1.1.6", default-features = false, features = ["event", "fs", "process", "rand", "std", "termios"] }
 serde = { version = "1.0.230", features = ["derive"] }
 # float_roundtrip: a replayed record has to give the values the run had, to the last bit.
 serde_json = { version = "1", features = ["float_roundtrip"] }
-signal-hook = { version = "0.3.18", default-features = false }
+signal-hook = { version = "0.4.6", default-features = false }
 thiserror = "2"
 tracing = "0.1"
 
