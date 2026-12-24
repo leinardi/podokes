@@ -320,7 +320,9 @@ beyond the brief and the decisions above:
 - **Accessibility**: every value and verdict reads as one sentence; graphs have a summary and their
   values as text. Graphs, spread strips, fio commands and the forum text stay left to right in a
   right-to-left layout.
-- **Still open**: the application icon, a placeholder in the prototype.
+- **The application icon**, a placeholder in the prototype, was chosen on 2026-12-25: a drive with a
+  dial on its face, and a wing in place of the hand, for "swift-footed". The symbolic icon is the
+  same wing cut out of the drive.
 
 The specification of every view, dialog and state, written from the prototype, is
 [`../ui.md`](../ui.md).

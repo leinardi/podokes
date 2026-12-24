@@ -1345,7 +1345,12 @@ first users; then what `1.0.0` promises them. DW stands for the same checks as i
 5. **(code) The icon.** The application icon, its symbolic form and the one of the Devel build, with
    the `gnome-app-icon` skill, in place of the three placeholders.
    - Done when: DW, plus the three are told apart at 16 pixels, on a light and on a dark background,
-     and the maintainer has chosen the design.
+     and the maintainer has chosen the design. **In place** since 2026-12-25, ahead of its turn: the
+     maintainer chose a drive with a wing in its dial, out of seven designs, and the wing alone for
+     the symbolic icon. At 16 pixels the stripes of the Devel build and the single colour of the
+     symbolic icon tell the three apart, on both backgrounds, though the wing itself is hardly
+     recognised at that size, which the maintainer accepted. `make meson-test` and `make check`
+     pass. Still open: the rest of DW, with the green CI run, which needs task 2.
 6. **(code) The audit.** Every rule and every state of [ui.md](ui.md) and of the brief is held
    against the application: the demo, the real window, a narrow one, the dark style, large text, the
    keyboard alone and a screen reader.

@@ -1,12 +1,13 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Placeholder until the icon is designed (docs/internal/roadmap.md, M7). -->
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <rect x="20" y="16" width="88" height="100" rx="10" fill="#3d3846"/>
-  <rect x="20" y="12" width="88" height="100" rx="10" fill="#77767b"/>
-  <path d="M 36 66 a 28 28 0 0 1 56 0" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
-  <path d="M 64 66 L 80 46" fill="none" stroke="#f66151" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="64" cy="66" r="6" fill="#ffffff"/>
-  <rect x="36" y="90" width="56" height="8" rx="4" fill="#ffffff" opacity="0.6"/>
-  <path d="M 20 102 H 108 A 10 10 0 0 1 98 112 H 30 A 10 10 0 0 1 20 102 Z" fill="#f6d32d"/>
-  <path d="M 36 102 h 10 l -10 10 h -6 z M 60 102 h 10 l -10 10 h -10 z M 84 102 h 10 l -10 10 h -10 z" fill="#241f31"/>
-</svg>
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128"><defs><mask id="nightly-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128" style="mask-type:alpha"><use href="#nightly-src" xlink:href="#nightly-src" /></mask></defs><g id="nightly-src"><defs><linearGradient id="front" x1="12" x2="116" y1="0" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#613583" /><stop offset="0.06" stop-color="#813d9c" /><stop offset="0.94" stop-color="#813d9c" /><stop offset="1" stop-color="#613583" /></linearGradient></defs>
+  <g id="icon">
+<rect x="12" y="20" width="104" height="96" rx="12" fill="url(#front)" /><rect x="12" y="12" width="104" height="96" rx="12" fill="#9141ac" />
+<circle cx="64" cy="60" r="43" fill="#f6d32d" /><circle cx="64" cy="60" r="36" fill="#ffffff" />
+<rect x="62" y="27" width="4" height="9" rx="2" fill="#9a9996" transform="rotate(90 64 60)" /><rect x="62" y="27" width="4" height="9" rx="2" fill="#9a9996" transform="rotate(120 64 60)" /><rect x="62" y="27" width="4" height="9" rx="2" fill="#9a9996" transform="rotate(150 64 60)" /><rect x="62" y="27" width="4" height="9" rx="2" fill="#9a9996" transform="rotate(180 64 60)" /><rect x="62" y="27" width="4" height="9" rx="2" fill="#9a9996" transform="rotate(210 64 60)" />
+<g transform="translate(11.5 16) scale(.74)"><g>
+<path fill="#dc8add" d="M34 92 C32 76 44 64 60 64 H84 C84 79 74 86 60 86 C48 86 40 88 34 92Z" />
+<path fill="#c061cb" d="M34 92 C30 64 44 46 66 46 H95 C95 60 86 67 72 67 C52 67 40 74 34 92Z" />
+<path fill="#9141ac" d="M34 92 C26 52 52 28 104 28 C104 42 94 48 80 48 C54 48 38 62 34 92Z" /></g></g>
+<rect x="52" y="110" width="24" height="4" rx="2" fill="#241f31" /><rect x="96" y="96" width="12" height="6" rx="3" fill="#57e389" />
+  </g>
+</g><g mask="url(#nightly-mask)"><g id="nightly-stripes"><defs><linearGradient id="nightly-yellow" x1="0" y1="96" x2="0" y2="128" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f8e45c" /><stop offset="1" stop-color="#f5c211" /></linearGradient></defs><rect x="0" y="96" width="128" height="32" fill="url(#nightly-yellow)" /><path d="M-64 128 L-32.0 96.0 H-16.0 L-48 128 Z M-32 128 L0.0 96.0 H16.0 L-16 128 Z M0 128 L32.0 96.0 H48.0 L16 128 Z M32 128 L64.0 96.0 H80.0 L48 128 Z M64 128 L96.0 96.0 H112.0 L80 128 Z M96 128 L128.0 96.0 H144.0 L112 128 Z M128 128 L160.0 96.0 H176.0 L144 128 Z" fill="#241f31" /><rect x="0" y="96" width="128" height="1" fill="#000000" opacity="0.15" /></g></g></svg>
