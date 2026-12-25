@@ -1375,6 +1375,19 @@ not protected yet.
      ignored tests with the real fio, `make smoke-test` and `make flatpak-build-stable` pass with
      them. The new shellcheck refuses `cp -r`, so two scripts say `cp -R`. lychee is gone since #5,
      and with it the one hook that Dependabot could not update.
+   - **The first runs of CI**, done on 2026-12-25: `ci-result` is green with the second.
+     - `ubuntu-26.04-arm` serves a private repository. On it, as on x86-64, the bundled fio 3.43
+       writes and reads directly with io_uring, in `meson test` and in the smoke test, whose
+       `podokes run` gives a verified result. That was open since M0 task 4b.
+     - The first run failed twice for reasons that no local check shows. The runner of a private
+       repository on x86-64 has 1.5 GB free once the image is unpacked, too little for the Rust
+       extension, so its preinstalled tools are removed first, which gives 7.0 GB; a public
+       repository's runner has the room, as GX52's runs show. And one test made a move fail by its
+       permissions, which do not stop root, as which CI tests; it now puts a directory in the way.
+     - Minutes of the jobs, each rounded up as they are billed: 4 for the warm-up, 31 for the first
+       run and 39 for the second, 74 of the 300. In the second: Flatpak on x86-64 14.6 and on
+       aarch64 11.5, the SDK checks 6.8, the hooks 0.7, `meta` 0.6, `deny` 0.5, the audit 0.4 and
+       `ci-result` 0.1.
 2. **Public.** The maintainer makes the repository public, after a look at what GitHub has: a mirror
    clone through the scan, the pull requests and the logs of all runs.
    - `main` is protected with `ci-result` as the check it asks for, private reports of
