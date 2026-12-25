@@ -1363,6 +1363,13 @@ not protected yet.
      true of a public repository. No badge shows something that does not exist.
    - Done when: DW, plus the scan finds nothing, and its control is found; each trigger that is
      missing or too many fails a `meta` test.
+   - **Dependabot's pull requests**, done on 2026-12-25: #1 (actions), #6 (hooks, in place of #3) and
+     #2 (`nix` 0.32 and `signal-hook` 0.4), each merged with a merge commit. Neither crate needed a
+     change of the code: `pipe::register` of `signal-hook` now takes an `OwnedFd`, which the guard's
+     sockets already give. The guard's tests, among them the one that kills its parent, the six
+     ignored tests with the real fio, `make smoke-test` and `make flatpak-build-stable` pass with
+     them. The new shellcheck refuses `cp -r`, so two scripts say `cp -R`. lychee is gone since #5,
+     and with it the one hook that Dependabot could not update.
 2. **Public.** The maintainer makes the repository public, after a look at what GitHub has: a mirror
    clone through the scan, the pull requests and the logs of all runs.
    - `main` is protected with `ci-result` as the check it asks for, private reports of
