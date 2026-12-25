@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release receives fixes.
+Only the latest release receives fixes. Until there is one, that is `main`.
 
 ## Reporting a vulnerability
 
@@ -36,6 +36,9 @@ way that exposes them.
 - What it reads from `/sys`, udev, the mount table, fio and its own records is checked before use,
   with a limit on its size. Names of drives and mount points are shown as text, never as markup.
 - Shared results leave out serial numbers, the names of the computer and the user, and folder paths.
+  Two of their texts were written by others and can hold anything: the drive's model, as the drive
+  reports it, which is left out when a private name is found in it, and the note, which is in a
+  shared result only when you ask for it.
   A recording of a computer for the tests, made with the `capture` example, leaves out the same and
   the identifiers of drives and filesystems, and what its mount table says of installed programs, and
   is refused if a check finds one of the values it knows.

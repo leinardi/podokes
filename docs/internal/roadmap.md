@@ -58,8 +58,8 @@ planned, and dated results are appended as tasks finish, as in GX52 and Cautes.
 2. **fio is in the Flatpak from M0.** It is built for both architectures from the first week (for
    aarch64 under emulation, until the first CI run) and runs a short job, so packaging problems
    surface before any interface exists.
-3. **The repository stays private until the features are done** (M0 to M6), and goes public with a
-   first release, `0.9.0`, at the start of M7 (maintainer, 2026-10-10). The cost is accepted: no
+3. **The repository stays private until the features are done** (M0 to M6), and goes public in M7,
+   before its first release, `0.9.0` (maintainer, 2026-10-10). The cost is accepted: no
    early users before `0.9.0`, and Flathub's request for about two months of public history starts
    then, which matters only if a submission follows `1.0.0`.
 4. **The interface is built against the demo mode**, which shows any of the drives A to H in any
@@ -1304,9 +1304,10 @@ documents only, and the application icon came in.
 
 ## M7: public, `0.9.0` and `1.0.0`
 
-- **Going public, first**: every file and commit scanned for private data (the drive serial numbers
-  are gone since M0), the repository made public, `main` protected, CI triggered by pushes and pull
-  requests, with the jobs that only serve them and their `meta` tests.
+- **Going public**, once what a stranger sees and the release pipeline are made: every file and
+  commit scanned for private data (the drive serial numbers are gone since M0), the repository made
+  public, `main` protected, CI triggered by pushes and pull requests, with the jobs that only serve
+  them and their `meta` tests.
 - The release pipeline from GX52 and Cautes: `RELEASING.md`, `docs/internal/release.md`, GitHub
   releases with the Flatpak bundle; `0.9.0` released as soon as the repository is public.
 - The documentation site and the pages for users, the README and the screenshots from the demo mode.
@@ -1364,8 +1365,8 @@ not protected yet.
    - The triggers of `ci.yaml` and of the warm-up, the jobs that only serve pull requests and the
      scheduled scan, from GX52 and Cautes. The `meta` tests that refuse every trigger until M7 now
      ask for the right ones.
-   - The README is written, there is none yet, and `CONTRIBUTING.md` and `SECURITY.md` say what is
-     true of a public repository. No badge shows something that does not exist.
+   - The README is written, and `CONTRIBUTING.md` and `SECURITY.md` say what is true of a public
+     repository. No badge shows something that does not exist.
    - Done when: DW, plus the scan finds nothing, and its control is found; each trigger that is
      missing or too many fails a `meta` test.
    - **Dependabot's pull requests**, done on 2026-12-25: #1 (actions), #6 (hooks, in place of #3) and
@@ -1388,6 +1389,16 @@ not protected yet.
        run and 39 for the second, 74 of the 300. In the second: Flatpak on x86-64 14.6 and on
        aarch64 11.5, the SDK checks 6.8, the hooks 0.7, `meta` 0.6, `deny` 0.5, the audit 0.4 and
        `ci-result` 0.1.
+   - **The README and the community files**, done on 2026-12-25. Every command of the README was run
+     as it stands there, but for two things: the bundle was the Devel one of `make flatpak-bundle`,
+     under the name and in the place of the release's, and `make meson-run` showed its window on a
+     headless weston. The quick test on the command line gave a verified result.
+     - `SECURITY.md` now names the two texts of a shared result that can hold anything, the drive's
+       model and the note. `CONTRIBUTING.md` asked for too little: a C compiler, fio for the
+       uninstalled build, cargo-deny for `make check` and the lowest versions were missing.
+     - The documents were read once as a stranger reads them. What was wrong or only true of the
+       start is corrected. What says that CI starts by hand changes on `ci/public`, with the
+       triggers.
 2. **Public.** The maintainer makes the repository public, after a look at what GitHub has: a mirror
    clone through the scan, the pull requests and the logs of all runs.
    - `main` is protected with `ci-result` as the check it asks for, private reports of

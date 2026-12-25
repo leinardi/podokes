@@ -13,19 +13,24 @@ Security issues go through private reporting, not a public issue: see [SECURITY.
 
 ## Prerequisites
 
-- Linux with the GTK 4 and libadwaita development files, Meson, `blueprint-compiler`, gettext and
-  the two validators the build runs (`desktop-file-validate`, `appstreamcli`). On Ubuntu 26.04:
+- Linux with a C compiler, the development files of GTK 4.22, libadwaita 1.9 and GLib 2.88 or later,
+  Meson, `blueprint-compiler` 0.16 or later, gettext and the two validators the build runs
+  (`desktop-file-validate`, `appstreamcli`). To run a test from the uninstalled build, also fio 3.41
+  or later; the Flatpak brings its own. On Ubuntu 26.04:
 
   ```bash
-  sudo apt install libgtk-4-dev libadwaita-1-dev blueprint-compiler meson gettext \
-    desktop-file-utils appstream
+  sudo apt install build-essential libgtk-4-dev libadwaita-1-dev blueprint-compiler meson gettext \
+    desktop-file-utils appstream fio
   ```
 
 - Rust through `rustup`: `rust-toolchain.toml` pins the release and its components.
 - [`pre-commit`](https://pre-commit.com/): install the hooks once with `make pre-commit-install` (it
   installs both the `pre-commit` and the `commit-msg` hook).
-- For the Flatpak builds: `flatpak` with the `org.flatpak.Builder` Flatpak from Flathub, `uv` for
-  the offline sources of the stable build, and `weston` for `make smoke-test`.
+- For `make check`: [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny), and the
+  `org.flatpak.Builder` Flatpak from Flathub, which checks the manifests.
+- For the Flatpak builds: `flatpak` with the same `org.flatpak.Builder`, `uv` for the offline sources
+  of the stable build, and `weston` for `make smoke-test`, `make demo-check` and the pictures of the
+  demo.
 
 ## Building and running
 
