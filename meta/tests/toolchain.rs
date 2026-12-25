@@ -18,8 +18,8 @@
 
 //! The repository's tooling pins: one exact Rust release across rust-toolchain.toml, the
 //! `rust-version` of both workspaces and every CI toolchain step; the
-//! whole-tree hooks running once; the license header hook as make-common means it; and no meta-test
-//! that skips on a missing tool. `vacuous_flags.rs` checks the rest of the gates.
+//! whole-tree hooks running once; the link check switched on; the license header hook as make-common
+//! means it; and no meta-test that skips on a missing tool. `vacuous_flags.rs` checks the rest of the gates.
 //!
 //! The Rust release is the one of the `org.freedesktop.Sdk.Extension.rust-stable` extension the
 //! Flatpak builds use (docs/architecture.md): Cargo refuses a `rust-version` newer than its `rustc`.
@@ -33,6 +33,7 @@ use repo_meta::{Problem, pattern, report};
 const RUST_TOOLCHAIN: &str = "rust-toolchain.toml";
 const CI: &str = ".github/workflows/ci.yaml";
 const PRE_COMMIT: &str = ".pre-commit-config.yaml";
+const MARKDOWNLINT: &str = ".markdownlint-cli2.yaml";
 
 /// The step that takes a Rust release, as its `toolchain` input.
 const TOOLCHAIN_ACTION: &str = "dtolnay/rust-toolchain";
@@ -193,6 +194,73 @@ fn weakened_whole_tree_hooks_are_refused() {
             report(&problems)
         );
     }
+}
+
+/// What keeps the link check on: the custom rule is loaded, switched on, and installed for the hook.
+fn link_problems(markdownlint: &str, pre_commit: &str) -> Vec<Problem> {
+    const RULE: &str = "markdownlint-rule-relative-links";
+    let config = parse(MARKDOWNLINT, markdownlint);
+    let hooks = pre_commit_hooks(PRE_COMMIT, &parse(PRE_COMMIT, pre_commit))
+        .unwrap_or_else(|problem| panic!("{problem}"));
+    let names = |list: &Value, wanted: &dyn Fn(&str) -> bool| {
+        list.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(wanted)
+    };
+    let mut problems = Vec::new();
+    if !names(&config["customRules"], &|rule| rule == RULE) {
+        problems.push(Problem::at(MARKDOWNLINT, format!("does not load {RULE}")));
+    }
+    if config["config"]["relative-links"].as_bool() != Some(true) {
+        problems.push(Problem::at(MARKDOWNLINT, "relative-links is not true"));
+    }
+    let installed = hooks
+        .iter()
+        .filter(|(id, _)| id == "markdownlint-cli2")
+        .any(|(_, hook)| {
+            names(&hook["additional_dependencies"], &|package| {
+                package
+                    .rsplit_once('@')
+                    .is_some_and(|(name, _)| name == RULE)
+            })
+        });
+    if !installed {
+        problems.push(Problem::at(
+            PRE_COMMIT,
+            format!("markdownlint-cli2 does not install a pinned {RULE}"),
+        ));
+    }
+    problems
+}
+
+#[test]
+fn links_are_checked() {
+    let problems = link_problems(&repo().read(MARKDOWNLINT), &repo().read(PRE_COMMIT));
+    assert!(problems.is_empty(), "{}", report(&problems));
+}
+
+/// The negative control, on the real files: the rule not loaded, switched off, left out and not
+/// installed.
+#[test]
+fn a_link_check_switched_off_is_refused() {
+    let markdownlint = repo().read(MARKDOWNLINT);
+    let pre_commit = repo().read(PRE_COMMIT);
+    for (from, to) in [
+        ("  - markdownlint-rule-relative-links\n", ""),
+        ("  relative-links: true\n", "  relative-links: false\n"),
+        ("  relative-links: true\n", ""),
+    ] {
+        let problems = link_problems(&edited(&markdownlint, from, to), &pre_commit);
+        assert_eq!(problems.len(), 1, "{from:?} -> {to:?}");
+    }
+    let without = edited(
+        &pre_commit,
+        "- markdownlint-rule-relative-links@",
+        "- other@",
+    );
+    assert_eq!(link_problems(&markdownlint, &without).len(), 1);
 }
 
 /// No meta-test may skip on a missing tool: none looks a tool up on `PATH`, since a skip on a missing
