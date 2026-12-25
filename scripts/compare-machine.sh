@@ -111,7 +111,7 @@ private_flatpak run --user --die-with-parent --no-documents-portal --no-session-
 	die "the read in the sandbox failed"
 if [[ -n $captures ]]; then
 	for side in host sandbox; do
-		cp -r "$shared/$side" "$captures-$side"
+		cp -R "$shared/$side" "$captures-$side"
 		chmod -R u=rwX,go=rX "$captures-$side"
 	done
 fi

@@ -184,7 +184,7 @@ for contrast in normal high; do
 	run_test "window::check::$GRAPH_TEST" "${variables[@]}" || status=$?
 	if [[ -n ${DEMO_CHECK_PICTURES:-} ]]; then
 		mkdir -p "$DEMO_CHECK_PICTURES"
-		cp -r "$pictures" "$DEMO_CHECK_PICTURES/"
+		cp -R "$pictures" "$DEMO_CHECK_PICTURES/"
 	fi
 	passed "$GRAPH_TEST in $contrast contrast"
 done
