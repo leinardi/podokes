@@ -6,6 +6,7 @@ one place and is pinned here:
 | From | What | Pinned by |
 | --- | --- | --- |
 | [make-common](https://github.com/leinardi/make-common) v1.22.4 | the make fragments and the scripts named in the `Makefile` (`MK_COMMON_FILES`, `MK_COMMON_SCRIPTS`), and the `check-license-headers` hook | the committed copies and the commit in `.mk/.mk-common-version`; the hook's `rev` |
+| [ai-code-review](https://github.com/leinardi/ai-code-review) | the review of every pull request (`ai-review.yaml`) | the tag `v1`, which every 1.x release moves, so there is no pin to move here |
 | [rust-common](https://github.com/leinardi/rust-common) v5.0.0 | `repo-meta`, the repository checks the `meta` tests run | the tag in `meta/Cargo.toml` and the commit in `meta/Cargo.lock` |
 | [gh-reusable-workflows](https://github.com/leinardi/gh-reusable-workflows) v1.9.0 | the warm-up of the pre-commit cache; the release workflows with M7 | the full commit SHA of the `uses:` in `.github/workflows/` |
 | [gh-composite-actions](https://github.com/leinardi/gh-composite-actions) v1.6.1 | `ci-result`, the verdict of a run, and `setup-cargo-deny` | the full commit SHA of each `uses:` |
@@ -31,7 +32,7 @@ The application depends on none of rust-common's crates:
 
 - What is Podokes's in the shared tools: `build-aux/release.conf`, the parameters of each `meta`
   test, the inputs of each workflow call.
-- The jobs and triggers of the workflows.
+- The jobs and triggers of the workflows, and the reviewer's settings in `.ai-code-review.yaml`.
 - The `meta` tests of rules only this repository has, next to the shared ones in `meta/tests/`. Each
   shared check is run on the real files and on altered copies of them, so a wrong parameter that
   makes it pass on nothing fails too.

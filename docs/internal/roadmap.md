@@ -29,7 +29,8 @@ planned, and dated results are appended as tasks finish, as in GX52 and Cautes.
   needs a check that cannot run locally. Private repositories get $12 of Actions a month on GitHub
   Free. Every task runs its checks locally. Pushes and pull requests trigger CI from the moment the
   repository is public. Until then M7 has a cap: the warm-up once, `ci.yaml` at most three times,
-  and at most 300 job minutes together, re-runs included.
+  and at most 300 job minutes together, re-runs included. The one workflow with other triggers is
+  the review of pull requests, which is skipped until then ([M7](#m7-public-090-and-100)).
 - A task marked **(code)** touches code, build files or CI. The shared conditions apply to every one
   from M0 task 3 on, whether or not its own condition repeats them.
 - **The shared conditions grow with M0.** Before the Meson build exists, `make verify` and
@@ -1329,6 +1330,10 @@ not protected yet.
   workflows, are made on `ci/public`, cut from `main` when the rest of the first run is done. It
   becomes the first pull request of the public repository, where minutes are free, and so proves
   itself. On `main` nothing starts CI while the repository is private.
+- **Pull requests are reviewed by [ai-code-review](https://github.com/leinardi/ai-code-review)**, as
+  in GX52 and Cautes. Its workflow is the one exception to the rule above: `pull_request_target` runs
+  the version on `main`, so on `ci/public` it would miss the first pull request. It is on `main` with
+  a condition that skips it while the repository is private.
 - **CI by hand, and rarely**, within the cap of the [rules](#rules-for-every-code-task). The minutes
   are added up from `gh run view --json jobs`. A failure is reproduced and corrected locally first,
   and only the failed jobs run again. At the cap the work goes on without CI, and says so.
@@ -1374,6 +1379,10 @@ not protected yet.
    clone through the scan, the pull requests and the logs of all runs.
    - `main` is protected with `ci-result` as the check it asks for, private reports of
      vulnerabilities are on, and Dependabot runs.
+   - The App `leinardi-ai-review-public` is installed on the repository, with its secrets
+     `REVIEW_APP_PRIVATE_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` and its variable `REVIEW_APP_CLIENT_ID`;
+     `gh-leinardi-iac` allows `pull_request_target` for `ai-review.yaml` and requires the check
+     `ai-code-review (main)`.
    - The first pull request is `ci/public`, with the triggers and the release pipeline.
    - Done when: a push and a pull request each have a green run on both architectures, and a direct
      push to `main` is refused.
@@ -1425,9 +1434,9 @@ not protected yet.
       the maintainer has opened the submission.
 
 **By hand** (maintainer): the two laptops online and the USB drives plugged in, for the scan (task
-1), the public repository and its settings (2), the choice of the icon (5), the releases (4 and 10),
-GitHub Pages switched on (7), the laptop, the USB drive and a drive that slows down in a sustained
-write (9), and the decision on Flathub (10).
+1), the public repository, its settings and the App of the reviews (2), the choice of the icon (5),
+the releases (4 and 10), GitHub Pages switched on (7), the laptop, the USB drive and a drive that
+slows down in a sustained write (9), and the decision on Flathub (10).
 
 ### Gate for `1.0.0`
 

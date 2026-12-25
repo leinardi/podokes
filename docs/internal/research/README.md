@@ -68,6 +68,8 @@ it, with its evidence there.
   history, which is not rewritten again. (2026-12-25)
 - **Links in the Markdown** are checked by a rule of markdownlint instead of lychee, whose tags
   Dependabot cannot read. (2026-12-25)
+- **Pull requests are reviewed by ai-code-review**, the maintainer's own action, as in GX52 and
+  Cautes. (2026-12-25)
 - **`0.9.0` goes to GitHub only**, as a pre-release, as every `0.x`. (2026-12-25)
 - **fio is named** in the README and the store listing: it is part of the application, and its licence
   asks for it. (2026-12-25)

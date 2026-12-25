@@ -20,8 +20,9 @@ build, the Flatpak manifests with fio, the CI workflows, the `machine` crate wit
 of four computers, the `bench` crate with records of real drives as test data, the command line
 (`run`, `places`, `history`, `export`, `report`), the window with its sidebar of places, the page of
 a place, those of the three tests while they run and when they have ended, the history, comparisons,
-sharing, the preferences and the support report, and a demo mode. The workflows start by hand only
-while the repository is private, and rarely: the roadmap has the cap.
+sharing, the preferences and the support report, and a demo mode. While the repository is
+private the workflows start by hand only, and rarely: the roadmap has the cap. The review of pull
+requests is on `main` and is skipped until then.
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson
@@ -164,8 +165,31 @@ Run before considering an edit done. `make check` applies to every row.
 | `meta/**` | `make verify` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --manifest-path meta/Cargo.toml --locked`, `make help` |
 | `.github/workflows/**` | `pre-commit run actionlint --all-files`, `cargo test --manifest-path meta/Cargo.toml --locked` |
+| `.ai-code-review.yaml` | `uvx check-jsonschema --schemafile https://raw.githubusercontent.com/leinardi/ai-code-review/v1/schema/settings.schema.json .ai-code-review.yaml` (network) |
 | `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |
 | `docs/**/*.md`, other Markdown, `.agents/skills/**` | `pre-commit run markdownlint-cli2 --all-files` (relative links and fragments; without `--all-files`, pre-commit hides unstaged edits from the hook) |
+
+## Pull request reviews
+
+[ai-code-review](https://github.com/leinardi/ai-code-review) reviews every pull request with Claude
+(`.github/workflows/ai-review.yaml`, settings in `.ai-code-review.yaml`; the versions on `main`
+count). The App `leinardi-ai-review-public` posts the results. It is skipped while the repository is
+private.
+
+- **It starts by itself** when a pull request is opened, marked ready or pushed to. Comment `/review`,
+  with nothing else in the comment, to get a review again or after a failed one. Every review uses the
+  maintainer's Claude plan, so push finished work, not every small step.
+- **One comment is the summary**, edited after each round: the result, the open findings and a prompt
+  with all of them. New findings on the diff also get inline comments. Older reviews are hidden.
+- **Check each finding against the code.** Fix it, or answer in its conversation why it does not hold:
+  the next round reads the answer. Conversations about fixed findings are resolved automatically.
+- **The check `ai-code-review (main)`** is green when nothing blocks the merge, yellow while there is
+  no result, and red for blocking findings or a failed review; its text gives the reason.
+- **Approvals:** the App approves the maintainer's pull requests when nothing blocks them. It never
+  approves those of bots, such as Dependabot, or from forks: they get the comment, the check and,
+  where something blocks, a request for changes, and the maintainer decides. A fork's pull request
+  needs a `/review` from the maintainer for each commit.
+- A push makes the approval outdated, so update a pull request once, right before the merge.
 
 ## Commit messages
 

@@ -13,7 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! How the workflows run: by hand only until M7 (docs/internal/roadmap.md), every gate on every run,
+//! How the workflows run: by hand only until M7 (docs/internal/roadmap.md), but for the review of pull
+//! requests, which is skipped while the repository is private; every gate on every run,
 //! the advisories in a job of their own, fio never on the engine meant for emulators, and only main
 //! saves a cache. Every rule has its negative control.
 
@@ -24,6 +25,7 @@ use repo_meta::{Problem, report};
 
 const CI: &str = ".github/workflows/ci.yaml";
 const WARM_UP: &str = ".github/workflows/pre-commit-warmup.yaml";
+const AI_REVIEW: &str = ".github/workflows/ai-review.yaml";
 
 const ON_MAIN: &str = "${{ github.ref == 'refs/heads/main' }}";
 
@@ -49,14 +51,73 @@ const AUDIT: AuditSplit<'static> = AuditSplit {
 /// The root manifest of each workspace, both of which cargo-deny checks.
 const MANIFESTS: &[&str] = &["Cargo.toml", "meta/Cargo.toml"];
 
-/// A workflow that anything but a person starts.
-fn trigger_problems(file: &str, workflow: &Value) -> Option<Problem> {
-    let triggers: Vec<&str> = match workflow.get("on") {
+/// The events that start a workflow, in each way YAML can write them.
+fn triggers_of(workflow: &Value) -> Vec<&str> {
+    match workflow.get("on") {
         Some(Value::Object(triggers)) => triggers.keys().map(String::as_str).collect(),
         Some(Value::Array(triggers)) => triggers.iter().filter_map(Value::as_str).collect(),
         Some(trigger) => trigger.as_str().into_iter().collect(),
         None => Vec::new(),
-    };
+    }
+}
+
+/// What is wrong with the review of pull requests, the one workflow that events start on main: other
+/// events than its own, a job that does not wait for the public repository, or a step or another
+/// workflow beside its two calls, since `pull_request_target` runs with the secrets.
+fn review_problems(workflow: &Value) -> Vec<Problem> {
+    const CONDITION: &str = "github.event.repository.private == false \
+        && ((github.event_name == 'pull_request_target' \
+        && (github.event.action != 'edited' || github.event.changes.base \
+        || github.event.changes.title)) \
+        || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/review')))";
+    const CALLS: [(&str, &str); 2] = [
+        (
+            "review",
+            "leinardi/ai-code-review/.github/workflows/review.yaml@v1",
+        ),
+        (
+            "resolve",
+            "leinardi/ai-code-review/.github/workflows/resolve.yaml@v1",
+        ),
+    ];
+    let mut problems = Vec::new();
+    let mut triggers = triggers_of(workflow);
+    triggers.sort_unstable();
+    if triggers != ["issue_comment", "pull_request_target"] {
+        problems.push(Problem::at(AI_REVIEW, format!("runs on {triggers:?}")));
+    }
+    let jobs = &workflow["jobs"];
+    let mut calls: Vec<(&str, &str)> = jobs
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(name, job)| (name.as_str(), job["uses"].as_str().unwrap_or_default()))
+        .collect();
+    calls.sort_unstable_by_key(|(name, _)| *name != "review");
+    if calls != CALLS {
+        problems.push(Problem::at(AI_REVIEW, format!("calls {calls:?}")));
+    }
+    // The whole of it: `&&` binds tighter than `||`, so without the outer parentheses a comment would
+    // start a review whatever the first part says.
+    let condition = jobs["review"]["if"].as_str().unwrap_or_default();
+    if !condition
+        .split_whitespace()
+        .eq(CONDITION.split_whitespace())
+    {
+        problems.push(Problem::at(
+            AI_REVIEW,
+            format!("review runs if {condition:?}, want {CONDITION:?}"),
+        ));
+    }
+    if jobs["resolve"]["needs"].as_str() != Some("review") {
+        problems.push(Problem::at(AI_REVIEW, "resolve does not wait for review"));
+    }
+    problems
+}
+
+/// A workflow that anything but a person starts.
+fn trigger_problems(file: &str, workflow: &Value) -> Option<Problem> {
+    let triggers = triggers_of(workflow);
     (triggers != ["workflow_dispatch"]).then(|| {
         Problem::at(
             file,
@@ -214,9 +275,10 @@ fn a_weaker_run_is_refused() {
 #[test]
 fn only_a_person_starts_a_workflow() {
     let files = repo().files_under(".github/workflows", &[".yaml", ".yml"]);
-    assert!(files.len() >= 2, "{files:?}");
+    assert!(files.len() >= 3, "{files:?}");
     let problems: Vec<Problem> = files
         .iter()
+        .filter(|file| *file != AI_REVIEW)
         .filter_map(|file| trigger_problems(file, &document(file)))
         .collect();
     assert!(problems.is_empty(), "{}", report(&problems));
@@ -238,6 +300,59 @@ fn another_trigger_is_refused() {
     ] {
         let workflow = parse(CI, &edited(&ci, DISPATCH, triggers));
         assert!(trigger_problems(CI, &workflow).is_some(), "{triggers:?}");
+    }
+}
+
+#[test]
+fn reviews_wait_for_the_public_repository() {
+    let problems = review_problems(&document(AI_REVIEW));
+    assert!(problems.is_empty(), "{}", report(&problems));
+}
+
+/// The negative control, on the real workflow.
+#[test]
+fn another_review_is_refused() {
+    let review = repo().read(AI_REVIEW);
+    for (from, to, want) in [
+        (
+            "  issue_comment:\n",
+            "  push:\n  issue_comment:\n",
+            "runs on",
+        ),
+        (
+            "github.event.repository.private == false\n      && (",
+            "(",
+            "review runs if",
+        ),
+        (
+            "private == false\n      &&",
+            "private == false\n      ||",
+            "review runs if",
+        ),
+        // The outer parentheses gone: a comment starts it on a private repository.
+        (
+            "&& ((github.event_name",
+            "&& (github.event_name",
+            "review runs if",
+        ),
+        ("    needs: review\n", "", "resolve does not wait"),
+        (
+            "ai-code-review/.github/workflows/review.yaml@v1",
+            "other/.github/workflows/review.yaml@v1",
+            "calls",
+        ),
+        (
+            "jobs:\n",
+            "jobs:\n  other:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: true\n",
+            "calls",
+        ),
+    ] {
+        let problems = review_problems(&parse(AI_REVIEW, &edited(&review, from, to)));
+        assert!(
+            report(&problems).contains(want),
+            "{from:?} -> {to:?}: {}",
+            report(&problems)
+        );
     }
 }
 
