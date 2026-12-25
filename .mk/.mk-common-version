@@ -1,2 +1,2 @@
-leinardi/make-common@v1 ac8e2f41c7af15cfad8b3a5e772bcfeb13f86f7b
+leinardi/make-common@v1 6be61c615feb5697b41e674f712df59d0157240e
 scripts: app-release-bump.sh release-conf.sh
