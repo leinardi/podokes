@@ -210,6 +210,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The runner of a private repository on x86-64 has 1.6 GB free once the image is unpacked, and the
+      # Rust extension wants 1.8. The runner's own tools, which this job does not use, are mounted here.
+      - name: Free the disk of a small runner
+        if: github.event.repository.private
+        run: |
+          df -h /var/lib/flatpak
+          rm -rf /__t/*
+          df -h /var/lib/flatpak
+
       - name: Build the Devel Flatpak and run meson test
         uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
         with:
@@ -249,6 +258,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The runner of a private repository on x86-64 has 1.6 GB free once the image is unpacked, and the
+      # Rust extension wants 1.8. The runner's own tools, which this job does not use, are mounted here.
+      - name: Free the disk of a small runner
+        if: github.event.repository.private
+        run: |
+          df -h /var/lib/flatpak
+          rm -rf /__t/*
+          df -h /var/lib/flatpak
 
       # The extension of the Devel manifest; the SDK is the image's, left as it is.
       - name: Install the Rust SDK extension
