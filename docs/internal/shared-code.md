@@ -6,7 +6,7 @@ one place and is pinned here:
 | From | What | Pinned by |
 | --- | --- | --- |
 | [make-common](https://github.com/leinardi/make-common) v1.22.0 | the make fragments and the scripts named in the `Makefile` (`MK_COMMON_FILES`, `MK_COMMON_SCRIPTS`), and the `check-license-headers` hook | the committed copies and the commit in `.mk/.mk-common-version`; the hook's `rev` |
-| [rust-common](https://github.com/leinardi/rust-common) v4.3.0 | `repo-meta`, the repository checks the `meta` tests run | the tag in `meta/Cargo.toml` and the commit in `meta/Cargo.lock` |
+| [rust-common](https://github.com/leinardi/rust-common) v5.0.0 | `repo-meta`, the repository checks the `meta` tests run | the tag in `meta/Cargo.toml` and the commit in `meta/Cargo.lock` |
 | [gh-reusable-workflows](https://github.com/leinardi/gh-reusable-workflows) v1.9.0 | the warm-up of the pre-commit cache; the release workflows with M7 | the full commit SHA of the `uses:` in `.github/workflows/` |
 | [gh-composite-actions](https://github.com/leinardi/gh-composite-actions) v1.6.0 | `ci-result`, the verdict of a run, and `setup-cargo-deny` | the full commit SHA of each `uses:` |
 
