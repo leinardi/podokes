@@ -13,10 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use std::{
-    fs::{self, Permissions},
-    os::unix::fs::PermissionsExt as _,
-};
+use std::fs;
 
 use bench::{
     lock::ActiveRun,
@@ -126,8 +123,10 @@ fn an_undo_that_fails_is_tried_again_and_deletes_nothing() {
         .map(|entry| entry.expect("an entry").path())
         .find(|path| path.to_string_lossy().contains(".deleted-"))
         .expect("the folder of the deletion");
-    let allow = |mode| fs::set_permissions(&folder, Permissions::from_mode(mode)).expect("a mode");
-    allow(0o500);
+    // An undo first gives its list this name. Permissions would not stop root, which runs the tests in
+    // CI's container; a directory in the way stops everyone.
+    let in_the_way = folder.join("undone");
+    fs::create_dir(&in_the_way).expect("a directory");
     let failed = ask(&worker, Change::Undo(deletion)).expect_err("nothing can be moved");
     assert!(matches!(failed, ChangeError::Io(_)), "{failed}");
     // The toast goes with its button, and nothing is deleted for that.
@@ -140,7 +139,7 @@ fn an_undo_that_fails_is_tried_again_and_deletes_nothing() {
             .iter()
             .all(|id| folder.join(id.as_str()).is_dir())
     );
-    allow(0o700);
+    fs::remove_dir(&in_the_way).expect("the way is free");
     let settled = ask(&worker, Change::Settle { older_than: None });
     assert_eq!(settled.ok(), Some(Changed::Done));
     assert_eq!(ids(&paths), before);
