@@ -702,6 +702,11 @@ impl Window {
         self.imp().run.start_over();
     }
 
+    /// Scrolls the page of the test until its graph is whole, for a picture. Gives whether it already was.
+    pub(crate) fn show_graph(&self) -> bool {
+        self.imp().run.show_graph()
+    }
+
     /// Gives the focus to the button of the test, while its page is shown and nothing is over it.
     pub(crate) fn focus_test(&self) {
         let is_shown = self

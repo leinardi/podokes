@@ -595,15 +595,19 @@ const BOTH: [On; 2] = [
 pub(in crate::demo) enum Width {
     Wide,
     Narrow,
+    /// That of the store listing: the largest that Flathub's quality guidelines take for a screenshot.
+    Listing,
 }
 
 impl Width {
+    /// The two that the pairs of the roadmap are taken in.
     const ALL: [Self; 2] = [Self::Wide, Self::Narrow];
 
     const fn id(self) -> &'static str {
         match self {
             Self::Wide => "wide",
             Self::Narrow => "narrow",
+            Self::Listing => "listing",
         }
     }
 
@@ -612,6 +616,7 @@ impl Width {
         match self {
             Self::Wide => (1220, 856),
             Self::Narrow => (400, 820),
+            Self::Listing => (1000, 700),
         }
     }
 }
@@ -687,6 +692,72 @@ pub(super) fn shots(manifest: &[Entry]) -> Vec<Shot> {
     }
     shots
 }
+
+/// Which pictures a capture takes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::demo) enum ShotSet {
+    /// Those of the [`MANIFEST`].
+    #[default]
+    Review,
+    /// The screenshots of the store listing, [`STORE`].
+    Store,
+}
+
+/// A screenshot of the store listing: a pair of the manifest in the window of the listing, under a name of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct StoreShot {
+    /// The name of its file, without the extension.
+    pub(super) name: &'static str,
+    state: State,
+    on: On,
+    /// Whether the page is scrolled to its graph, which has no room below the answer in this window.
+    pub(super) is_of_graph: bool,
+}
+
+impl StoreShot {
+    pub(super) const fn shot(self) -> Shot {
+        Shot {
+            state: self.state,
+            on: self.on,
+            width: Width::Listing,
+            style: Style::Light,
+        }
+    }
+}
+
+/// The screenshots of the store listing, in the order of the metainfo (docs/internal/release.md, "Screenshots").
+pub(super) const STORE: &[StoreShot] = &[
+    StoreShot {
+        name: "quick-test",
+        state: State::Finished,
+        on: On::Place(PlaceId::Home),
+        is_of_graph: false,
+    },
+    StoreShot {
+        name: "sustained-write",
+        state: State::SustainedDrop,
+        on: On::Place(PlaceId::Steam),
+        is_of_graph: true,
+    },
+    StoreShot {
+        name: "block-sizes",
+        state: State::BlocksFinished,
+        on: On::Place(PlaceId::Home),
+        is_of_graph: true,
+    },
+    StoreShot {
+        name: "comparison",
+        state: State::CompareMixed,
+        on: On::Place(PlaceId::Laptop),
+        is_of_graph: false,
+    },
+    StoreShot {
+        name: "history",
+        state: State::History,
+        on: On::Computer(Computer::Desktop),
+        is_of_graph: false,
+    },
+];
 
 #[cfg(test)]
 mod tests;

@@ -23,13 +23,15 @@
 # environment made from scratch, so that neither the desktop nor its locale, style or scale reaches the
 # pictures. Every picture the application lists has to come out of the run; a run that fails leaves those of
 # the last one as they were. With --never-ready the run has a last picture that is never ready, and this
-# script succeeds when the application fails and names it.
+# script succeeds when the application fails and names it. With --store it takes the screenshots of the store
+# listing instead (make screenshots), which have to be those that the metainfo names, in its order.
 #
-# Usage: scripts/demo-capture.sh [--never-ready] [OUTPUT_DIR]   (default: _demo/captures)
+# Usage: scripts/demo-capture.sh [--store] [--never-ready] [OUTPUT_DIR]   (default: _demo/captures)
 
 set -euo pipefail
 
 readonly APP_ID=com.leinardi.Podokes.Devel
+readonly METAINFO=data/com.leinardi.Podokes.metainfo.xml.in.in
 # How long weston gets to create its socket, polled every 100 ms.
 readonly WESTON_TRIES=100
 # The output is larger than the widest shot (Width in src/demo/capture/manifest.rs), at scale 1.
@@ -44,9 +46,11 @@ die() {
 }
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+store=
 never_ready=
 while [[ ${1:-} == --* ]]; do
 	case $1 in
+	--store) store=--store ;;
 	--never-ready) never_ready=--never-ready ;;
 	*) die "unknown option $1" ;;
 	esac
@@ -81,7 +85,7 @@ if [[ ${DEMO_CAPTURE_INNER:-0} != 1 ]]; then
 EOF
 	DEMO_CAPTURE_INNER=1 XDG_RUNTIME_DIR=$work/runtime \
 		dbus-run-session --config-file="$work/session.conf" -- \
-		"$0" ${never_ready:+"$never_ready"} "$out"
+		"$0" ${store:+"$store"} ${never_ready:+"$never_ready"} "$out"
 	exit
 fi
 
@@ -141,12 +145,17 @@ run_app() {
 		"$APP_ID" demo "$@"
 }
 
-mapfile -t shots < <(run_app --list-shots)
+mapfile -t shots < <(run_app --list-shots ${store:+"$store"})
 ((${#shots[@]} > 0)) || die "the application lists no picture"
+if [[ -n $store ]]; then
+	mapfile -t named < <(grep -oE 'data/screenshots/[a-z0-9-]+\.png' "$METAINFO" | sed 's|.*/||')
+	[[ "${shots[*]}" == "${named[*]}" ]] ||
+		die "the pictures (${shots[*]}) are not those of the metainfo (${named[*]:-none}), in its order"
+fi
 
 app_log=$XDG_RUNTIME_DIR/app.log
 status=0
-run_app --capture "$capture" ${never_ready:+"$never_ready"} 2>&1 | tee "$app_log" || status=$?
+run_app --capture "$capture" ${store:+"$store"} ${never_ready:+"$never_ready"} 2>&1 | tee "$app_log" || status=$?
 if [[ -n $never_ready ]]; then
 	[[ $status -ne 0 ]] || die "the capture passed with --never-ready"
 	grep -q 'Capture: shot never-ready was never ready: not met: the condition of --never-ready' "$app_log" ||

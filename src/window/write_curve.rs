@@ -162,7 +162,6 @@ impl WriteCurve {
     }
 
     /// The graph.
-    #[cfg(test)]
     pub(super) fn graph(&self) -> super::graph::Graph {
         self.imp().graph.get()
     }

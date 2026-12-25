@@ -361,3 +361,24 @@ fn a_state_is_taken_whole_once_and_its_other_places_wide_and_light() {
     }
     assert_eq!((pairs, MANIFEST.len(), shots.len()), (274, 58, 457));
 }
+
+/// The listing shows nothing that the review of the pictures does not, in the window of the listing, light, and
+/// under names of its own.
+#[test]
+fn every_store_shot_is_a_pair_of_the_manifest() {
+    let review = shots(MANIFEST);
+    let mut names = BTreeSet::new();
+    for store in STORE {
+        let shot = store.shot();
+        assert_eq!((shot.width, shot.style), (Width::Listing, Style::Light));
+        assert!(
+            review
+                .iter()
+                .any(|other| (other.state, other.on) == (shot.state, shot.on)),
+            "{} is not in the manifest",
+            store.name
+        );
+        assert!(names.insert(store.name), "{} is there twice", store.name);
+    }
+    assert!((3..=6).contains(&names.len()), "{names:?}");
+}

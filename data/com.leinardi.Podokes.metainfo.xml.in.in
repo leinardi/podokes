@@ -8,7 +8,20 @@
   <summary>Benchmark your drives</summary>
   <description>
     <p>Podokes measures how fast a drive reads and writes, and checks each result against the drive's
-      own counters, so that you know the number came from the drive and not from a cache.</p>
+      own counters. A result is called verified when the drive itself counted the data, so that you
+      know the number came from the drive and not from a cache. Where the drive behind a folder is not
+      known, as with a network share, the result says so.</p>
+    <p>Each of the three tests answers a question:</p>
+    <ul>
+      <li>Quick Test: how fast are large files and small pieces, read and written?</li>
+      <li>Block Sizes: how large do the requests of a program have to be for full speed?</li>
+      <li>Sustained Write: does the drive slow down during a long write, and after how much?</li>
+    </ul>
+    <p>Results name what held the drive back where that is known, such as a slow port. The history
+      keeps them, to compare the drive before and after a change or to share them.</p>
+    <p>A test writes a temporary file into the place you choose and removes it afterwards. Podokes says
+      how much it may write before it starts. The tests are run by fio, the flexible I/O tester, which
+      comes with Podokes.</p>
   </description>
   <developer id="com.leinardi">
     <name translate="no">Roberto Leinardi</name>
@@ -18,8 +31,14 @@
   <url type="homepage">https://github.com/leinardi/podokes</url>
   <url type="bugtracker">https://github.com/leinardi/podokes/issues</url>
   <url type="vcs-browser">https://github.com/leinardi/podokes</url>
+  <url type="contribute">https://github.com/leinardi/podokes/blob/main/CONTRIBUTING.md</url>
   <update_contact>roberto@leinardi.com</update_contact>
+  <!-- OARS 1.1 with no attribute: none applies. Podokes has no violence, drugs, sex, language, gambling,
+       purchases or social features, and sends nothing over the network. -->
   <content_rating type="oars-1.1" />
+  <provides>
+    <binary>podokes</binary>
+  </provides>
   <requires>
     <display_length compare="ge">360</display_length>
   </requires>
@@ -28,8 +47,38 @@
     <control>pointing</control>
     <control>touch</control>
   </supports>
-  <!-- Newest first; make release-bump writes the entry of each new version below the opening line. The
-       screenshots and the brand colours come with M7 (docs/internal/roadmap.md). -->
+  <!-- Behind the icon in a store's banner: a light and a dark purple of the icon's hue
+       (docs/internal/release.md, "Brand colours"). -->
+  <branding>
+    <color type="primary" scheme_preference="light">#e5b8ee</color>
+    <color type="primary" scheme_preference="dark">#3d1a4f</color>
+  </branding>
+  <!-- Made with make screenshots, in the order of STORE in src/demo/capture/manifest.rs
+       (docs/internal/release.md, "Screenshots"). The addresses follow the trunk, not the tag: the
+       release fetches them before the tag exists. -->
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/quick-test.png</image>
+      <caption>See how fast a drive is, and that the result is verified</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/sustained-write.png</image>
+      <caption>Find out when a long write slows down</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/block-sizes.png</image>
+      <caption>See which block size reaches full speed</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/comparison.png</image>
+      <caption>Compare two results, before and after a change</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/history.png</image>
+      <caption>Keep the results of every drive</caption>
+    </screenshot>
+  </screenshots>
+  <!-- Newest first; make release-bump writes the entry of each new version below the opening line. -->
   <releases>
   </releases>
 </component>

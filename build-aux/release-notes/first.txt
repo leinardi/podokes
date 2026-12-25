@@ -1,0 +1,8 @@
+Test how fast a drive reads and writes, with large files and with small pieces
+See for each result whether the drive's own counters confirm it
+Find out which block size a program needs for full speed
+Find out whether a drive slows down during a long write, and after how much
+See what held a drive back, such as a slow port, encryption or a busy processor
+Keep a history with notes, mark a baseline and compare results
+Share a result as an image, as text for a forum, or as JSON and CSV
+Run the tests and read the history from the command line too

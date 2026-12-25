@@ -38,7 +38,7 @@ use gtk::gio;
 use tempfile::TempDir;
 
 use self::{
-    capture::Capture,
+    capture::{Capture, manifest::ShotSet},
     hardware::{Computer, OWN_STORAGE, PlaceId},
     scene::{State, Target},
 };
@@ -120,7 +120,7 @@ impl Refusal {
                 ],
             ),
             Self::Capture => gettext(
-                "podokes demo: --capture takes a folder, and nothing goes with it but --never-ready.",
+                "podokes demo: --capture takes a folder, and nothing goes with it but --store and --never-ready.",
             ),
             Self::Folder(folder, error) => gettext_f(
                 "The folder {folder} cannot be made: {error}",
@@ -210,12 +210,19 @@ pub(crate) fn session(
 
 /// What `podokes demo --list-shots` prints: the files that a capture makes.
 pub(crate) fn list_shots(args: &[String], is_devel: bool) -> Option<String> {
-    (is_devel && args == [COMMAND, "--list-shots"]).then(capture::list)
+    let (command, options) = args.split_first()?;
+    let set = match options {
+        [list] if list == "--list-shots" => ShotSet::Review,
+        [list, store] if list == "--list-shots" && store == "--store" => ShotSet::Store,
+        _ => return None,
+    };
+    (is_devel && command == COMMAND).then(|| capture::list(set))
 }
 
 fn parse(options: &[String]) -> Result<(Args, Option<Capture>), Refusal> {
     let mut args = Args::default();
     let mut directory: Option<PathBuf> = None;
+    let mut set = ShotSet::default();
     let mut has_never_ready = false;
     let mut options = options.iter();
     while let Some(option) = options.next() {
@@ -251,17 +258,19 @@ fn parse(options: &[String]) -> Result<(Args, Option<Capture>), Refusal> {
                     return Err(Refusal::Capture);
                 }
             }
+            "--store" => set = ShotSet::Store,
             "--never-ready" => has_never_ready = true,
             _ => return Err(Refusal::Option(option.clone())),
         }
     }
     let capture = directory.map(|directory| Capture {
         directory,
+        set,
         has_never_ready,
     });
     let is_understood = match &capture {
         Some(capture) => !capture.directory.as_os_str().is_empty() && args == Args::default(),
-        None => !has_never_ready,
+        None => !has_never_ready && set == ShotSet::default(),
     };
     if is_understood {
         Ok((args, capture))

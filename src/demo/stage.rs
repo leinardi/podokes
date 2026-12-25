@@ -39,7 +39,7 @@ use super::{
     Session,
     capture::{
         self, Runner,
-        manifest::{Shot, Style, Width},
+        manifest::{Shot, ShotSet, Style, Width},
     },
     controls::{Controls, plugged},
     hardware::{Computer, FOLDER, Hardware, Load, PlaceId, Usb},
@@ -711,8 +711,14 @@ impl Stage {
             });
         }
         if let Some(window) = self.app.upgrade().and_then(|app| app.window()) {
+            let is_listing = self
+                .session
+                .capture()
+                .is_some_and(|capture| capture.set == ShotSet::Store);
             let size = if self.controls.narrow() {
                 Width::Narrow
+            } else if is_listing {
+                Width::Listing
             } else {
                 Width::Wide
             };

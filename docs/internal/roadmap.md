@@ -1434,7 +1434,15 @@ not protected yet.
 8. **(code) The metainfo.** The description, the screenshots, the brand colours and the release
    notes, by Flathub's quality guidelines.
    - Done when: DW, plus `flatpak-builder-lint` passes on the manifest and on the built repository
-     without an exception that is not explained, and each guideline is answered in a list.
+     without an exception that is not explained, and each guideline is answered in a list. **Done**
+     on 2026-12-25: the description, the colours, five screenshots with captions and the notes of the
+     first release are there, and the list is in [release.md](release.md#the-store-listing). `make
+     screenshots` takes the pictures from the demo; two runs give the same files byte for byte. The
+     457 pictures of the review are those of the commit before; against those of 2026-12-24, 22
+     differ, all of the shared card and of About, which show the icon that came in since. The linter
+     passes on both manifests. On the built repository it reports two things, which end with task 4:
+     the screenshots, which it cannot fetch from a private repository, and that there is no
+     `<release>` before the first one.
 9. **(devices) The gate.** The conditions below, each with its evidence, from the bundle of `0.9.0`
    or a later one, on the development machine, a laptop and a USB drive.
    - Ten quick tests on the SATA SSD again, on another day than those of M6 task 9, and compared

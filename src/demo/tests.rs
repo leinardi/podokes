@@ -90,6 +90,8 @@ fn a_demo_that_is_not_understood_or_not_allowed_is_refused() {
         ("demo --speed 9", true, memory),
         ("demo --capture", true, memory),
         ("demo --never-ready", true, memory),
+        ("demo --store", true, memory),
+        ("demo --capture --store", true, memory),
         ("demo --capture --never-ready", true, memory),
         ("demo --capture /nowhere --place d", true, memory),
         ("demo --capture /proc/nowhere", true, memory),
@@ -123,6 +125,15 @@ fn a_capture_makes_its_folder_and_starts_as_no_state_was_asked_for() {
         capture(""),
         Capture {
             directory: folder.clone(),
+            set: ShotSet::Review,
+            has_never_ready: false
+        }
+    );
+    assert_eq!(
+        capture(" --store"),
+        Capture {
+            directory: folder.clone(),
+            set: ShotSet::Store,
             has_never_ready: false
         }
     );
@@ -132,6 +143,9 @@ fn a_capture_makes_its_folder_and_starts_as_no_state_was_asked_for() {
     assert!(list_shots(&words("demo --list-shots"), true).is_some());
     assert!(list_shots(&words("demo --list-shots"), false).is_none());
     assert!(list_shots(&words("demo"), true).is_none());
+    let store = list_shots(&words("demo --list-shots --store"), true).expect("a list");
+    assert!(store.starts_with("quick-test.png\n"), "{store}");
+    assert!(list_shots(&words("demo --list-shots --stores"), true).is_none());
 }
 
 fn entries_of(hardware: &Hardware) -> Vec<PlaceEntry> {

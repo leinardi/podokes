@@ -18,7 +18,9 @@
 //! The capture of the demo, `podokes demo --capture DIR`: it takes the shots of the [manifest], in their order,
 //! as `DIR/<state>-<place>-<width>-<style>.png`. Each is put up as the review controls do it, looked at until
 //! everything that has to be on the screen is there, and saved after the frames that draw it. When a shot is
-//! never ready the capture ends, says which one and what was missing, and the program fails.
+//! never ready the capture ends, says which one and what was missing, and the program fails. With `--store` it
+//! takes the screenshots of the store listing instead ([`STORE`]), each under its own name and
+//! without the stripes of a development build.
 
 mod driver;
 pub(super) mod manifest;
@@ -43,7 +45,7 @@ use gtk::{gdk, glib, graphene, gsk};
 
 use self::{
     driver::{Action, Driver, Input, ShotPlan},
-    manifest::{MANIFEST, Shot, Width},
+    manifest::{MANIFEST, STORE, Shot, ShotSet, StoreShot, Width},
 };
 use super::{
     hardware::{Computer, PlaceId},
@@ -91,6 +93,7 @@ const FONT: &str = "Adwaita Sans 11";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Capture {
     pub(super) directory: PathBuf,
+    pub(super) set: ShotSet,
     /// Whether a last shot is added that is never ready, to see that the capture fails.
     pub(super) has_never_ready: bool,
 }
@@ -106,14 +109,33 @@ fn check(holds: bool, condition: &'static str) -> Readiness {
 #[derive(Clone, Copy, Debug)]
 enum Planned {
     Shot(Shot),
+    Store(StoreShot),
     NeverReady,
 }
 
 impl Planned {
+    /// What it is a picture of, but for the one that is never ready.
+    const fn shot(self) -> Option<Shot> {
+        match self {
+            Self::Shot(shot) => Some(shot),
+            Self::Store(store) => Some(store.shot()),
+            Self::NeverReady => None,
+        }
+    }
+
+    /// Whether it is scrolled to the graph of its test.
+    const fn is_of_graph(self) -> bool {
+        matches!(self, Self::Store(store) if store.is_of_graph)
+    }
+
     fn plan(self) -> ShotPlan {
         match self {
             Self::Shot(shot) => ShotPlan {
                 name: shot.name(),
+                timeout: SHOT_TIMEOUT,
+            },
+            Self::Store(store) => ShotPlan {
+                name: store.name.to_owned(),
                 timeout: SHOT_TIMEOUT,
             },
             Self::NeverReady => ShotPlan {
@@ -124,11 +146,22 @@ impl Planned {
     }
 }
 
-/// The names of the files that a capture makes, one a line.
-pub(super) fn list() -> String {
-    manifest::shots(MANIFEST)
+/// The shots of `set`, in their order.
+fn planned(set: ShotSet) -> Vec<Planned> {
+    match set {
+        ShotSet::Review => manifest::shots(MANIFEST)
+            .into_iter()
+            .map(Planned::Shot)
+            .collect(),
+        ShotSet::Store => STORE.iter().copied().map(Planned::Store).collect(),
+    }
+}
+
+/// The names of the files that a capture of `set` makes, one a line.
+pub(super) fn list(set: ShotSet) -> String {
+    planned(set)
         .into_iter()
-        .flat_map(|shot| [shot.name(), ".png\n".to_owned()])
+        .flat_map(|shot| [shot.plan().name, ".png\n".to_owned()])
         .collect()
 }
 
@@ -1145,7 +1178,7 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
         "the toast of the state is shown, or none",
     )?;
 
-    if !(has_sidebar && (shot.width == Width::Wide || is_sidebar_alone)) {
+    if !(has_sidebar && (shot.width != Width::Narrow || is_sidebar_alone)) {
         return check(shown.sidebar.is_empty(), "the sidebar is away");
     }
     let is_listed = |place: PlaceId| shown.sidebar.contains(&place.name());
@@ -1358,10 +1391,11 @@ impl Runner {
         app: &Application,
         window: &Window,
     ) -> Rc<Self> {
-        let mut shots: Vec<Planned> = manifest::shots(MANIFEST)
-            .into_iter()
-            .map(Planned::Shot)
-            .collect();
+        let mut shots = planned(capture.set);
+        // The listing shows Podokes as it is installed: only a development build has the stripes.
+        if capture.set == ShotSet::Store {
+            window.remove_css_class("devel");
+        }
         if capture.has_never_ready {
             shots.push(Planned::NeverReady);
         }
@@ -1430,9 +1464,15 @@ impl Runner {
             self.waiting.set(Waiting::Finished);
             return;
         };
-        let readiness = match self.shots[index] {
-            Planned::Shot(shot) => ready(shot, &stage, &window),
-            Planned::NeverReady => Err(NEVER_READY_CONDITION),
+        let planned = self.shots[index];
+        let readiness = match planned.shot() {
+            Some(shot) => ready(shot, &stage, &window).and_then(|()| {
+                check(
+                    !planned.is_of_graph() || window.show_graph(),
+                    "the graph of the test is whole",
+                )
+            }),
+            None => Err(NEVER_READY_CONDITION),
         };
         self.feed(Input::Polled(readiness));
     }
@@ -1448,7 +1488,7 @@ impl Runner {
             let action = self.driver.borrow_mut().step(input, self.elapsed());
             match action {
                 Action::SetUp(index) => {
-                    if let Planned::Shot(shot) = self.shots[index] {
+                    if let Some(shot) = self.shots[index].shot() {
                         stage.put_up_shot(shot);
                     }
                     self.waiting.set(Waiting::Poll(index));

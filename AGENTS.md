@@ -66,6 +66,7 @@ make meson-run     # meson devenv -C _build ./src/podokes: run uninstalled
 GSETTINGS_BACKEND=memory meson devenv -C _build ./src/podokes demo --place d --state running
 make demo-check    # meson-compile, then the demo's controls and a refused start on the real window, headless; a planted error fails
 make demo-capture  # flatpak-install, then a picture of every state that is due, in _demo/captures
+make screenshots   # flatpak-install, then the screenshots of the store listing, in data/screenshots
 
 make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (runs meson test)
 make flatpak-install  # the same without the tests, installed
@@ -152,6 +153,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `meson.build`, `data/com.leinardi.Podokes.metainfo.xml.in.in` (the version) | `cargo test --manifest-path meta/Cargo.toml --locked --test version` |
 | `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make smoke-test` (which runs `make flatpak-build` and its tests; `make flatpak-install` skips the tests), `make flatpak-build-stable`; a permission also in the list of `docs/architecture.md`, which `cargo test --manifest-path meta/Cargo.toml --locked --test permissions` compares |
 | `src/demo/**`, `machine/src/synthetic.rs`, `src/graph.rs`, `src/window/**`, `src/application.rs`, `src/application/**`, `scripts/demo-{capture,check}.sh`, `.mk/demo.mk` | `make verify`, `make demo-check`, `make demo-capture` and a look at the pictures it changes; for `src/demo/capture/**` and the script also `scripts/demo-capture.sh --never-ready` |
+| `data/screenshots/**`, `STORE` in `src/demo/capture/manifest.rs`, `.mk/screenshots.mk`, the listing in the metainfo | never by hand: `make screenshots` twice, which gives the same files, and a look at them; `cargo test --manifest-path meta/Cargo.toml --locked --test metainfo --test screenshots`; the table in `docs/internal/release.md` |
 | `src/cli.rs`, `src/cli/**` | `make verify`, `make smoke-test` (it runs every command in the Flatpak, without a display) |
 | `scripts/fio-check.sh`, `scripts/smoke-test.sh`, `.mk/smoke-test.mk` | `make smoke-test`, `cargo test --manifest-path meta/Cargo.toml --locked --test fio_check` |
 | `bench/src/guard.rs`, `bench/src/fio/**`, `bench/src/runner.rs`, `bench/src/runner/**`, `bench/tests/real_fio.rs` | `make verify`, `PODOKES_FIO=/usr/bin/fio cargo test -p bench --test real_fio -- --ignored`, `make smoke-test` (its build gives the bundled fio the same jobs) |

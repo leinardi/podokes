@@ -935,7 +935,13 @@ fn the_dialog_before_a_sustained_write_is_looked_for() {
 
 #[test]
 fn the_files_are_listed_in_the_order_of_the_shots() {
-    let list = list();
-    assert_eq!(list.lines().next(), Some("window-desktop-wide-light.png"));
-    assert_eq!(list.lines().count(), manifest::shots(MANIFEST).len());
+    let review = list(ShotSet::Review);
+    assert_eq!(review.lines().next(), Some("window-desktop-wide-light.png"));
+    assert_eq!(review.lines().count(), manifest::shots(MANIFEST).len());
+    let store: Vec<String> = list(ShotSet::Store).lines().map(str::to_owned).collect();
+    let wanted: Vec<String> = STORE
+        .iter()
+        .map(|shot| format!("{}.png", shot.name))
+        .collect();
+    assert_eq!(store, wanted);
 }

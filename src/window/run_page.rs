@@ -219,6 +219,31 @@ impl RunPage {
         }
     }
 
+    /// Scrolls until the graph of the test is whole at the lower edge, for a picture. Gives whether it already was.
+    pub(super) fn show_graph(&self) -> bool {
+        /// What stays free below it.
+        const ROOM: f64 = 18.0;
+        let imp = self.imp();
+        let graph = if imp.write_curve.is_visible() {
+            imp.write_curve.graph()
+        } else {
+            imp.block_sizes.graph()
+        };
+        let Some(scroller) = self.child().and_downcast::<gtk::ScrolledWindow>() else {
+            return false;
+        };
+        let Some(bounds) = graph.compute_bounds(&scroller) else {
+            return false;
+        };
+        let place = scroller.vadjustment();
+        let below = f64::from(bounds.y() + bounds.height()) + ROOM - place.page_size();
+        let wanted = (place.value() + below).clamp(0.0, place.upper() - place.page_size());
+        // Half a pixel is none.
+        let is_there = (wanted - place.value()).abs() < 0.5;
+        place.set_value(wanted.round());
+        is_there && graph.is_mapped()
+    }
+
     /// The graph of block sizes.
     #[cfg(test)]
     pub(super) fn graph(&self) -> super::graph::Graph {
