@@ -21,14 +21,15 @@ planned, and dated results are appended as tasks finish, as in GX52 and Cautes.
     run;
   - the documents say what the code does, [architecture.md](../architecture.md) and [ui.md](ui.md)
     included.
-- **Commits** follow Conventional Commits with a scope. While the repository is private, until the
-  start of M7, reviewed commits go straight to `main`. From the moment it is public, `main` is
+- **Commits** follow Conventional Commits with a scope. While the repository is private, until
+  task 2 of M7, reviewed commits go straight to `main`. From the moment it is public, `main` is
   protected and every task or milestone is a pull request.
 - **CI is manual while the repository is private.** The workflows exist from M0 but are started by
   hand only (`workflow_dispatch`), never by a push: once to prove a milestone works, and when a task
   needs a check that cannot run locally. Private repositories get $12 of Actions a month on GitHub
-  Free. Every task runs its checks locally. Pushes and pull requests trigger CI from the start of
-  M7.
+  Free. Every task runs its checks locally. Pushes and pull requests trigger CI from the moment the
+  repository is public. Until then M7 has a cap: the warm-up once, `ci.yaml` at most three times,
+  and at most 300 job minutes together, re-runs included.
 - A task marked **(code)** touches code, build files or CI. The shared conditions apply to every one
   from M0 task 3 on, whether or not its own condition repeats them.
 - **The shared conditions grow with M0.** Before the Meson build exists, `make verify` and
@@ -1296,11 +1297,15 @@ ignored tests with the real fio. Of 119 identifiers of the development machine a
 its name, no serial number, UUID or name is in the tree, in any object of the history or in a commit
 message; the only two hits are PCI addresses that USB root hubs give as their "serial".
 
+**Checked again** on 2026-12-24, before M7: the same checks pass, and `make demo-capture` gives the
+same 457 pictures byte for byte. Since then the commits have new dates and signatures, which changed
+documents only, and the application icon came in.
+
 ## M7: public, `0.9.0` and `1.0.0`
 
 - **Going public, first**: every file and commit scanned for private data (the drive serial numbers
-  are gone since M0), the public repository created, `main` protected, CI triggered by pushes and
-  pull requests, with the jobs that only serve them and their `meta` tests.
+  are gone since M0), the repository made public, `main` protected, CI triggered by pushes and pull
+  requests, with the jobs that only serve them and their `meta` tests.
 - The release pipeline from GX52 and Cautes: `RELEASING.md`, `docs/internal/release.md`, GitHub
   releases with the Flatpak bundle; `0.9.0` released as soon as the repository is public.
 - The documentation site and the pages for users, the README and the screenshots from the demo mode.
@@ -1310,11 +1315,44 @@ message; the only two hits are PCI addresses that USB root hubs give as their "s
 
 Planned on 2026-12-21, at the end of M6. The features are done, so the milestone adds none. What a
 stranger sees comes first and is checked before it can be seen; then the release that brings the
-first users; then what `1.0.0` promises them. DW stands for the same checks as in M3, and from task
-3 on for a green CI run of the pull request as well.
+first users; then what `1.0.0` promises them. DW stands for the same checks as in M3, and once the
+repository is public for a green CI run of the pull request as well.
+
+**Settled before task 1**, by the maintainer on 2026-12-25. The repository exists since then:
+`leinardi/podokes`, private, with `main` pushed. A private repository gets no ruleset, so `main` is
+not protected yet.
+
+- **Two runs, with a plan each.** The tasks keep their numbers, but not their order: 1, 3 and 8 are
+  the first run, while the repository is private; 2 and 4 are the way out, done by the maintainer;
+  6, 7, 9 and 10 are the second run, planned after `0.9.0` and made as pull requests.
+- **What starts by itself waits on a branch.** Every trigger but `workflow_dispatch`, and the release
+  workflows, are made on `ci/public`, cut from `main` when the rest of the first run is done. It
+  becomes the first pull request of the public repository, where minutes are free, and so proves
+  itself. On `main` nothing starts CI while the repository is private.
+- **CI by hand, and rarely**, within the cap of the [rules](#rules-for-every-code-task). The minutes
+  are added up from `gh run view --json jobs`. A failure is reproduced and corrected locally first,
+  and only the failed jobs run again. At the cap the work goes on without CI, and says so.
+- **`main` is pushed where a task says so**, never with force. `ci/public` stays local until the
+  repository is public. The first run changes neither the visibility nor the settings.
+- **The history is not rewritten again.** The name "castor" is harmless and stays. The scan of task
+  1 lists it as accepted, as it does the two PCI addresses that USB root hubs give as their serial.
+- **Brand colours**, from the purple of the icon (`#9141ac`, `#813d9c`, `#613583`): light
+  `#e5b8ee`, dark `#3d1a4f`. The body of the icon has a contrast of 3.5 : 1 and 2.4 : 1 on them, its
+  side 4.0 : 1 and 2.1 : 1.
+- **`0.9.0` goes to GitHub only.** Task 3 commits the marker `build-aux/flathub/first-submission`,
+  which says that Flathub has no repository for the application, and sets `FLATHUB := none` in the
+  Makefile before the fragments, so that `make release` needs no word more. Both stay until the
+  decision on Flathub, in the second run, which brings `flathub.mk` and `flathub-release.sh`.
+- **A `0.x` is a pre-release on GitHub**, so `releases/latest` finds nothing. The README and the
+  documents link to `/releases`.
+- **fio is named** in the README and the store listing as the engine that comes with Podokes. It is
+  part of the application, not another product, and its licence asks to be named. No other is.
 
 1. **(code) Ready to be seen.** Everything that has to be right before the repository is public,
    made and checked while it is still private.
+   - Dependabot's first pull requests are merged, and CI has run once, by hand, on both
+     architectures. It is the first time that the bundled fio runs on a real aarch64 machine, with
+     io_uring or libaio (M0 task 4b).
    - The scan of every reachable blob, path, commit message and identity, for the serial numbers,
      UUIDs and names of every computer and drive the project was tested on. The list is kept out of
      the repository; the scan has a control, a planted value that it finds.
@@ -1325,11 +1363,11 @@ first users; then what `1.0.0` promises them. DW stands for the same checks as i
      true of a public repository. No badge shows something that does not exist.
    - Done when: DW, plus the scan finds nothing, and its control is found; each trigger that is
      missing or too many fails a `meta` test.
-2. **Public.** The maintainer creates the repository and pushes; nothing is pushed before.
+2. **Public.** The maintainer makes the repository public, after a look at what GitHub has: a mirror
+   clone through the scan, the pull requests and the logs of all runs.
    - `main` is protected with `ci-result` as the check it asks for, private reports of
      vulnerabilities are on, and Dependabot runs.
-   - The first run of CI, on x86-64 and aarch64. It is the first time that the bundled fio runs on a
-     real aarch64 machine, with io_uring or libaio (M0 task 4b).
+   - The first pull request is `ci/public`, with the triggers and the release pipeline.
    - Done when: a push and a pull request each have a green run on both architectures, and a direct
      push to `main` is refused.
 3. **(code) The release pipeline.** `release.sh`, `release-policy.sh` and the release workflows,
@@ -1338,7 +1376,8 @@ first users; then what `1.0.0` promises them. DW stands for the same checks as i
      from the tag. The version is set by hand until `1.0.0`.
    - Done when: DW, plus `make release-dry-run` says what a release would do and changes nothing;
      the version, the tag, the metainfo and the bundle agree, and each one that does not fails a
-     test.
+     test. The dry run needs the public repository, so the first run ends without it, and it comes
+     before task 4.
 4. **(devices) `0.9.0`.** Released with the pipeline.
    - Done when: the bundle downloaded from the release installs on a computer that never had
      Podokes, runs a quick test there, and leaves no file behind.
@@ -1350,7 +1389,7 @@ first users; then what `1.0.0` promises them. DW stands for the same checks as i
      the symbolic icon. At 16 pixels the stripes of the Devel build and the single colour of the
      symbolic icon tell the three apart, on both backgrounds, though the wing itself is hardly
      recognised at that size, which the maintainer accepted. `make meson-test` and `make check`
-     pass. Still open: the rest of DW, with the green CI run, which needs task 2.
+     pass. Still open: the rest of DW, with the green CI run.
 6. **(code) The audit.** Every rule and every state of [ui.md](ui.md) and of the brief is held
    against the application: the demo, the real window, a narrow one, the dark style, large text, the
    keyboard alone and a screen reader.
@@ -1378,9 +1417,10 @@ first users; then what `1.0.0` promises them. DW stands for the same checks as i
     - Done when: the bundle of the release has passed task 4's check, and, if the decision is yes,
       the maintainer has opened the submission.
 
-**By hand** (maintainer): the public repository and its settings (task 2), the choice of the icon
-(5), the releases (4 and 10), GitHub Pages switched on (7), the laptop, the USB drive and a drive
-that slows down in a sustained write (9), and the decision on Flathub (10).
+**By hand** (maintainer): the two laptops online and the USB drives plugged in, for the scan (task
+1), the public repository and its settings (2), the choice of the icon (5), the releases (4 and 10),
+GitHub Pages switched on (7), the laptop, the USB drive and a drive that slows down in a sustained
+write (9), and the decision on Flathub (10).
 
 ### Gate for `1.0.0`
 

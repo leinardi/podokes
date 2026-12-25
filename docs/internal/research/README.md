@@ -1,6 +1,6 @@
 # Research
 
-Findings and decisions behind Podokes. Internal, not user documentation. Last updated 2026-10-13.
+Findings and decisions behind Podokes. Internal, not user documentation. Last updated 2026-12-25.
 
 ## Documents
 
@@ -42,7 +42,7 @@ it, with its evidence there.
   (make-common, rust-common). The shipped program has no git dependencies; only the `meta` tests
   use rust-common's `repo-meta`, in a workspace of their own. (2026-10-03)
 - **Repository**: private at first, committed straight to `main` and reviewed with the ARL plugin.
-  It goes public at the start of M7, when the features are done, with a first release, `0.9.0`; from
+  It goes public in M7 (task 2), when the features are done, with a first release, `0.9.0`; from
   then `main` is protected and every change is a pull request. Until then CI runs only when started
   by hand. (Changed 2026-10-10; first set as "public when CI is needed".)
 - **Task lists**: the one of M2 is written at the end of M1, not with that of M1. (2026-10-24)
@@ -53,13 +53,24 @@ it, with its evidence there.
   built on the development machine under emulation until the repository exists. GitHub's
   documentation lists `ubuntu-26.04-arm` for private repositories, paid from the included minutes;
   the first run confirms it. (2026-10-13)
-- **Shared code at its releases**, as in GX52: rust-common v4.3.0, make-common v1.22.0,
-  gh-reusable-workflows v1.9.0. The `meta` tests are thin calls into `repo-meta`, and only the rules
-  of Podokes are written here. (2026-10-13)
+- **Shared code at its releases**, as in GX52; the versions are in
+  [shared-code.md](../shared-code.md). The `meta` tests are thin calls into `repo-meta`, and only
+  the rules of Podokes are written here. (2026-10-13)
 - **Dependabot** with the configuration of GX52, except the entry of its documentation site, which
   comes with ours in M7; it takes effect once the repository exists. (2026-10-13)
 - **Releases**: M0 brings only the configuration and `make release-bump`, with versions raised by
   hand until `1.0.0`. The release workflows and the documentation site come in M7. (2026-10-13)
+- **Going public** in two runs: what a stranger sees and the release pipeline are made while the
+  repository is private; the audit, the site, the gate and `1.0.0` follow `0.9.0`. The triggers wait
+  on the branch `ci/public`, and CI by hand has a cap. The points are in the
+  [roadmap](../roadmap.md#m7-public-090-and-100). (2026-12-25)
+- **The name "castor"**, a computer of the maintainer, is harmless and stays in the documents and the
+  history, which is not rewritten again. (2026-12-25)
+- **Links in the Markdown** are checked by a rule of markdownlint instead of lychee, whose tags
+  Dependabot cannot read. (2026-12-25)
+- **`0.9.0` goes to GitHub only**, as a pre-release, as every `0.x`. (2026-12-25)
+- **fio is named** in the README and the store listing: it is part of the application, and its licence
+  asks for it. (2026-12-25)
 - **No other product is named** in the application, its store listing or the design brief. The
   research may name them. (2026-10-03)
 
