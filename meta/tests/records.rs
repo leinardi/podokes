@@ -44,7 +44,7 @@ const FILE_CHECKS: &str = "https://github.com/pre-commit/pre-commit-hooks";
 /// Its hooks that rewrite files.
 const FIXERS: [&str; 2] = ["end-of-file-fixer", "trailing-whitespace"];
 /// The hooks that list the files themselves: their own configuration excludes the records.
-const WHOLE_TREE: [&str; 2] = ["lychee", "check-license-headers"];
+const WHOLE_TREE: [&str; 2] = ["markdownlint-cli2", "check-license-headers"];
 
 fn strings(value: &Value) -> Vec<&str> {
     value
@@ -55,20 +55,19 @@ fn strings(value: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// What is wrong with `exclude`, the regular expression of `what`, on paths starting with `prefix`.
-fn pattern_problems(what: &str, exclude: Option<&str>, prefix: &str) -> Vec<Problem> {
+/// What is wrong with `exclude`, the regular expression of `what`.
+fn pattern_problems(what: &str, exclude: Option<&str>) -> Vec<Problem> {
     let Some(exclude) = exclude else {
         return vec![Problem::at(PRE_COMMIT, format!("{what} excludes nothing"))];
     };
     let exclude = pattern(exclude);
     let missed = RECORDS
         .iter()
-        .map(|record| format!("{prefix}{record}x/file.md"))
+        .map(|record| format!("{record}x/file.md"))
         .filter(|path| !exclude.is_match(path))
         .map(|path| Problem::at(PRE_COMMIT, format!("{what} does not exclude {path}")));
     let hidden = OURS
         .iter()
-        .map(|path| format!("{prefix}{path}"))
         .filter(|path| exclude.is_match(path))
         .map(|path| Problem::at(PRE_COMMIT, format!("{what} excludes {path}")));
     missed.chain(hidden).collect()
@@ -88,17 +87,9 @@ fn hook_problems(content: &str) -> Vec<Problem> {
                 continue;
             }
             judged += 1;
-            if id == "lychee" {
-                let args = strings(&hook["args"]);
-                let exclude = args
-                    .iter()
-                    .position(|arg| *arg == "--exclude-path")
-                    .and_then(|index| args.get(index + 1));
-                // lychee walks from ".", so its paths start with "./".
-                problems.extend(pattern_problems(id, exclude.copied(), "./"));
-            } else if !WHOLE_TREE.contains(&id) {
+            if !WHOLE_TREE.contains(&id) {
                 let name = hook["alias"].as_str().unwrap_or(id);
-                problems.extend(pattern_problems(name, hook["exclude"].as_str(), ""));
+                problems.extend(pattern_problems(name, hook["exclude"].as_str()));
             }
         }
     }
@@ -182,8 +173,6 @@ fn a_weaker_exclusion_is_refused() {
             "(^|/)testdata/|^(spikes|art/prototype)/",
             "(^|/)testdata/",
         ),
-        (PRE_COMMIT, "\"--exclude-path\",", ""),
-        (PRE_COMMIT, "?(spikes|art/prototype)/", "?(spikes)/"),
         (LICENSES, "exempt spikes/\n", ""),
         (
             LICENSES,
