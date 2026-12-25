@@ -12,8 +12,8 @@ and its Flatpak test, whose results are not repeated here.
   asking.
 - **Limits.** At most 20 GB written per drive over all spikes, with two exceptions to approve: 40 GB
   on the NVMe drive, and 100 GB more on the SATA SSD for spike 5. A run does not start if it would
-  leave less than 10 % of the filesystem free. The root filesystem of the development machine is 98
-  % full and is never a target.
+  leave less than 10 % of the filesystem free. The root filesystem of the development machine is
+  never a target.
 - **No benchmark next to a build.** A run records the load average and the other I/O on the drive,
   and is thrown away when the machine was busy.
 - **A check has to be able to fail.** Where a spike claims to detect something, it is also shown a
@@ -153,7 +153,7 @@ finding says so.
   themselves take the rest.
 - `mkfs.btrfs` is not installed here: the USB session needs the package `btrfs-progs`.
 - castor is in production. Nothing is installed there, and its pools, settings and services are left
-  alone. Laptop 2 and pollux are not needed.
+  alone. Laptop 2 is not needed.
 
 ## Order
 

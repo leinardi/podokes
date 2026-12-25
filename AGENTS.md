@@ -116,7 +116,7 @@ listed in the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile its
   so both can be installed side by side.
 - Prose in Markdown wraps at 100 columns (markdownlint in `make check`).
 - A serial number of a drive never enters the repository, not even in a fixture or a commit message.
-- No other product is named in the application or its store listing.
+- No other product is named in the application or its store listing. fio is, as a part of Podokes.
 
 ## Project skills
 
@@ -125,8 +125,8 @@ after review:
 
 - `adversarial-review`: for any review request ("review my diff", "is this ready to merge").
 
-For Rust and GTK code, also load the user-level `rust-best-practices` and `gtk-rs-development`
-skills (and `rust-review` and `gtk-rs-review` when reviewing).
+For Rust and GTK code, also load, where they are installed, the user-level `rust-best-practices` and
+`gtk-rs-development` skills (and `rust-review` and `gtk-rs-review` when reviewing).
 
 ## Quality rules not enforced by tooling
 

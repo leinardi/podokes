@@ -1,7 +1,8 @@
 # Podokes: brainstorm
 
-Status: idea stage, nothing built. Research and measurements are from 2026-09-19. Download counts,
-stars and issue states will go stale.
+These are the first notes, from before anything was built, with research and measurements from
+2026-09-19. Download counts, stars and issue states go stale. What was decided since is in the
+[index of the research](internal/research/README.md).
 
 ## The idea
 
@@ -17,7 +18,7 @@ block-size curve of ATTO, and a check that each number really came from the disk
 
 ## Name
 
-**Podokes** is the front runner, not yet confirmed. It comes from *podōkēs* (ποδώκης),
+**Podokes** comes from *podōkēs* (ποδώκης),
 "swift-footed", an epithet Homer uses for Achilles.
 
 - **For:** accurate story, distinctive, and it fits next to Cautes. No GitHub repository, Flathub
@@ -47,7 +48,7 @@ Alternatives considered:
 | [KDiskMark](https://github.com/JonMagon/KDiskMark) (C++/Qt, fio) | Familiar CrystalDiskMark grid, presets, reports, TUI since 3.3.0. Active, 1,753 stars, 4,033 Flathub installs in the last month and 239,322 in total | No graphs, history or comparison |
 | [pkgshed/diskbench](https://github.com/pkgshed/diskbench) (Go, fio) | Closest on analysis: cache-cliff detection, block-size and queue-depth scaling, percentiles, temperature, up to eight runs compared with a baseline, plain-language readings | CLI with a browser report, not a desktop app |
 | [JDiskMark](https://github.com/JDiskMark/jdm-java) (Java) | Graphs, saved benchmarks, drive model detection, CLI | Not a native GNOME app |
-| GNOME Disks | Preinstalled on many desktops, transfer-rate and access-time graph | Misleading writes, unlabelled graph, see below |
+| GNOME Disks | Preinstalled on many desktops, transfer-rate and access-time graph | Writes that look low on fast drives and a graph without labels, see below |
 | [fio-plot](https://github.com/louwrentius/fio-plot) | Charts from fio output | Command line only |
 | [f3](https://github.com/AltraMayor/f3) and its front ends | Fake-capacity detection | Different job |
 
@@ -55,7 +56,7 @@ No native GTK app combining these features turned up. That is a search result, n
 
 ### What to borrow from Windows
 
-This table comes mainly from the earlier ChatGPT research and was not re-checked.
+This table was not checked against the tools.
 
 | Tool | Worth borrowing |
 | --- | --- |

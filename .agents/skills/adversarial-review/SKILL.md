@@ -133,8 +133,7 @@ a run record, a command-line argument. Each must be checked at the boundary and 
 the user can act on, never with a panic or a silently wrong result.
 
 The boundaries, and the rule each one keeps. A change to one of these paths that weakens the rule,
-or that adds a boundary without the same guards, is a finding. The crates are stubs until M1 and M2;
-from then on each row names the tests that hold it:
+or that adds a boundary without the same guards, is a finding.:
 
 | Boundary | Rule |
 | --- | --- |

@@ -902,9 +902,9 @@ has no recording, because its computer is made up.
   runtime dependency; the folder restrictions of the sandbox do not apply there, so the places are
   those of the [native rule](#which-mounts-are-places).
 - **Architectures**: x86-64 and aarch64, both built and tested in CI on native runners, which run a
-  short fio job on the runner's disk in the Flatpak. Until the first CI run, aarch64 is built on the
-  development machine under emulation (see the roadmap, M0). qemu has neither io_uring nor libaio,
-  so `fio-jobs` of `meson test`, the jobs through the guard, cannot pass there: it fails, it is not
+  short fio job on the runner's disk in the Flatpak. Before the first CI run, on 2026-12-25, aarch64
+  was built on the development machine under emulation. qemu has neither io_uring nor libaio, so
+  `fio-jobs` of `meson test`, the jobs through the guard, cannot pass there: it fails, it is not
   skipped.
 
 ## Testing

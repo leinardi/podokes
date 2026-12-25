@@ -1,11 +1,11 @@
 # What Podokes takes from Cautes and GX52
 
 Written on 2026-10-04. Podokes is a new application, but its two siblings were rebuilt in Rust with
-GTK 4 and libadwaita shortly before it: GX52 (`../gx52`) between 2026-10-27 and 2026-11-18, and
-Cautes (`../gst`) from 2026-12-02, after studying GX52 the same way. This note records what Podokes
-copies, what it adapts and what it does differently. It was read from the two repositories: GX52's
-`main` after its shared-code work (`fcc1eb1`), and Cautes's documents and the history of its
-milestone branches.
+GTK 4 and libadwaita shortly before it: [GX52](https://github.com/leinardi/gx52) between 2026-10-27
+and 2026-11-18, and [Cautes](https://github.com/leinardi/cautes) from 2026-12-02, after studying
+GX52 the same way. This note records what Podokes copies, what it adapts and what it does
+differently. It was read from the two repositories: GX52's `main` after its shared-code work
+(`fcc1eb1`), and Cautes's documents and the history of its milestone branches.
 
 ## How Cautes went
 
@@ -72,14 +72,14 @@ From Cautes:
 | A memory worker binary | None: fio is the worker |
 | Sampler once a second | Counters four times a second during a job only |
 | Tray, Background portal, running with the window closed | None: closing the window asks and stops the test |
-| `0.99.x` betas on Flathub, then `1.0.0` | Private until M7, then `0.9.0` and `1.0.0` on GitHub; a Flathub submission decided at `1.0.0` |
-| CI on every push and pull request | CI started by hand while private; on every push and pull request from M7 |
+| `0.99.x` betas on Flathub, then `1.0.0` | Private until task 2 of M7, then `0.9.0` and `1.0.0` on GitHub; a Flathub submission decided at `1.0.0` |
+| CI on every push and pull request | CI started by hand while private; on every push and pull request once public |
 
 ## Done differently, and why
 
-1. **The repository stays private until the features are done** and goes public at the start of
-   M7, with `0.9.0`. GX52 and Cautes were public projects already. The serial numbers of
-   test drives were removed from the early history on 2026-10-13. Until M7 CI runs only when
+1. **The repository stays private until the features are done** and goes public in M7, before
+   `0.9.0`. GX52 and Cautes were public projects already. The serial numbers of
+   test drives were removed from the early history on 2026-10-13. Until then CI runs only when
    started by hand, within the Actions allowance of a private repository.
 2. **The manifests follow Flathub's technical rules.** This keeps an eventual submission small.
 3. **No release before the features are done.** GX52 and Cautes had years of history from their
