@@ -164,7 +164,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --manifest-path meta/Cargo.toml --locked`, `make help` |
 | `.github/workflows/**` | `pre-commit run actionlint --all-files`, `cargo test --manifest-path meta/Cargo.toml --locked` |
 | `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |
-| `docs/**/*.md`, other Markdown, `.agents/skills/**` | `pre-commit run lychee --all-files` (relative links and fragments) |
+| `docs/**/*.md`, other Markdown, `.agents/skills/**` | `pre-commit run markdownlint-cli2 --all-files` (relative links and fragments; without `--all-files`, pre-commit hides unstaged edits from the hook) |
 
 ## Commit messages
 
