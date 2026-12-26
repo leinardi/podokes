@@ -31,6 +31,11 @@ Security issues go through private reporting, not a public issue: see [SECURITY.
 - For the Flatpak builds: `flatpak` with the same `org.flatpak.Builder`, `uv` for the offline sources
   of the stable build, and `weston` for `make smoke-test`, `make demo-check` and the pictures of the
   demo.
+- For `make demo-check`, which presses keys and reads what a screen reader gets:
+
+  ```bash
+  sudo apt install xvfb python3-xlib python3-gi gir1.2-atspi-2.0 at-spi2-core
+  ```
 
 ## Building and running
 

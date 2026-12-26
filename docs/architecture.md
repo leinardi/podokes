@@ -997,8 +997,29 @@ is started than the place has room for. The one of the graph (`src/window/check/
 wide and narrow, light and dark, in both directions of the text and in both contrasts, moves the
 pointer over it, and counts its drawings: `DEMO_CHECK_PICTURES=DIR scripts/demo-check.sh _build`
 keeps its pictures. A row of the table opens and gives its commands to the clipboard. One runs
-`podokes run` on the same files, and opens what it wrote from the history. The target runs the first
-check again with another page planted over that of a state, which has to fail.
+`podokes run` on the same files, and opens what it wrote from the history.
+
+Three more look at every state of the demo, or at the main ones, as people use them
+(`src/demo/stage/check/`):
+
+- `layout.rs` reads where each text is, in the usual, the large and the mirrored window, wide and
+  narrow: none is cut off, lies over another or leaves the window. `DEMO_CHECK_PICTURES` keeps a
+  picture of each.
+- `keyboard.rs` presses real keys. Tab reaches everything that can be pressed, and is neither lost nor
+  trapped; the arrows go through the lists; at each stop a screen reader has a name for the focus. The
+  shortcuts do what [ui.md](internal/ui.md) says, and nothing over a dialog. A test is started,
+  watched, read and shared, and two results are compared, without a pointer.
+- `reader.rs` reads the tree that assistive technology gets, over the accessibility bus as a screen
+  reader does: what takes the focus has a name of its own, a value is one sentence, a picture that
+  says nothing is not there, and a graph has its summary.
+
+The last two need an X server, on which `scripts/demo-desktop.py` presses the keys, and an
+accessibility bus. The script starts both for itself, in the session of the check.
+`DEMO_CHECK_ONLY=keyboard scripts/demo-check.sh _build` runs one check alone.
+
+The target runs the check of the controls and these three again with a fault planted in each: another
+page over that of a state, a text without room, a button that keeps the focus and one without a name.
+Each has to fail for that.
 
 ### The command line
 

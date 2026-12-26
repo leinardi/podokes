@@ -29,7 +29,7 @@ demo-capture: flatpak-install ## Take a picture of every state of the demo that 
 	scripts/demo-capture.sh $(DEMO_CAPTURES)
 
 .PHONY: demo-check
-demo-check: meson-compile ## Check the demo on the real window, and that a wrong page fails the check
+demo-check: meson-compile ## Check the demo on the real window: controls, room of the texts, keyboard, screen reader; planted faults fail
 	scripts/demo-check.sh $(MESON_BUILD_DIR)
 	scripts/demo-check.sh --planted $(MESON_BUILD_DIR)
 

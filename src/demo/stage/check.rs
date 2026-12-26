@@ -38,6 +38,7 @@ use super::{
             manifest::{On, Shot, Style, Width},
             pin_look, shows,
         },
+        scene::Page,
         session,
     },
     Computer, PlaceId, Player, Stage, State, Target, usual_test,
@@ -48,8 +49,12 @@ use crate::{
 };
 
 mod comparison;
+mod desktop;
 mod history;
+mod keyboard;
+mod layout;
 mod menu;
+mod reader;
 mod results;
 mod sharing;
 
@@ -79,6 +84,11 @@ fn until(what: &str, condition: impl Fn() -> Result<(), String>) {
     }
 }
 
+/// The page of `state` on `target`.
+fn target_page(state: State, target: Target) -> Page {
+    state.scene(target).page
+}
+
 fn check(holds: bool, condition: &str) -> Result<(), String> {
     if holds {
         Ok(())
@@ -95,6 +105,89 @@ struct Demo {
 }
 
 impl Demo {
+    /// The application, as `podokes demo --state window` starts it.
+    fn start() -> Self {
+        let resources = env::var_os(RESOURCES).expect("the resource bundle is named");
+        gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+        let backend = env::var_os("GSETTINGS_BACKEND");
+        let args = ["demo", "--state", "window"].map(str::to_owned);
+        let session = session(&args, true, backend.as_deref())
+            .expect("the demo is asked for")
+            .expect("a demo");
+        let app = Application::demo(session);
+        // Runs its start: GTK, the actions and the demo.
+        app.register(None::<&gio::Cancellable>)
+            .expect("the application registers");
+        pin_look();
+        let window = Window::new(&app);
+        window.present();
+        let stage = Rc::clone(app.stage().expect("the demo"));
+        let demo = Self { app, window, stage };
+        demo.wait_for_wide(State::Window, On::Computer(Computer::Desktop));
+        demo
+    }
+
+    /// Ends it, and with it its files.
+    fn end(self) {
+        let directory = self.stage.session.directory.clone();
+        self.window.destroy();
+        self.stage.end();
+        assert!(!directory.exists(), "the files of the demo are removed");
+    }
+
+    /// Puts `state` up, on the place that it is shown on when `asked` is asked for, and gives that.
+    fn put_up(&self, state: State, asked: Target) -> Target {
+        let target = state.target(asked);
+        self.stage.choose(state, target);
+        // The time of a run stands still, so that what is looked at stays the same.
+        self.stage.controls.set_speed(0);
+        until(&format!("{} is put up", state.id()), || {
+            check(
+                self.stage.shown() == Some((state, target)),
+                "the demo has put up the state on its place",
+            )?;
+            let has_dialog = matches!(state, State::Closing)
+                || matches!(
+                    target_page(state, target),
+                    Page::Result
+                        | Page::Compare(_)
+                        | Page::ShareTest(_)
+                        | Page::ShareNewest(_)
+                        | Page::Before(_)
+                        | Page::Menu(_)
+                );
+            check(
+                self.window.has_dialog() == has_dialog,
+                "the dialog of the state is open, or none",
+            )
+        });
+        desktop::pass(Duration::from_millis(100));
+        target
+    }
+
+    /// Adds `widget` to the header bar of the content, as a fault that a check has to find.
+    fn add_to_header(&self, widget: &impl IsA<gtk::Widget>) {
+        fn bar(widget: &gtk::Widget) -> Option<adw::HeaderBar> {
+            if !widget.is_mapped() {
+                return None;
+            }
+            if let Some(bar) = widget.downcast_ref::<adw::HeaderBar>() {
+                return Some(bar.clone());
+            }
+            let mut child = widget.last_child();
+            while let Some(widget) = child {
+                if let Some(bar) = bar(&widget) {
+                    return Some(bar);
+                }
+                child = widget.prev_sibling();
+            }
+            None
+        }
+        bar(self.window.upcast_ref())
+            .expect("a header bar")
+            .pack_start(widget);
+    }
+
     fn act(&self, control: &str, value: Option<&str>) {
         let value = value.map(ToVariant::to_variant);
         self.app
@@ -161,24 +254,7 @@ impl Demo {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_demo_shows_what_its_menu_says() {
-    let resources = env::var_os(RESOURCES).expect("the resource bundle is named");
-    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
-    let backend = env::var_os("GSETTINGS_BACKEND");
-    let args = ["demo", "--state", "window"].map(str::to_owned);
-    let session = session(&args, true, backend.as_deref())
-        .expect("the demo is asked for")
-        .expect("a demo");
-    let directory = session.directory.clone();
-    let app = Application::demo(session);
-    // Runs its start: GTK, the actions and the demo.
-    app.register(None::<&gio::Cancellable>)
-        .expect("the application registers");
-    pin_look();
-    let window = Window::new(&app);
-    window.present();
-    let stage = Rc::clone(app.stage().expect("the demo"));
-    let demo = Demo { app, window, stage };
-    demo.wait_for_wide(State::Window, On::Computer(Computer::Desktop));
+    let demo = Demo::start();
 
     the_menu_begins_with_the_demo(&demo.window);
     a_wrong_page_is_found_out(&demo);
@@ -201,9 +277,7 @@ fn the_demo_shows_what_its_menu_says() {
     // It closes the window.
     results::what_a_result_has_is_changed(&demo);
 
-    demo.window.destroy();
-    demo.stage.end();
-    assert!(!directory.exists(), "the files of the demo are removed");
+    demo.end();
 }
 
 /// The menu buttons below `widget`.

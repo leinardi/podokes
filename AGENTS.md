@@ -64,7 +64,7 @@ make meson-test    # meson test
 make meson-run     # meson devenv -C _build ./src/podokes: run uninstalled
 # The demo: made-up drives, history and runs behind the real window (docs/architecture.md)
 GSETTINGS_BACKEND=memory meson devenv -C _build ./src/podokes demo --place d --state running
-make demo-check    # meson-compile, then the demo's controls and a refused start on the real window, headless; a planted error fails
+make demo-check    # meson-compile, then on the real window, headless: the demo's controls, a refused start, every text's room, the keyboard, the screen reader; planted errors fail (DEMO_CHECK_ONLY=name with the script runs one)
 make demo-capture  # flatpak-install, then a picture of every state that is due, in _demo/captures
 make screenshots   # flatpak-install, then the screenshots of the store listing, in data/screenshots
 
@@ -155,7 +155,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `**/*.blp`, `meson.build`, `meson.options`, `data/**`, `po/**` | `make meson-test`, `make check` (Blueprint and Meson format hooks); `make meson-run` when the change is visible |
 | `meson.build`, `data/com.leinardi.Podokes.metainfo.xml.in.in` (the version) | `cargo test --manifest-path meta/Cargo.toml --locked --test version` |
 | `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make smoke-test` (which runs `make flatpak-build` and its tests; `make flatpak-install` skips the tests), `make flatpak-build-stable`; a permission also in the list of `docs/architecture.md`, which `cargo test --manifest-path meta/Cargo.toml --locked --test permissions` compares |
-| `src/demo/**`, `machine/src/synthetic.rs`, `src/graph.rs`, `src/window/**`, `src/application.rs`, `src/application/**`, `scripts/demo-{capture,check}.sh`, `.mk/demo.mk` | `make verify`, `make demo-check`, `make demo-capture` and a look at the pictures it changes; for `src/demo/capture/**` and the script also `scripts/demo-capture.sh --never-ready` |
+| `src/demo/**`, `machine/src/synthetic.rs`, `src/graph.rs`, `src/window/**`, `src/application.rs`, `src/application/**`, `scripts/demo-{capture,check}.sh`, `scripts/demo-desktop.py`, `.mk/demo.mk` | `make verify`, `make demo-check`, `make demo-capture` and a look at the pictures it changes; for `src/demo/capture/**` and the script also `scripts/demo-capture.sh --never-ready` |
 | `data/screenshots/**`, `STORE` in `src/demo/capture/manifest.rs`, `.mk/screenshots.mk`, the listing in the metainfo | never by hand: `make screenshots` twice, which gives the same files, and a look at them; `cargo test --manifest-path meta/Cargo.toml --locked --test metainfo --test screenshots`; the table in `docs/internal/release.md` |
 | `src/cli.rs`, `src/cli/**` | `make verify`, `make smoke-test` (it runs every command in the Flatpak, without a display) |
 | `scripts/fio-check.sh`, `scripts/smoke-test.sh`, `.mk/smoke-test.mk` | `make smoke-test`, `make smoke-test-stable`, `cargo test --manifest-path meta/Cargo.toml --locked --test fio_check --test smoke_test` |

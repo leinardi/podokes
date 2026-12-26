@@ -650,6 +650,8 @@ The window handles these keys; the Meta key counts as Ctrl. (Main 1438-1448)
 The handler is attached to the window and does not look at whether a dialog is open. A quick test
 started with Ctrl+Return from History shows the place's test. The shortcuts dialog, which lists
 exactly these keys, is described with the dialogs. (Main 23, 286-304, 1331-1341, 1606; Notes 125)
+While a dialog is open libadwaita gives the window no key, so the dialog of a result answers
+Shift+Ctrl+S itself.
 
 **Focus**: every action has a control that takes focus; the pointer readout of a graph is the only
 thing without a keyboard form, and its values are in the block-size table and the sustained write's
@@ -669,6 +671,14 @@ The rules for the whole window: (Notes 123, 126; research README 167-169; Main 3
 - A value, a verdict or a comparison cell reads as one sentence, while its visible parts are hidden
   from the screen reader; the sentences are given in the parts of the results table and the
   comparison.
+- What is hidden has the role of a presentation, which hides all that is in it too. GTK takes the
+  accessible state "hidden" back when a widget is shown, so that hides nothing.
+- A row of the sidebar is named by its title and its subtitle, "Home, Samsung SSD 990 PRO 4TB", since
+  two places can be on one drive; that of a running test adds "Testing". Each of the two figures of
+  a finished quick test, and the live speed, is one sentence.
+- What scrolls and takes the focus has a name. The number fields of libadwaita (AdwSpinRow) get the
+  role of a list item: their own hides them.
+- The words of a toast are announced when it appears.
 - Every graph has a summary (its sentence, the duration and the amount) and points to its values as
   text.
 - Changing text of a running test is announced as a status (RunView 38).
@@ -681,6 +691,11 @@ curve, fio commands and the forum text keep left-to-right; number ranges are iso
 "464–476" keeps its order; an opened row's chevron turns towards the content. English text in a
 mirrored window shows its full stop on the wrong side, which disappears once it is translated.
 (Main 344, 1762; podokes.css 307-313; Notes 127)
+
+**Room for the text**: no text is cut off, lies over another or leaves the window, in the usual, the
+large and the mirrored window, wide and narrow; `make demo-check` looks at that in every state. A
+toast, and the title of the selection in the history, take more lines where one is too narrow, and
+the choice in a row of the Preferences has its whole text.
 
 **Large text** (review control "Large Text", "GNOME’s text scale of 1.25") scales the window's text
 by 1.25 to check where labels grow. The application follows the system's text scale and has no
