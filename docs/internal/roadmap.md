@@ -1402,11 +1402,11 @@ not protected yet.
      development machine with its seven drives and of castor, which was read with `lsblk` and `ip`
      only.
      - **Both laptops were offline**, and the stick that says "DataTraveler 2.0" was not plugged in.
-       Their values have to be on the list, and the scan made again, before the repository is
-       public.
-     - What stands in for it until then: every UUID, MAC address, WWN and number of 32 digits in the
-       history was looked at once. They are the types of partitions, IDs of runs and made-up ones,
-       and the serial numbers of the recordings are all redacted.
+       Their values are not on the list. The maintainer accepted that risk on 2026-12-26: the
+       repository can go public without a scan for them.
+     - What stands in for it: every UUID, MAC address, WWN and number of 32 digits in the history was
+       looked at once. They are the types of partitions, IDs of runs and made-up ones, and the serial
+       numbers of the recordings are all redacted.
      - The control is in `meta/tests/scan_private.rs`: nine values, each planted in ten places. The
        five screenshots are pictures, which the scan does not look into; they show the demo.
    - **The triggers**, made on 2026-12-26 on `ci/public`, from GX52 and Cautes, with the jobs that
@@ -1472,6 +1472,9 @@ not protected yet.
    tests measure, what "verified" means and what it does not, what a test writes to the drive, how
    two results are compared, the command line, and what a shared result and a report hold.
    - The README and the site take their screenshots from the demo mode, by a command.
+   - The home page has a short section on the name, as that of Cautes has: "Podokes is said
+     /poˈdɔː.kɛːs/, "poh-DAW-kess". It is the ancient Greek *podōkēs* (ποδώκης), "swift-footed", which
+     Homer calls Achilles." The README has the same reading.
    - Done when: DW, plus every command and every number on the pages is checked against the code,
      and the site is built without a warning and served by GitHub Pages.
 8. **(code) The metainfo.** The description, the screenshots, the brand colours and the release
