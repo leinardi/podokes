@@ -1429,7 +1429,13 @@ not protected yet.
      `ai-code-review (main)`.
    - The first pull request is `ci/public`, with the triggers and the release pipeline.
    - Done when: a push and a pull request each have a green run on both architectures, and a direct
-     push to `main` is refused.
+     push to `main` is refused. **Done** on 2026-12-26: all of it holds.
+     - Before it, a mirror clone of what GitHub had, the texts of the six pull requests and the logs
+       of all ten runs went through the scan. It found nothing but the home folders of GitHub's own
+       runners.
+     - `gh-leinardi-iac` made the repository public, with secret scanning and the protection of
+       pushes. It needed a second apply for those two, by the design of its module.
+     - The first pull request was #7. CI takes 6 minutes, on both architectures.
 3. **(code) The release pipeline.** `release.sh`, `release-policy.sh` and the release workflows,
    `RELEASING.md` and `docs/internal/release.md`.
    - A release is a tag, a GitHub release and the Flatpak bundle of each architecture, built by CI
@@ -1448,11 +1454,23 @@ not protected yet.
        the other ID is refused, by the script and in a test of it.
      - `make release` without `FLATHUB=none` stops before it asks GitHub anything, and `FLATHUB` is
        `none` in the `Makefile`.
-     - What only the public repository can show: the dry run, that a push and a pull request start
-       CI, and that the linter finds the screenshots.
+     - What only the public repository could show, **done** on 2026-12-26: a push and a pull request
+       start CI, the dry run of 0.9.0 passed on both architectures, and the linter finds the
+       screenshots. The x86-64 bundle of the dry run passed the smoke test.
 4. **(devices) `0.9.0`.** Released with the pipeline.
    - Done when: the bundle downloaded from the release installs on a computer that never had
      Podokes, runs a quick test there, and leaves no file behind.
+   - Changed on 2026-12-26: the only two computers there are for it, the laptops, were used in the
+     development, for the spikes and the recordings. So it is one of them, on which Podokes is not
+     installed and has no data. (maintainer)
+   - **Released** on 2026-12-26. The bundle that was downloaded from the release passes the smoke
+     test on the development machine, with a verified quick test. The aarch64 one was tested by its
+     build only. Open: the laptop.
+     - CI on the merge of the bump failed, and later the gate on aarch64, both in one test of the
+       runner whose fake fio could end before the fake clock had told a time. Nothing had been tagged,
+       as intended, and re-runs finished the release. The test waits for the clock since #9.
+     - The page of the release had only GitHub's list of pull requests. The notes of `first.txt` were
+       put above it by hand.
 5. **(code) The icon.** The application icon, its symbolic form and the one of the Devel build, with
    the `gnome-app-icon` skill, in place of the three placeholders.
    - Done when: DW, plus the three are told apart at 16 pixels, on a light and on a dark background,
