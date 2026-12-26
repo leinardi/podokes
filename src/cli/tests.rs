@@ -62,6 +62,36 @@ use crate::{
     words::{places::blocked_page, run::refusal},
 };
 
+/// The page of the site about the command line.
+const PAGE: &str = include_str!("../../docs/command-line.md");
+
+/// The helps that `page` does not have word for word, by their commands.
+fn missing_helps(page: &str) -> Vec<&'static str> {
+    const ID: &str = "com.leinardi.Podokes";
+    [
+        ("", words::help()),
+        ("run", words::help_of_run(ID)),
+        ("places", words::help_of_places(ID)),
+        ("history", words::help_of_history(ID)),
+        ("export", words::help_of_export(ID)),
+        ("report", words::help_of_report(ID)),
+    ]
+    .into_iter()
+    .filter(|(_, help)| !page.contains(&format!("```text\n{help}\n```\n")))
+    .map(|(command, _)| command)
+    .collect()
+}
+
+#[test]
+fn the_page_of_the_site_has_every_help() {
+    assert_eq!(missing_helps(PAGE), Vec::<&str>::new());
+    // The negative control: an option that the page has under another name, and a help it lacks.
+    let other = PAGE.replace("--rounds N  ", "--repeats N ");
+    assert_eq!(missing_helps(&other), ["run"]);
+    let shorter = PAGE.replace("Lists the places with their drives", "Lists the places");
+    assert_eq!(missing_helps(&shorter), ["places"]);
+}
+
 fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_owned).collect()
 }
