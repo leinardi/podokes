@@ -15,12 +15,12 @@ why is in the [research](docs/internal/research/README.md).
 
 **State**: M0 to M6 are complete, but for the maintainer's look at the pictures; M7 (public, `0.9.0`
 and `1.0.0`) has begun. In place are the tooling, the Cargo workspaces, the Meson build, the Flatpak
-manifests with fio, the CI workflows, the `machine` crate with the recorded trees of four computers,
-the `bench` crate with records of real drives as test data, the command line (`run`, `places`,
-`history`, `export`, `report`), the window with its sidebar of places, the page of a place, those of
-the three tests while they run and when they have ended, the history, comparisons, sharing, the
-preferences and the support report, and a demo mode. CI runs on every pull request and every push to
-`main`, and every pull request is [reviewed](#pull-request-reviews).
+manifests with fio, the CI and release workflows, the `machine` crate with the recorded trees of
+four computers, the `bench` crate with records of real drives as test data, the command line (`run`,
+`places`, `history`, `export`, `report`), the window with its sidebar of places, the page of a
+place, those of the three tests while they run and when they have ended, the history, comparisons,
+sharing, the preferences and the support report, and a demo mode. CI runs on every pull request and
+every push to `main`, and every pull request is [reviewed](#pull-request-reviews).
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson
@@ -71,11 +71,14 @@ make flatpak-install  # the same without the tests, installed
 make flatpak-bundle   # _flatpak/com.leinardi.Podokes.Devel.flatpak
 make smoke-test    # flatpak-bundle, then on a headless weston: window mapped, app.quit, fio's direct jobs
 make flatpak-build-stable   # the stable manifest, offline and from a clean state
+make smoke-test-stable   # the same, then its bundle through the smoke test, as a release has it
 make flatpak-lint-manifest  # flatpak-builder-lint on both manifests (also a pre-commit hook)
 make cargo-sources # regenerate build-aux/cargo-sources.json from Cargo.lock (network required)
 
 make -s release-version           # the version the tree carries (Cargo.toml [package] version)
 make release-bump VERSION=X.Y.Z   # write it into the four version files, no commit
+make release-dry-run VERSION=X.Y.Z   # on GitHub, for the current branch (RELEASING.md)
+make release VERSION=X.Y.Z        # the whole release, by the maintainer only (RELEASING.md)
 ```
 
 The Makefile pulls shared fragments and scripts from `leinardi/make-common@v1` into `.mk/` and
@@ -153,11 +156,11 @@ Run before considering an edit done. `make check` applies to every row.
 | `src/demo/**`, `machine/src/synthetic.rs`, `src/graph.rs`, `src/window/**`, `src/application.rs`, `src/application/**`, `scripts/demo-{capture,check}.sh`, `.mk/demo.mk` | `make verify`, `make demo-check`, `make demo-capture` and a look at the pictures it changes; for `src/demo/capture/**` and the script also `scripts/demo-capture.sh --never-ready` |
 | `data/screenshots/**`, `STORE` in `src/demo/capture/manifest.rs`, `.mk/screenshots.mk`, the listing in the metainfo | never by hand: `make screenshots` twice, which gives the same files, and a look at them; `cargo test --manifest-path meta/Cargo.toml --locked --test metainfo --test screenshots`; the table in `docs/internal/release.md` |
 | `src/cli.rs`, `src/cli/**` | `make verify`, `make smoke-test` (it runs every command in the Flatpak, without a display) |
-| `scripts/fio-check.sh`, `scripts/smoke-test.sh`, `.mk/smoke-test.mk` | `make smoke-test`, `cargo test --manifest-path meta/Cargo.toml --locked --test fio_check` |
+| `scripts/fio-check.sh`, `scripts/smoke-test.sh`, `.mk/smoke-test.mk` | `make smoke-test`, `make smoke-test-stable`, `cargo test --manifest-path meta/Cargo.toml --locked --test fio_check --test smoke_test` |
 | `bench/src/guard.rs`, `bench/src/fio/**`, `bench/src/runner.rs`, `bench/src/runner/**`, `bench/tests/real_fio.rs` | `make verify`, `PODOKES_FIO=/usr/bin/fio cargo test -p bench --test real_fio -- --ignored`, `make smoke-test` (its build gives the bundled fio the same jobs) |
 | `.license-headers.conf` | `pre-commit run check-license-headers --all-files --verbose`, `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
 | `.markdownlint-cli2.yaml`, `.yamllint.yaml` | `cargo test --manifest-path meta/Cargo.toml --locked --test records` |
-| `build-aux/release.conf`, the fetched make fragments and scripts (`make mk-common-update`) | `cargo test --manifest-path meta/Cargo.toml --locked`, `make help`; `make release-bump VERSION=X.Y.Z` in a disposable clone |
+| `build-aux/release.conf`, `build-aux/flathub/**`, the fetched make fragments and scripts (`make mk-common-update`) | `cargo test --manifest-path meta/Cargo.toml --locked`, `make help`; in a disposable clone `make release-bump VERSION=X.Y.Z`, and `scripts/flathub-manifest.sh` on its stable manifest, whose payload names every module |
 | `scripts/compare-machine.sh`, `.mk/compare-machine.mk`, `machine/src/compare.rs` | `make compare-machine`, with a drive mounted below `/media`, `/run/media` or `/mnt` |
 | `machine/tests/testdata/captures/**`, `machine/tests/expectations/**` | never by hand: `scripts/compare-machine.sh --captures <prefix>`, or `capture <folder>` on a computer that has no Flatpak; a list of the serial numbers, UUIDs and names of the machine, kept out of the repository, finds nothing in them; `cargo test -p machine --test captures` |
 | `bench/tests/testdata/records/**`, `scripts/redact-records.sh` | never by hand: `scripts/redact-records.sh OUT NAME=RECORD...` copies records of real runs without their paths, UUIDs and serial hashes; a list of the serial numbers, UUIDs and names of the machines, kept out of the repository, finds nothing in them; `cargo test -p bench --test real_records` |

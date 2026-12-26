@@ -15,7 +15,8 @@
 
 //! `build-aux/release.conf`, which the make fragments and `make release-bump` read, names this
 //! application: the two Flatpak manifests, the Meson project, the root package, the metainfo and the
-//! repository. What a value may be, `scripts/release-conf.sh` checks whenever make runs.
+//! repository. What a value may be, `scripts/release-conf.sh` checks whenever make runs. And a release
+//! goes to GitHub only as long as the marker says that Flathub has no repository for the application.
 
 use meta::{document, edited, repo};
 use repo_meta::toolchain::make_value;
@@ -102,5 +103,40 @@ fn another_application_is_refused() {
         ("leinardi/podokes", "leinardi/other", vec!["REPOSITORY"]),
     ] {
         assert_eq!(conf_problems(&edited(&conf, from, to)), want, "{to}");
+    }
+}
+
+const MAKEFILE: &str = "Makefile";
+/// While this file is there, Flathub has no repository for the application (scripts/release.sh).
+const MARKER: &str = "build-aux/flathub/first-submission";
+
+const GITHUB_ONLY: &str = "FLATHUB               := none\n";
+
+/// What is wrong with where a release goes: GitHub only without the marker, or Flathub with it. The
+/// value counts only before the fragments, which give `FLATHUB` its default.
+fn flathub_problem(makefile: &str, marker: bool) -> Option<&'static str> {
+    let before = makefile.split("\ninclude ").next().unwrap_or_default();
+    let github_only = make_value(before, "FLATHUB").as_deref() == Some("none");
+    match (github_only, marker) {
+        (false, true) => Some("FLATHUB is not none, and the marker is there"),
+        (true, false) => Some("FLATHUB is none, and the marker is gone"),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_release_goes_to_github_only_while_flathub_has_no_repository() {
+    let marker = repo().tracked_or_new(&[]).iter().any(|file| file == MARKER);
+    let makefile = repo().read(MAKEFILE);
+    assert_eq!(flathub_problem(&makefile, marker), None);
+    // The controls: the marker the other way round, and the line gone, with another value, and too late.
+    assert!(flathub_problem(&makefile, !marker).is_some());
+    let late = format!("{}{GITHUB_ONLY}", edited(&makefile, GITHUB_ONLY, ""));
+    for altered in [
+        edited(&makefile, GITHUB_ONLY, ""),
+        edited(&makefile, GITHUB_ONLY, "FLATHUB               :=\n"),
+        late,
+    ] {
+        assert!(flathub_problem(&altered, true).is_some());
     }
 }

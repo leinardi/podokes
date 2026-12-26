@@ -32,6 +32,8 @@ const CI: &str = ".github/workflows/ci.yaml";
 const WARM_UP: &str = ".github/workflows/pre-commit-warmup.yaml";
 const SCAN: &str = ".github/workflows/scheduled-scan.yaml";
 const AI_REVIEW: &str = ".github/workflows/ai-review.yaml";
+const RELEASE: &str = ".github/workflows/release.yaml";
+const PUBLISH: &str = ".github/workflows/release-publish.yaml";
 const RULES: &str = ".github/ci-changes.rules";
 
 /// The variable that lets `scripts/fio-check.sh` accept psync.
@@ -52,6 +54,11 @@ const TRIGGERS: &[(&str, &str)] = &[
     (
         SCAN,
         "on:\n  schedule:\n    - cron: \"23 6 * * 1\"\n  workflow_dispatch:\n",
+    ),
+    (RELEASE, "on:\n  workflow_dispatch:\n"),
+    (
+        PUBLISH,
+        "on:\n  push:\n    branches:\n      - main\n    paths:\n      - Cargo.toml\n      - Cargo.lock\n      - meson.build\n      - data/com.leinardi.Podokes.metainfo.xml.in.in\n",
     ),
 ];
 
@@ -356,6 +363,20 @@ fn rules_are_checked() {
     }
 }
 
+/// What starts a workflow, without the inputs of a dispatch, which `release_workflows.rs` checks.
+fn triggers_without_inputs(workflow: &Value) -> Option<Value> {
+    let mut triggers = workflow.get("on")?.clone();
+    if let Some(dispatch) = triggers.get_mut("workflow_dispatch")
+        && let Some(settings) = dispatch.as_object_mut()
+    {
+        settings.remove("inputs");
+        if settings.is_empty() {
+            *dispatch = Value::Null;
+        }
+    }
+    Some(triggers)
+}
+
 /// The workflows that start on anything but what `TRIGGERS` says, and those it does not know.
 fn trigger_problems(workflows: &[(String, Value)]) -> Vec<Problem> {
     let mut problems: Vec<Problem> = workflows
@@ -365,7 +386,7 @@ fn trigger_problems(workflows: &[(String, Value)]) -> Vec<Problem> {
             let Some((_, wanted)) = TRIGGERS.iter().find(|(known, _)| known == file) else {
                 return Some(Problem::at(file, "has no triggers it is to have"));
             };
-            (workflow.get("on") != parse(file, wanted).get("on"))
+            (triggers_without_inputs(workflow).as_ref() != parse(file, wanted).get("on"))
                 .then(|| Problem::at(file, format!("does not run on {wanted:?} alone")))
         })
         .collect();
@@ -417,6 +438,13 @@ fn another_trigger_is_refused() {
         (WARM_UP, "  workflow_dispatch:\n", ""),
         (SCAN, "\"23 6 * * 1\"", "\"23 6 * * *\""),
         (SCAN, "  workflow_dispatch:\n", ""),
+        (
+            RELEASE,
+            "  workflow_dispatch:\n",
+            "  push:\n  workflow_dispatch:\n",
+        ),
+        (PUBLISH, "    branches:\n      - main\n", ""),
+        (PUBLISH, "      - Cargo.lock\n", ""),
         (
             SCAN,
             "  workflow_dispatch:\n",

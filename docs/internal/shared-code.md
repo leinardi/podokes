@@ -8,8 +8,8 @@ one place and is pinned here:
 | [make-common](https://github.com/leinardi/make-common) v1.22.4 | the make fragments and the scripts named in the `Makefile` (`MK_COMMON_FILES`, `MK_COMMON_SCRIPTS`), and the `check-license-headers` hook | the committed copies and the commit in `.mk/.mk-common-version`; the hook's `rev` |
 | [ai-code-review](https://github.com/leinardi/ai-code-review) | the review of every pull request (`ai-review.yaml`) | the tag `v1`, which every 1.x release moves, so there is no pin to move here |
 | [rust-common](https://github.com/leinardi/rust-common) v5.0.0 | `repo-meta`, the repository checks the `meta` tests run | the tag in `meta/Cargo.toml` and the commit in `meta/Cargo.lock` |
-| [gh-reusable-workflows](https://github.com/leinardi/gh-reusable-workflows) v1.9.0 | the warm-up of the pre-commit cache; the release workflows with M7 | the full commit SHA of the `uses:` in `.github/workflows/` |
-| [gh-composite-actions](https://github.com/leinardi/gh-composite-actions) v1.6.1 | `ci-result`, the verdict of a run, and `setup-cargo-deny` | the full commit SHA of each `uses:` |
+| [gh-reusable-workflows](https://github.com/leinardi/gh-reusable-workflows) v1.9.0 | the warm-up of the pre-commit cache; `version-bump-pr`, `release-on-merge`, `simple-tag-and-release`, `flatpak-release-gate`, `flathub-check` and `flatpak-release-assets`, which make a [release](release.md) | the full commit SHA of the `uses:` in `.github/workflows/` |
+| [gh-composite-actions](https://github.com/leinardi/gh-composite-actions) v1.6.1 | `ci-changes`, what a pull request may skip, `ci-result`, the verdict of a run, and `setup-cargo-deny` | the full commit SHA of each `uses:` |
 
 A change to any of them is made there and released, then the pin is moved here: `make
 mk-common-update` for make-common, Dependabot or an edit for the others. Never edit a fetched file
@@ -36,5 +36,5 @@ The application depends on none of rust-common's crates:
 - The `meta` tests of rules only this repository has, next to the shared ones in `meta/tests/`. Each
   shared check is run on the real files and on altered copies of them, so a wrong parameter that
   makes it pass on nothing fails too.
-- The release scripts that are not fetched yet (`release.sh`, `release-policy.sh` and those for
-  Flathub) and the release workflows: they come with M7.
+- Two parts of make-common are not fetched, `flathub.mk` and `flathub-release.sh`: they open pull
+  requests on Flathub, which has [no repository](release.md#flathub) for Podokes.

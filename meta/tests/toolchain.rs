@@ -32,11 +32,18 @@ use repo_meta::{Problem, pattern, report};
 
 const RUST_TOOLCHAIN: &str = "rust-toolchain.toml";
 const CI: &str = ".github/workflows/ci.yaml";
+const PUBLISH: &str = ".github/workflows/release-publish.yaml";
 const PRE_COMMIT: &str = ".pre-commit-config.yaml";
 const MARKDOWNLINT: &str = ".markdownlint-cli2.yaml";
 
-/// The step that takes a Rust release, as its `toolchain` input.
-const TOOLCHAIN_ACTION: &str = "dtolnay/rust-toolchain";
+/// The steps and the calls that take a Rust release, and the input they take it by.
+const TOOLCHAIN_INPUTS: [(&str, &str); 2] = [
+    ("dtolnay/rust-toolchain", "toolchain"),
+    (
+        "leinardi/gh-reusable-workflows/.github/workflows/flatpak-release-gate.yaml",
+        "rust_toolchain",
+    ),
+];
 
 /// The files that name the Rust release, with their texts: the toolchain file, both root manifests and
 /// every YAML file under .github.
@@ -50,11 +57,12 @@ fn rust_files() -> Vec<(String, String)> {
 }
 
 /// Everything wrong with the Rust release of `files`: the one of rust-toolchain.toml, exact, must be
-/// the only one, and a step must name it.
+/// the only one, and both kinds of [`TOOLCHAIN_INPUTS`] must be there.
 fn rust_problems(files: &[(String, String)]) -> Vec<Problem> {
     let mut problems = Vec::new();
     let mut sources = Vec::new();
     let mut values = Vec::new();
+    let mut seen = [false; TOOLCHAIN_INPUTS.len()];
     for (file, content) in files {
         if file == RUST_TOOLCHAIN {
             problems.extend(rust_release(file, content).err());
@@ -63,17 +71,22 @@ fn rust_problems(files: &[(String, String)]) -> Vec<Problem> {
             sources.push(PinSource::rust_version(file, content));
         } else {
             for step in action_steps(file, &parse(file, content)) {
-                if step.action == TOOLCHAIN_ACTION {
-                    let value = step.with.get("toolchain").map_or("nothing", String::as_str);
-                    values.push(PinValue::new(value, file));
+                for (index, (action, input)) in TOOLCHAIN_INPUTS.iter().enumerate() {
+                    if step.action == *action {
+                        seen[index] = true;
+                        let value = step.with.get(*input).map_or("nothing", String::as_str);
+                        values.push(PinValue::new(value, file));
+                    }
                 }
             }
         }
     }
-    if values.is_empty() {
-        problems.push(Problem::new(format!(
-            "nothing under .github uses {TOOLCHAIN_ACTION}; the check would see nothing"
-        )));
+    for ((action, _), seen) in TOOLCHAIN_INPUTS.iter().zip(seen) {
+        if !seen {
+            problems.push(Problem::new(format!(
+                "nothing under .github uses {action}; the check would see nothing"
+            )));
+        }
     }
     problems.extend(one_value("the Rust release", &sources, &values));
     problems
@@ -120,6 +133,11 @@ fn another_rust_release_is_refused() {
             format!("toolchain: \"{line}\""),
         ),
         (CI, format!("toolchain: {release}"), "targets: x".to_owned()),
+        (
+            PUBLISH,
+            format!("rust_toolchain: {release}"),
+            "rust_toolchain: 1.98.0".to_owned(),
+        ),
     ] {
         let mut altered = files.clone();
         let (_, content) = altered

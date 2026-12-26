@@ -75,8 +75,8 @@ subdir('data')
 subdir('po')
 subdir('src')
 
-# A host build does not register a test that could only skip: the Devel manifest sets fio_check. The
-# file goes to the build directory, which is on a disk.
+# A host build does not register a test that could only skip: the Devel manifest and the gate of a
+# release set fio_check. The file goes to the build directory, which is on a disk.
 if get_option('fio_check')
     test(
         'fio',

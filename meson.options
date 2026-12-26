@@ -9,5 +9,5 @@ option(
     'fio_check',
     type: 'boolean',
     value: false,
-    description: 'Register the check of the fio installed in the prefix with meson test. Only a build that installed fio there (the Devel Flatpak) sets it.',
+    description: 'Register the check of the fio installed in the prefix with meson test. Only a build that installed fio there (the Devel Flatpak, the gate of a release) sets it.',
 )

@@ -27,7 +27,11 @@ instructions:
       - .mk/pre-commit.mk
       - scripts/app-release-bump.sh
       - scripts/bootstrap-mk-common.sh
+      - scripts/flathub-manifest.sh
+      - scripts/flathub-refs.jq
       - scripts/release-conf.sh
+      - scripts/release-policy.sh
+      - scripts/release.sh
 
 # Not written here: recorded on real machines and drives. Lock files are left out by default, and in
 # Dependabot's updates they are reviewed by their release notes.
