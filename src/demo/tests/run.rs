@@ -1113,7 +1113,7 @@ fn finished_block_sizes_name_the_full_speeds() {
             said.body,
             format!(
                 "{}: reading reaches full speed from {from} blocks.{doubt}",
-                crate::words::live::subject(&subject.place, subject.drive.as_deref())
+                subject.place
             )
         );
         let btrfs = blocks
@@ -1154,7 +1154,7 @@ fn block_sizes_without_an_answer_name_no_full_speed() {
     );
     assert_eq!(
         Notification::of(&memory.run).body,
-        "Home on Samsung SSD 990 PRO 4TB: finished, but the full speed is not known."
+        "Home: finished, but the full speed is not known."
     );
 
     let mut stopped = bed(PlaceId::Home, BLOCK_SIZES, History::Seeded);
@@ -1164,10 +1164,7 @@ fn block_sizes_without_an_answer_name_no_full_speed() {
     let answer = stopped.answer();
     assert_eq!((answer.sentence, answer.figures.len()), (None, 0));
     assert!(bold(&stopped).is_empty() && stopped.blocks().graph.rings.is_empty());
-    assert_eq!(
-        Notification::of(&stopped.run).body,
-        "Home on Samsung SSD 990 PRO 4TB: stopped early."
-    );
+    assert_eq!(Notification::of(&stopped.run).body, "Home: stopped early.");
     let mut failed = bed(PlaceId::Stick, BLOCK_SIZES, History::Seeded);
     failed.play(|player| begin(&RunScene::Failed(Failure::Full, 90), player));
     assert_eq!(failed.answer().sentence, None);

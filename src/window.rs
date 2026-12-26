@@ -423,6 +423,11 @@ impl Window {
         let was_loading = imp.pages.visible_child_name().as_deref() == Some("loading");
         self.update_layout();
         imp.pages.set_visible_child_name("main");
+        let elsewhere = app.test_elsewhere();
+        imp.banner.set_revealed(elsewhere.is_some());
+        if let Some(title) = elsewhere {
+            imp.banner.set_title(&title);
+        }
         self.action_set_enabled("win.stop-test", app.can_stop_test());
         self.action_set_enabled("win.run-again", app.can_run_again());
         let has_place_page = self.show_place_page(&app);

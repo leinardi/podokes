@@ -617,22 +617,11 @@ glib::wrapper! {
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 
-/// The `texts` as sentences, for who hears them. Some end with a full stop already.
-fn in_sentences(texts: &[String]) -> String {
-    let texts: Vec<&str> = texts
-        .iter()
-        .map(|text| text.trim_end_matches('.'))
-        .collect();
-    format!("{}.", texts.join(". "))
-}
-
 impl ResultCard {
     /// Shows `card` in `style`.
     pub(super) fn show(&self, card: Card, style: ImageStyle) {
         let imp = self.imp();
-        self.update_property(&[gtk::accessible::Property::Label(&in_sentences(
-            &card.texts(),
-        ))]);
+        self.update_property(&[gtk::accessible::Property::Label(&card.texts().join(". "))]);
         imp.card.replace(Some(card));
         imp.style.set(style);
         self.queue_draw();
@@ -776,19 +765,5 @@ impl ResultCard {
             .texts
             .iter()
             .any(|set| set.layout.is_ellipsized())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::in_sentences;
-
-    #[test]
-    fn a_sentence_has_one_full_stop() {
-        let texts = ["Podokes", "The speed fell to 7.5 MB/s.", "Speed over time"];
-        assert_eq!(
-            in_sentences(&texts.map(str::to_owned)),
-            "Podokes. The speed fell to 7.5 MB/s. Speed over time."
-        );
     }
 }
