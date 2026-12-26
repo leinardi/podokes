@@ -1399,6 +1399,18 @@ not protected yet.
      - The documents were read once as a stranger reads them. What was wrong or only true of the
        start is corrected. What says that CI starts by hand changes on `ci/public`, with the
        triggers.
+   - **The scan**, done on 2026-12-25 with `scripts/scan-private.sh`, but not for every computer: it
+     finds nothing in the 106 commits, 2,004 blobs, 2,398 paths and 10 refs of that day. The list had
+     24 serial numbers, 14 WWNs, 74 UUIDs, 60 MAC addresses, a machine ID and 2 names, of the
+     development machine with its seven drives and of castor, which was read with `lsblk` and `ip`
+     only.
+     - **Both laptops were offline**, and the stick that says "DataTraveler 2.0" was not plugged in.
+       Their values have to be on the list, and the scan made again, before the repository is public.
+     - What stands in for it until then: every UUID, MAC address, WWN and number of 32 digits in the
+       history was looked at once. They are the types of partitions, IDs of runs and made-up ones,
+       and the serial numbers of the recordings are all redacted.
+     - The control is in `meta/tests/scan_private.rs`: nine values, each planted in nine places. The
+       five screenshots are pictures, which the scan does not look into; they show the demo.
 2. **Public.** The maintainer makes the repository public, after a look at what GitHub has: a mirror
    clone through the scan, the pull requests and the logs of all runs.
    - `main` is protected with `ci-result` as the check it asks for, private reports of

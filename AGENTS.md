@@ -163,6 +163,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `scripts/compare-machine.sh`, `.mk/compare-machine.mk`, `machine/src/compare.rs` | `make compare-machine`, with a drive mounted below `/media`, `/run/media` or `/mnt` |
 | `machine/tests/testdata/captures/**`, `machine/tests/expectations/**` | never by hand: `scripts/compare-machine.sh --captures <prefix>`, or `capture <folder>` on a computer that has no Flatpak; a list of the serial numbers, UUIDs and names of the machine, kept out of the repository, finds nothing in them; `cargo test -p machine --test captures` |
 | `bench/tests/testdata/records/**`, `scripts/redact-records.sh` | never by hand: `scripts/redact-records.sh OUT NAME=RECORD...` copies records of real runs without their paths, UUIDs and serial hashes; a list of the serial numbers, UUIDs and names of the machines, kept out of the repository, finds nothing in them; `cargo test -p bench --test real_records` |
+| `scripts/scan-private.sh`, `.scan-private.conf` | `cargo test --manifest-path meta/Cargo.toml --locked --test scan_private`, `scripts/scan-private.sh LIST` with the list of private values, which is kept out of the repository |
 | `machine/src/{capture,inventory,recording,redact,validate}.rs`, `machine/examples/capture/**` | `make verify`, `make machine-capture`, then `capture --snapshot` of this machine with the built tool |
 | `meta/**` | `make verify` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --manifest-path meta/Cargo.toml --locked`, `make help` |
