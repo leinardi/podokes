@@ -32,6 +32,7 @@ const CI: &str = ".github/workflows/ci.yaml";
 const WARM_UP: &str = ".github/workflows/pre-commit-warmup.yaml";
 const SCAN: &str = ".github/workflows/scheduled-scan.yaml";
 const AI_REVIEW: &str = ".github/workflows/ai-review.yaml";
+const DOCS: &str = ".github/workflows/docs.yaml";
 const RELEASE: &str = ".github/workflows/release.yaml";
 const PUBLISH: &str = ".github/workflows/release-publish.yaml";
 const RULES: &str = ".github/ci-changes.rules";
@@ -54,6 +55,10 @@ const TRIGGERS: &[(&str, &str)] = &[
     (
         SCAN,
         "on:\n  schedule:\n    - cron: \"23 6 * * 1\"\n  workflow_dispatch:\n",
+    ),
+    (
+        DOCS,
+        "on:\n  pull_request:\n  push:\n    branches:\n      - main\n  workflow_dispatch:\n",
     ),
     (RELEASE, "on:\n  workflow_dispatch:\n"),
     (
@@ -436,6 +441,9 @@ fn another_trigger_is_refused() {
         (WARM_UP, "  schedule:\n    - cron: \"37 3 * * 1\"\n", ""),
         (WARM_UP, "    branches:\n      - main\n", ""),
         (WARM_UP, "  workflow_dispatch:\n", ""),
+        (DOCS, "  pull_request:\n", ""),
+        (DOCS, "  pull_request:\n", "  pull_request_target:\n"),
+        (DOCS, "    branches:\n      - main\n", ""),
         (SCAN, "\"23 6 * * 1\"", "\"23 6 * * *\""),
         (SCAN, "  workflow_dispatch:\n", ""),
         (

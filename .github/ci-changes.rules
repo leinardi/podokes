@@ -36,6 +36,9 @@ none  *.md
 none  COPYING.txt
 none  art/*
 none  spikes/*
+none  overrides/*
+none  tools/docs/*
+none  zensical.toml
 none  .github/*
 none  .agents/*
 none  .claude/*

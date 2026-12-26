@@ -14,8 +14,8 @@ the tasks of the current milestone and their results; what to build is in
 why is in the [research](docs/internal/research/README.md).
 
 **State**: M0 to M6 are complete, but for the maintainer's look at the pictures. Of M7 (public,
-`0.9.0` and `1.0.0`), the repository is public and `0.9.0` is released and tested on two laptops;
-left are the audit, the documentation, the gate and `1.0.0`, which goes to GitHub only. In place are
+`0.9.0` and `1.0.0`), the repository is public, `0.9.0` is released and tested on two laptops, and
+the audit and the documentation are done; left are the gate and `1.0.0`, on GitHub only. In place are
 the tooling, the Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI and
 release workflows, the `machine` crate with the recorded trees of four computers, the `bench` crate
 with records of real drives as test data, the command line (`run`, `places`, `history`, `export`,
@@ -77,6 +77,9 @@ make smoke-test-stable   # the same, then its bundle through the smoke test, as 
 make flatpak-lint-manifest  # flatpak-builder-lint on both manifests (also a pre-commit hook)
 make cargo-sources # regenerate build-aux/cargo-sources.json from Cargo.lock (network required)
 
+make docs-build    # the documentation site, strict, into site/ (uv; network the first time)
+make docs-serve    # the same with live reload, on localhost:8000
+
 make -s release-version           # the version the tree carries (Cargo.toml [package] version)
 make release-bump VERSION=X.Y.Z   # write it into the four version files, no commit
 make release-dry-run VERSION=X.Y.Z   # on GitHub, for the current branch (RELEASING.md)
@@ -119,7 +122,10 @@ listed in the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile its
   so both can be installed side by side.
 - Prose in Markdown wraps at 100 columns (markdownlint in `make check`).
 - A serial number of a drive never enters the repository, not even in a fixture or a commit message.
-- No other product is named in the application or its store listing. fio is, as a part of Podokes.
+- The pages of `docs/` outside `docs/internal/` are the site (`zensical.toml`). They link to what is
+  not published by its address on GitHub, and their screenshots are those of `data/screenshots/`.
+- No other product is named in the application, its store listing or the site. fio is, as a part of
+  Podokes, and `docs/architecture.md` names the author's own projects that code comes from.
 
 ## Project skills
 
@@ -173,6 +179,8 @@ Run before considering an edit done. `make check` applies to every row.
 | `.github/workflows/**`, `.github/ci-changes.rules` | `pre-commit run actionlint --all-files`, `cargo test --manifest-path meta/Cargo.toml --locked` |
 | `.ai-code-review.yaml` | `uvx check-jsonschema --schemafile https://raw.githubusercontent.com/leinardi/ai-code-review/v1/schema/settings.schema.json .ai-code-review.yaml` (network) |
 | `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |
+| `zensical.toml`, `tools/docs/**`, `overrides/**`, `docs/stylesheets/**`, `docs/assets/**`, `.github/workflows/docs.yaml`, a page of `docs/` outside `docs/internal/` | `make docs-build`, without a warning, and the Markdown row; for the home page a look at 1440, 768 and 390 pixels, light and dark |
+| the help in `src/words/cli.rs`, `docs/command-line.md` | both together: `cargo test -p podokes the_page_of_the_site` compares them |
 | `docs/**/*.md`, other Markdown, `.agents/skills/**` | `pre-commit run markdownlint-cli2 --all-files` (relative links and fragments; without `--all-files`, pre-commit hides unstaged edits from the hook) |
 
 ## Pull request reviews

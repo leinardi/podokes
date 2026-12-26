@@ -15,6 +15,11 @@ A change to any of them is made there and released, then the pin is moved here: 
 mk-common-update` for make-common, Dependabot or an edit for the others. Never edit a fetched file
 here.
 
+The documentation site comes from the `zensical-site` skill of repo-docs-toolkit, by way of Cautes at
+`b931766`: `overrides/home.html` and `docs/stylesheets/home.css` are used as shipped, and
+`docs/stylesheets/brand.css` has the colours of Podokes. Zensical is pinned in `tools/docs/uv.lock`,
+which Dependabot moves.
+
 ## Why rust-common is used in meta/ only
 
 The application depends on none of rust-common's crates:

@@ -62,6 +62,8 @@ make check-stage  # the same on the staged files only
 make smoke-test   # build the Devel Flatpak, start and quit it on a headless weston, run its fio
 ```
 
+`make docs-build` builds the documentation site from `docs/` with `uv`, and refuses a broken link.
+
 The table in [AGENTS.md](AGENTS.md#validation-matrix) says which extra checks a change to a given
 file needs.
 
