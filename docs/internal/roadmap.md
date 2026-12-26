@@ -1345,11 +1345,29 @@ not protected yet.
 - **`0.9.0` goes to GitHub only.** Task 3 commits the marker `build-aux/flathub/first-submission`,
   which says that Flathub has no repository for the application, and sets `FLATHUB := none` in the
   Makefile before the fragments, so that `make release` needs no word more. Both stay until the
-  decision on Flathub, in the second run, which brings `flathub.mk` and `flathub-release.sh`.
+  decision on Flathub, in the second run, which brings `flathub.mk` and `flathub-release.sh`. That
+  decision is "not now", for the reason given [below](#gate-for-100): both stay, and neither of the
+  two files comes.
 - **A `0.x` is a pre-release on GitHub**, so `releases/latest` finds nothing. The README and the
   documents link to `/releases`.
 - **fio is named** in the README and the store listing as the engine that comes with Podokes. It is
   part of the application, not another product, and its licence asks to be named. No other is.
+
+**Settled before the second run**, by the maintainer on 2026-12-26.
+
+- **`1.0.0` goes to GitHub only.** The gate's condition on Flathub is answered with "not now", and
+  the reason stands [there](#gate-for-100).
+- **Two pull requests before the gate**: the audit (task 6) from `m7/audit`, and the documentation
+  (task 7) from `m7/docs`, which is cut from it.
+- **What the gate may write**: 116 GB on the SATA SSD of M6 task 9, 300 GB on the 990 PRO of a laptop
+  for the drop, 40 GB on the USB SSD and a laptop, up to 20 GB on the development machine for its
+  three tests, and up to 10 GB on the other laptop for a history made with `0.9.0`. The quick test
+  of the published `1.0.0` writes 12 GB more on each laptop. No drive is formatted.
+- **The gate is measured with the bundle of the dry run of `1.0.0`**, which has the corrections of
+  the audit. There is no release in between.
+- **One laptop stays on the published `0.9.0`** until `1.0.0` is out, so that the way of the users
+  is the one that is tested.
+- **The maintainer looks at the pictures of the demo as a contact sheet**, with one for each state.
 
 1. **(code) Ready to be seen.** Everything that has to be right before the repository is public,
    made and checked while it is still private.
@@ -1465,12 +1483,23 @@ not protected yet.
      installed and has no data. (maintainer)
    - **Released** on 2026-12-26. The bundle that was downloaded from the release passes the smoke
      test on the development machine, with a verified quick test. The aarch64 one was tested by its
-     build only. Open: the laptop.
+     build only.
      - CI on the merge of the bump failed, and later the gate on aarch64, both in one test of the
        runner whose fake fio could end before the fake clock had told a time. Nothing had been tagged,
        as intended, and re-runs finished the release. The test waits for the clock since #9.
      - The page of the release had only GitHub's list of pull requests. The notes of `first.txt` were
        put above it by hand.
+   - **Done** on 2026-12-26, on both laptops instead of one. Neither had Podokes or data of it. The
+     bundle came from the page of the release, and its checksum matched.
+     - A full quick test was verified on each. Large files, many at once: 6,245 MB/s reading and
+       3,532 MB/s writing on the Samsung 990 PRO 2TB, on battery, and 523 and 256 MB/s on the
+       Micron 1100 SATA 512GB, on mains.
+     - Each test wrote 12 GB and left no file behind. The window started and quit.
+     - Not checked: how the window looked, and whether the command line showed its warning about the
+       battery. The first is for the contact sheet, the second for the gate.
+   - **A fault of CI**, corrected on 2026-12-26 with #10: on some of GitHub's runners the disk is a
+     device-mapper volume over two NVMe drives. No counters say what such a place wrote, so Podokes
+     refuses a sustained write there, which is right. The test with the real fio now expects it.
 5. **(code) The icon.** The application icon, its symbolic form and the one of the Devel build, with
    the `gnome-app-icon` skill, in place of the three placeholders.
    - Done when: DW, plus the three are told apart at 16 pixels, on a light and on a dark background,
@@ -1507,21 +1536,21 @@ not protected yet.
      passes on both manifests. On the built repository it reports two things, which end with task 4:
      the screenshots, which it cannot fetch from a private repository, and that there is no
      `<release>` before the first one.
-9. **(devices) The gate.** The conditions below, each with its evidence, from the bundle of `0.9.0`
-   or a later one, on the development machine, a laptop and a USB drive.
+9. **(devices) The gate.** The conditions below, each with its evidence, from the bundle of the dry
+   run of `1.0.0`, on the development machine, a laptop and a USB drive.
    - Ten quick tests on the SATA SSD again, on another day than those of M6 task 9, and compared
      with them: whether two equal tests of different days are called different has been open since
      spike 4. They write up to 116 GB, which the maintainer approves first.
    - Done when: every condition of the gate has a dated result.
-10. **`1.0.0`.** Released with the pipeline, once the gate is passed and the decision on Flathub is
-    taken. From then on the version follows from the types of the commits.
-    - Done when: the bundle of the release has passed task 4's check, and, if the decision is yes,
-      the maintainer has opened the submission.
+10. **`1.0.0`.** Released with the pipeline, once the gate is passed. From then on the version
+    follows from the types of the commits.
+    - Done when: the bundle of the release has passed task 4's check, on both laptops: as an upgrade
+      from `0.9.0` on one, and from the bundle of the gate on the other.
 
 **By hand** (maintainer): the two laptops online and the USB drives plugged in, for the scan (task
 1), the public repository, its settings and the App of the reviews (2), the choice of the icon (5),
 the releases (4 and 10), GitHub Pages switched on (7), the laptop, the USB drive and a drive that
-slows down in a sustained write (9), and the decision on Flathub (10).
+slows down in a sustained write (9), and the decision on Flathub (10), which is taken.
 
 ### Gate for `1.0.0`
 
@@ -1534,6 +1563,10 @@ slows down in a sustained write (9), and the decision on Flathub (10).
   curves only (M5).
 - fio's licence is installed and named in the About dialog.
 - The decision on a Flathub submission is taken; if it is yes, the maintainer opens the submission.
+  **Taken** on 2026-12-26: not now. Flathub's requirements refuse manifests with content that an AI
+  generated or assisted with, and submissions that an AI tool opens. The marker `first-submission`
+  and `FLATHUB := none` stay. If this changes, the maintainer writes that manifest and opens the
+  submission.
 
 ## After `1.0.0`
 

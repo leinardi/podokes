@@ -13,14 +13,16 @@ the tasks of the current milestone and their results; what to build is in
 [`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
 why is in the [research](docs/internal/research/README.md).
 
-**State**: M0 to M6 are complete, but for the maintainer's look at the pictures; M7 (public, `0.9.0`
-and `1.0.0`) has begun. In place are the tooling, the Cargo workspaces, the Meson build, the Flatpak
-manifests with fio, the CI and release workflows, the `machine` crate with the recorded trees of
-four computers, the `bench` crate with records of real drives as test data, the command line (`run`,
-`places`, `history`, `export`, `report`), the window with its sidebar of places, the page of a
-place, those of the three tests while they run and when they have ended, the history, comparisons,
-sharing, the preferences and the support report, and a demo mode. CI runs on every pull request and
-every push to `main`, and every pull request is [reviewed](#pull-request-reviews).
+**State**: M0 to M6 are complete, but for the maintainer's look at the pictures. Of M7 (public,
+`0.9.0` and `1.0.0`), the repository is public and `0.9.0` is released and tested on two laptops;
+left are the audit, the documentation, the gate and `1.0.0`, which goes to GitHub only. In place are
+the tooling, the Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI and
+release workflows, the `machine` crate with the recorded trees of four computers, the `bench` crate
+with records of real drives as test data, the command line (`run`, `places`, `history`, `export`,
+`report`), the window with its sidebar of places, the page of a place, those of the three tests
+while they run and when they have ended, the history, comparisons, sharing, the preferences and the
+support report, and a demo mode. CI runs on every pull request and every push to `main`, and every
+pull request is [reviewed](#pull-request-reviews).
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson
