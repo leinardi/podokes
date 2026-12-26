@@ -39,8 +39,13 @@ const RUST_FRAGMENT: &str = ".mk/rust.mk";
 const GATES: CiGates<'static> = CiGates {
     result_job: "ci-result",
     pre_commit_job: "pre-commit-all",
-    // None until the triggers of pull requests come (docs/internal/roadmap.md, M7).
-    annotate_only: &[],
+    annotate_only: &[
+        "actionlint",
+        "pre-commit-hooks",
+        "markdownlint",
+        "shellcheck",
+        "yamllint",
+    ],
     skipped_hook_runners: &[
         ("cargo-clippy", "sdk-checks"),
         ("cargo-clippy-meta", "meta"),

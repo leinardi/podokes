@@ -98,8 +98,8 @@ generic reviewers miss. Read `AGENTS.md`, `docs/architecture.md` and the decisio
   manifests. A mismatch is a finding even when the build passes.
 - **Commit types.** Every commit's type matches whether the change should ship (AGENTS.md, Commit
   messages): the `feat` and `fix` subjects become the release notes.
-- **CI starts by hand until M7.** A `push`, `pull_request` or `schedule` trigger before the
-  repository is public spends the maintainer's minutes, and is a finding.
+- **CI triggers are deliberate.** `meta/tests/ci_wiring.rs` lists those of each workflow. A trigger
+  it does not list, or `pull_request_target` anywhere but in `ai-review.yaml`, is a finding.
 - **Licence headers and provenance.** Every governed file carries the GPL-3.0-or-later header; a
   file reused from another project adds the provenance line below it. A pasted MIT or Apache-2.0
   block, or a provenance line missing its commit, is a finding.

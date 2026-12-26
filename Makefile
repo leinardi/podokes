@@ -26,13 +26,14 @@ MK_COMMON_DIR         := $(REPO_ROOT)/.mk
 # Shared snippets coming from make-common
 MK_COMMON_FILES       := help.mk pre-commit.mk meson.mk flatpak.mk app-release.mk
 
-# Scripts those snippets run, fetched into scripts/ and committed like the snippets;
-# build-aux/release.conf configures them. Only what make release-bump and the configuration check
-# need: the scripts of the release itself come with the release workflows (docs/internal/roadmap.md, M7).
-MK_COMMON_SCRIPTS     := app-release-bump.sh release-conf.sh
+# Scripts those snippets and the release workflows run, fetched into scripts/ and committed like the
+# snippets; build-aux/release.conf configures them
+MK_COMMON_SCRIPTS     := app-release-bump.sh flathub-manifest.sh flathub-refs.jq release-conf.sh \
+  release-policy.sh release.sh
 
-# Targets of app-release.mk whose script (release.sh) is not here yet, left out of make help
-HELP_HIDDEN           := release release-dry-run
+# A release goes to GitHub only. build-aux/flathub/first-submission says that Flathub has no repository
+# for the application; both go together (docs/internal/release.md, "Flathub"; meta/tests/release_conf.rs)
+FLATHUB               := none
 
 # Repo-local snippets that are NOT in make-common
 MK_LOCAL_FILES        := audit-deps.mk compare-machine.mk demo.mk rust.mk screenshots.mk smoke-test.mk verify.mk

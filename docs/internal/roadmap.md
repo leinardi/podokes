@@ -21,16 +21,13 @@ planned, and dated results are appended as tasks finish, as in GX52 and Cautes.
     run;
   - the documents say what the code does, [architecture.md](../architecture.md) and [ui.md](ui.md)
     included.
-- **Commits** follow Conventional Commits with a scope. While the repository is private, until
-  task 2 of M7, reviewed commits go straight to `main`. From the moment it is public, `main` is
-  protected and every task or milestone is a pull request.
-- **CI is manual while the repository is private.** The workflows exist from M0 but are started by
-  hand only (`workflow_dispatch`), never by a push: once to prove a milestone works, and when a task
-  needs a check that cannot run locally. Private repositories get $12 of Actions a month on GitHub
-  Free. Every task runs its checks locally. Pushes and pull requests trigger CI from the moment the
-  repository is public. Until then M7 has a cap: the warm-up once, `ci.yaml` at most three times,
-  and at most 300 job minutes together, re-runs included. The one workflow with other triggers is
-  the review of pull requests, which is skipped until then ([M7](#m7-public-090-and-100)).
+- **Commits** follow Conventional Commits with a scope. Until the repository was public (task 2 of
+  M7), reviewed commits went straight to `main`. Since then `main` is protected and every task or
+  milestone is a pull request.
+- **CI runs on every pull request and every push to `main`**, and every task still runs its checks
+  locally first. `meta/tests/ci_wiring.rs` holds the triggers of each workflow. Retired with them:
+  the rule that CI starts by hand only, which held while the repository was private, with a cap in
+  M7 of one warm-up, three runs of `ci.yaml` and 300 job minutes.
 - A task marked **(code)** touches code, build files or CI. The shared conditions apply to every one
   from M0 task 3 on, whether or not its own condition repeats them.
 - **The shared conditions grow with M0.** Before the Meson build exists, `make verify` and
@@ -1405,12 +1402,23 @@ not protected yet.
      development machine with its seven drives and of castor, which was read with `lsblk` and `ip`
      only.
      - **Both laptops were offline**, and the stick that says "DataTraveler 2.0" was not plugged in.
-       Their values have to be on the list, and the scan made again, before the repository is public.
-     - What stands in for it until then: every UUID, MAC address, WWN and number of 32 digits in the
-       history was looked at once. They are the types of partitions, IDs of runs and made-up ones,
-       and the serial numbers of the recordings are all redacted.
-     - The control is in `meta/tests/scan_private.rs`: nine values, each planted in nine places. The
+       Their values are not on the list. The maintainer accepted that risk on 2026-12-26: the
+       repository can go public without a scan for them.
+     - What stands in for it: every UUID, MAC address, WWN and number of 32 digits in the history was
+       looked at once. They are the types of partitions, IDs of runs and made-up ones, and the serial
+       numbers of the recordings are all redacted.
+     - The control is in `meta/tests/scan_private.rs`: nine values, each planted in ten places. The
        five screenshots are pictures, which the scan does not look into; they show the demo.
+   - **The triggers**, made on 2026-12-26 on `ci/public`, from GX52 and Cautes, with the jobs that
+     serve pull requests alone. A pull request that changes no dependency skips the audit of the
+     advisories, and nothing else is ever skipped.
+     - The weekly scan also compares fio and libaio with the tags of their projects, since
+       Dependabot knows no module of a manifest. Run here, it finds 3.43 and 0.3.113 to be the
+       newest, and it fails on an older fio and on a version that does not exist.
+     - `meta/tests/ci_wiring.rs` asks for exactly these triggers and refuses each one that is
+       missing, one too many, and `pull_request_target`.
+     - The step that freed the disk of a private repository's runner is gone. That the workflows run
+       on these events is shown by the first pull request.
 2. **Public.** The maintainer makes the repository public, after a look at what GitHub has: a mirror
    clone through the scan, the pull requests and the logs of all runs.
    - `main` is protected with `ci-result` as the check it asks for, private reports of
@@ -1429,7 +1437,19 @@ not protected yet.
    - Done when: DW, plus `make release-dry-run` says what a release would do and changes nothing;
      the version, the tag, the metainfo and the bundle agree, and each one that does not fails a
      test. The dry run needs the public repository, so the first run ends without it, and it comes
-     before task 4.
+     before task 4. **Made** on 2026-12-26 on `ci/public`, but for the dry run:
+     - In a disposable clone `make release-bump VERSION=0.9.0` changes its four files only, and the
+       entry has the notes of `first.txt`. The policy takes 0.9.0 and refuses an empty version and
+       2.0.0. The payload names libaio, fio and Podokes, and its manifest passes the linter.
+     - 0.9.0 was built there as the gate does it, with `meson test` and the checks of fio. The
+       linter of the repository reports only the screenshots, which nobody can fetch from a private
+       repository.
+     - `make smoke-test-stable` runs the smoke test on a bundle of the stable manifest. A bundle of
+       the other ID is refused, by the script and in a test of it.
+     - `make release` without `FLATHUB=none` stops before it asks GitHub anything, and `FLATHUB` is
+       `none` in the `Makefile`.
+     - What only the public repository can show: the dry run, that a push and a pull request start
+       CI, and that the linter finds the screenshots.
 4. **(devices) `0.9.0`.** Released with the pipeline.
    - Done when: the bundle downloaded from the release installs on a computer that never had
      Podokes, runs a quick test there, and leaves no file behind.
@@ -1452,6 +1472,9 @@ not protected yet.
    tests measure, what "verified" means and what it does not, what a test writes to the drive, how
    two results are compared, the command line, and what a shared result and a report hold.
    - The README and the site take their screenshots from the demo mode, by a command.
+   - The home page has a short section on the name, as that of Cautes has: "Podokes is said
+     /poˈdɔː.kɛːs/, "poh-DAW-kess". It is the ancient Greek *podōkēs* (ποδώκης), "swift-footed", which
+     Homer calls Achilles." The README has the same reading.
    - Done when: DW, plus every command and every number on the pages is checked against the code,
      and the site is built without a warning and served by GitHub Pages.
 8. **(code) The metainfo.** The description, the screenshots, the brand colours and the release

@@ -16,7 +16,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 
-# Launch smoke test of a Devel bundle (make smoke-test): installs the given .flatpak file into a fresh
+# Launch smoke test of a bundle (make smoke-test, make smoke-test-stable): installs the given .flatpak file into a fresh
 # user installation of its own, starts it on a private headless weston inside a private D-Bus session,
 # waits for the window to map, quits it through app.quit and requires exit status 0. Then it runs
 # scripts/fio-check.sh with the bundled fio in the application's sandbox, on a file in its private data
@@ -25,9 +25,12 @@
 # comes from the system installation, or is installed from Flathub into the temporary one when it is
 # absent. Everything temporary is removed on exit.
 #
+# The bundle is one of the Devel build or, with --stable, of the application, such as one downloaded from a
+# release. One that holds the other of the two is refused.
+#
 # Adapted from scripts/smoke-test.sh of Cautes at ea415f4.
 #
-# Usage: scripts/smoke-test.sh <bundle.flatpak>
+# Usage: scripts/smoke-test.sh [--stable] <bundle.flatpak>
 
 set -euo pipefail
 
@@ -44,8 +47,14 @@ die() {
 	exit 1
 }
 
+which=()
+if [[ ${1:-} == --stable ]]; then
+	which=(--stable)
+	APP_ID=com.leinardi.Podokes
+	shift
+fi
 [[ $# -eq 1 && $1 != -* ]] || {
-	echo "Usage: scripts/smoke-test.sh <bundle.flatpak>" >&2
+	echo "Usage: scripts/smoke-test.sh [--stable] <bundle.flatpak>" >&2
 	exit 2
 }
 bundle=$(realpath "$1")
@@ -81,7 +90,7 @@ if [[ ${SMOKE_TEST_INNER:-0} != 1 ]]; then
 </busconfig>
 EOF
 	SMOKE_TEST_INNER=1 SMOKE_TEST_WORK=$work HOME=$home XDG_RUNTIME_DIR=$work/runtime \
-		dbus-run-session --config-file="$work/session.conf" -- "$0" "$bundle"
+		dbus-run-session --config-file="$work/session.conf" -- "$0" "${which[@]}" "$bundle"
 	exit
 fi
 
@@ -95,6 +104,9 @@ if ! flatpak info --system "$RUNTIME" >/dev/null 2>&1; then
 	flatpak install --user --noninteractive flathub "$RUNTIME"
 fi
 flatpak install --user --noninteractive --bundle "$bundle"
+# What was installed is what is tested: the installation is this test's own, so it has one application.
+installed=$(flatpak list --user --app --columns=application)
+[[ $installed == "$APP_ID" ]] || die "the bundle holds ${installed//$'\n'/ }, not $APP_ID"
 
 socket=podokes-smoke-$$
 weston_log=$work/weston.log
@@ -186,19 +198,24 @@ python3 -c 'import json, sys; [line] = open(sys.argv[1]); assert set(json.loads(
 	"$work/refused.jsonl" || die "podokes run in no place does not say so in JSON"
 run=$(python3 -c 'import json, sys; print(json.loads(open(sys.argv[1]).readlines()[-1])["end"]["run"]["id"])' \
 	"$work/run.jsonl")
-podokes harness replay "$run" >"$work/replay.json" || die "the record of the run does not load"
+# The replay is a command of the Devel build alone; what the other commands read of the record is below.
+if [[ $APP_ID == *.Devel ]]; then
+	podokes harness replay "$run" >"$work/replay.json" || die "the record of the run does not load"
+fi
 python3 - "$work/run.jsonl" "$work/replay.json" <<'EOF' || die "the record of the run gives something else"
 import json
+import os
 import sys
 
 lines = [json.loads(line) for line in open(sys.argv[1])]
-replay = json.load(open(sys.argv[2]))
 end = lines[-1]["end"]
 assert all(line["format"] == 2 for line in lines)
 assert end["end"]["how"] == "finished", end["end"]
 assert end["leftover"] == "none", end["leftover"]
-assert replay["ended"] and not replay["damaged"], replay
-assert end["results"] == replay["results"] == replay["replayed"], replay
+if os.path.exists(sys.argv[2]):
+    replay = json.load(open(sys.argv[2]))
+    assert replay["ended"] and not replay["damaged"], replay
+    assert end["results"] == replay["results"] == replay["replayed"], replay
 [value] = end["results"]["values"]
 print(f"smoke-test: podokes run read {value['summary']['median'] / 1e6:.0f} MB/s ({value['trust']})")
 EOF

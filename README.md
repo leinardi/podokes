@@ -21,9 +21,9 @@
     src="data/screenshots/quick-test.png" width="800">
 </p>
 
-Podokes is a GNOME application that measures how fast a drive reads and writes. A speed can come from
-the computer's memory instead of the drive, so Podokes compares each result with what the drive itself
-counted, and calls it verified only when the two agree.
+Podokes (/poˈdɔː.kɛːs/, "poh-DAW-kess") is a GNOME application that measures how fast a drive reads
+and writes. A speed can come from the computer's memory instead of the drive, so Podokes compares each
+result with what the drive itself counted, and calls it verified only when the two agree.
 
 Where the drive behind a folder is not known, as with a network share or a ZFS pool, the result says
 that it is not verified. Verified means that the data came from the drive or went to it. It does not

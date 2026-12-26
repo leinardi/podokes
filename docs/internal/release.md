@@ -1,15 +1,112 @@
 # Releases
 
-What Podokes shows of itself in a store and in a release, and how that is made. The metainfo is
+How a release of Podokes is versioned, built and published, what to do when a step fails, and what
+the application shows of itself in a store. The commands alone are in
+[RELEASING.md](../../RELEASING.md).
+
+## The pipeline
+
+Two workflows here and the shared ones they call, driven end to end by `make release` on the
+maintainer's computer:
+
+| Workflow | Runs on | Does |
+| --- | --- | --- |
+| `release.yaml` | dispatch | the version policy, then the bump pull request; a dry run gates the bumped tree and collects its assets instead |
+| `release-publish.yaml` | a push to `main` that changes a file of the version | decides whether the push is a release, gates it, checks the payload, collects the assets, tags and publishes |
+
+`scripts/release.sh` (`make release`) runs with the maintainer's own login of `gh`. No token is
+stored anywhere. The shared parts are pinned as [shared-code.md](shared-code.md) says: the called
+workflows are those of `gh-reusable-workflows`, the scripts and make targets those of `make-common`.
+Both read what is Podokes's from `build-aux/release.conf`: the application ID, the module, the
+repository and the version policy. `meta/tests/release_conf.rs` holds that file against the
+manifests and packages, and `meta/tests/release_workflows.rs` the two workflows against each other.
+
+A release leaves behind:
+
+- a merged pull request `chore(release): bump version to X.Y.Z` of one commit, which changes the
+  version in `Cargo.toml`, `Cargo.lock`, `meson.build` and the metainfo, and nothing else;
+- the tag `vX.Y.Z` on the merge commit, made only after the gate has passed;
+- a GitHub release with three files built from that commit: `podokes-x86_64.flatpak`,
+  `podokes-aarch64.flatpak` and `flathub-payload.tar`. A `0.x` is a pre-release, so
+  `releases/latest` does not find it.
+
+### Versions
+
+- Tags are `vX.Y.Z`. While none is `1.0.0` or higher, `scripts/release-policy.sh` wants the version
+  to be given and takes only `0.x.y` and `1.0.0`.
+- From `1.0.0` on, a run without a version derives it from the types of the commits since the last
+  release ([AGENTS.md](../../AGENTS.md#commit-messages)). With nothing that ships, it fails.
+- A version is higher than every tag and than the one the tree carries. A tag is never moved or
+  deleted, so a number never stands for two states of the code.
+
+### The gate
+
+`flatpak-release-gate` checks the tree that would be published, on both architectures, before there
+is a tag. It builds the stable manifest offline, as Flathub does, from a `cargo-sources.json` made
+from the tree's `Cargo.lock`, and runs `meson test` in it. The option `fio_check` is on, so the
+bundled fio runs directly, with io_uring or libaio, and does every job of the three tests. Then
+`flatpak-builder-lint` checks the manifest and the exported repository, with the screenshots
+fetched. Its audit reads the advisories, which CI leaves out on a push.
+
+### The payload
+
+`flathub-check` writes what a repository on Flathub would hold: the manifest, with the tag in place
+of the checkout, and every file it names. A dry run also builds it on both architectures from a
+clean folder, which nothing else does. While Flathub has no repository there is nothing to compare
+it with, and that step says so. The payload is attached to the release and pushed nowhere.
+
+### Flathub
+
+A release goes to GitHub only. Two things say so, and `meta/tests/release_conf.rs` refuses one
+without the other:
+
+- `build-aux/flathub/first-submission`, a marker that the shared scripts and workflows read: Flathub
+  has no repository for the application;
+- `FLATHUB := none` in the `Makefile`, before the fragments, so `make release` needs no word more.
+
+Whether Podokes is submitted is decided at `1.0.0` ([roadmap](roadmap.md#m7-public-090-and-100)). If
+it is, both go, and `flathub.mk` and `flathub-release.sh` of make-common come.
+
+### A dry run
+
+`make release-dry-run VERSION=X.Y.Z` runs `release.yaml` on the current branch, as it is on GitHub.
+It resolves the version and makes the bump as a patch, then runs the gate, the check and build of
+the payload and the collection of the assets on the bumped tree. It pushes and opens nothing. Its
+summary has the three results, and it fails unless all passed.
+
+### When a step fails
+
+After each, `make release VERSION=X.Y.Z` goes on from where it stopped.
+
+| Failed | What there is | What to do |
+| --- | --- | --- |
+| The policy or the bump | nothing | correct the version, or what the run says |
+| CI of the bump pull request, which is shown and not waited for | an open pull request | decline the merge and fix the cause on `main`; the next run refreshes the pull request |
+| Deciding | the bump is merged, no tag | re-run if CI or GitHub failed for a moment; if CI really fails on the merge commit, running the same command again finds the same failed run, so fix it on `main` and release the next patch version; if the push was not the one bump commit, revert it and release again |
+| The gate or the payload | the bump is merged, no tag | re-run if a runner or the network failed; otherwise fix it on `main` and release the next patch version, whose bump drops the entry that was never published |
+| Publishing | the gate has passed | re-run: a draft or a published release is finished, never replaced |
+| `release-publish.yaml` was cancelled while it waited | the bump is merged, no tag | "Re-run all jobs": a later push of a version file took its place |
+
+### Set up once
+
+- `main` is protected: a pull request and a green `ci-result`. The bump comes as a pull request too,
+  but `make release` merges it with `gh pr merge --admin`, before its CI has ended, so the rules of
+  the branch have to let the maintainer bypass them as an admin. What stands in for that CI is the one
+  on the merge commit, which `release-publish.yaml` waits for before it gates or tags anything.
+- GitHub Actions may open pull requests. No environment and no secret serves a release.
+- The runtime, fio and libaio of the manifests are nothing that Dependabot knows. The weekly
+  `scheduled-scan.yaml` fails when a newer one is out, and they are moved by hand.
+
+The metainfo, which the rest of this page is about, is
 `data/com.leinardi.Podokes.metainfo.xml.in.in`.
 
 ## The store listing
 
 [Flathub's quality
 guidelines](https://docs.flathub.org/docs/for-app-authors/metainfo-guidelines/quality-guidelines)
-are followed whether or not a submission comes. `meta/tests/metainfo.rs` checks the rules that can be
-counted and `appstreamcli` does not know, `meta/tests/screenshots.rs` the pictures. The answers, as
-of 2026-12-25:
+are followed whether or not a submission comes. `meta/tests/metainfo.rs` checks the rules that can
+be counted and `appstreamcli` does not know, `meta/tests/screenshots.rs` the pictures. The answers,
+as of 2026-12-25:
 
 | Guideline | Answer |
 | --- | --- |
@@ -68,6 +165,6 @@ later ones are the subjects of the `feat` and `fix` commits since the last tag.
 ## The linter
 
 `make flatpak-lint-manifest` checks both manifests, and `make flatpak-lint-repo` the repository that
-`make flatpak-build` exported. While the repository is private the linter cannot fetch the
-screenshots, and it reports them as missing and not mirrored: that is left for the dry run of the
-first release. Before that release it also reports that there is no `<release>`.
+`make flatpak-build` exported. The first is a hook too. The second fetches the screenshots from
+`main` on GitHub, so it reports a new one until its pull request is merged, and before the first
+release it reports that there is no `<release>`.

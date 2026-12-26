@@ -1,0 +1,101 @@
+name: Release publish
+
+# From gx52/.github/workflows/release-publish.yaml at 358c1eb (same author and licence), adapted.
+#
+# The second half of a release (docs/internal/release.md): on the push that merges release.yaml's bump
+# pull request into the trunk, in this order, each job only when the one before succeeded:
+#
+#   decide   gh-reusable-workflows' release-on-merge: the push is the merge of the one bump commit
+#            of version-bump-pr's pull request, and CI passed on the merge commit.
+#   gate     flatpak-release-gate on the merge commit: the Flathub-style build, meson test and the
+#            linters on x86_64 and aarch64, and the advisory audit. A failure stops here: no tag
+#            exists yet, so the version is never published and the next bump drops its metainfo
+#            entry.
+#   flathub  flathub-check, next to the gate: the payload a Flathub pull request would have (the
+#            manifest of the tag with a git source, and what it needs), linted; pushed nowhere.
+#   assets   flatpak-release-assets: the two bundles and the payload as the one artifact the release
+#            attaches, its list checked.
+#   publish  gh-reusable-workflows' simple-tag-and-release: the vX.Y.Z tag on the merge commit,
+#            created by publishing the release with its assets; a 0.x release is a pre-release.
+#
+# Nothing goes to Flathub, which has no repository for the application (docs/internal/release.md,
+# "Flathub").
+#
+# Every step is re-runnable ("Re-run failed jobs"): each reusable workflow finishes what exists.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - meson.build
+      - data/com.leinardi.Podokes.metainfo.xml.in.in
+
+# No concurrency group of its own: GitHub keeps one pending run per group, so a later push of a
+# version file (a Dependabot lock update) would cancel a release run waiting for CI. The reusable
+# workflows serialise what must not race: release-on-merge and simple-tag-and-release each run in
+# a group of their own per repository, never cancelled once running. One window remains: a
+# release push pending behind another run of release-on-merge is replaced by a third version-file
+# push. That run then shows as cancelled; re-run it (docs/internal/release.md, "Recovering a failed run").
+
+permissions: {}
+
+jobs:
+  decide:
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    uses: leinardi/gh-reusable-workflows/.github/workflows/release-on-merge.yaml@4e91d9eec88afd8a3cfea574186010656b820b93 # v1.9.0
+    with:
+      version_command: make -s release-version
+      allowed_files: Cargo.toml Cargo.lock meson.build data/com.leinardi.Podokes.metainfo.xml.in.in
+      ci_workflow: ci.yaml
+      # ci.yaml's flatpak and sdk-checks jobs allow 45 minutes each, plus the queue.
+      ci_timeout_minutes: 90
+
+  gate:
+    needs: decide
+    if: needs.decide.outputs.release == 'true'
+    permissions:
+      contents: read
+    uses: leinardi/gh-reusable-workflows/.github/workflows/flatpak-release-gate.yaml@4e91d9eec88afd8a3cfea574186010656b820b93 # v1.9.0
+    with:
+      container_image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      rust_toolchain: 1.100.1
+      # The newest flatpak-builder entry of ci.yaml; the gate saves none.
+      restore_cache: true
+      # The checks of the bundled fio, as in release.yaml.
+      config_opts: -Dfio_check=true
+
+  flathub:
+    needs: decide
+    if: needs.decide.outputs.release == 'true'
+    permissions:
+      contents: read
+    uses: leinardi/gh-reusable-workflows/.github/workflows/flathub-check.yaml@4e91d9eec88afd8a3cfea574186010656b820b93 # v1.9.0
+    with:
+      tag: ${{ needs.decide.outputs.tag }}
+      container_image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      # The payload names a tag that does not exist yet; the dry run builds it.
+      build_payload: false
+
+  # simple-tag-and-release attaches the files of one artifact.
+  assets:
+    needs: [decide, gate, flathub]
+    if: needs.decide.outputs.release == 'true'
+    permissions:
+      contents: read
+    uses: leinardi/gh-reusable-workflows/.github/workflows/flatpak-release-assets.yaml@4e91d9eec88afd8a3cfea574186010656b820b93 # v1.9.0
+
+  publish:
+    needs: [decide, assets]
+    if: needs.decide.outputs.release == 'true'
+    permissions:
+      contents: write
+    uses: leinardi/gh-reusable-workflows/.github/workflows/simple-tag-and-release.yaml@4e91d9eec88afd8a3cfea574186010656b820b93 # v1.9.0
+    with:
+      version: ${{ needs.decide.outputs.tag }}
+      prerelease: ${{ startsWith(needs.decide.outputs.tag, 'v0.') }}
+      artifact_name: release-assets

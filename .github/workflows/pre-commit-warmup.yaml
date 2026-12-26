@@ -1,10 +1,18 @@
 name: Pre-commit Cache Warm-up
 
-# Saves the pre-commit hook environments the pre-commit-all job of ci.yaml restores, under the same key
-# (pre-commit|<OS>|<resolved Python version>|<hash of .pre-commit-config.yaml>). Started by hand, like
-# ci.yaml, until the repository is public (docs/internal/roadmap.md, M7): run it on main after a change
-# to the hooks. GitHub evicts a cache nobody restored for 7 days.
+# Keeps a main-branch cache of the pre-commit hook environments for pull requests to restore: the
+# pre-commit-all job in ci.yaml and the reviewdog jobs read it under the same key
+# (pre-commit|<OS>|<resolved Python version>|<hash of .pre-commit-config.yaml>). The weekly schedule
+# is eviction insurance: GitHub evicts a cache nobody restored for 7 days.
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - .pre-commit-config.yaml
+      - .github/workflows/pre-commit-warmup.yaml
+  schedule:
+    - cron: "37 3 * * 1"
   workflow_dispatch:
 
 concurrency:

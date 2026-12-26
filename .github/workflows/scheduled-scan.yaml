@@ -1,0 +1,133 @@
+name: Scheduled scan
+
+# Adapted from gx52/.github/workflows/scheduled-scan.yaml at 358c1eb (same author and licence), with
+# the modules of Podokes. A release is checked once, when it is built. Advisories are published every
+# day, GNOME releases a runtime every six months, and Dependabot knows neither the runtime nor the
+# modules of a manifest. So every week the trunk's dependencies are checked again with cargo-deny, and
+# the GNOME runtime, fio and libaio of the manifests are compared with the newest ones. A failure fails
+# the run, which is what makes it visible (no issue is opened): fix it on the trunk.
+#
+# GitHub runs a schedule only from the default branch, with that branch's file and commit: the
+# trunk, main.
+on:
+  schedule:
+    # Mondays, 06:23 UTC: off the hour, when scheduled runs pile up.
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: "${{ github.workflow }} @ ${{ github.ref }}"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # cargo-deny reads the graph through cargo metadata, with the pinned toolchain
+      # (rust-toolchain.toml).
+      - name: Set up Rust
+        run: rustup toolchain install --no-self-update
+
+      - name: Set up cargo-deny
+        uses: leinardi/gh-composite-actions/setup-cargo-deny@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
+
+      # Every cargo-deny check over both workspaces, as ci.yaml's audit job runs it: a new
+      # advisory against a crate nobody touched shows up here. rust.mk passes --workspace.
+      - name: Check the Rust dependencies with cargo-deny
+        run: make rust-deny
+
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flatpak
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends flatpak
+
+      # Both manifests must name the same GNOME runtime. The current one must be on Flathub (a
+      # positive control: a lookup that fails for any other reason fails the run instead of
+      # reading as "no newer runtime"), and the next one must not be.
+      - name: Compare the GNOME runtime with Flathub's newest
+        run: |
+          set -euo pipefail
+          read_runtime() {
+            jq -er '[.runtime, ."runtime-version"] | if all(type == "string") then join(" ") else error("no runtime") end' "$1"
+          }
+          STABLE=$(read_runtime build-aux/com.leinardi.Podokes.json)
+          DEVEL=$(read_runtime build-aux/com.leinardi.Podokes.Devel.json)
+          if [ "$STABLE" != "$DEVEL" ]; then
+            echo "The manifests disagree on the runtime: '$STABLE' (stable) and '$DEVEL' (Devel)." >&2
+            exit 1
+          fi
+          read -r RUNTIME VERSION <<<"$STABLE"
+          if [ "$RUNTIME" != org.gnome.Platform ] || ! [[ "$VERSION" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Expected org.gnome.Platform with a whole version, got '$STABLE'." >&2
+            exit 1
+          fi
+          NEXT=$((VERSION + 1))
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          if ! flatpak remote-info --user flathub "runtime/$RUNTIME/x86_64/$VERSION" >/dev/null; then
+            echo "Could not find $RUNTIME//$VERSION on Flathub, so a newer one cannot be ruled out." >&2
+            exit 1
+          fi
+          if flatpak remote-info --user flathub "runtime/$RUNTIME/x86_64/$NEXT" >/dev/null 2>&1; then
+            echo "::error::GNOME $NEXT ($RUNTIME//$NEXT) is on Flathub; the manifests use $VERSION. Move both manifests and the SDK extensions to it on the trunk."
+            exit 1
+          fi
+          echo "The manifests use $RUNTIME//$VERSION, the newest on Flathub."
+
+  modules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The version in the address of a module's source, against the tags of its project. The current one
+      # must be among them (a positive control, as for the runtime), and none may be newer.
+      - name: Compare fio and libaio with the newest releases
+        run: |
+          set -euo pipefail
+          failed=0
+          compare() {
+            local name=$1 repository=$2 prefix=$3 version tags newest
+            version=$(jq -er '.sources[0].url' "build-aux/modules/$name.json" |
+              sed -nE 's/.*[-_]([0-9]+(\.[0-9]+)+)(\.orig)?\.tar\.[a-z0-9]+$/\1/p')
+            tags=$(git ls-remote --tags --refs "$repository" "$prefix*" |
+              sed -nE "s,.*refs/tags/$prefix([0-9]+(\.[0-9]+)+)\$,\1,p" | sort -V)
+            if [ -z "$version" ] || ! grep -Fxq "$version" <<<"$tags"; then
+              echo "Could not find $name '$version' among the tags of $repository, so a newer one cannot be ruled out." >&2
+              exit 1
+            fi
+            newest=$(tail -n 1 <<<"$tags")
+            if [ "$newest" != "$version" ]; then
+              echo "::error::$name $newest is out; build-aux/modules/$name.json has $version. Move it on the trunk."
+              failed=1
+            else
+              echo "$name $version is the newest."
+            fi
+          }
+          compare fio https://github.com/axboe/fio fio-
+          compare libaio https://pagure.io/libaio.git libaio-
+          exit "$failed"
