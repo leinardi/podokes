@@ -136,11 +136,11 @@ impl CellWidgets {
             .child_spacing(6)
             .line_spacing(3)
             .hexpand(true)
+            .accessible_role(gtk::AccessibleRole::Presentation)
             .build();
         parts.append(&speed);
         parts.append(&marks);
         parts.append(&line);
-        parts.update_state(&[gtk::accessible::State::Hidden(true)]);
         let frame = gtk::Box::builder()
             .hexpand(true)
             .accessible_role(gtk::AccessibleRole::Group)

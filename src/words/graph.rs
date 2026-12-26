@@ -18,7 +18,7 @@
 use bench::{schedule::BLOCK_SIZE_ROUNDS, state::Direction};
 use gettextrs::gettext;
 
-use super::format;
+use super::{format, result};
 use crate::i18n::{gettext_f, ngettext_f};
 
 /// The whole graph of block sizes, for who does not see it.
@@ -29,8 +29,7 @@ pub(crate) fn block_sizes_summary() -> String {
 }
 
 pub(crate) fn with_unit(bytes_per_second: u64) -> String {
-    let speed = format::speed(bytes_per_second);
-    gettext_f("{speed} MB/s", &[("speed", &speed)])
+    result::with_unit(&format::speed(bytes_per_second))
 }
 
 pub(crate) fn block_size() -> String {

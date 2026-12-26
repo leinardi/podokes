@@ -285,10 +285,6 @@ pub(crate) fn reference_named(label: &str) -> String {
     gettext_f("Reference, {label}", &[("label", label)])
 }
 
-pub(crate) fn speed_in_sentence(speed: &str) -> String {
-    gettext_f("{speed} MB/s", &[("speed", speed)])
-}
-
 pub(crate) fn not_measured_in_sentence() -> String {
     gettext("not measured")
 }
