@@ -288,9 +288,16 @@ fn a_deletion_that_is_refused_keeps_the_selection(demo: &Demo) {
     demo.act("state", Some(State::Running.id()));
     demo.wait_for_run(State::Running, PlaceId::Home);
     window_action(demo, "win.history", None);
+    until("the banner of the test", || {
+        says(demo, "Quick Test running on Home")
+    });
     demo.window.select_results(chosen);
     until("the selection during a test", || {
-        says(demo, "1 Result Selected")
+        says(demo, "1 Result Selected")?;
+        check(
+            says(demo, "Quick Test running on Home").is_err(),
+            "the banner of the test makes room for the selection",
+        )
     });
     assert_eq!(
         demo.window.delete_button(),

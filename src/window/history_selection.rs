@@ -186,6 +186,13 @@ impl Window {
         imp.content_bar.set_visible(!is_selecting);
         imp.selection_bar.set_visible(is_selecting);
         imp.select_results.set_visible(has_results && !is_selecting);
+        // The selection has the buttons that matter while it is open, so the banner of a test makes room (ui.md,
+        // rule 15).
+        let elsewhere = app.test_elsewhere().filter(|_| !is_selecting);
+        imp.banner.set_revealed(elsewhere.is_some());
+        if let Some(title) = elsewhere {
+            imp.banner.set_title(&title);
+        }
     }
 
     /// Deletes the results that are selected. When that is refused they are selected again.

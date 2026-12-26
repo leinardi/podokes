@@ -512,7 +512,7 @@ Pure functions over what a job reported and what the drive counted:
   the drive counts and fio does not say, so other programs' reads show only beyond twice the job's
   speed in the time that was not measured; what they write shows at once.
 - **Limited by the processor**: fio's own processor time at 90 % of a core or more.
-- **Results**: the median and the range of the repeats; "varied a lot" by ui.md's provisional rule.
+- **Results**: the median and the range of the repeats; "varied a lot" by rule 24 of ui.md.
 - **Comparison**: "faster" or "slower" only when the ranges do not overlap and the medians differ by
   more than 5 %; values of different settings, of stopped runs or not from the drive are not
   comparable ([spike 4](internal/research/spikes/04-repeatability.md)). That is decided from what the
@@ -526,7 +526,8 @@ Pure functions over what a job reported and what the drive counted:
   hold for that long is told apart from none. A curve is uneven when its speeds swing around the
   level by more than the provisional share of ui.md.
 - **Warnings before a start**: a busy drive, a busy processor, the battery and the power saver, from
-  two readings 5 s apart, with the provisional thresholds of ui.md.
+  two readings 5 s apart, with the thresholds of ui.md, of which that of the busy drive is
+  provisional.
 - **Estimates**: from the schedule and the speeds known for the place, refined after each step.
 
 ### Run state

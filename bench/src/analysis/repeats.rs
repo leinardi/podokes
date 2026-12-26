@@ -19,9 +19,10 @@ use serde::{Deserialize, Serialize};
 /// Two medians have to differ by more than this, in percent of the reference, besides ranges that do
 /// not overlap (spike 4: at most 0.8 % false alarms with five repeats).
 const DIFFERENCE_PERCENT: u64 = 5;
-/// Provisional. The range, in percent of the median, above which the repeats varied a lot.
+/// The range, in percent of the median, above which the repeats varied a lot. On real drives it marks one whose writes
+/// vary, and none of the steady ones.
 const VARIED_PERCENT: u64 = 25;
-/// Provisional. Fewer repeats than this say nothing of how a value varies.
+/// Fewer repeats than this say nothing of how a value varies. A definition, not measured.
 const VARIED_REPEATS: usize = 3;
 /// The share of the highest median, in percent, that counts as full speed. A definition, not
 /// measured.

@@ -1515,6 +1515,12 @@ not protected yet.
    - What differs is corrected, or ui.md says what was decided instead and why.
    - Every value that is marked provisional in ui.md or in the code is measured, or stays marked.
    - Done when: DW, plus a table names each rule and state with where it was seen, and none is open.
+     **Done** on 2026-12-26, but for the green CI run: the [audit](audit.md) has the table, what
+     changed for users and what could not be checked. At the wish of the maintainer it has a row for
+     each rule, and the states together. `make demo-check` looks at the room of every text and at what
+     a screen reader is told in every state, and at the keyboard alone in 24 main ones, and a fault
+     planted in each fails. Two provisional values are settled; the others stay marked, each with its
+     evidence.
 7. **(code) The documentation.** The site from GX52's setup, with pages for users: what the three
    tests measure, what "verified" means and what it does not, what a test writes to the drive, how
    two results are compared, the command line, and what a shared result and a report hold.
