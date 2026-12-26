@@ -80,5 +80,19 @@
   </screenshots>
   <!-- Newest first; make release-bump writes the entry of each new version below the opening line. -->
   <releases>
+    <release version="0.9.0" date="2026-12-26">
+      <description translate="no">
+        <ul>
+          <li>Test how fast a drive reads and writes, with large files and with small pieces</li>
+          <li>See for each result whether the drive's own counters confirm it</li>
+          <li>Find out which block size a program needs for full speed</li>
+          <li>Find out whether a drive slows down during a long write, and after how much</li>
+          <li>See what held a drive back, such as a slow port, encryption or a busy processor</li>
+          <li>Keep a history with notes, mark a baseline and compare results</li>
+          <li>Share a result as an image, as text for a forum, or as JSON and CSV</li>
+          <li>Run the tests and read the history from the command line too</li>
+        </ul>
+      </description>
+    </release>
   </releases>
 </component>
