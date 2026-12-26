@@ -68,6 +68,6 @@ later ones are the subjects of the `feat` and `fix` commits since the last tag.
 ## The linter
 
 `make flatpak-lint-manifest` checks both manifests, and `make flatpak-lint-repo` the repository that
-`make flatpak-build` exported. While the repository is private the linter cannot fetch the
-screenshots, and it reports them as missing and not mirrored: that is left for the dry run of the
-first release. Before that release it also reports that there is no `<release>`.
+`make flatpak-build` exported. The first is a hook too. The second fetches the screenshots from
+`main` on GitHub, so it reports a new one until its pull request is merged, and before the first
+release it reports that there is no `<release>`.

@@ -7,22 +7,20 @@ can be trusted: a quick test, block sizes and a sustained write, run by fio and 
 drive's own counters, with a history to compare them. The application ID is `com.leinardi.Podokes`;
 Flatpak is the main channel.
 
-It is written in Rust with gtk4-rs, libadwaita and Blueprint. The trunk is `main`. The repository,
-`leinardi/podokes` on GitHub, is private until task 2 of M7 of the
-[roadmap](docs/internal/roadmap.md), which holds the order of the work, the tasks of the current
-milestone and their results; what to build is in [`docs/architecture.md`](docs/architecture.md) and
-[`docs/internal/ui.md`](docs/internal/ui.md), and why is in the
-[research](docs/internal/research/README.md).
+It is written in Rust with gtk4-rs, libadwaita and Blueprint. The trunk is `main`. The repository is
+`leinardi/podokes` on GitHub. The [roadmap](docs/internal/roadmap.md) holds the order of the work,
+the tasks of the current milestone and their results; what to build is in
+[`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
+why is in the [research](docs/internal/research/README.md).
 
 **State**: M0 to M6 are complete, but for the maintainer's look at the pictures; M7 (public, `0.9.0`
-and `1.0.0`) has begun. In place are the tooling, the Cargo workspaces, the Meson
-build, the Flatpak manifests with fio, the CI workflows, the `machine` crate with the recorded trees
-of four computers, the `bench` crate with records of real drives as test data, the command line
-(`run`, `places`, `history`, `export`, `report`), the window with its sidebar of places, the page of
-a place, those of the three tests while they run and when they have ended, the history, comparisons,
-sharing, the preferences and the support report, and a demo mode. While the repository is
-private the workflows start by hand only, and rarely: the roadmap has the cap. The review of pull
-requests is on `main` and is skipped until then.
+and `1.0.0`) has begun. In place are the tooling, the Cargo workspaces, the Meson build, the Flatpak
+manifests with fio, the CI workflows, the `machine` crate with the recorded trees of four computers,
+the `bench` crate with records of real drives as test data, the command line (`run`, `places`,
+`history`, `export`, `report`), the window with its sidebar of places, the page of a place, those of
+the three tests while they run and when they have ended, the history, comparisons, sharing, the
+preferences and the support report, and a demo mode. CI runs on every pull request and every push to
+`main`, and every pull request is [reviewed](#pull-request-reviews).
 
 Layout: a Cargo workspace with `podokes` (the application, in `src/`), `bench` (tests, the runner of
 fio, verification, records; no GTK) and `machine` (places, drives, counters; no GTK), built by Meson
@@ -167,7 +165,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `machine/src/{capture,inventory,recording,redact,validate}.rs`, `machine/examples/capture/**` | `make verify`, `make machine-capture`, then `capture --snapshot` of this machine with the built tool |
 | `meta/**` | `make verify` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --manifest-path meta/Cargo.toml --locked`, `make help` |
-| `.github/workflows/**` | `pre-commit run actionlint --all-files`, `cargo test --manifest-path meta/Cargo.toml --locked` |
+| `.github/workflows/**`, `.github/ci-changes.rules` | `pre-commit run actionlint --all-files`, `cargo test --manifest-path meta/Cargo.toml --locked` |
 | `.ai-code-review.yaml` | `uvx check-jsonschema --schemafile https://raw.githubusercontent.com/leinardi/ai-code-review/v1/schema/settings.schema.json .ai-code-review.yaml` (network) |
 | `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |
 | `docs/**/*.md`, other Markdown, `.agents/skills/**` | `pre-commit run markdownlint-cli2 --all-files` (relative links and fragments; without `--all-files`, pre-commit hides unstaged edits from the hook) |
@@ -176,8 +174,7 @@ Run before considering an edit done. `make check` applies to every row.
 
 [ai-code-review](https://github.com/leinardi/ai-code-review) reviews every pull request with Claude
 (`.github/workflows/ai-review.yaml`, settings in `.ai-code-review.yaml`; the versions on `main`
-count). The App `leinardi-ai-review-public` posts the results. It is skipped while the repository is
-private.
+count). The App `leinardi-ai-review-public` posts the results.
 
 - **It starts by itself** when a pull request is opened, marked ready or pushed to. Comment `/review`,
   with nothing else in the comment, to get a review again or after a failed one. Every review uses the

@@ -1,16 +1,26 @@
 name: CI
 
 # Adapted from gx52/.github/workflows/ci.yaml at 6b0934e (same author and licence), with the smoke test
-# of Cautes. It runs only when started by hand: the repository is private until M7 of
-# docs/internal/roadmap.md, which adds the push and pull_request triggers together with the jobs that
-# serve pull requests alone. Every run checks everything, the advisories included, and ci-result is the
-# verdict (meta/tests/ci_gates.rs, meta/tests/ci_wiring.rs).
+# of Cautes. The authoritative checks run on every pull request and every push to main; the reviewdog
+# jobs only annotate pull requests. A pull request that changes no dependency input skips the advisory
+# audit, as the changes job decides (.github/ci-changes.rules); a push or a dispatch skips only that, so
+# a newly published advisory does not turn main red: the release gate and the weekly scan look for one.
+# ci-result is the one required check, and the one a release waits for, on the push of the exact commit
+# it releases.
 on:
+  pull_request:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 concurrency:
-  group: "${{ github.workflow }} @ ${{ github.ref }}"
-  cancel-in-progress: true
+  # A pull request's runs share one group per branch, so a newer push cancels the older run. Every
+  # other run (a push to main, a dispatch) gets a group of its own: GitHub keeps only one pending
+  # run per group, so a shared group would let a newer push replace a queued run, and
+  # release-publish.yaml needs CI to have passed on that exact commit.
+  group: "${{ github.workflow }} @ ${{ github.event_name == 'pull_request' && github.event.pull_request.head.label || github.run_id }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Nothing by default: every job states the permissions it needs.
 permissions: {}
@@ -49,7 +59,8 @@ jobs:
           shared-key: ci-pre-commit
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # An exact release, the one pre-commit-warmup.yaml names: the version is part of the cache key.
+      # An exact release, the one pre-commit-warmup.yaml and the reviewdog jobs name: the version is
+      # part of the cache key.
       - name: Set up Python
         id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -83,8 +94,8 @@ jobs:
 
   # The meta-tests, with the clippy and rustdoc gates of their workspace (meta/Cargo.toml), which
   # needs no GTK: they read the git checkout (git ls-files, scratch repositories), which a Flatpak
-  # build does not have. The cache is saved only on main, the one ref whose caches every other
-  # branch can restore.
+  # build does not have. The cache is saved only on main, the one ref whose caches every pull
+  # request can restore.
   meta:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -117,9 +128,31 @@ jobs:
       - name: Check the documentation of the meta-tests
         run: make rust-doc-meta
 
-  # cargo-deny's licences, bans and sources over both workspaces. Offline (--frozen, after a fetch of
-  # each lock) and without the advisories, so one published against an untouched crate fails the audit
-  # job alone.
+  # What the run may skip: the audit, unless the change touches what cargo-deny reads. The action
+  # compares the merge commit the run checked out with its first parent, so it needs both, and reads
+  # the rules of that parent. Anything it cannot establish runs every check.
+  changes:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      deps: ${{ steps.changes.outputs.deps }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Decide what the change can affect
+        id: changes
+        uses: leinardi/gh-composite-actions/ci-changes@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
+
+  # cargo-deny's licences, bans and sources over both workspaces, on every change. Offline (--frozen,
+  # after a fetch of each lock) and without the advisories, so one published against a crate the
+  # change did not touch cannot fail it: the audit job runs them.
   deny:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -150,8 +183,14 @@ jobs:
       - name: Check dependencies with cargo-deny (licences, bans, sources)
         run: make rust-deny-offline
 
-  # cargo-deny with every check, the RustSec advisories included (the database needs the network).
+  # cargo-deny with every check, the RustSec advisories included (the database needs the network),
+  # on a pull request that changes what it reads or a path the rules do not know; Dependabot's cargo
+  # pull requests qualify. A push or a dispatch skips it: the release gate audits the commit a
+  # release publishes, and scheduled-scan.yaml audits main weekly. Skipped only on an explicit
+  # deps=false.
   audit:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.deps != 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -184,7 +223,7 @@ jobs:
   # --ccache and caches .flatpak-builder; the Devel build keeps cargo's home and target directory in its
   # ccache directory (src/meson.build), so the dependencies are compiled once per key. The action saves
   # only under a key it did not restore, so the key covers what invalidates them: the lock file, the
-  # toolchain and the modules. Only main saves the entry, which every other branch can restore.
+  # toolchain and the modules. Only main saves the entry, which every pull request can restore.
   # The action's --install-deps-from updates the runtimes the image ships; on overlayfs that
   # update fails with "Invalid cross-device link" (renaming a directory of an image layer), and
   # flatpak-builder then segfaults, on some runner hosts only. An anonymous volume on
@@ -210,15 +249,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The runner of a private repository on x86-64 has 1.6 GB free once the image is unpacked, and the
-      # Rust extension wants 1.8. The runner's own tools, which this job does not use, are mounted here.
-      - name: Free the disk of a small runner
-        if: github.event.repository.private
-        run: |
-          df -h /var/lib/flatpak
-          rm -rf /__t/*
-          df -h /var/lib/flatpak
-
       - name: Build the Devel Flatpak and run meson test
         uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
         with:
@@ -240,9 +270,9 @@ jobs:
   # Each command is the one of a hook pre-commit-all skips (cargo-clippy, blueprint-format,
   # meson-format), plus the rustdoc gate of make verify, all for the application's workspace: the
   # meta job checks the other one, and the tests of podokes, bench and machine run in the flatpak
-  # job's meson test. Cargo's target directory and home are in the checkout, so they are cached between runs, keyed on
-  # the architecture, Cargo.lock and the toolchain pin, and saved on main only, like the other build
-  # caches.
+  # job's meson test. Cargo's target directory and home are in the checkout, so they are cached between
+  # runs, keyed on the architecture, Cargo.lock and the toolchain pin, and saved on main only, like the
+  # other build caches.
   sdk-checks:
     runs-on: ubuntu-26.04
     timeout-minutes: 45
@@ -258,15 +288,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # The runner of a private repository on x86-64 has 1.6 GB free once the image is unpacked, and the
-      # Rust extension wants 1.8. The runner's own tools, which this job does not use, are mounted here.
-      - name: Free the disk of a small runner
-        if: github.event.repository.private
-        run: |
-          df -h /var/lib/flatpak
-          rm -rf /__t/*
-          df -h /var/lib/flatpak
 
       # The extension of the Devel manifest; the SDK is the image's, left as it is.
       - name: Install the Rust SDK extension
@@ -312,17 +333,184 @@ jobs:
             .cargo-home
           key: sdk-checks|${{ runner.arch }}|${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
 
-  # The one job that stands for the rest: it always runs, and fails unless every other job succeeded. A
-  # new job is added to needs and to jobs.
+  actionlint:
+    # Reports inline PR review comments over a diff range; a manual dispatch has
+    # neither a pull request to comment on nor a base ref to diff against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # reviewdog posts findings as pull request review comments
+    # (-reporter=github-pr-review), not as checks.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run actionlint via pre-commit + reviewdog
+        uses: leinardi/gha-pre-commit-reviewdog-actions/actionlint@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          python-version: "3.15.3"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  pre-commit-hooks:
+    # Reports inline PR review comments over a diff range; a manual dispatch has
+    # neither a pull request to comment on nor a base ref to diff against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # reviewdog posts findings as pull request review comments
+    # (-reporter=github-pr-review), not as checks.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run pre-commit hooks + reviewdog diff
+        uses: leinardi/gha-pre-commit-reviewdog-actions/pre-commit-hooks@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          python-version: "3.15.3"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          hooks: |
+            check-merge-conflict
+            end-of-file-fixer
+            trailing-whitespace
+            check-yaml
+            check-json
+            check-toml
+            check-xml
+            check-added-large-files
+
+  markdownlint:
+    # Reports inline PR review comments over a diff range; a manual dispatch has
+    # neither a pull request to comment on nor a base ref to diff against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # reviewdog posts findings as pull request review comments
+    # (-reporter=github-pr-review), not as checks.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run markdownlint-cli2 via pre-commit + reviewdog
+        uses: leinardi/gha-pre-commit-reviewdog-actions/markdownlint-cli2@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          python-version: "3.15.3"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  shellcheck:
+    # Reports inline PR review comments over a diff range; a manual dispatch has
+    # neither a pull request to comment on nor a base ref to diff against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # reviewdog posts findings as pull request review comments
+    # (-reporter=github-pr-review), not as checks.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run shellcheck via pre-commit + reviewdog
+        uses: leinardi/gha-pre-commit-reviewdog-actions/shellcheck@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          python-version: "3.15.3"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  yamllint:
+    # Reports inline PR review comments over a diff range; a manual dispatch has
+    # neither a pull request to comment on nor a base ref to diff against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # reviewdog posts findings as pull request review comments
+    # (-reporter=github-pr-review), not as checks.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run yamllint via pre-commit + reviewdog
+        uses: leinardi/gha-pre-commit-reviewdog-actions/yamllint@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          python-version: "3.15.3"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  conventional-commits:
+    # The release version is derived from the commit types since the last tag,
+    # so a commit nobody can classify is a release nobody can version. The local
+    # commit-msg hook only runs where `make pre-commit-install` was run; this job
+    # is the check that no commit skips. It runs the repository's own
+    # conventional-pre-commit hook, so --force-scope applies here too, and it
+    # skips merge commits. Pull requests land as merge commits (AGENTS.md), so
+    # every commit counts and the pull-request title never becomes one.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # The action takes no token and only prints annotations.
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Validate the commit messages
+        uses: leinardi/gha-pre-commit-reviewdog-actions/conventional-commits@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          python-version: "3.15.3"
+
+  # The one required check that stands for the rest: GitHub counts a skipped required job as
+  # passing, so this job always runs and decides. Every needed job must succeed, changes included,
+  # except conventional-commits off a pull request and the audit where the changes job decided
+  # exactly deps=false. The reviewdog jobs (actionlint, pre-commit-hooks, markdownlint, shellcheck,
+  # yamllint) only annotate and are not needed: pre-commit-all runs the same hooks on every file. A
+  # new gate is added to needs and to jobs (meta/tests/ci_gates.rs, meta/tests/ci_wiring.rs).
   ci-result:
     if: always()
     needs:
       - pre-commit-all
       - meta
+      - changes
       - deny
       - audit
       - flatpak
       - sdk-checks
+      - conventional-commits
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}
@@ -332,4 +520,5 @@ jobs:
         uses: leinardi/gh-composite-actions/ci-result@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           needs: ${{ toJSON(needs) }}
-          jobs: pre-commit-all meta deny audit flatpak sdk-checks
+          jobs: pre-commit-all meta changes deny audit flatpak sdk-checks conventional-commits
+          skips: conventional-commits:non-pr audit:deps
