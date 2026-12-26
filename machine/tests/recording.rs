@@ -21,7 +21,7 @@ mod common;
 #[expect(dead_code, reason = "these tests use the writer only")]
 mod publish;
 
-use std::{fs, path::Path, process::Command};
+use std::{env, fs, path::Path, process::Command};
 
 use common::{MOUNTINFO, machine_fakes, machine_tree, read_all};
 use machine::{
@@ -38,8 +38,16 @@ fn recorded(recorder: Recorder) -> Recording {
     recorder.finish("/data", &mut redactor)
 }
 
+/// Runs git in `directory`, and nowhere else: under a commit in a linked worktree git tells its hooks
+/// where the real repository is, and a git that inherits that commits there.
 fn git(directory: &Path, arguments: &[&str]) {
-    let status = Command::new("git")
+    let mut command = Command::new("git");
+    for (name, _) in env::vars_os() {
+        if name.to_string_lossy().starts_with("GIT_") {
+            command.env_remove(name);
+        }
+    }
+    let status = command
         .args(["-c", "user.name=test", "-c", "user.email=test@example.com"])
         .args([
             "-c",
@@ -82,6 +90,27 @@ fn a_recording_replays_what_was_read() {
             "{directory}"
         );
     }
+}
+
+/// The control of [`git`]: the test above, started as a commit hook of a linked worktree is, leaves
+/// the repository it is told of as it was.
+#[test]
+fn the_repository_of_a_commit_hook_is_left_alone() {
+    let real = tempfile::tempdir().expect("a temporary directory");
+    git(real.path(), &["init", "--quiet"]);
+    let directory = real.path().join(".git");
+    let config = || fs::read_to_string(directory.join("config")).expect("its settings");
+    let before = config();
+    let status = Command::new(env::current_exe().expect("this program"))
+        .args(["--exact", "a_recording_replays_what_was_read"])
+        .env("GIT_DIR", &directory)
+        .env("GIT_INDEX_FILE", directory.join("index"))
+        .status()
+        .expect("this program starts");
+    assert!(status.success());
+    assert_eq!(config(), before);
+    assert!(!directory.join("index").exists());
+    assert!(!directory.join("logs").exists(), "nothing was committed");
 }
 
 #[test]
