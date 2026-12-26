@@ -101,13 +101,19 @@ fn the_repository_of_a_commit_hook_is_left_alone() {
     let directory = real.path().join(".git");
     let config = || fs::read_to_string(directory.join("config")).expect("its settings");
     let before = config();
-    let status = Command::new(env::current_exe().expect("this program"))
+    let output = Command::new(env::current_exe().expect("this program"))
         .args(["--exact", "a_recording_replays_what_was_read"])
         .env("GIT_DIR", &directory)
         .env("GIT_INDEX_FILE", directory.join("index"))
-        .status()
+        .output()
         .expect("this program starts");
-    assert!(status.success());
+    let said = String::from_utf8_lossy(&output.stdout);
+    // A name that no test has any more would succeed too.
+    assert!(
+        output.status.success() && said.contains("1 passed"),
+        "{said}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert_eq!(config(), before);
     assert!(!directory.join("index").exists());
     assert!(!directory.join("logs").exists(), "nothing was committed");
