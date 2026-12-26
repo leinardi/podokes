@@ -491,7 +491,8 @@ fn every_ending_has_its_sentence_everywhere() {
         assert!(said.names_course(), "{sentence}");
         let clause = sentence.trim_end_matches('.');
         assert_eq!(said.row, clause);
-        assert_eq!(said.notification, format!("KINGSTON: {sentence}"));
+        let told = format!("KINGSTON on DataTraveler 2.0: {sentence}");
+        assert_eq!(said.notification, told);
         assert!(
             said.text.iter().any(|line| line == sentence),
             "{:?}",
@@ -599,9 +600,9 @@ fn nothing_is_concluded_without_the_evidence() {
             assert_eq!(said.notes(), [note]);
             assert!(said.text.iter().any(|line| line == note), "{:?}", said.text);
             let end = if control.how == How::Stopped {
-                "KINGSTON: stopped early."
+                "KINGSTON on DataTraveler 2.0: stopped early."
             } else {
-                "KINGSTON: finished, but whether the speed fell is not known."
+                "KINGSTON on DataTraveler 2.0: finished, but whether the speed fell is not known."
             };
             assert_eq!(said.notification, end);
             assert_eq!(said.page.figures[0].line, "Over the whole run");

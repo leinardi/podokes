@@ -412,6 +412,11 @@ fn result(run: &LiveRun) -> Option<(String, Option<Doubt>)> {
     Some((clause, doubt))
 }
 
+/// What a notification of `run` is about: its place, with the drive where that is known.
+fn subject_of(run: &LiveRun) -> String {
+    words::subject(&run.subject.place, run.subject.drive.as_deref())
+}
+
 /// What there is to say of block sizes that ended as `how` says; none for the other tests, and where the end alone
 /// says it.
 fn of_block_sizes(run: &LiveRun, how: &How) -> Option<String> {
@@ -420,7 +425,7 @@ fn of_block_sizes(run: &LiveRun, how: &How) -> Option<String> {
     }
     let found = match how {
         How::Finished => run.measured().full_speeds(),
-        How::Stopped => return Some(words::about(&run.subject.place, &words::stopped_early())),
+        How::Stopped => return Some(words::about(&subject_of(run), &words::stopped_early())),
         How::LimitReached | How::Failed(_) => return None,
     };
     let clause = words::full_speed_found(found.map(|found| found.reading.from));
@@ -429,7 +434,7 @@ fn of_block_sizes(run: &LiveRun, how: &How) -> Option<String> {
             value.id.direction == Direction::Reading && matches!(value.trust, Trust::NotVerified(_))
         });
     let doubt = has_doubt.then_some(Doubt::NotVerified);
-    said(&run.subject.place, Some(&(clause, doubt)))
+    said(&subject_of(run), Some(&(clause, doubt)))
 }
 
 /// What there is to say of a sustained write that ended as `how` says; none for the other tests, and where the end
@@ -446,7 +451,7 @@ fn of_sustained(run: &LiveRun, how: &How) -> Option<String> {
     let is_doubted = |value: &ValueResult| matches!(value.trust, Trust::NotVerified(_));
     let has_doubt = run.state().results().values.iter().any(is_doubted);
     let doubt = has_doubt.then_some(Doubt::NotVerified);
-    said(&run.subject.place, Some(&(clause, doubt)))
+    said(&subject_of(run), Some(&(clause, doubt)))
 }
 
 /// The result of `subject` in a sentence, with the doubt there is.
@@ -468,7 +473,7 @@ impl Notification {
     /// The end of `run`; one without an end did not begin.
     pub(crate) fn of(run: &LiveRun) -> Self {
         let test = run.test();
-        let subject = words::subject(&run.subject.place, run.subject.drive.as_deref());
+        let subject = subject_of(run);
         let Some(end) = &run.state().end else {
             return Self {
                 title: run::failed_title(test.kind),
