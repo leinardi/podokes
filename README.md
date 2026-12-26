@@ -7,10 +7,12 @@
 
 <p align="center">
   <a href="https://github.com/leinardi/podokes/actions/workflows/ci.yaml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/leinardi/podokes/ci.yaml?branch=main&style=flat-square"></a>
+  <a href="https://github.com/leinardi/podokes/actions/workflows/docs.yaml"><img alt="Docs" src="https://img.shields.io/github/actions/workflow/status/leinardi/podokes/docs.yaml?branch=main&label=docs&style=flat-square"></a>
   <a href="COPYING.txt"><img alt="License" src="https://img.shields.io/github/license/leinardi/podokes?style=flat-square"></a>
 </p>
 
 <p align="center">
+  <a href="https://leinardi.github.io/podokes/">Documentation</a> ·
   <a href="#-installation">Install</a> ·
   <a href="#-usage">Usage</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -21,25 +23,22 @@
     src="data/screenshots/quick-test.png" width="800">
 </p>
 
-Podokes (/poˈdɔː.kɛːs/, "poh-DAW-kess") is a GNOME application that measures how fast a drive reads
-and writes. A speed can come from the computer's memory instead of the drive, so Podokes compares each
-result with what the drive itself counted, and calls it verified only when the two agree.
-
-Where the drive behind a folder is not known, as with a network share or a ZFS pool, the result says
-that it is not verified. Verified means that the data came from the drive or went to it. It does not
-mean that the drive is healthy, or that every program will reach this speed.
+Podokes is a GNOME application that measures how fast a drive reads and writes. A speed can come from
+the computer's memory instead of the drive, so Podokes compares each result with what the drive itself
+counted, and calls it verified only when the two agree.
+[Can the result be trusted?](https://leinardi.github.io/podokes/trust/) says what that proves, and what
+it does not.
 
 ## ✨ Features
 
-- **Quick Test:** large files and small pieces, read and written, repeated to show how much the
-  values vary.
-- **Block Sizes:** the speed at 13 block sizes, and the smallest that reaches full speed.
-- **Sustained Write:** one long write, to see whether the drive slows down, and after how much.
-- **What held it back:** a slow port, encryption, a busy processor or another program, where that is
-  known.
-- **History:** notes, baselines, and comparisons that say "faster" only when the difference is larger
-  than the variation of the drive.
-- **Sharing:** a result as an image, as text for a forum, or as JSON and CSV.
+- **Results you can trust:** checked against the drive's own counters, and marked when they varied or
+  another program was in the way.
+- **Three tests, three questions:** how fast is the drive, which block size reaches full speed, and
+  does a long write slow down?
+- **What held it back:** a slow slot, a USB 2.0 connection, encryption or a busy processor, where that
+  is known.
+- **History and sharing:** compare before and after a change, and share a result as an image, as text
+  for a forum, or as JSON and CSV.
 
 <p align="center">
   <img alt="A sustained write that fell from 3,390 to 1,550 MB/s after about 101 GB"
@@ -53,28 +52,24 @@ Podokes is a Flatpak for x86-64 and aarch64. Download the bundle for your comput
 Flathub, where the GNOME runtime comes from:
 
 ```bash
-flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak remote-add --user --if-not-exists flathub \
+  https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user ./podokes-x86_64.flatpak
 flatpak run com.leinardi.Podokes
 ```
 
-A bundle does not update itself: install a newer one the same way.
-
 ## 🚀 Usage
 
-Choose a place in the sidebar and press **Start Quick Test**. The test writes a temporary file there
-and removes it afterwards; Podokes says how much it may write before it starts. It never needs root,
-and your own files are not touched.
+Choose a place in the sidebar and press **Start Quick Test**. The test writes a temporary file there,
+up to 12 GB in all with the usual settings (23 GB on Btrfs), and removes it afterwards. The amount is
+shown before the start, and your own files are not touched.
 
-The tests and the history are on the command line too:
+The tests and the history are on the command line too; `help` in place of `run quick` lists the
+commands:
 
 ```bash
-flatpak run com.leinardi.Podokes places
 flatpak run com.leinardi.Podokes run quick
-flatpak run com.leinardi.Podokes history
 ```
-
-`flatpak run com.leinardi.Podokes help` lists every command, and `help run` the options of one.
 
 ## 🛠️ Building from source
 
@@ -84,9 +79,14 @@ make meson-compile
 make meson-run
 ```
 
-This builds the development version, which installs beside the stable one. The packages it needs and
-the Flatpak build are in [CONTRIBUTING.md](CONTRIBUTING.md#prerequisites), and how the code is laid
-out is in the [architecture](docs/architecture.md).
+This builds the development version, which has data of its own.
+The packages it needs and the Flatpak build are in [CONTRIBUTING.md](CONTRIBUTING.md#prerequisites),
+and how the code is laid out is in the [architecture](docs/architecture.md).
+
+## 🏛️ The name
+
+Podokes is said /poˈdɔː.kɛːs/, "poh-DAW-kess". It is the ancient Greek *podōkēs* (ποδώκης),
+"swift-footed", which Homer calls Achilles.
 
 ## 🤝 Contributing
 
