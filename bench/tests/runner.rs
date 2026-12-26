@@ -691,8 +691,13 @@ fn a_folder_that_cannot_be_removed_is_told_and_stays_on_the_list() {
 
 #[test]
 fn a_drive_that_is_not_known_gives_values_that_are_not_verified() {
-    let mut bed = Bed::new(WORK);
+    // The first job goes on until the time was told three times, however fast the computer is.
+    let mut bed = Bed::new(&format!(
+        "until [[ -e $here/told ]]; do sleep 0.01; done; {WORK}"
+    ));
     bed.mount().behind = Behind::NotOneDrive(NotOneDrive::Network);
+    let told = bed.path("fio/told");
+    let mut lives = 0;
     let mut events = Vec::new();
     let finished = bed
         .run_with(
@@ -700,7 +705,15 @@ fn a_drive_that_is_not_known_gives_values_that_are_not_verified() {
             &FakeClock::new(),
             &whole_file,
             &Stop::new(),
-            &mut |event| events.push(event.clone()),
+            &mut |event| {
+                if matches!(event.kind, EventKind::Live(_)) {
+                    lives += 1;
+                    if lives == 3 {
+                        fs::write(&told, "").unwrap();
+                    }
+                }
+                events.push(event.clone());
+            },
         )
         .unwrap();
     assert_eq!(how(&finished), How::Finished);
@@ -714,7 +727,7 @@ fn a_drive_that_is_not_known_gives_values_that_are_not_verified() {
         .windows(2)
         .filter(|pair| pair[1].at.saturating_sub(pair[0].at) < SECOND / 4)
         .count();
-    assert!(!live.is_empty() && near == 0, "{live:?}");
+    assert!(live.len() >= 3 && near == 0, "{live:?}");
     for value in &finished.state.values {
         assert_eq!(value.trust(), Some(Trust::NotVerified(Unverified::NoDrive)));
     }
