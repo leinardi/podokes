@@ -371,8 +371,9 @@ pub(crate) fn block_size_column() -> String {
     gettext("Block size")
 }
 
+/// The amounts of the curves are what the drive counted, for every program (ui.md, rule 42).
 pub(crate) fn written_column() -> String {
-    gettext("Written")
+    gettext("The drive wrote")
 }
 
 /// What is below the list of block sizes, whose values are medians of `repeats`. `has_dash` is whether one is missing.
