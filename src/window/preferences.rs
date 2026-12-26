@@ -23,7 +23,7 @@ use gtk::{
     glib::{self, clone},
 };
 
-use super::Window;
+use super::{Window, toast::toast};
 use crate::{
     application::results::Kept,
     history_view::Obstacle,
@@ -99,6 +99,24 @@ glib::wrapper! {
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::ShortcutManager;
 }
 
+/// Lets the choice of `row` have its whole text beside a long subtitle, where libadwaita's own label drops its end. The
+/// list that it opens stays as it is.
+fn show_choice_whole(row: &adw::ComboRow) {
+    let factory = gtk::SignalListItemFactory::new();
+    factory.connect_bind(|_, object| {
+        let Some(item) = object.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        if let Some(choice) = item.item().and_downcast::<gtk::StringObject>() {
+            let label = gtk::Label::builder().label(choice.string()).build();
+            item.set_child(Some(&label));
+            item.set_accessible_label(&choice.string());
+        }
+    });
+    row.set_list_factory(row.factory().as_ref());
+    row.set_factory(Some(&factory));
+}
+
 impl Preferences {
     /// The dialog of `settings`, an object of its own: its handlers end with the dialog.
     pub(super) fn new(settings: gio::Settings) -> Self {
@@ -109,6 +127,9 @@ impl Preferences {
             .map(|(_, size)| words::file_size(*size))
             .collect();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        for row in [&imp.file_size, &imp.keep] {
+            show_choice_whole(row);
+        }
         imp.file_size.set_model(Some(&gtk::StringList::new(&names)));
         settings
             .bind(FILE_SIZE, &*imp.file_size, "selected")
@@ -206,7 +227,7 @@ impl Preferences {
         };
         if let Err(error) = app.keep_results(period).await {
             tracing::warn!("The results are kept as before: {error}");
-            self.add_toast(adw::Toast::new(&not_changed()));
+            self.add_toast(toast(&not_changed(), None, None));
         }
         self.follow(app.kept());
     }
@@ -276,6 +297,6 @@ impl Preferences {
                 settings.reset(key);
             }
         }
-        self.add_toast(adw::Toast::new(&gettext("Test settings reset")));
+        self.add_toast(toast(&gettext("Test settings reset"), None, None));
     }
 }

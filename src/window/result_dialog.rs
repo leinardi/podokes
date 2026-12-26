@@ -491,7 +491,7 @@ impl ResultDialog {
     fn tell(&self, text: &str) {
         self.imp()
             .toasts
-            .add_toast(adw::Toast::builder().title(text).use_markup(false).build());
+            .add_toast(super::toast::toast(text, None, None));
     }
 
     /// How far it is scrolled down, and how much of it is outside.

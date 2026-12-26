@@ -132,8 +132,15 @@ template $PodokesWindow: Adw.ApplicationWindow {
                 show-start-title-buttons: bind template.narrow inverted;
                 show-end-title-buttons: bind template.narrow inverted;
                 visible: false;
+                // It has two lines where one is too narrow.
+                title-widget: Label selection_title {
+                  wrap: true;
+                  justify: center;
 
-                title-widget: Adw.WindowTitle selection_title {};
+                  styles [
+                    "title",
+                  ]
+                };
 
                 [start]
                 Button {

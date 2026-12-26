@@ -408,8 +408,9 @@ impl ShareDialog {
     /// Says `text` at once: what was said before is over.
     fn tell(&self, text: &str) {
         self.imp().toasts.dismiss_all();
-        let toast = adw::Toast::builder().title(text).use_markup(false).build();
-        self.imp().toasts.add_toast(toast);
+        self.imp()
+            .toasts
+            .add_toast(super::toast::toast(text, None, None));
     }
 
     /// The card.

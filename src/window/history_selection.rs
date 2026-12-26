@@ -170,7 +170,7 @@ impl Window {
             let there = app.still_there(&imp.history.selected());
             let view = app.selection_view(&there);
             imp.history.select(Some(there));
-            imp.selection_title.set_title(&view.title);
+            imp.selection_title.set_label(&view.title);
             let compare = Some(view.compare_tooltip.as_str());
             imp.compare_selected.set_tooltip_text(compare);
             let delete = Some(view.delete_tooltip.as_str());
@@ -204,12 +204,8 @@ impl Window {
 
     /// The toast of a deletion. As long as it is there the deletion can be undone.
     pub(super) fn offer_undo(&self, ticket: Ticket, count: usize) {
-        let toast = adw::Toast::builder()
-            .title(words::deleted(count))
-            .use_markup(false)
-            .button_label(words::undo())
-            .timeout(UNDO_SECONDS)
-            .build();
+        let toast = super::toast::toast(&words::deleted(count), Some(&words::undo()), Some(self));
+        toast.set_timeout(UNDO_SECONDS);
         let is_undone = Rc::new(Cell::new(false));
         toast.connect_button_clicked(clone!(
             #[weak(rename_to = window)]

@@ -70,6 +70,7 @@ mod sidebar;
 mod sparkline;
 mod spread_strip;
 mod start_dialog;
+mod toast;
 mod write_curve;
 
 #[cfg(test)]
@@ -123,7 +124,7 @@ mod imp {
         #[template_child]
         pub selection_bar: TemplateChild<adw::HeaderBar>,
         #[template_child]
-        pub selection_title: TemplateChild<adw::WindowTitle>,
+        pub selection_title: TemplateChild<gtk::Label>,
         #[template_child]
         pub compare_selected: TemplateChild<gtk::Button>,
         #[template_child]
@@ -935,9 +936,9 @@ impl Window {
 
     /// Shows a toast with `title`, and with "Show" when there is a place to `show`.
     fn toast(&self, title: &str, show: Option<PlaceKey>) {
-        let toast = adw::Toast::builder().title(title).use_markup(false).build();
+        let button = show.as_ref().map(|_| gettext("Show"));
+        let toast = toast::toast(title, button.as_deref(), Some(self));
         if let Some(key) = show {
-            toast.set_button_label(Some(&gettext("Show")));
             toast.connect_button_clicked(clone!(
                 #[weak(rename_to = window)]
                 self,
