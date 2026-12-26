@@ -38,8 +38,10 @@ use bench::{
     fio::{Engine, Fio, JobError, Report, Target, TestFiles, arguments, snippet},
     lock::ActiveRun,
     record::load_from,
-    runner::{self, Environment, Request, Stop},
-    schedule::{DriveCounters, FioVersion, Folder, Job, OLDEST_FIO, PlaceFacts, Schedule, Work},
+    runner::{self, Environment, Request, StartError, Stop},
+    schedule::{
+        DriveCounters, FioVersion, Folder, Job, OLDEST_FIO, PlaceFacts, Refusal, Schedule, Work,
+    },
     test::{
         Amount, Directions, FileSize, FileSizeSetting, Kind, MIB, Quick, Rounds, SustainedWrite,
         Test, Workload, Workloads,
@@ -47,7 +49,11 @@ use bench::{
     time::SystemClock,
     verify::Trust,
 };
-use machine::{Root, places};
+use machine::{
+    Root,
+    drives::{Behind, NotOneDrive},
+    places,
+};
 use tempfile::TempDir;
 
 /// Shorter than in a test: that fio takes the job is what counts here.
@@ -208,6 +214,12 @@ fn a_whole_run_ends_and_replays() {
     let places = places.value().unwrap();
     let place = places.iter().find(|place| place.is_own_storage).unwrap();
     fs::create_dir(&storage).unwrap();
+    // Some runners of GitHub have their disk on two drives. No counters say what such a place wrote,
+    // so it gets no sustained write.
+    let is_on_several = matches!(
+        place.mount.value().map(|mount| &mount.behind),
+        Some(Behind::NotOneDrive(NotOneDrive::Several(_)))
+    );
     let quick = Quick {
         file_size: FileSizeSetting::Fixed(FileSize::Mib64),
         rounds: Rounds::new(1).unwrap(),
@@ -219,6 +231,7 @@ fn a_whole_run_ends_and_replays() {
         (Kind::Quick(quick), 2, 96 * MIB),
         (Kind::SustainedWrite(sustained), 1, 64 * MIB),
     ] {
+        let is_sustained = matches!(kind, Kind::SustainedWrite(_));
         let finished = runner::run(
             &Environment {
                 clock: &SystemClock::new(),
@@ -237,8 +250,16 @@ fn a_whole_run_ends_and_replays() {
             },
             &Stop::new(),
             &mut |_| (),
-        )
-        .unwrap();
+        );
+        if is_sustained && is_on_several {
+            assert!(
+                matches!(finished, Err(StartError::Refused(Refusal::NoCounters))),
+                "{finished:?}"
+            );
+            assert_eq!(fs::read_dir(&storage).unwrap().count(), 0);
+            continue;
+        }
+        let finished = finished.unwrap_or_else(|error| panic!("{error:?} in {:?}", place.mount));
         let end = finished.state.end.as_ref().unwrap();
         assert_eq!(end.how, How::Finished);
         // On Btrfs both are done twice.
