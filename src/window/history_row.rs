@@ -79,7 +79,9 @@ mod imp {
                     .build(),
                 title: label(),
                 subtitle: label(),
+                // GTK's check takes the Tab key even where it cannot get the focus, unless it is told so in this way.
                 check: gtk::CheckButton::builder()
+                    .can_focus(false)
                     .focusable(false)
                     .valign(gtk::Align::Center)
                     .tooltip_text(gettext("Select"))

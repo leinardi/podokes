@@ -49,7 +49,7 @@ mod imp {
     use adw::{prelude::*, subclass::prelude::*};
     use bench::{file::RunId, record::ChangeError};
     use gtk::{
-        gio,
+        gdk, gio,
         glib::{self, clone},
     };
 
@@ -133,6 +133,12 @@ mod imp {
             WriteCurve::ensure_type();
             klass.bind_template();
             super::install_actions(klass);
+            // The window behind a dialog gets no key, so it cannot answer this one.
+            klass.add_binding_action(
+                gdk::Key::s,
+                gdk::ModifierType::SHIFT_MASK | gdk::ModifierType::CONTROL_MASK,
+                "result.share",
+            );
         }
 
         fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -483,8 +489,9 @@ impl ResultDialog {
 
     /// Shows `text` in a toast of the dialog, which is over those of the window.
     fn tell(&self, text: &str) {
-        let toast = adw::Toast::builder().title(text).use_markup(false).build();
-        self.imp().toasts.add_toast(toast);
+        self.imp()
+            .toasts
+            .add_toast(adw::Toast::builder().title(text).use_markup(false).build());
     }
 
     /// How far it is scrolled down, and how much of it is outside.
