@@ -17,7 +17,8 @@
 
 //! The screenshots of the store listing (docs/internal/release.md, "Screenshots"): every image the metainfo
 //! names is a PNG in `data/screenshots/` that git has, that folder has no other, and every address is that
-//! of the trunk, which the release rewrites for a dry run of another branch.
+//! of the trunk, which the release rewrites for a dry run of another branch. The site and the README show
+//! the same pictures in the dark style, from `data/screenshots-dark/`.
 
 use std::fs;
 
@@ -26,6 +27,7 @@ use repo_meta::{flatpak::screenshot_problems, report, scratch::ScratchRepo};
 
 const METAINFO: &str = "data/com.leinardi.Podokes.metainfo.xml.in.in";
 const SCREENSHOTS: &str = "data/screenshots";
+const DARK: &str = "data/screenshots-dark";
 const TRUNK: &str = "https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/";
 
 #[test]
@@ -64,6 +66,24 @@ fn in_this_repository(metainfo: &str) -> String {
     }
     scratch.git(&["add", "."]);
     report(&screenshot_problems(&scratch.repo(), METAINFO, SCREENSHOTS))
+}
+
+/// The names of the files that git has in `folder`.
+fn names(folder: &str) -> Vec<String> {
+    let mut names: Vec<String> = repo()
+        .tracked(&[folder])
+        .iter()
+        .filter_map(|path| path.rsplit('/').next().map(str::to_owned))
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn every_screenshot_is_there_in_the_dark_style_too() {
+    let light = names(SCREENSHOTS);
+    assert!(!light.is_empty(), "there is no screenshot");
+    assert_eq!(names(DARK), light);
 }
 
 /// The images of `metainfo` that are not on the trunk.

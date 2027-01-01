@@ -152,6 +152,10 @@ window of 1000 × 700, light, in English, without the stripes of the Devel build
 a list that is not that of the metainfo, in its order, and two runs give the same files byte for
 byte.
 
+It then takes the same pictures in the dark style, with `--store-dark`, into
+`data/screenshots-dark/`. The listing does not have them: they are for the home page of the site and
+the README, which show the one that fits the reader's style.
+
 They are committed with the change that alters what they show, after a look at them. The addresses
 in the metainfo are those of `main`, not of a tag, because a release is checked before its tag
 exists.

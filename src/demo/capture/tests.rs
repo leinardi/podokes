@@ -938,7 +938,10 @@ fn the_files_are_listed_in_the_order_of_the_shots() {
     let review = list(ShotSet::Review);
     assert_eq!(review.lines().next(), Some("window-desktop-wide-light.png"));
     assert_eq!(review.lines().count(), manifest::shots(MANIFEST).len());
-    let store: Vec<String> = list(ShotSet::Store).lines().map(str::to_owned).collect();
+    let store: Vec<String> = list(ShotSet::Store(Style::Light))
+        .lines()
+        .map(str::to_owned)
+        .collect();
     let wanted: Vec<String> = STORE
         .iter()
         .map(|shot| format!("{}.png", shot.name))

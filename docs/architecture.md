@@ -967,13 +967,14 @@ ready in 20 s ends the capture with an error that names it and what was missing.
 adds one, to see that; `--list-shots` prints the names of the files. With `--store` it takes the
 five screenshots of the store listing instead (`STORE` in `src/demo/capture/manifest.rs`), in a
 window of 1000 × 700, under names of their own and without the stripes of a development build; the
-two with a graph are scrolled until it is whole. A test compares the manifest
-with the tables of the roadmap, up to the last task whose pairs are due.
+two with a graph are scrolled until it is whole. `--store-dark` takes the same five in the dark
+style, for the site and the README. A test compares the manifest with the tables of the roadmap, up
+to the last task whose pairs are due.
 
 `make demo-capture` installs the Devel Flatpak and runs that in it on a headless compositor, in a
 D-Bus session, a runtime directory and an environment of its own, with the fonts, the scale and the
 renderer fixed, so two captures of the same build are equal byte for byte. `make screenshots` does
-the same with `--store` ([release.md][release-screenshots]).
+the same with `--store` and `--store-dark` ([release.md][release-screenshots]).
 
 `make demo-check` (`src/demo/stage/check.rs`) starts the application of the Meson build in a test,
 on a headless compositor, and works the controls by the actions of the menu: another computer brings

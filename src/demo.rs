@@ -38,7 +38,10 @@ use gtk::gio;
 use tempfile::TempDir;
 
 use self::{
-    capture::{Capture, manifest::ShotSet},
+    capture::{
+        Capture,
+        manifest::{ShotSet, Style},
+    },
     hardware::{Computer, OWN_STORAGE, PlaceId},
     scene::{State, Target},
 };
@@ -120,7 +123,7 @@ impl Refusal {
                 ],
             ),
             Self::Capture => gettext(
-                "podokes demo: --capture takes a folder, and nothing goes with it but --store and --never-ready.",
+                "podokes demo: --capture takes a folder, and nothing goes with it but --store, --store-dark and --never-ready.",
             ),
             Self::Folder(folder, error) => gettext_f(
                 "The folder {folder} cannot be made: {error}",
@@ -213,7 +216,12 @@ pub(crate) fn list_shots(args: &[String], is_devel: bool) -> Option<String> {
     let (command, options) = args.split_first()?;
     let set = match options {
         [list] if list == "--list-shots" => ShotSet::Review,
-        [list, store] if list == "--list-shots" && store == "--store" => ShotSet::Store,
+        [list, store] if list == "--list-shots" && store == "--store" => {
+            ShotSet::Store(Style::Light)
+        }
+        [list, store] if list == "--list-shots" && store == "--store-dark" => {
+            ShotSet::Store(Style::Dark)
+        }
         _ => return None,
     };
     (is_devel && command == COMMAND).then(|| capture::list(set))
@@ -258,7 +266,8 @@ fn parse(options: &[String]) -> Result<(Args, Option<Capture>), Refusal> {
                     return Err(Refusal::Capture);
                 }
             }
-            "--store" => set = ShotSet::Store,
+            "--store" => set = ShotSet::Store(Style::Light),
+            "--store-dark" => set = ShotSet::Store(Style::Dark),
             "--never-ready" => has_never_ready = true,
             _ => return Err(Refusal::Option(option.clone())),
         }

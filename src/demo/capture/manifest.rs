@@ -699,8 +699,8 @@ pub(in crate::demo) enum ShotSet {
     /// Those of the [`MANIFEST`].
     #[default]
     Review,
-    /// The screenshots of the store listing, [`STORE`].
-    Store,
+    /// The screenshots of the store listing, [`STORE`]: light for the listing, dark for the site.
+    Store(Style),
 }
 
 /// A screenshot of the store listing: a pair of the manifest in the window of the listing, under a name of its own.
@@ -715,12 +715,12 @@ pub(super) struct StoreShot {
 }
 
 impl StoreShot {
-    pub(super) const fn shot(self) -> Shot {
+    pub(super) const fn shot(self, style: Style) -> Shot {
         Shot {
             state: self.state,
             on: self.on,
             width: Width::Listing,
-            style: Style::Light,
+            style,
         }
     }
 }

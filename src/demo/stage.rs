@@ -714,7 +714,7 @@ impl Stage {
             let is_listing = self
                 .session
                 .capture()
-                .is_some_and(|capture| capture.set == ShotSet::Store);
+                .is_some_and(|capture| matches!(capture.set, ShotSet::Store(_)));
             let size = if self.controls.narrow() {
                 Width::Narrow
             } else if is_listing {

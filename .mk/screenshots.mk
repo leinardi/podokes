@@ -20,13 +20,16 @@ MK_LOCAL_SCREENSHOTS_INCLUDED := 1
 
 # Local snippet (NOT part of make-common): the screenshots of the store listing, taken by the
 # installed Devel Flatpak on a private headless weston (scripts/demo-capture.sh --store): STORE in
-# src/demo/capture/manifest.rs, light, in English and without the stripes of the Devel build. Needs
-# weston and dbus-run-session, next to what the Flatpak builds need.
+# src/demo/capture/manifest.rs, in English and without the stripes of the Devel build: light for the
+# listing, and dark, in a folder of their own, for the site and the README. Needs weston and
+# dbus-run-session, next to what the Flatpak builds need.
 
 SCREENSHOTS_DIR ?= data/screenshots
+SCREENSHOTS_DARK_DIR ?= data/screenshots-dark
 
 .PHONY: screenshots
-screenshots: flatpak-install ## Take the screenshots of the store listing into data/screenshots (needs weston)
+screenshots: flatpak-install ## Take the screenshots, light and dark, into data/screenshots and data/screenshots-dark (needs weston)
 	scripts/demo-capture.sh --store $(SCREENSHOTS_DIR)
+	scripts/demo-capture.sh --store-dark $(SCREENSHOTS_DARK_DIR)
 
 endif  # MK_LOCAL_SCREENSHOTS_INCLUDED
