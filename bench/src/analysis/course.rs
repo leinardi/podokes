@@ -109,6 +109,21 @@ pub fn course(seconds: &[u64]) -> Course {
     })
 }
 
+/// Whether the last second was slower than 70 % of the best level, which a graph shows as a fall. One second is too short
+/// for a [`Course`], and on a drive whose speed swings that much anyway it says nothing.
+#[must_use]
+pub fn ends_slow(seconds: &[u64]) -> bool {
+    let Some(best) = seconds.windows(WINDOW).map(level).max() else {
+        return false;
+    };
+    // Without the fall itself, which would pass for a swing in a short curve.
+    let before = seconds
+        .iter()
+        .rposition(|speed| is_at_least(*speed, DROP_PERCENT, best))
+        .map_or(0, |last| last + 1);
+    before < seconds.len() && !is_uneven(&seconds[..before])
+}
+
 /// Whether the speeds swing so much around their level that the text has to say so.
 #[must_use]
 pub fn is_uneven(seconds: &[u64]) -> bool {

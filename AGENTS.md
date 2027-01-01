@@ -13,11 +13,11 @@ the tasks of the current milestone and their results; what to build is in
 [`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
 why is in the [research](docs/internal/research/README.md).
 
-**State**: M0 to M6 are complete, but for the maintainer's look at the pictures. Of M7 (public,
+**State**: M0 to M6 are complete. Of M7 (public,
 `0.9.0` and `1.0.0`), the repository is public, `0.9.0` is released and tested on two laptops, and
 the audit and the documentation are done, with the site at <https://leinardi.github.io/podokes/>;
 left are the gate and `1.0.0`, on GitHub only. M8 (a grid as a second view of a finished quick
-test), which they waited for, is complete, but for the maintainer's look at the pictures. In place
+test), which they waited for, is complete. In place
 are the tooling, the Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI and
 release workflows, the `machine` crate with the recorded trees of four computers, the `bench` crate
 with records of real drives as test data, the command line (`run`, `places`, `history`, `export`,

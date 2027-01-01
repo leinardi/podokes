@@ -248,6 +248,11 @@ fn the_page_follows_a_sustained_write_to_its_end() {
         with_drop.extend(drop.map(|_| place));
         assert_eq!(progress(&run).doing, Doing::Finishing);
         assert_eq!(progress(&run).left, "");
+        // The runner tells no second that the amount cut short, which would look like a fall.
+        let [.., before, last] = run.state().seconds[..] else {
+            panic!("{}: too few seconds", place.id());
+        };
+        assert!(last > before / 3, "{}: {before}, {last}", place.id());
         // The whole curve is drawn at the end.
         let seconds = run.state().seconds.len();
         assert_eq!(curve(&run).graph.nearest(1.0), Some(seconds - 1));
@@ -283,7 +288,7 @@ fn answer(place: PlaceId, end: impl Fn(&mut Player)) -> (Answer, WriteCurve) {
 #[test]
 fn every_drive_has_its_answer() {
     for (place, sentence) in [
-        (PlaceId::Home, "No slowdown within 103 GB (32 s)."),
+        (PlaceId::Home, "No slowdown within 103 GB (31 s)."),
         (
             PlaceId::Steam,
             "After about 101 GB the speed fell from 3,390 to 1,550 MB/s.",
@@ -304,7 +309,12 @@ fn every_drive_has_its_answer() {
         assert_eq!(answer.sentence.as_deref(), Some(sentence), "{}", place.id());
         let swings = matches!(place, PlaceId::Stick | PlaceId::HardDisk);
         let is_btrfs = usize::from(place == PlaceId::UsbSsd);
-        assert_eq!(card.notes.len(), usize::from(swings) + is_btrfs);
+        // The limit comes just after its drop.
+        let is_late = place == PlaceId::Home;
+        let too_late = "The speed fell in the last seconds, too briefly to tell.";
+        assert_eq!(card.notes.iter().any(|note| note.text == too_late), is_late);
+        let notes = usize::from(swings) + is_btrfs + usize::from(is_late);
+        assert_eq!(card.notes.len(), notes, "{}", place.id());
     }
     let (stopped, card) = answer(PlaceId::SataSsd, |player| {
         begin(&RunScene::StoppedAt(40), player);

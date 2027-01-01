@@ -105,7 +105,8 @@ these:
 
 - "After about 101 GB the speed fell from 3,390 to 1,550 MB/s."
 - "No slowdown within 2 minutes (55 GB)." The drive may still slow down later:
-  the answer holds for what was written.
+  the answer holds for what was written. If the speed fell in the last seconds, a note says so: that
+  is too short to tell a slowdown from a pause.
 - "The test was too short to see a slowdown."
 
 This test needs the drive's own counters, so it cannot run on a network share or a ZFS pool. It

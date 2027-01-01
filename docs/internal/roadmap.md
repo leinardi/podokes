@@ -1368,6 +1368,10 @@ not protected yet.
 - **One laptop stays on the published `0.9.0`** until `1.0.0` is out, so that the way of the users
   is the one that is tested.
 - **The maintainer looks at the pictures of the demo as a contact sheet**, with one for each state.
+  **Done** on 2027-01-01, those of M8 among them, and approved. One showed "No slowdown" above a
+  curve that falls at its end. The demo had drawn the part of a second that was left as a whole one,
+  which the runner never does, and a drop in the last seconds of a write got no note: now it does
+  ([rule 30](ui.md#decisions-on-the-gaps)).
 - **The gate and `1.0.0` wait for [M8](#m8-the-grid-of-a-quick-test)** (maintainer, 2027-01-01), so
   that the gate measures what is released.
 
@@ -1682,8 +1686,8 @@ the prototype, "Scratch", which only this state has; it is not among the `testab
 | Grid chosen, a test runs (70) | `grid-running` | `a-home` | M8.5 | `a-home` |
 | Grid chosen, a result of block sizes (71) | `grid-blocks` | `a-home` | M8.5 | `a-home` |
 
-**By hand** (maintainer): a look at the pictures of the grid, the grid on a real result in the Devel
-build, and the merge of the pull request.
+**By hand** (maintainer): a look at the pictures of the grid, done on 2027-01-01; the grid on a real
+result in the Devel build; and the merge of the pull request, done on the same day with #18.
 
 ## After `1.0.0`
 
