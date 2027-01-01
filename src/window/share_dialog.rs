@@ -30,7 +30,7 @@ use super::{Window, notes, result_card::ImageStyle};
 use crate::{
     history_worker::Change,
     note::{Glyph, Note},
-    settings::IMAGE_STYLE,
+    settings::{IMAGE_STYLE, choose},
     share::{Shared, card::Card, csv::csv, file_stem, json::json, text::text},
     words::{history::not_while_testing, place::quoted, share as words},
 };
@@ -240,7 +240,7 @@ impl ShareDialog {
                 if let Some(Err(error)) = imp
                     .settings
                     .get()
-                    .map(|settings| settings.set_string(IMAGE_STYLE, chosen))
+                    .map(|settings| choose(settings, IMAGE_STYLE, chosen))
                 {
                     tracing::warn!("The style of the image is not kept: {error}");
                 }

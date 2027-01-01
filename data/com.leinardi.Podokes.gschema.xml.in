@@ -63,5 +63,13 @@
       <summary>Style of the image of a shared result</summary>
       <description>That of the window until another one was chosen.</description>
     </key>
+    <key name="quick-result-view" type="s">
+      <choices>
+        <choice value="details"/>
+        <choice value="grid"/>
+      </choices>
+      <default>'details'</default>
+      <summary>View of the result of a quick test</summary>
+    </key>
   </schema>
 </schemalist>

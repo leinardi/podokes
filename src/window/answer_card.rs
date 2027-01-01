@@ -17,33 +17,46 @@
 //! [`Answer`]; its buttons are actions of the window.
 
 use adw::{prelude::*, subclass::prelude::*};
-use gtk::glib;
+use gtk::{
+    gio,
+    glib::{self, clone},
+};
 
 use super::{notes, set_class};
 use crate::{
     answer::{Answer, EndGlyph, Figure},
     beside::Offer,
     history_view::Obstacle,
+    settings::{QUICK_RESULT_VIEW, QuickView},
     words::{format::unbroken, result as words},
 };
 
 mod imp {
-    use std::cell::{Cell, RefCell};
+    use std::cell::{Cell, OnceCell, RefCell};
 
-    use adw::subclass::prelude::*;
-    use gtk::glib;
+    use adw::{prelude::*, subclass::prelude::*};
+    use gtk::{
+        gio,
+        glib::{self, clone},
+    };
 
-    use crate::answer::Answer;
+    use super::super::result_grid::ResultGrid;
+    use crate::{answer::Answer, settings::QuickView};
 
-    #[derive(Debug, Default, gtk::CompositeTemplate)]
+    #[derive(Debug, Default, gtk::CompositeTemplate, glib::Properties)]
     #[template(resource = "/com/leinardi/Podokes/ui/answer_card.ui")]
+    #[properties(wrapper_type = super::AnswerCard)]
     pub struct AnswerCard {
+        #[template_child]
+        pub head: TemplateChild<gtk::Box>,
         #[template_child]
         pub badge: TemplateChild<gtk::Image>,
         #[template_child]
         pub caption: TemplateChild<gtk::Label>,
         #[template_child]
         pub title: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub view: TemplateChild<adw::ToggleGroup>,
         #[template_child]
         pub sentence: TemplateChild<gtk::Label>,
         #[template_child]
@@ -55,7 +68,11 @@ mod imp {
         #[template_child]
         pub about_figures: TemplateChild<gtk::Label>,
         #[template_child]
+        pub grid: TemplateChild<ResultGrid>,
+        #[template_child]
         pub notes: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub about_grid: TemplateChild<gtk::Label>,
         #[template_child]
         pub actions: TemplateChild<adw::WrapBox>,
         #[template_child]
@@ -72,6 +89,16 @@ mod imp {
         pub compare: TemplateChild<gtk::Button>,
         /// Whether it is in the dialog of a test of the past.
         pub(super) is_in_dialog: Cell<bool>,
+        /// Whether the grid is shown, which takes the place of the table of results too.
+        #[property(get)]
+        pub(super) shows_grid: Cell<bool>,
+        /// The view that was chosen, for the results that have both.
+        pub(super) chosen: Cell<QuickView>,
+        /// Whether the switch follows that, and nobody chooses.
+        pub(super) is_following: Cell<bool>,
+        pub(super) settings: OnceCell<gio::Settings>,
+        /// What follows them.
+        pub(super) followed: RefCell<Option<glib::SignalHandlerId>>,
         /// What is shown.
         pub(super) shown: RefCell<Option<Answer>>,
     }
@@ -83,6 +110,7 @@ mod imp {
         type ParentType = adw::Bin;
 
         fn class_init(klass: &mut Self::Class) {
+            ResultGrid::ensure_type();
             klass.bind_template();
         }
 
@@ -91,7 +119,32 @@ mod imp {
         }
     }
 
-    impl ObjectImpl for AnswerCard {}
+    #[glib::derived_properties]
+    impl ObjectImpl for AnswerCard {
+        fn constructed(&self) {
+            self.parent_constructed();
+            self.view.connect_active_name_notify(clone!(
+                #[weak(rename_to = card)]
+                self.obj(),
+                move |view| {
+                    // It has none while it is taken down.
+                    let chosen = view.active_name();
+                    if let Some(chosen) = chosen.as_deref().and_then(QuickView::named)
+                        && !card.imp().is_following.get()
+                    {
+                        card.choose(chosen);
+                    }
+                }
+            ));
+        }
+
+        fn dispose(&self) {
+            if let Some((settings, followed)) = self.settings.get().zip(self.followed.take()) {
+                settings.disconnect(followed);
+            }
+        }
+    }
+
     impl WidgetImpl for AnswerCard {}
     impl BinImpl for AnswerCard {}
 }
@@ -125,14 +178,73 @@ impl AnswerCard {
         for figure in &answer.figures {
             imp.figures.append(&tile(figure));
         }
-        imp.measured.set_visible(!answer.figures.is_empty());
         imp.about_figures
             .set_visible(answer.about_figures.is_some());
         imp.about_figures
             .set_label(answer.about_figures.as_deref().unwrap_or_default());
-        notes::fill(&imp.notes, answer.notes.iter());
         self.show_actions(answer);
         imp.shown.replace(Some(answer.clone()));
+        self.show_view();
+    }
+
+    /// Follows the view that is chosen in `settings`, which outlive the card.
+    pub(super) fn follow(&self, settings: &gio::Settings) {
+        let imp = self.imp();
+        imp.chosen.set(QuickView::read(settings));
+        let followed = settings.connect_changed(
+            Some(QUICK_RESULT_VIEW),
+            clone!(
+                #[weak(rename_to = card)]
+                self,
+                move |settings, _| {
+                    let chosen = QuickView::read(settings);
+                    if card.imp().chosen.replace(chosen) != chosen {
+                        card.show_view();
+                    }
+                }
+            ),
+        );
+        imp.followed.replace(Some(followed));
+        imp.settings.get_or_init(|| settings.clone());
+        self.show_view();
+    }
+
+    /// Shows the results in `view`, here and wherever else the settings are followed.
+    fn choose(&self, view: QuickView) {
+        let imp = self.imp();
+        imp.chosen.set(view);
+        self.show_view();
+        if let Some(Err(error)) = imp.settings.get().map(|settings| view.write(settings)) {
+            tracing::warn!("The view of a result is not kept: {error}");
+        }
+    }
+
+    /// Shows the answer in the view that was chosen, if it has both. The switch stays, and with it its focus.
+    fn show_view(&self) {
+        let imp = self.imp();
+        let chosen = imp.chosen.get();
+        imp.is_following.set(true);
+        imp.view.set_active_name(Some(chosen.name()));
+        imp.is_following.set(false);
+        let shown = imp.shown.borrow();
+        let Some(answer) = shown.as_ref() else {
+            return;
+        };
+        imp.view.set_visible(answer.grid.is_some());
+        let grid = answer.grid.as_ref().filter(|_| chosen == QuickView::Grid);
+        let shows_grid = grid.is_some();
+        imp.grid.show(grid);
+        imp.about_grid.set_visible(shows_grid);
+        imp.measured
+            .set_visible(!shows_grid && !answer.figures.is_empty());
+        match grid {
+            Some(grid) => notes::fill(&imp.notes, grid.notes().iter()),
+            None => notes::fill(&imp.notes, answer.notes.iter()),
+        }
+        drop(shown);
+        if imp.shows_grid.replace(shows_grid) != shows_grid {
+            self.notify_shows_grid();
+        }
     }
 
     fn show_actions(&self, answer: &Answer) {
@@ -170,13 +282,27 @@ impl AnswerCard {
     }
 
     pub(super) fn set_narrow(&self, narrow: bool) {
+        let imp = self.imp();
         // Below each other, each is as high as it needs to be.
-        self.imp().figures.set_homogeneous(!narrow);
-        self.imp().figures.set_orientation(if narrow {
-            gtk::Orientation::Vertical
-        } else {
-            gtk::Orientation::Horizontal
-        });
+        imp.figures.set_homogeneous(!narrow);
+        for group in [&imp.figures, &imp.head] {
+            group.set_orientation(if narrow {
+                gtk::Orientation::Vertical
+            } else {
+                gtk::Orientation::Horizontal
+            });
+        }
+        imp.grid.set_narrow(narrow);
+    }
+
+    /// Presses the toggle of `view`, and gives whether the switch is there.
+    #[cfg(test)]
+    pub(super) fn press_view(&self, view: QuickView) -> bool {
+        let toggles = &self.imp().view;
+        if toggles.is_mapped() {
+            toggles.set_active_name(Some(view.name()));
+        }
+        toggles.is_mapped()
     }
 
     /// Gives the focus to "Done".

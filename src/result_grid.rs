@@ -46,10 +46,6 @@ const SCALE_DECADES: f64 = 6.0;
     clippy::cast_precision_loss,
     reason = "a speed is far below 2^52 bytes per second, and the bar is some hundred pixels long"
 )]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the widget of the next task but one draws it")
-)]
 pub(crate) fn fill(bytes_per_second: u64) -> f64 {
     let speed = bytes_per_second as f64 / SCALE_START;
     (speed.max(1.0).log10() / SCALE_DECADES).min(1.0)
@@ -166,10 +162,6 @@ impl ResultGrid {
     }
 
     /// What stands below the grid, in its order.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the widget of the next task but one shows them")
-    )]
     pub(crate) fn notes(&self) -> Vec<Note> {
         let first = self
             .damaged

@@ -176,9 +176,12 @@ impl Preferences {
         dialog
     }
 
-    /// Follows the settings no longer, and writes none.
+    /// Follows the settings no longer, and writes none. A number that is still typed is taken before that.
     fn let_go(&self) {
         let imp = self.imp();
+        for row in [&imp.repeats, &imp.minutes, &imp.capacity] {
+            row.update();
+        }
         for (row, property) in [
             (imp.file_size.upcast_ref::<gtk::Widget>(), "selected"),
             (imp.repeats.upcast_ref(), "value"),
@@ -272,6 +275,12 @@ impl Preferences {
             imp.minutes.value(),
             imp.capacity.value(),
         )
+    }
+
+    /// Types `text` as the minutes of a sustained write, and stays in the row.
+    #[cfg(test)]
+    pub(crate) fn type_minutes(&self, text: &str) {
+        self.imp().minutes.set_text(text);
     }
 
     /// Presses "Reset to Defaults".

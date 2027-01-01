@@ -27,7 +27,10 @@ use std::{
 };
 
 use super::*;
-use crate::window::{ImageStyle, ShareDialog, preferences::Preferences};
+use crate::{
+    settings::QuickView,
+    window::{ImageStyle, ShareDialog, preferences::Preferences, result_dialog::ResultDialog},
+};
 
 /// Names what the process of [`a_process_of_podokes`] does, and the file that lets its drain go.
 const ROLE: &str = "PODOKES_TEST_ROLE";
@@ -98,11 +101,34 @@ fn close_preferences(window: &Window) {
     until("the window again", || !window.has_dialog());
 }
 
-/// Opens the only result of the history, and "Share Result" over it.
-fn share_listed(bed: &Bed) -> ShareDialog {
+/// What only the grid says.
+const ABOUT_GRID: &str = "Details has every repeat, and more about this drive and the test.";
+
+fn is_grid_in_dialog(window: &Window) -> bool {
+    window
+        .shown()
+        .dialog
+        .iter()
+        .any(|label| label == ABOUT_GRID)
+}
+
+/// Opens the only result of the history.
+fn open_listed(bed: &Bed) -> ResultDialog {
+    act(&bed.window, "win.history");
+    until("the older result", || bed.window.listed() == 1);
     bed.window.press_listed(0);
     until("the result", || bed.window.open_result().is_some());
     let result = bed.window.open_result().expect("the result");
+    until("its answer", || {
+        let shown = bed.window.shown().dialog;
+        shown.iter().any(|label| label == "Quick Test Finished")
+    });
+    result
+}
+
+/// The same, with "Share Result" over it.
+fn share_listed(bed: &Bed) -> ShareDialog {
+    let result = open_listed(bed);
     let id = result.id().expect("its id");
     let window = bed.window.clone();
     glib::spawn_future_local(async move { window.share(id).await });
@@ -116,6 +142,20 @@ fn close_result(bed: &Bed) {
 }
 
 impl Bed {
+    /// Adds a result to the history, and knows it. From then on the fio runs `script`, with no job counted.
+    fn add_older_result(&self, script: &str) {
+        let stick = self.path("KINGSTON").display().to_string();
+        let arguments = ["quick", "--place", &stick, "--rounds", "1"].map(str::to_owned);
+        let options = Options::parse(&arguments).expect("the options");
+        let status = start_on(self.app.bench(), &self.paths, &options, &Stop::new(), ());
+        assert_eq!(status.expect("a test"), 0);
+        fs::remove_file(self.path("fio/calls")).expect("the calls");
+        fs::write(self.path("fio/script"), script).expect("the script");
+        act(&self.window, "win.history");
+        until("the older result", || self.window.listed() == 1);
+        self.show_stick();
+    }
+
     /// One whose settings are held on their way, until [`let_go`](Self::let_go).
     fn with_held_settings(script: &str) -> Self {
         let bed = Self::with_drain(script, held);
@@ -144,13 +184,7 @@ impl Bed {
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn what_is_chosen_during_a_test_is_written_after_it() {
     let bed = Bed::new(WORK);
-    let stick = bed.path("KINGSTON").display().to_string();
-    let arguments = ["quick", "--place", &stick, "--rounds", "1"].map(str::to_owned);
-    let options = Options::parse(&arguments).expect("the options");
-    let status = start_on(bed.app.bench(), &bed.paths, &options, &Stop::new(), ());
-    assert_eq!(status.expect("a test"), 0);
-    fs::remove_file(bed.path("fio/calls")).expect("the calls");
-    fs::write(bed.path("fio/script"), held_after(2)).expect("the script");
+    bed.add_older_result(&held_after(2));
     // Without a test it is written at once.
     open_preferences(&bed.window).set_tests(0, 3.0, 20.0);
     close_preferences(&bed.window);
@@ -158,23 +192,34 @@ fn what_is_chosen_during_a_test_is_written_after_it() {
         is_written("sustained-minutes=3") && is_written("sustained-share=20")
     });
 
-    act(&bed.window, "win.history");
-    until("the older result", || bed.window.listed() == 1);
-    bed.show_stick();
     act(&bed.window, "win.start-test");
     until("a job that goes on", || bed.path("fio/ready").exists());
     let before = written();
-    act(&bed.window, "win.history");
+    assert!(
+        !bed.window.press_view(QuickView::Grid),
+        "a test that runs has no switch"
+    );
     let dialog = share_listed(&bed);
     assert_eq!(dialog.style(), ImageStyle::Light);
     dialog.press_style(ImageStyle::Dark);
     close_result(&bed);
-    open_preferences(&bed.window).set_tests(3, 7.0, 25.0);
+    let result = open_listed(&bed);
+    assert!(!is_grid_in_dialog(&bed.window));
+    assert!(result.press_view(QuickView::Grid));
+    assert!(is_grid_in_dialog(&bed.window));
+    close_result(&bed);
+    let preferences = open_preferences(&bed.window);
+    preferences.set_tests(3, 7.0, 25.0);
+    // A number that is still being typed is a choice too.
+    preferences.type_minutes("8");
     close_preferences(&bed.window);
 
     assert_eq!(share_listed(&bed).style(), ImageStyle::Dark);
     close_result(&bed);
-    assert_eq!(open_preferences(&bed.window).tests(), (3, 7.0, 25.0));
+    open_listed(&bed);
+    assert!(is_grid_in_dialog(&bed.window));
+    close_result(&bed);
+    assert_eq!(open_preferences(&bed.window).tests(), (3, 8.0, 25.0));
     close_preferences(&bed.window);
     stays("the file as it was", || written() == before);
     assert!(bed.app.is_testing(), "the worker is held");
@@ -186,12 +231,20 @@ fn what_is_chosen_during_a_test_is_written_after_it() {
     until("the settings", || {
         [
             "image-style='dark'",
-            "sustained-minutes=7",
+            "quick-result-view='grid'",
+            "sustained-minutes=8",
             "sustained-share=25",
         ]
         .into_iter()
         .all(is_written)
     });
+    // The page of the test that is over has the view of the dialog, and it is no setting of a test.
+    act(&bed.window, "win.show-test");
+    open_preferences(&bed.window).press_reset();
+    close_preferences(&bed.window);
+    until("the usual settings", || !is_written("sustained-minutes=8"));
+    assert!(says(&bed.window, ABOUT_GRID), "{:?}", bed.window.shown());
+    assert!(is_written("quick-result-view='grid'"));
     bed.window.destroy();
 }
 
@@ -217,6 +270,9 @@ fn a_test_waits_for_the_settings_on_their_way() {
     settings
         .set_boolean("reading-only", true)
         .expect("the setting");
+    assert!(!says(&bed.window, ABOUT_GRID));
+    assert!(bed.window.press_view(QuickView::Grid));
+    assert!(says(&bed.window, ABOUT_GRID));
     act(&bed.window, "win.run-again");
     assert!(bed.app.is_testing());
     stays("nothing of the second test", || {
@@ -225,6 +281,9 @@ fn a_test_waits_for_the_settings_on_their_way() {
     bed.let_go();
     until("the end of the test", || !bed.app.is_testing());
     assert!(bed.jobs() > 8);
+    assert!(says(&bed.window, ABOUT_GRID));
+    let focus = gtk::prelude::RootExt::focus(&bed.window).and_downcast::<gtk::Button>();
+    assert_eq!(focus.and_then(|done| done.label()).as_deref(), Some("Done"));
     assert_eq!(bed.records().len(), 2);
     bed.window.destroy();
 }
@@ -353,15 +412,22 @@ fn a_process_of_podokes() {
     if role == "second" {
         let bed = Bed::new(WORK);
         assert_eq!(open_preferences(&bed.window).tests(), (3, 7.0, 25.0));
+        close_preferences(&bed.window);
+        bed.add_older_result(WORK);
+        open_listed(&bed);
+        assert!(is_grid_in_dialog(&bed.window));
         bed.window.destroy();
         return;
     }
-    let bed = Bed::with_drain(&held_after(0), held);
+    let bed = Bed::with_drain(WORK, held);
+    bed.add_older_result(&held_after(0));
     act(&bed.window, "win.start-test");
     until("the drain of the test", || drains() == 1);
     fs::write(&let_go, "").expect("the file");
     until("a job that goes on", || bed.path("fio/ready").exists());
     fs::remove_file(&let_go).expect("the file");
+    assert!(open_listed(&bed).press_view(QuickView::Grid));
+    close_result(&bed);
     open_preferences(&bed.window).set_tests(3, 7.0, 25.0);
     close_preferences(&bed.window);
     bed.window.close();

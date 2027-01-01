@@ -33,6 +33,8 @@ pub(crate) const SUSTAINED_SHARE: &str = "sustained-share";
 pub(crate) const IMAGE_STYLE: &str = "image-style";
 /// How long the results of the history are kept.
 pub(crate) const KEEP_RESULTS: &str = "keep-results";
+/// How the result of a quick test is shown.
+pub(crate) const QUICK_RESULT_VIEW: &str = "quick-result-view";
 /// The keys of the tests.
 pub(crate) const TEST_KEYS: [&str; 5] = [
     FILE_SIZE,
@@ -85,11 +87,7 @@ impl KeepResults {
     ///
     /// The settings cannot be written.
     pub(crate) fn write(self, settings: &gio::Settings) -> Result<(), glib::BoolError> {
-        // A choice that is not applied yet is taken whether or not it can be written later.
-        if !settings.is_writable(KEEP_RESULTS) {
-            return Err(glib::bool_error!("the key {KEEP_RESULTS} is not writable"));
-        }
-        settings.set_string(KEEP_RESULTS, self.name())
+        choose(settings, KEEP_RESULTS, self.name())
     }
 
     /// Before when a test must have begun for its result to go, in milliseconds since 1970. None when all are kept.
@@ -102,6 +100,59 @@ impl KeepResults {
         };
         Some(now_ms.saturating_sub(days * DAY_MS))
     }
+}
+
+/// The two views of a quick test that is over.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum QuickView {
+    #[default]
+    Details,
+    Grid,
+}
+
+impl QuickView {
+    /// Its name in the settings, and that of its toggle.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Details => "details",
+            Self::Grid => "grid",
+        }
+    }
+
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        let all = [Self::Details, Self::Grid];
+        all.into_iter().find(|view| view.name() == name)
+    }
+
+    pub(crate) fn read(settings: &gio::Settings) -> Self {
+        Self::named(&settings.string(QUICK_RESULT_VIEW)).unwrap_or_default()
+    }
+
+    /// Shows every quick test like this from now on.
+    ///
+    /// # Errors
+    ///
+    /// The settings cannot be written.
+    pub(crate) fn write(self, settings: &gio::Settings) -> Result<(), glib::BoolError> {
+        choose(settings, QUICK_RESULT_VIEW, self.name())
+    }
+}
+
+/// Sets `key` to `value`, if it can be written: what is not applied yet is taken without a look at that, and one key that
+/// is locked would take the choices beside it with it.
+///
+/// # Errors
+///
+/// The key cannot be written.
+pub(crate) fn choose(
+    settings: &gio::Settings,
+    key: &str,
+    value: &str,
+) -> Result<(), glib::BoolError> {
+    if !settings.is_writable(key) {
+        return Err(glib::bool_error!("the key {key} is not writable"));
+    }
+    settings.set_string(key, value)
 }
 
 /// How the tests are run.

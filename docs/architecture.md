@@ -762,7 +762,7 @@ A state is never told by colour alone: it is a word, a shape and a colour.
 
 | What | Where | Format |
 | --- | --- | --- |
-| Window state and preferences (test file size, rounds, reading only, the sustained write's limits, how long results are kept) | GSettings, schema `com.leinardi.Podokes` (its own for `.Devel`) | keys |
+| Window state and preferences (test file size, rounds, reading only, the sustained write's limits, how long results are kept, the style of a shared image, the view of a quick test) | GSettings, schema `com.leinardi.Podokes` (its own for `.Devel`) | keys |
 | Runs | `$XDG_DATA_HOME/podokes/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
 | Notes and baselines | `$XDG_DATA_HOME/podokes/history.json` | JSON |
 | What excludes a test and a change of the history | `$XDG_DATA_HOME/podokes/history.lock`, beside `active-run.lock` and `fio.lock` | empty |

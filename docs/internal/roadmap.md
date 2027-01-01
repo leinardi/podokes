@@ -1638,12 +1638,15 @@ checks as in M7. The tasks are one pull request, from `m8/grid`, and its CI run 
 4. **(code) The widgets and the switch.** The grid, its tile with the bar, the switch in the head of
    the answer and the setting `quick-result-view`, on the page and in the dialog of a result.
    - Done when: DW, plus the switch keeps the focus, "Done" still has it when a test ends, and the
-     checks of task 3 switch the view too.
+     checks of task 3 switch the view too. **Done** on 2027-01-01: all of it holds. The accessibility
+     bus gives the table, its rows, the heads of the rows and the cells; the heads of the columns are
+     cells, as ui.md says. A number that is still typed when the Preferences close is taken, and the
+     style of the image is not chosen where it is locked.
 5. **(code) The demo and its checks.** The states 56 to 71, and checks of the switch, the choice,
    the bars and the screen reader, each with a planted fault.
    - Done when: DW, plus `make demo-capture` has the pairs below, each picture was looked at, all
      eight values of a complete test are visible without scrolling in the usual window, and of the
-     older pictures only those with the short labels or "both values" changed.
+     older pictures only those with the switch, the short labels or "both values" changed.
 6. **(code) What users read.** The pages on the tests, on trust and on the history, the picture in
    the listing and on the site, and the audit with the new rules and states.
    - Done when: DW, plus `make docs-build` has no warning, and `make screenshots` twice gives the

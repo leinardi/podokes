@@ -13,6 +13,7 @@
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/report_dialog.ui">report_dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/result_cell.ui">result_cell.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/result_dialog.ui">result_dialog.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/result_grid.ui">result_grid.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/result_row.ui">result_row.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/results_table.ui">results_table.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/run_page.ui">run_page.ui</file>

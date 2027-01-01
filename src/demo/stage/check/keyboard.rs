@@ -544,6 +544,36 @@ fn the_shortcuts_do_what_they_say(demo: &Demo, keyboard: &mut Keyboard) {
     until_dialog(demo, false, "Escape closes the dialog");
 }
 
+/// The grid and back, with the focus on the switch all the time, and the opened row as it was.
+fn the_view_is_switched(demo: &Demo, keyboard: &mut Keyboard) {
+    const ABOUT_GRID: &str = "Details has every repeat, and more about this drive and the test.";
+    let is_on = |toggle: &str| {
+        let widget = focus_now(demo)?;
+        check(
+            words(&widget) == toggle,
+            &format!("“{toggle}” has the focus, not {}", say(&widget)),
+        )
+    };
+    go_to(demo, keyboard, "Details");
+    keyboard.press("Right");
+    keyboard.press("space");
+    until("the grid", || {
+        says(demo, ABOUT_GRID)?;
+        check(
+            says(demo, "Operations per second").is_err(),
+            "the table is not shown",
+        )?;
+        is_on("Grid")
+    });
+    keyboard.press("Left");
+    keyboard.press("space");
+    until("the details again", || {
+        says(demo, "Operations per second")?;
+        check(says(demo, ABOUT_GRID).is_err(), "the grid is not shown")?;
+        is_on("Details")
+    });
+}
+
 /// The way of a user, from the button of the page on.
 fn a_test_is_made_read_compared_and_shared(demo: &Demo, keyboard: &mut Keyboard) {
     demo.put_up(State::Ready, Target::place(PlaceId::Home));
@@ -569,6 +599,7 @@ fn a_test_is_made_read_compared_and_shared(demo: &Demo, keyboard: &mut Keyboard)
     go_to(demo, keyboard, "Large files, many requests at once");
     keyboard.press("space");
     until("the opened row", || says(demo, "Operations per second"));
+    the_view_is_switched(demo, keyboard);
 
     go_to(demo, keyboard, "Share…");
     keyboard.press("Return");

@@ -18,7 +18,7 @@
 //! a test is not to be disturbed (ui.md, rule 7).
 
 use adw::{prelude::*, subclass::prelude::*};
-use gtk::glib;
+use gtk::{gio, glib};
 
 #[cfg(test)]
 use super::results_table::ResultsTable;
@@ -35,7 +35,10 @@ mod imp {
     use std::cell::{Cell, RefCell};
 
     use adw::subclass::prelude::*;
-    use gtk::{glib, prelude::*};
+    use gtk::{
+        glib::{self, clone},
+        prelude::*,
+    };
 
     use super::super::{
         answer_card::AnswerCard, block_sizes::BlockSizes, results_table::ResultsTable,
@@ -148,7 +151,17 @@ mod imp {
     }
 
     #[glib::derived_properties]
-    impl ObjectImpl for RunPage {}
+    impl ObjectImpl for RunPage {
+        fn constructed(&self) {
+            self.parent_constructed();
+            self.answer.connect_shows_grid_notify(clone!(
+                #[weak(rename_to = page)]
+                self.obj(),
+                move |_| page.show_table()
+            ));
+        }
+    }
+
     impl WidgetImpl for RunPage {}
     impl BinImpl for RunPage {}
 }
@@ -181,6 +194,22 @@ impl RunPage {
         imp.write_curve.set_reads_out(!is_running);
         imp.write_curve.show(view.write.as_ref());
         imp.view.replace(Some(view));
+        self.show_table();
+    }
+
+    /// Follows the view of a finished quick test that is chosen in `settings`.
+    pub(super) fn follow(&self, settings: &gio::Settings) {
+        self.imp().answer.follow(settings);
+    }
+
+    /// Shows the table, if there is one, unless the grid is in its place. Its open rows stay open.
+    fn show_table(&self) {
+        let imp = self.imp();
+        let has_table = imp.view.borrow().as_ref().is_some_and(|view| {
+            let has_grid = matches!(view.card, Card::Over(_)) && imp.answer.shows_grid();
+            view.table.is_some() && !has_grid
+        });
+        imp.table.set_visible(has_table);
     }
 
     fn show_progress(&self, progress: &Progress) {
@@ -271,6 +300,12 @@ impl RunPage {
     #[cfg(test)]
     pub(super) fn open_speeds(&self) -> usize {
         self.imp().write_curve.open_list()
+    }
+
+    /// Presses the toggle of `view`, and gives whether the switch is there.
+    #[cfg(test)]
+    pub(super) fn press_view(&self, view: crate::settings::QuickView) -> bool {
+        self.imp().answer.press_view(view)
     }
 
     /// The table of results.

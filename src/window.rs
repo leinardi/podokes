@@ -46,6 +46,7 @@ mod check;
 mod comparison_dialog;
 mod comparison_table;
 mod graph;
+mod grid_tile;
 mod history_item;
 mod history_page;
 mod history_row;
@@ -61,6 +62,7 @@ mod result_actions;
 mod result_card;
 mod result_cell;
 mod result_dialog;
+mod result_grid;
 mod result_row;
 mod results_table;
 mod run_page;
@@ -391,6 +393,7 @@ impl Window {
                 .prepend_section(Some(&title), &menu);
         }
         window.load_state(app.settings());
+        window.imp().run.follow(app.settings());
         window.refresh();
         window
     }
@@ -686,6 +689,12 @@ impl Window {
     #[cfg(test)]
     pub(crate) fn press_row(&self, index: usize) {
         self.imp().run.table().row(index).press();
+    }
+
+    /// Shows the test that is over in `view`, by the switch. Gives whether that is there.
+    #[cfg(test)]
+    pub(crate) fn press_view(&self, view: crate::settings::QuickView) -> bool {
+        self.imp().run.press_view(view)
     }
 
     /// Presses "Copy Commands" in the row `index` of the results.

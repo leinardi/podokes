@@ -1982,10 +1982,11 @@ Details has is the same one here.
 
 #### For a screen reader
 
-The grid is a table named "Results in MB/s", with row and column headers. A row is "Large files, many
+The grid is a table named "Results in MB/s", with a header in each row. A row is "Large files, many
 requests at once. SEQ1M Q8T1: sequential, 1 MiB, queue depth 8, 1 thread." A tile is the sentence of
 the table's cell, unchanged. What is visible in a tile is hidden from it, so that nothing is read
-twice, and the bar has no role and no value.
+twice, and the bar has no role and no value. The heads of the columns are cells of the first row: GTK
+4.22 has no name on the accessibility bus for the head of a column, and would call it a filler.
 
 ### Reading only
 
