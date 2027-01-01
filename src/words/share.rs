@@ -20,7 +20,7 @@ use bench::{
     event::{Failure, How},
     schedule::FioVersion,
     state::ValueResult,
-    test::{Access, Kind, Shape},
+    test::{Access, KIB, Kind, MIB, Shape},
     verify::Trust,
 };
 use gettextrs::gettext;
@@ -430,15 +430,16 @@ pub(crate) fn cannot_share() -> String {
     super::history::cannot_open()
 }
 
-/// The requests of a workload as those who know them write it: "SEQ 1 MiB Q8".
+/// The requests of a workload as those who know them write it: "SEQ1M Q8T1". Every job has one thread.
 pub(crate) fn code(shape: Shape) -> String {
     let access = match shape.access {
         Access::Sequential => "SEQ",
         Access::Random => "RND",
     };
-    format!(
-        "{access} {} Q{}",
-        binary_size(shape.block_size),
-        shape.depth
-    )
+    let size = if shape.block_size.is_multiple_of(MIB) {
+        format!("{}M", shape.block_size / MIB)
+    } else {
+        format!("{}K", shape.block_size / KIB)
+    };
+    format!("{access}{size} Q{}T1", shape.depth)
 }

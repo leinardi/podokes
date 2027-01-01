@@ -68,9 +68,12 @@ fn a_result_is_told_against_the_baseline_of_its_place_and_kind() {
         "Compared with the baseline of 2 Nov 2025: no meaningful difference in any of the 8 values."
     );
     assert!(shown.can_mark() && !shown.can_unmark());
+    let tally = shown.tally.expect("the two can be compared");
+    assert_eq!((tally.same, tally.all()), (8, 8));
 
     // Curves are not judged.
     let blocks = find(&history, "Block sizes · 14 Mar 2026", "Home");
+    assert_eq!(beside(&history, blocks).tally, None);
     let text = said(&beside(&history, blocks));
     assert!(
         text.starts_with("The baseline of 2 Nov 2025: Full speed from "),

@@ -48,6 +48,7 @@ mod place_entry;
 mod place_view;
 mod places_worker;
 mod report;
+mod result_grid;
 mod result_view;
 mod results_table;
 mod run_view;

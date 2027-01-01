@@ -662,7 +662,7 @@ fn the_table_says_what_each_value_is() {
     for row in btrfs.table().rows {
         assert!(row.reading.normal_files.is_none());
         let normal = row.writing.normal_files.expect("a second value");
-        assert_eq!(normal.doubt, None);
+        assert_eq!(normal.doubt(), None);
         assert!(
             row.writing
                 .sentence
@@ -735,14 +735,14 @@ fn a_value_of_normal_files_says_why_to_doubt_it() {
             let cell = row.writing;
             assert!(!cell.is_struck && cell.marks.is_empty(), "{cell:?}");
             let normal = cell.normal_files.expect("a second value");
-            assert_eq!(normal.doubt, Some(doubt));
+            assert_eq!(normal.doubt(), Some(doubt));
             let said = format!("normal files {} MB/s {in_sentence}", normal.speed);
             assert!(cell.sentence.contains(&said), "{}", cell.sentence);
         }
         let writing = &bed.answer().figures[1];
         assert!(!writing.is_struck);
         let normal = writing.normal_files.as_ref().expect("a second value");
-        assert_eq!(normal.doubt, Some(doubt));
+        assert_eq!(normal.doubt(), Some(doubt));
         assert_eq!(normal.is_struck(), trust == Trust::NotFromDrive);
     }
     let from_memory = checked_as(Trust::NotFromDrive);
@@ -765,7 +765,9 @@ fn a_sentence_says_the_marks_in_their_order() {
     };
     let normal = NormalFiles {
         speed: "260".to_owned(),
-        doubt: None,
+        repeats: 5,
+        marks: Vec::new(),
+        shares_doubt: false,
     };
     let said = |marks: &[Mark]| words::value(summary, Some(&normal), marks).join(", ");
     assert_eq!(

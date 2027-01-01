@@ -107,8 +107,16 @@ fn the_end_of_a_damaged_record_does_not_claim_more_than_was_measured() {
     let lines: Vec<&str> = whole.split_inclusive('\n').collect();
     let note = |cut: usize| {
         fs::write(&journal, lines[..cut].concat()).expect("a cut");
-        let notes = view(record).answer.notes;
+        let answer = view(record).answer;
+        let notes = answer.notes;
         assert_eq!(notes[0].lead.as_deref(), Some("Damaged:"));
+        // The grid says it in the same words, and confirms nothing beside it.
+        if let Some(grid) = answer.grid {
+            let in_grid = grid.notes();
+            assert_eq!(in_grid[0], notes[0]);
+            let confirms = |note: &Note| note.text.contains("counters confirm");
+            assert!(!in_grid.iter().any(confirms), "{in_grid:?}");
+        }
         let is_verified = notes.iter().any(|note| note.glyph == Glyph::Check);
         (notes[0].text.clone(), is_verified)
     };

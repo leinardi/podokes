@@ -221,14 +221,14 @@ fn tile(figure: &Figure) -> gtk::Box {
     let mut below = vec![figure.line.clone()];
     if let Some(normal) = &figure.normal_files {
         below.push(words::normal_files_on_btrfs(&normal.speed));
-        below.extend(normal.doubt.map(words::mark));
+        below.extend(normal.said_doubt().map(words::mark));
         let line = label(
             &unbroken(&words::normal_files_on_btrfs(&normal.speed)),
             &["caption", "dimmed", "numeric"],
         );
         set_class(&line, "struck", normal.is_struck());
         tile.append(&line);
-        if let Some(doubt) = normal.doubt {
+        if let Some(doubt) = normal.doubt() {
             let line = label(&words::mark(doubt), &["caption"]);
             set_class(&line, "error", normal.is_struck());
             set_class(&line, "dimmed", !normal.is_struck());

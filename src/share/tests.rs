@@ -500,6 +500,23 @@ fn the_evidence_is_that_of_the_least_certain_value() {
     assert_eq!(shared(&write).evidence, Evidence::NotChecked);
 }
 
+/// The card and the text name the workloads as the grid does.
+#[test]
+fn the_short_labels_say_that_there_is_one_thread() {
+    let labels = ["SEQ1M Q8T1", "SEQ1M Q1T1", "RND4K Q32T1", "RND4K Q1T1"];
+    let shared = shared(&record("stick-quick"));
+    let card::Body::Table { rows, .. } = Card::of(&shared, None).body else {
+        panic!("a table");
+    };
+    let on_card: Vec<&str> = rows.iter().map(|row| row.code.as_str()).collect();
+    assert_eq!(on_card, labels);
+    let text = text(&shared, None);
+    for label in labels {
+        let line = format!("  {label}");
+        assert!(text.lines().any(|in_text| in_text == line), "{text}");
+    }
+}
+
 /// What is not the drive's is struck through on the card, and has no number in the text.
 #[test]
 fn a_value_from_memory_is_never_given_as_one_of_the_drive() {

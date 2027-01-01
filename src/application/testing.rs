@@ -34,7 +34,6 @@ use gtk::{
 
 use super::{Application, Testing};
 use crate::{
-    beside::not_saved,
     closing::Answer,
     live_run::LiveRun,
     log::{End, NotStarted as NotStartedKind, diagnostic},
@@ -231,7 +230,7 @@ impl Application {
                     }
                 }
                 None if run.state().end.is_some() && run.state().has_values() => {
-                    answer.notes_after_trust(Some(not_saved()));
+                    answer.tell_not_saved();
                 }
                 None => {}
             }

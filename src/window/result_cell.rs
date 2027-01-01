@@ -129,9 +129,9 @@ impl ResultCell {
                 .set_label(&unbroken(&words::normal_files(&normal.speed)));
             set_class(&*imp.normal_files, "struck", is_struck);
             set_class(&*imp.normal_files, "dimmed", is_struck);
-            imp.normal_doubt.set_visible(normal.doubt.is_some());
+            imp.normal_doubt.set_visible(normal.doubt().is_some());
             imp.normal_doubt
-                .set_label(&normal.doubt.map_or_default(words::mark));
+                .set_label(&normal.doubt().map_or_default(words::mark));
             set_class(&*imp.normal_doubt, "error", is_struck);
             set_class(&*imp.normal_doubt, "dimmed", !is_struck);
         }

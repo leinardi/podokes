@@ -1620,7 +1620,12 @@ checks as in M7. The tasks are one pull request, from `m8/grid`, and its CI run 
    value that varied, and all there is to know of the value of normal files.
    - Done when: DW, plus unit tests for each case of ui.md, each end of a test, each pair of trust of
      the two values on Btrfs, a limit that cuts the last repeat, and the scale; and the records of
-     real drives give the same numbers, marks and sentences in the grid as in the table.
+     real drives give the same numbers, marks and sentences in the grid as in the table. **Done** on
+     2027-01-01: all of it holds. The value of normal files now keeps its repeats and every mark, so
+     the table and the grid derive its doubt from the same place. One thing changed in the table: on
+     Btrfs, normal files that could not be checked say so too where the value of the drive came from
+     memory, and a doubt that both values have stands once. The labels of the shared image and of the
+     text for forums are the new ones. The views show the grid from task 4 on.
 3. **(code) No setting is written during a test.** The file of the settings can be on the drive that
    is measured. One state of the settings is used by all; it is written at once without a test, and
    with one after its worker has returned. A test waits for writes that were made before its start.

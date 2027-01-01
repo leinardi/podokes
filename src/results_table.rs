@@ -71,14 +71,18 @@ pub(crate) enum Mark {
 }
 
 impl Mark {
-    /// Those of `value`, in their order.
-    pub(crate) fn of(value: &ValueResult) -> Vec<Self> {
-        let trust = match value.trust {
+    /// The one that says why to doubt a value with `trust`.
+    const fn doubt(trust: Trust) -> Option<Self> {
+        match trust {
             Trust::Verified => None,
             Trust::NotFromDrive => Some(Self::NotFromDrive),
             Trust::NotVerified(_) => Some(Self::NotVerified),
-        };
-        trust
+        }
+    }
+
+    /// Those of `value`, in their order.
+    pub(crate) fn of(value: &ValueResult) -> Vec<Self> {
+        Self::doubt(value.trust)
             .into_iter()
             .chain(value.limited_by_processor.then_some(Self::Processor))
             .chain(value.varied_a_lot.then_some(Self::Varied))
@@ -140,19 +144,45 @@ impl Strip {
     }
 }
 
-/// What ordinary files get on Btrfs.
+/// What ordinary files get on Btrfs, beside what the drive gives.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct NormalFiles {
     /// The speed, without its unit.
     pub(crate) speed: String,
-    /// Why to doubt it, if there is a reason that the value of the drive does not have.
-    pub(crate) doubt: Option<Mark>,
+    pub(crate) repeats: usize,
+    /// What there is to know of it, whatever there is to know of the value of the drive.
+    pub(crate) marks: Vec<Mark>,
+    /// Whether the value of the drive is marked with the same doubt, which then stands there for both.
+    pub(crate) shares_doubt: bool,
 }
 
 impl NormalFiles {
+    /// `normal`, beside the value of the drive with `trust`.
+    fn beside(normal: &ValueResult, trust: Trust) -> Self {
+        Self {
+            speed: format::speed(normal.summary.median),
+            repeats: normal.summary.repeats,
+            marks: Mark::of(normal),
+            shares_doubt: Mark::doubt(normal.trust) == Mark::doubt(trust),
+        }
+    }
+
     /// Whether it did not come from the drive.
     pub(crate) fn is_struck(&self) -> bool {
-        self.doubt == Some(Mark::NotFromDrive)
+        self.marks.contains(&Mark::NotFromDrive)
+    }
+
+    /// Why to doubt it, if there is a reason that the value of the drive does not have.
+    pub(crate) fn doubt(&self) -> Option<Mark> {
+        let is_doubt = |mark: &Mark| matches!(mark, Mark::NotFromDrive | Mark::NotVerified);
+        let doubt = self.marks.iter().copied().find(is_doubt);
+        doubt.filter(|_| !self.shares_doubt)
+    }
+
+    /// The doubt that a sentence has to name, where nobody sees that the value is struck through.
+    pub(crate) fn said_doubt(&self) -> Option<Mark> {
+        let struck = self.is_struck().then_some(Mark::NotFromDrive);
+        self.doubt().or(struck)
     }
 }
 
@@ -161,6 +191,12 @@ impl NormalFiles {
 pub(crate) struct Cell {
     /// The speed, without its unit.
     pub(crate) speed: Option<String>,
+    /// The same in bytes per second, once it is measured.
+    pub(crate) bytes_per_second: Option<u64>,
+    /// How many repeats it has.
+    pub(crate) repeats: usize,
+    /// The lowest and the highest repeat of a value that varied a lot.
+    pub(crate) wide_range: Option<String>,
     /// Whether it did not come from the drive.
     pub(crate) is_struck: bool,
     /// Whether it is measured now.
@@ -314,17 +350,7 @@ impl<'run> Measured<'run> {
             folder: Folder::NormalFiles,
             ..id
         })?;
-        Some(NormalFiles {
-            speed: format::speed(normal.summary.median),
-            doubt: match normal.trust {
-                Trust::Verified => None,
-                Trust::NotFromDrive => Some(Mark::NotFromDrive),
-                // The mark of the value itself says it of both.
-                Trust::NotVerified(_) => {
-                    (value.trust == Trust::Verified).then_some(Mark::NotVerified)
-                }
-            },
-        })
+        Some(NormalFiles::beside(&normal, value.trust))
     }
 
     /// The job that is measured now.
@@ -336,20 +362,38 @@ impl<'run> Measured<'run> {
         }
     }
 
+    /// The values of `shape` that the drive gives, reading and writing.
+    const fn ids(shape: Shape) -> [ValueId; 2] {
+        let folder = Folder::Drive;
+        [
+            ValueId {
+                folder,
+                shape,
+                direction: Direction::Reading,
+            },
+            ValueId {
+                folder,
+                shape,
+                direction: Direction::Writing,
+            },
+        ]
+    }
+
+    /// The cells of `shape`, reading and writing.
+    pub(crate) fn cells(self, shape: Shape) -> [Cell; 2] {
+        Self::ids(shape).map(|id| self.cell(id))
+    }
+
     fn row(self, shape: Shape, name: String, meaning: String) -> Row {
-        let of = |direction| ValueId {
-            folder: Folder::Drive,
-            shape,
-            direction,
-        };
-        let (reading, writing) = (of(Direction::Reading), of(Direction::Writing));
+        let [reading, writing] = self.cells(shape);
+        let [id_reading, id_writing] = Self::ids(shape);
         Row {
             name,
             technical: words::technical(shape),
-            reading: self.cell(reading),
-            writing: self.cell(writing),
+            reading,
+            writing,
             meaning,
-            details: self.details(reading, writing),
+            details: self.details(id_reading, id_writing),
             commands: self.commands(shape),
         }
     }
@@ -432,6 +476,9 @@ impl<'run> Measured<'run> {
         };
         Cell {
             speed: Some(format::speed(summary.median)),
+            bytes_per_second: Some(summary.median),
+            repeats: summary.repeats,
+            wide_range: result.varied_a_lot.then(|| words::range(summary)),
             is_struck,
             is_now,
             strip: (!is_struck).then(|| {

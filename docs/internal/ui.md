@@ -1823,10 +1823,11 @@ result dialog is described in its own part.
 - The note of a smaller test file reads "Test file of 256 MiB: smaller than usual, because this
   drive writes slowly. Only results with the same file size are compared." The time it takes was a
   constant in the prototype. It is shown only when Podokes chose the size.
-- The value of normal files on Btrfs is checked by itself. When it did not come from the drive while
-  the value of the drive did, it is struck through with "Not from the drive" below it, in the table
-  and on the figure; when its counters could not be read, "Not verified" stands there. Its sentence
-  ends with the same words: "normal files 9,000 MB/s (not from the drive, not compared)".
+- The value of normal files on Btrfs is checked by itself. When it did not come from the drive it is
+  struck through, in the table and on the figure, and when its counters could not be read it is "Not
+  verified". Those words stand below it, "Not from the drive" or "Not verified", unless the value of
+  the drive says the same. Its sentence has them too: "normal files 9,000 MB/s (not from the drive,
+  not compared)".
 - The tooltip of a value is that of the whole cell; the marks have none of their own, and the
   sentence of the cell names them.
 - When what follows a test in the application ends by a mistake of its own, the answer is "The Test
@@ -1923,6 +1924,11 @@ at 15 %, and at 28 % in high contrast, with a straight end: never the accent col
 green or red and would look like progress. It fills from the right in a mirrored window, and it is
 not animated.
 
+In high contrast every tile has an outline at 60 % of the colour of the text instead of its
+background, and the remarks and the heads of the columns have the full colour of the text. A missing
+value is then told by its dash and its reason, and one that did not come from the drive by its line
+through the number and its words, as everywhere.
+
 #### The notes below the grid
 
 Only what is needed to read the numbers, in this order, each when it applies. A sentence that
@@ -1933,9 +1939,11 @@ Details has is the same one here.
 2. **Trust**:
    - all values verified, or not verified: the lines of Details;
    - values from memory: "{n} values did not come from the drive." "They came mostly from memory, so
-     they say nothing about its speed." When all other values are verified, "The drive’s own counters
-     confirm the other {n}." follows. When some are not, the line of Details for those follows
-     instead.
+     they say nothing about its speed." When there are other values and all of them are verified, "The
+     drive’s own counters confirm the other {n}." follows. When some are not, the line of Details for
+     those follows instead. For one value: "1 value did not come from the drive." "It came mostly from
+     memory, so it says nothing about the drive’s speed.", and "The drive’s own counters confirm the
+     other value."
 3. **Not saved**: the warning "This result was not saved:" of Details.
 4. **How to read it**, always: "Measured once.", "The median of {n} repeats, not the best one." or
    "The median of the finished repeats, not the best one.", chosen as the head of the first column.
@@ -1949,8 +1957,8 @@ Details has is the same one here.
    - "Where the processor was the limit, the drive can probably do more."
    - "Where the repeats varied a lot, only very large differences can be seen."
    - "Values measured while other programs used the drive are probably too low."
-8. **Btrfs**, when writing was measured: "The large number and the bar are what the drive can do.
-   Below them is what normal files get on Btrfs."
+8. **Btrfs**, when a value of normal files was measured: "The large number and the bar are what the
+   drive can do. Below them is what normal files get on Btrfs."
 9. **Baseline**, only when a value is faster or slower: "Compared with the baseline:" and the
    summary of Details, for example "slower in 2, no meaningful difference in 6 of 8 values."
 

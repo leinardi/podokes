@@ -16,7 +16,11 @@
 //! What stands beside the values of a result (ui.md, "Baselines" and "Result dialog"), made from the history without
 //! GTK: its note, whether it is a baseline, and what it is against the one of its place.
 
-use bench::{analysis::Tally, file::RunId, test::Kind};
+use bench::{
+    analysis::{RunReason, Tally},
+    file::RunId,
+    test::Kind,
+};
 
 use crate::{
     history::{History, Past},
@@ -46,6 +50,8 @@ pub(crate) struct Beside {
     pub(crate) can_be_baseline: bool,
     /// What is said of the baseline of its place.
     pub(crate) about_baseline: Option<Note>,
+    /// What came of the comparison with it, value by value, where the two can be compared.
+    pub(crate) tally: Option<Tally>,
     pub(crate) offer: Option<Offer>,
     /// Why its note and its mark cannot be changed now.
     pub(crate) obstacle: Option<Obstacle>,
@@ -62,6 +68,7 @@ impl Beside {
             .baseline_of(run)
             .filter(|baseline| baseline.run.id != run.id && run.is_complete());
         let is_first = has_marks && history.baseline_of(run).is_none() && run.can_be_baseline();
+        let tally = baseline.and_then(|baseline| tally(past, baseline)?.ok());
         let (about_baseline, offer) = if let Some(baseline) = baseline {
             (
                 Some(against(past, baseline)),
@@ -80,6 +87,7 @@ impl Beside {
             is_baseline: past.is_baseline,
             can_be_baseline: run.can_be_baseline(),
             about_baseline,
+            tally,
             offer,
             obstacle: obstacle.or_else(|| (!has_marks).then_some(Obstacle::Marks)),
         })
@@ -96,18 +104,23 @@ impl Beside {
     }
 }
 
-/// What `past` is against `baseline`. Only values of quick tests are called faster or slower.
+/// How many values of `past` are faster and slower than those of `baseline`, or why that cannot be said. Only values of
+/// quick tests are judged.
+fn tally(past: &Past, baseline: &Past) -> Option<Result<Tally, RunReason>> {
+    let compared = || baseline.run.comparable.compare(&past.run.comparable);
+    let is_quick = matches!(past.run.test.kind, Kind::Quick(_));
+    is_quick.then(|| compared().map(|values| Tally::of(&values)))
+}
+
+/// What `past` is against `baseline`.
 fn against(past: &Past, baseline: &Past) -> Note {
     let day = day(baseline.run.started_ms);
-    let (lead, text) = match past.run.test.kind {
-        Kind::Quick(_) => (
+    let (lead, text) = match tally(past, baseline) {
+        Some(tally) => (
             words::against_baseline(&day),
-            match baseline.run.comparable.compare(&past.run.comparable) {
-                Ok(values) => words::summary(Tally::of(&values)),
-                Err(reason) => words::not_comparable(reason),
-            },
+            tally.map_or_else(words::not_comparable, words::summary),
         ),
-        Kind::BlockSizes | Kind::SustainedWrite(_) => (
+        None => (
             words::baseline_of(&day),
             words::baseline_result(&baseline.result),
         ),
