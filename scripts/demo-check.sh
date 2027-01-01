@@ -19,13 +19,16 @@
 
 # Runs the check of the demo (src/demo/stage/check.rs) on the real application and window, which need a display,
 # the compiled schema and the resource bundle of a Meson build: on a private headless weston, in a private D-Bus
-# session that activates nothing, with a runtime directory and a home of its own. With --planted the check
-# opens another page over the one it looks for, and this script succeeds when the check fails and names what is
-# missing on the screen.
+# session that activates nothing, with a runtime directory and a home of its own. The checks of the keyboard and of
+# what a screen reader is told run on a second weston, on a private X server whose keys are pressed, and with the
+# accessibility bus of that session. With --planted the checks plant a fault each: another page over the one that is
+# looked for, a button that keeps the focus, one without a name, and a text without room. This script then succeeds
+# when each check fails and names its fault.
 #
 # Usage: scripts/demo-check.sh [--planted] <meson build directory>
 #
-# DEMO_CHECK_PICTURES names a directory for the pictures of the graph, for who wants to look at them.
+# DEMO_CHECK_PICTURES names a directory for the pictures of the graph and of the large and the mirrored text, for who
+# wants to look at them. DEMO_CHECK_ONLY names one check to run alone: demo, window, graph, layout, keyboard or reader.
 
 set -euo pipefail
 
@@ -57,8 +60,14 @@ readonly WINDOW_TESTS=(
 )
 # The check of the look of the graph (src/window/check/graph.rs), which runs in both contrasts.
 readonly GRAPH_TEST=graph::the_graph_is_drawn_as_it_has_to_be
-# How long the check may take, in seconds.
+# Large and mirrored text, in every state (src/demo/stage/check/layout.rs).
+readonly LAYOUT_TEST=demo::stage::check::layout::large_and_mirrored_text_has_its_room
+# What needs keys or the accessibility bus (src/demo/stage/check/keyboard.rs and reader.rs).
+readonly KEYBOARD_TEST=demo::stage::check::keyboard::everything_is_done_with_the_keyboard
+readonly READER_TEST=demo::stage::check::reader::a_screen_reader_is_told_what_is_shown
+# How long a check may take, in seconds, and how long those that go through every state may.
 readonly LIMIT=120
+readonly LONG_LIMIT=600
 
 die() {
 	printf 'demo-check: %s\n' "$*" >&2
@@ -73,9 +82,19 @@ fi
 [[ $# -eq 1 && $1 != -* ]] || die "usage: scripts/demo-check.sh [--planted] <meson build directory>"
 build=$(realpath "$1")
 self=$(realpath "$0")
-for tool in weston dbus-run-session cargo python3; do
+for tool in weston dbus-run-session cargo python3 Xvfb; do
 	command -v "$tool" >/dev/null || die "$tool is not installed"
 done
+python3 -c 'import Xlib.ext.xtest' 2>/dev/null || die "python3-xlib is not installed"
+python3 -c 'import gi; gi.require_version("Atspi", "2.0"); from gi.repository import Atspi' 2>/dev/null ||
+	die "Atspi for Python (gir1.2-atspi-2.0 and python3-gi) is not installed"
+accessibility=
+for launcher in /usr/libexec/at-spi-bus-launcher /usr/lib/at-spi2-core/at-spi-bus-launcher /usr/lib/at-spi-bus-launcher; do
+	[[ ! -x $launcher ]] || accessibility=$launcher
+done
+[[ -n $accessibility ]] || die "at-spi2-core is not installed"
+only=${DEMO_CHECK_ONLY:-}
+[[ $only =~ ^(|demo|window|graph|layout|keyboard|reader)$ ]] || die "there is no check $only"
 [[ -f $build/data/resources/resources.gresource ]] || die "$build is not built: run make meson-compile"
 cd "$(dirname "$self")/.."
 
@@ -127,21 +146,39 @@ base_env=(
 	"XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"
 	"DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS"
 )
-weston_log=$XDG_RUNTIME_DIR/weston.log
-env -i "${base_env[@]}" weston --no-config --backend=headless --renderer=pixman --socket="$SOCKET" \
-	--width=1600 --height=1200 --scale=1 --idle-time=0 >"$weston_log" 2>&1 &
-weston_pid=$!
-trap 'kill "$weston_pid" 2>/dev/null || true; wait "$weston_pid" 2>/dev/null || true' EXIT
-for _ in $(seq 100); do
-	[[ -S $XDG_RUNTIME_DIR/$SOCKET ]] && break
-	kill -0 "$weston_pid" 2>/dev/null || { cat "$weston_log" >&2; die "weston exited"; }
-	sleep 0.1
-done
-[[ -S $XDG_RUNTIME_DIR/$SOCKET ]] || { cat "$weston_log" >&2; die "weston did not create its socket"; }
+started=()
+# shellcheck disable=SC2329 # the trap calls it
+stop() {
+	local pid
+	for pid in "${started[@]}"; do
+		kill "$pid" 2>/dev/null || true
+		wait "$pid" 2>/dev/null || true
+	done
+}
+trap stop EXIT
+# Starts weston with the socket $1 and the options that follow, in the environment of base_env and DISPLAY.
+start_weston() {
+	local socket=$1 weston_log=$XDG_RUNTIME_DIR/$1.log weston_pid
+	shift
+	env -i "${base_env[@]}" "${x_server[@]}" weston --no-config --renderer=pixman --socket="$socket" \
+		--width=1600 --height=1200 --scale=1 --idle-time=0 "$@" >"$weston_log" 2>&1 &
+	weston_pid=$!
+	started=("$weston_pid" "${started[@]}")
+	for _ in $(seq 100); do
+		[[ -S $XDG_RUNTIME_DIR/$socket ]] && return
+		kill -0 "$weston_pid" 2>/dev/null || { cat "$weston_log" >&2; die "weston exited"; }
+		sleep 0.1
+	done
+	cat "$weston_log" >&2
+	die "weston did not create its socket"
+}
+x_server=()
+start_weston "$SOCKET" --backend=headless
 
 log=$XDG_RUNTIME_DIR/check.log
 # Runs the test $1, with the variables that follow. The files of a demo that fails stay where they are: below the directory that the outer part
 # removes.
+limit=$LIMIT
 run_test() {
 	local name=$1
 	shift
@@ -150,16 +187,64 @@ run_test() {
 		LC_ALL=C.UTF-8 GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
 		PODOKES_TEST_RESOURCES="$build/data/resources/resources.gresource" \
 		PODOKES_DEMO_CHECK_PLANTED="${planted:+1}" PODOKES_TEST_GUARD="$DEMO_CHECK_GUARD" "$@" \
-		timeout --kill-after=10 "$LIMIT" "$DEMO_CHECK_BINARY" --ignored --exact --nocapture "$name" 2>&1 |
+		timeout --kill-after=10 "$limit" "$DEMO_CHECK_BINARY" --ignored --exact --nocapture "$name" 2>&1 |
 		tee "$log"
 }
+# Starts what the keyboard and the screen reader need, once: an X server, a weston on it and the accessibility bus.
+readonly DESK_SOCKET=podokes-demo-desk
+start_desk() {
+	[[ ${#desk[@]} -eq 0 ]] || return 0
+	local number=$XDG_RUNTIME_DIR/x-server
+	env -i "${base_env[@]}" Xvfb -displayfd 3 -screen 0 1700x1300x24 -nolisten tcp \
+		3>"$number" >"$XDG_RUNTIME_DIR/xvfb.log" 2>&1 &
+	started=("$!" "${started[@]}")
+	for _ in $(seq 100); do
+		[[ ! -s $number ]] || break
+		sleep 0.1
+	done
+	[[ -s $number ]] || { cat "$XDG_RUNTIME_DIR/xvfb.log" >&2; die "Xvfb did not start"; }
+	x_server=("DISPLAY=:$(<"$number")")
+	start_weston "$DESK_SOCKET" --backend=x11
+	env -i "${base_env[@]}" "$accessibility" --launch-immediately >"$XDG_RUNTIME_DIR/accessibility.log" 2>&1 &
+	started=("$!" "${started[@]}")
+	desk=(WAYLAND_DISPLAY="$DESK_SOCKET" "PODOKES_DEMO_KEYBOARD=${x_server[0]#DISPLAY=}" GTK_A11Y=atspi)
+}
+desk=()
+# Whether the check $1 is to run.
+wanted() {
+	[[ -z $only || $only == "$1" ]]
+}
 status=0
-run_test "$TEST" || status=$?
 if [[ -n $planted ]]; then
-	[[ $status -ne 0 ]] || die "the check passed with a wrong page planted"
-	grep -q 'gone-d-wide-light: not met: the page of the unplugged drive is shown' "$log" ||
-		die "the check failed for another reason: see the log above"
-	echo "demo-check: the check failed for the wrong page that was planted, as it has to"
+	# Runs the test $1, which has to fail and to say $2.
+	fails() {
+		local name=$1 fault=$2
+		shift 2
+		status=0
+		run_test "$name" "$@" || status=$?
+		[[ $status -ne 0 ]] || die "the check passed with a fault planted: $name"
+		grep -qF -- "$fault" "$log" || die "the check failed for another reason: see the log above"
+	}
+	if wanted demo; then
+		fails "$TEST" 'gone-d-wide-light: not met: the page of the unplugged drive is shown'
+	fi
+	limit=$LONG_LIMIT
+	if wanted layout; then
+		fails "$LAYOUT_TEST" 'far too long for the header bar'
+	fi
+	if wanted keyboard; then
+		start_desk
+		fails "$KEYBOARD_TEST" 'the focus does not leave GtkButton “Start Quick Test”' "${desk[@]}"
+	fi
+	if wanted reader; then
+		start_desk
+		fails "$READER_TEST" 'a button that takes the focus has no name' "${desk[@]}"
+	fi
+	if [[ $only == window || $only == graph ]]; then
+		echo "demo-check: no fault is planted in the check $only, so nothing ran"
+	else
+		echo "demo-check: each check failed for the fault that was planted, as it has to"
+	fi
 	exit
 fi
 # Whether the test $1, which ended with $status, passed without a complaint of GTK.
@@ -170,12 +255,44 @@ passed() {
 		die "GTK complains: see the log above"
 	fi
 }
-passed "$TEST"
+if wanted demo; then
+	run_test "$TEST" || status=$?
+	passed "$TEST"
+fi
+limit=$LONG_LIMIT
+if wanted layout; then
+	pictures=$XDG_RUNTIME_DIR/layout
+	mkdir "$pictures"
+	variables=()
+	[[ -z ${DEMO_CHECK_PICTURES:-} ]] || variables=("PODOKES_TEST_PICTURES=$pictures")
+	run_test "$LAYOUT_TEST" "${variables[@]}" || status=$?
+	if [[ -n ${DEMO_CHECK_PICTURES:-} ]]; then
+		mkdir -p "$DEMO_CHECK_PICTURES"
+		cp -R "$pictures" "$DEMO_CHECK_PICTURES/"
+	fi
+	passed "$LAYOUT_TEST"
+	echo "demo-check: large and mirrored text has its room in every state"
+fi
+if wanted keyboard; then
+	start_desk
+	run_test "$KEYBOARD_TEST" "${desk[@]}" || status=$?
+	passed "$KEYBOARD_TEST"
+	echo "demo-check: everything is reached and done with the keyboard"
+fi
+if wanted reader; then
+	start_desk
+	run_test "$READER_TEST" "${desk[@]}" || status=$?
+	passed "$READER_TEST"
+	echo "demo-check: a screen reader is told what is on the screen"
+fi
+limit=$LIMIT
 for name in "${WINDOW_TESTS[@]}"; do
+	wanted window || break
 	run_test "window::check::$name" || status=$?
 	passed "$name"
 done
 for contrast in normal high; do
+	wanted graph || break
 	pictures=$XDG_RUNTIME_DIR/graph-$contrast
 	mkdir "$pictures"
 	# It looks at what assistive technology is told, too.
@@ -189,10 +306,15 @@ for contrast in normal high; do
 	passed "$GRAPH_TEST in $contrast contrast"
 done
 for picture in "$XDG_RUNTIME_DIR"/graph-normal/*.png; do
+	wanted graph || break
 	name=${picture##*/}
 	[[ -f $picture && -f $XDG_RUNTIME_DIR/graph-high/$name ]] || die "$name was not saved in both contrasts"
 	! cmp -s "$picture" "$XDG_RUNTIME_DIR/graph-high/$name" || die "$name is the same in high contrast"
 done
+if [[ -n $only ]]; then
+	echo "demo-check: only the check $only ran"
+	exit
+fi
 echo "demo-check: the graph follows its values, the pointer, the width, the style and the contrast"
 echo "demo-check: a test that cannot begin, is stopped, loses its drive or its window ends as it has to"
 echo "demo-check: the menu, the places, the history, the window and the runs follow the demo's controls"

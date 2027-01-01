@@ -69,16 +69,24 @@ template $PodokesShareDialog: Adw.Dialog {
                     line-spacing: 12;
                     justify: spread;
                     justify-last-line: true;
+                    // Mirrored, libadwaita's box puts what is naturally wider than its line beside it. This is as wide
+                    // as the line of a narrow window.
+                    Adw.Clamp {
+                      maximum-size: 352;
+                      tightening-threshold: 352;
+                      unit: px;
+                      halign: start;
 
-                    Label {
-                      label: _("An image for a forum or a chat, always 800 × 450.");
-                      wrap: true;
-                      xalign: 0;
-                      natural-wrap-mode: none;
+                      child: Label {
+                        label: _("An image for a forum or a chat, always 800 × 450.");
+                        wrap: true;
+                        xalign: 0;
+                        natural-wrap-mode: none;
 
-                      styles [
-                        "dimmed",
-                      ]
+                        styles [
+                          "dimmed",
+                        ]
+                      };
                     }
 
                     Adw.ToggleGroup image_style {

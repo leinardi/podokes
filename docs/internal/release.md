@@ -64,8 +64,8 @@ without the other:
   has no repository for the application;
 - `FLATHUB := none` in the `Makefile`, before the fragments, so `make release` needs no word more.
 
-Whether Podokes is submitted is decided at `1.0.0` ([roadmap](roadmap.md#m7-public-090-and-100)). If
-it is, both go, and `flathub.mk` and `flathub-release.sh` of make-common come.
+Podokes is not submitted with `1.0.0`; the reason is in the [roadmap](roadmap.md#gate-for-100). If
+that changes, both go, and `flathub.mk` and `flathub-release.sh` of make-common come.
 
 ### A dry run
 

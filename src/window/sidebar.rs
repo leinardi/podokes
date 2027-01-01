@@ -82,6 +82,14 @@ impl Row {
         }
     }
 
+    /// What a screen reader says of it. Without a name of its own a row has that of its tooltip, which is the same for
+    /// every place of a drive.
+    fn name(&self) -> String {
+        let testing = self.is_tested.then(live::testing);
+        let parts = [Some(self.title.clone()), self.subtitle.clone(), testing];
+        parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
+    }
+
     fn item(&self) -> adw::SidebarItem {
         let item = adw::SidebarItem::new(&self.title);
         item.set_icon_name(Some(self.icon));
@@ -163,6 +171,16 @@ impl Rows {
             .map(|row| row.target.clone())
     }
 
+    /// Names the rows of `sidebar` for a screen reader: its items have nothing to set that with.
+    fn name(&self, sidebar: &adw::Sidebar) {
+        let mut widgets = Vec::new();
+        rows_of(sidebar.upcast_ref(), &mut widgets);
+        let rows = self.groups.iter().flat_map(|group| &group.rows);
+        for (widget, row) in widgets.iter().zip(rows) {
+            widget.update_property(&[gtk::accessible::Property::Label(&row.name())]);
+        }
+    }
+
     fn index_of(&self, target: &Target) -> Option<u32> {
         self.groups
             .iter()
@@ -192,6 +210,19 @@ fn wanted(shell: &Shell, results: usize, is_testing: bool) -> Vec<(Option<Sectio
         }
     }
     groups
+}
+
+/// The rows below `widget`, in their order.
+fn rows_of(widget: &gtk::Widget, found: &mut Vec<gtk::ListBoxRow>) {
+    if let Some(row) = widget.downcast_ref::<gtk::ListBoxRow>() {
+        found.push(row.clone());
+        return;
+    }
+    let mut child = widget.first_child();
+    while let Some(widget) = child {
+        rows_of(&widget, found);
+        child = widget.next_sibling();
+    }
 }
 
 /// Makes `group` say `rows`, and touches only those between what stays the same at both ends.
@@ -292,6 +323,7 @@ impl Window {
         };
         let mut rows = imp.rows.take();
         rows.update(&imp.sidebar, wanted);
+        rows.name(&imp.sidebar);
         imp.rows.replace(rows);
         let index = selected
             .and_then(|target| imp.rows.borrow().index_of(&target))

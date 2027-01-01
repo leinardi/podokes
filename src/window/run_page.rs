@@ -25,7 +25,10 @@ use super::results_table::ResultsTable;
 use super::set_class;
 use crate::{
     run_view::{Card, Progress, RunView},
-    words::format::{NOTHING, unbroken},
+    words::{
+        format::{NOTHING, unbroken},
+        result as result_words,
+    },
 };
 
 mod imp {
@@ -70,6 +73,8 @@ mod imp {
         pub progress: TemplateChild<gtk::ProgressBar>,
         #[template_child]
         pub live: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub live_speed: TemplateChild<gtk::Box>,
         #[template_child]
         pub now: TemplateChild<gtk::Label>,
         #[template_child]
@@ -194,6 +199,12 @@ impl RunPage {
         imp.speed
             .set_label(progress.speed.as_deref().unwrap_or(NOTHING));
         imp.unit.set_visible(progress.speed.is_some());
+        let speed = progress.speed.as_deref();
+        let speed = speed.map_or_else(|| NOTHING.to_owned(), result_words::with_unit);
+        imp.live_speed
+            .update_property(&[gtk::accessible::Property::Label(
+                &result_words::figure_sentence(&progress.now, &speed, &[]),
+            )]);
         imp.spark.set_visible(progress.has_sparkline);
         // It keeps its room, so that nothing jumps from one measurement to the next.
         imp.spark

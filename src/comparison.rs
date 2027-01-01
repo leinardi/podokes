@@ -472,7 +472,7 @@ fn cell(
     let mut parts = vec![
         speed
             .as_deref()
-            .map_or_else(words::not_measured_in_sentence, words::speed_in_sentence),
+            .map_or_else(words::not_measured_in_sentence, result::with_unit),
     ];
     // That it is not compared is what the sentence ends with.
     parts.extend(value.and_then(|value| match value.trust {

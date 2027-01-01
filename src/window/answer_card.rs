@@ -207,16 +207,21 @@ fn tile(figure: &Figure) -> gtk::Box {
     let line = label(&unbroken(&figure.line), &["caption", "numeric"]);
     set_class(&line, "error", figure.is_struck);
     set_class(&line, "dimmed", !figure.is_struck);
+    // One sentence is read in their place.
     let tile = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(3)
-        .css_classes(["figure"])
+        .hexpand(true)
+        .accessible_role(gtk::AccessibleRole::Presentation)
         .build();
     tile.append(&label(&figure.label, &["caption", "dimmed"]));
     tile.append(&number);
     line.set_visible(!figure.line.is_empty());
     tile.append(&line);
+    let mut below = vec![figure.line.clone()];
     if let Some(normal) = &figure.normal_files {
+        below.push(words::normal_files_on_btrfs(&normal.speed));
+        below.extend(normal.doubt.map(words::mark));
         let line = label(
             &unbroken(&words::normal_files_on_btrfs(&normal.speed)),
             &["caption", "dimmed", "numeric"],
@@ -230,5 +235,19 @@ fn tile(figure: &Figure) -> gtk::Box {
             tile.append(&line);
         }
     }
-    tile
+    let number = match &figure.unit {
+        Some(unit) => format!("{} {unit}", figure.number),
+        None => figure.number.clone(),
+    };
+    let frame = gtk::Box::builder()
+        .accessible_role(gtk::AccessibleRole::Group)
+        .css_classes(["figure"])
+        .build();
+    frame.update_property(&[gtk::accessible::Property::Label(&words::figure_sentence(
+        &figure.label,
+        &number,
+        &below,
+    ))]);
+    frame.append(&tile);
+    frame
 }

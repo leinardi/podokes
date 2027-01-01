@@ -12,6 +12,8 @@ template $PodokesComparisonDialog: Adw.Dialog {
 
     setters {
       template.narrow: true;
+      controls.orientation: vertical;
+      direction.halign: fill;
     }
   }
 
@@ -38,6 +40,11 @@ template $PodokesComparisonDialog: Adw.Dialog {
         child: ScrolledWindow scroller {
           hscrollbar-policy: never;
           focusable: true;
+          accessible-role: group;
+
+          accessibility {
+            label: _("Comparison");
+          }
 
           child: Box {
             orientation: vertical;
@@ -46,14 +53,12 @@ template $PodokesComparisonDialog: Adw.Dialog {
             margin-end: 12;
             margin-top: 12;
             margin-bottom: 24;
-
-            Adw.WrapBox {
-              child-spacing: 12;
-              line-spacing: 12;
-              justify: spread;
-              justify-last-line: true;
+            // A wrap box would do, but in a mirrored window it puts what is wider than its line beside it.
+            Box controls {
+              spacing: 12;
 
               Label overlaid {
+                hexpand: true;
                 visible: false;
                 wrap: true;
                 xalign: 0;
@@ -64,6 +69,7 @@ template $PodokesComparisonDialog: Adw.Dialog {
               }
 
               Box compared_with {
+                hexpand: true;
                 spacing: 12;
 
                 Label {
@@ -92,6 +98,8 @@ template $PodokesComparisonDialog: Adw.Dialog {
               }
 
               Adw.ToggleGroup direction {
+                halign: end;
+
                 accessibility {
                   label: _("Reading or writing");
                 }

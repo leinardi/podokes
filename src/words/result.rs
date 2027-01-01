@@ -564,6 +564,23 @@ pub(crate) fn with_remark(line: &str, remark: Mark) -> String {
     )
 }
 
+/// A large figure as one sentence, for who hears it: what it is of, its number, and what stands below it.
+pub(crate) fn figure_sentence(label: &str, number: &str, below: &[String]) -> String {
+    let figure = gettext_f(
+        // Translators: said of a large number, for example "Reading: 3,325 MB/s".
+        "{label}: {number}",
+        &[("label", label), ("number", number)],
+    );
+    let mut said = vec![figure];
+    said.extend(below.iter().filter(|line| !line.is_empty()).cloned());
+    format!("{}.", said.join(". "))
+}
+
+/// `speed` with its unit.
+pub(crate) fn with_unit(speed: &str) -> String {
+    gettext_f("{speed} MB/s", &[("speed", speed)])
+}
+
 pub(crate) fn normal_files(speed: &str) -> String {
     gettext_f("Normal files {speed} MB/s", &[("speed", speed)])
 }
@@ -620,4 +637,31 @@ pub(crate) fn failure(failure: &Failure, subject: &Subject, is_flatpak: bool) ->
 /// After a failure, when something was measured before it.
 pub(crate) fn values_below() -> String {
     gettext("The values measured before are below.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_figure_is_one_sentence() {
+        let speed = with_unit("3,325");
+        assert_eq!(speed, "3,325 MB/s");
+        assert_eq!(
+            figure_sentence("Reading", &speed, &[String::new()]),
+            "Reading: 3,325 MB/s."
+        );
+        let below = [
+            "From 3,285 to 3,365 in 5 repeats".to_owned(),
+            normal_files_on_btrfs("3,100"),
+            mark(Mark::NotVerified),
+        ];
+        assert_eq!(
+            figure_sentence("Reading", &speed, &below),
+            format!(
+                "Reading: 3,325 MB/s. From 3,285 to 3,365 in 5 repeats. Normal files on Btrfs: 3,100 MB/s. {}.",
+                mark(Mark::NotVerified)
+            )
+        );
+    }
 }

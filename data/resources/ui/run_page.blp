@@ -150,39 +150,45 @@ template $PodokesRunPage: Adw.Bin {
               "run-live",
             ]
 
-            Box {
-              orientation: vertical;
-              spacing: 3;
-
-              Label now {
-                xalign: 0;
-
-                styles [
-                  "caption",
-                  "dimmed",
-                ]
-              }
+            // It says the speed with what it is of.
+            Box live_speed {
+              accessible-role: group;
 
               Box {
-                spacing: 6;
+                orientation: vertical;
+                spacing: 3;
+                accessible-role: presentation;
 
-                Label speed {
+                Label now {
                   xalign: 0;
-                  valign: baseline;
 
                   styles [
-                    "title-1",
-                    "numeric",
+                    "caption",
+                    "dimmed",
                   ]
                 }
 
-                Label unit {
-                  label: _("MB/s");
-                  valign: baseline;
+                Box {
+                  spacing: 6;
 
-                  styles [
-                    "dimmed",
-                  ]
+                  Label speed {
+                    xalign: 0;
+                    valign: baseline;
+
+                    styles [
+                      "title-1",
+                      "numeric",
+                    ]
+                  }
+
+                  Label unit {
+                    label: _("MB/s");
+                    valign: baseline;
+
+                    styles [
+                      "dimmed",
+                    ]
+                  }
                 }
               }
             }
@@ -191,10 +197,7 @@ template $PodokesRunPage: Adw.Bin {
               orientation: vertical;
               spacing: 6;
               hexpand: true;
-
-              accessibility {
-                hidden: true;
-              }
+              accessible-role: presentation;
 
               Label spark_caption {
                 xalign: 0;

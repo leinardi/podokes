@@ -50,6 +50,8 @@ template $PodokesStartDialog: Adw.Dialog {
           visible: false;
 
           Adw.SpinRow time {
+            // libadwaita's own role hides the row from screen readers, with all that is in it.
+            accessible-role: list_item;
             title: _("Time");
             subtitle: _("Minutes");
             numeric: true;
@@ -61,6 +63,8 @@ template $PodokesStartDialog: Adw.Dialog {
           }
 
           Adw.SpinRow amount {
+            // libadwaita's own role hides the row from screen readers, with all that is in it.
+            accessible-role: list_item;
             title: _("Amount, at Most");
             subtitle: "GB";
             // A numeric row takes no decimal point while it shows none.

@@ -76,6 +76,9 @@ mod imp {
         fn constructed(&self) {
             self.parent_constructed();
             let obj = self.obj();
+            // It takes the focus, and GTK gives a scrolled window a role that has no name.
+            self.scroller
+                .set_accessible_role(gtk::AccessibleRole::Group);
             self.scroller
                 .set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
             self.scroller.set_child(Some(&self.grid));
@@ -144,7 +147,12 @@ impl ComparisonTable {
             Shown::Values(_) => gettext("Comparison, one value per workload and run"),
             Shown::List(_) => gettext("Values of each run, row by row"),
         };
-        self.update_property(&[gtk::accessible::Property::Label(&label)]);
+        let label = gtk::accessible::Property::Label(&label);
+        // What scrolls takes the focus, so that the arrows can do that.
+        self.imp()
+            .scroller
+            .update_property(std::slice::from_ref(&label));
+        self.update_property(&[label]);
         self.imp().shown.replace(Some(shown));
         self.fill();
     }
@@ -350,16 +358,20 @@ fn value(cell: &Cell) -> gtk::Box {
     value
 }
 
-/// A cell with `parts`, of which a screen reader hears `sentence` alone.
+/// A cell with `parts`, of which a screen reader hears `sentence` alone. What holds them has the role of a presentation,
+/// since GTK takes the state "hidden" back when a widget is shown.
 fn in_sentence(parts: &gtk::Box, sentence: &str) -> gtk::Box {
-    parts.update_state(&[gtk::accessible::State::Hidden(true)]);
     let value = gtk::Box::builder()
         .accessible_role(gtk::AccessibleRole::Group)
         .hexpand(true)
         .css_classes(["comparison-cell"])
         .build();
     value.update_property(&[gtk::accessible::Property::Label(sentence)]);
-    value.append(parts);
+    let unread = gtk::Box::builder()
+        .accessible_role(gtk::AccessibleRole::Presentation)
+        .build();
+    unread.append(parts);
+    value.append(&unread);
     value
 }
 

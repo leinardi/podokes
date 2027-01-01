@@ -91,7 +91,8 @@ and records the result in the research decisions.
    custom drawing uses the theme's colours and the state shapes (W14).
 8. **Window size**: opening size within 900 to 1200 pixels of width, minimum 360 by 294, one
    AdwBreakpoint that collapses the split view, as in Cautes (W8).
-9. **Toasts** use libadwaita's default timeout (W27). One toast per drive plugged in, naming its
+9. **Toasts** use libadwaita's default timeout, 5 s (W27); that of a deletion stays 7 s, since
+   "Undo" needs the time (audit of M7). One toast per drive plugged in, naming its
    model and selecting its first place; its "Show" opens the place's page in a narrow window too
    (W25, W30). A leftover test file removed when its drive comes back gets the same toast as one
    removed at start (W15, Q16).
@@ -151,7 +152,7 @@ and records the result in the research decisions.
     {min} to {max} in {n} repeats · not verified" (Q23). The word users see is "Not verified", in
     the place tag, the pill and every value; "cannot be verified" stays the name of the state in the
     research decisions (Q10).
-24. **Remarks and warnings**, *provisional*: "Varied a lot" when the range exceeds 25 % of the
+24. **Remarks and warnings**: "Varied a lot" when the range exceeds 25 % of the
     median with at least 3 repeats; "Other activity" when other programs moved more than 10 % of the
     test's own bytes on the drive while a value was measured, a read's warm-up allowed for. Warnings
     before a start, three of them: the drive moved more than 10 MB/s for other programs over the
@@ -268,6 +269,37 @@ and records the result in the research decisions.
     It is shown with its course and a note that says so, unless its seconds themselves show a gap:
     then rule 41 holds. Which limit ended it is said only when the report shows that one alone was
     reached.
+
+### What was decided otherwise
+
+Found by the [audit](audit.md) of M7. Where a rule above says something else, this holds.
+
+- **Rule 3**: a limit from 1 TB on is rounded up to a tenth of a TB, since "up to" must not promise
+  less than may be written. An amount below 1 GB is in MB or kB.
+- **Rule 6**: Shift+Ctrl+S shares the result that is open in its dialog.
+- **Rule 9**: when the drive of the page "The Drive Was Unplugged" comes back, its place is shown
+  again, which needs no toast.
+- **Rule 13**: a folder that is reached directly, on storage without one known drive, has the kind
+  of the storage in place of "Folder", for example "ZFS pool". Its tooltip and its page say
+  "Folder".
+- **Rule 14**: "Full" is about the quick test with its usual settings. With a larger test file set
+  in the Preferences the page says what is missing.
+- **Rule 17**: the second value of Btrfs has its speed and its doubts in the table, its range in the
+  file that is shared.
+- **Rule 21**: the text for forums says "Only {k} of {n} measurements", for all its values at once.
+- **Rule 22**: the values that only one of two runs measured are counted as not comparable.
+- **Rule 23**: the opened row has the values that belong to a speed (operations, latencies, the
+  processor). The repeats are the dots of the strip and their range. A value says "Not verified"
+  with a glyph and its tooltip, and to a screen reader in words.
+- **Rule 25**: a test that could not start made no file, so nothing is said of one.
+- **Rule 31**: the note for no baseline is the same for block sizes and sustained writes.
+- **Rule 34**: the card and the text say "not from drive", which has room there. On the page of an
+  end without values there is no "Share…"; in the dialog it is insensitive. The model is left out
+  for the kinds of drives that are not known to have one, such as virtual ones.
+- **Rule 36**: "64 MiB" can be chosen too, for slow drives.
+- **Rule 44**: the items of a menu are insensitive without a tooltip, which a menu does not show. A
+  note that is not saved yet stays editable, and an "Undo" pressed during a test is refused and done
+  after it.
 
 ## The window and the desktop
 
@@ -650,6 +682,8 @@ The window handles these keys; the Meta key counts as Ctrl. (Main 1438-1448)
 The handler is attached to the window and does not look at whether a dialog is open. A quick test
 started with Ctrl+Return from History shows the place's test. The shortcuts dialog, which lists
 exactly these keys, is described with the dialogs. (Main 23, 286-304, 1331-1341, 1606; Notes 125)
+While a dialog is open libadwaita gives the window no key, so the dialog of a result answers
+Shift+Ctrl+S itself.
 
 **Focus**: every action has a control that takes focus; the pointer readout of a graph is the only
 thing without a keyboard form, and its values are in the block-size table and the sustained write's
@@ -669,6 +703,14 @@ The rules for the whole window: (Notes 123, 126; research README 167-169; Main 3
 - A value, a verdict or a comparison cell reads as one sentence, while its visible parts are hidden
   from the screen reader; the sentences are given in the parts of the results table and the
   comparison.
+- What is hidden has the role of a presentation, which hides all that is in it too. GTK takes the
+  accessible state "hidden" back when a widget is shown, so that hides nothing.
+- A row of the sidebar is named by its title and its subtitle, "Home, Samsung SSD 990 PRO 4TB",
+  since two places can be on one drive; that of a running test adds "Testing". Each of the two
+  figures of a finished quick test, and the live speed, is one sentence.
+- What scrolls and takes the focus has a name. The number fields of libadwaita (AdwSpinRow) get the
+  role of a list item: their own hides them.
+- The words of a toast are announced when it appears.
 - Every graph has a summary (its sentence, the duration and the amount) and points to its values as
   text.
 - Changing text of a running test is announced as a status (RunView 38).
@@ -681,6 +723,11 @@ curve, fio commands and the forum text keep left-to-right; number ranges are iso
 "464–476" keeps its order; an opened row's chevron turns towards the content. English text in a
 mirrored window shows its full stop on the wrong side, which disappears once it is translated.
 (Main 344, 1762; podokes.css 307-313; Notes 127)
+
+**Room for the text**: no text is cut off, lies over another or leaves the window, in the usual, the
+large and the mirrored window, wide and narrow; `make demo-check` looks at that in every state. A
+toast, and the title of the selection in the history, take more lines where one is too narrow, and
+the choice in a row of the Preferences has its whole text.
 
 **Large text** (review control "Large Text", "GNOME’s text scale of 1.25") scales the window's text
 by 1.25 to check where labels grow. The application follows the system's text scale and has no
@@ -1748,8 +1795,8 @@ result dialog is described in its own part.
 - The body of a stopped test leaves the baseline to the note "Fewer repeats:", which has it. That of
   a full drive asks for some space without an amount, which depends on the test. Every body says
   whether the temporary file was removed or is still there.
-- "Save Support Report…" is on the page only. A test that could not start is no result, so the dialog
-  of a result never has it.
+- "Save Support Report…" is on the page only. A test that could not start is no result, so the
+  dialog of a result never has it.
 
 ### Reading only
 
@@ -2450,11 +2497,12 @@ list belong to the comparison part) draws one Graph of all runs, oldest first (C
 - **Block sizes**, reading or writing at a time (the comparison's AdwToggleGroup "Reading" /
   "Writing"): summary "Block-size curves of {n} runs, {direction}."; axis "Block size" as above;
   the medians with a marker at each size; scale above the highest median × 1.1 (Main 861-869).
-- **Sustained writes**, against the amount written so that a cache that fills up shows at the same
-  place for every run: summary "Speed against the amount written, for {n} sustained writes.";
-  horizontal axis "Written, GB" from 0 to the nice value above the largest amount, six labels in GB
-  with at most one decimal; each run's speed averaged per second, with its marker at its last
-  point (the mean of its last 2 s); scale above the highest speed × 1.1 (Main 870-879; gap S12).
+- **Sustained writes**, against what the drive wrote so that a cache that fills up shows at the same
+  place for every run: summary "Speed against what the drive wrote, for {n} sustained writes.";
+  horizontal axis "The drive wrote, GB", or "MB" for small amounts, from 0 to the nice value above
+  the largest amount, six labels with at most one decimal; each run's speed averaged per second,
+  with its marker at its last point (the mean of its last 2 s); scale above the highest speed × 1.1
+  (Main 870-879; gap S12).
 
 The small curve on the result card is drawn by the card's own code, in the sharing part
 (Main 886-905).
@@ -2881,8 +2929,8 @@ One baseline per place and kind of test, because two places on one drive can dif
 - The note on a later quick test is the summary of the comparison, or why there is none. On block
   sizes and sustained writes it is "The baseline of {day}: {its result}.", and nothing is called
   faster or slower.
-- Without a baseline, the note for these two kinds is "mark a result as the baseline, and later tests
-  of this kind here show its result beside theirs."
+- Without a baseline, the note for these two kinds is "mark a result as the baseline, and later
+  tests of this kind here show its result beside theirs."
 - A test whose values are partly from memory can be compared, which leaves those values out, but not
   marked. Without a baseline its answer says nothing of one.
 - A test whose results could not be recorded cannot be a baseline: "This result was not saved:" "it
@@ -3006,10 +3054,10 @@ A card with one graph (the graph widget of the application, Graph 26-62) overlay
 - **Block sizes**: the medians of the shown direction at the 13 sizes, a marker at each; the x axis
   "Block size" from "4 KiB" to "16 MiB" (every other label in a narrow window), the y axis "MB/s".
   Its accessible summary: "Block-size curves of {n} runs, {reading|writing}." (Main 861-869).
-- **Sustained writes**: the speed against the amount written, each point the mean of one second of
-  samples, with the run's marker at its end; the x axis "Written, GB" with six labels from 0, the
-  y axis "MB/s". Accessible summary: "Speed against the amount written, for {n} sustained writes."
-  (Main 870-879).
+- **Sustained writes**: the speed against what the drive wrote, each point the mean of one second of
+  samples, with the run's marker at its end; the x axis "The drive wrote, GB", or "MB", with six
+  labels from 0, the y axis "MB/s". Accessible summary: "Speed against what the drive wrote, for {n}
+  sustained writes." (Main 870-879).
 
 Under the card, one line per run with a short line in its style and the text "{run label}." in bold
 followed by its main result: for block sizes "Full speed from {size} reading, {size} writing." (both
@@ -3023,13 +3071,14 @@ row by row", Compare 73-84):
   rows, "4 KiB" to "16 MiB"; each cell "{v} MB/s", the median of the shown direction, or "—"
   (Main 1578-1582). Caption: "Each line is the median of 3 repeats at each block size,
   {reading|writing}. The table has the exact values." (Main 1583).
-- **Sustained writes**: first column "Written", then one column per run. The step is the smallest
-  of 10, 25, 50, 100, 250, 500 MB, 1, 2.5, 5, 10, 25, 50 GB that gives at most 30 rows for the run
-  that wrote most; the rows read "{amount}" at each step ("2.5 GB", "5 GB", …; "{n} MB" below
-  1,000 MB). Each cell is the median speed of the samples written within that step, "{v} MB/s", or
-  "—" when the run had ended before it (Main 1586-1593). Caption: "Drawn and listed against the
-  amount written, so that a cache that fills up shows at the same place for every run. Each value is
-  the median speed over the last {step}; a dash means that run had stopped." (Main 1594; gap H7).
+- **Sustained writes**: first column "The drive wrote", then one column per run. The step is the
+  smallest of 10, 25, 50, 100, 250, 500 MB, 1, 2.5, 5, 10, 25, 50 GB that gives at most 30 rows for
+  the run that wrote most; the rows read "{amount}" at each step ("2.5 GB", "5 GB", …; "{n} MB"
+  below 1,000 MB). Each cell is the median speed of the samples written within that step, "{v}
+  MB/s", or "—" when the run had ended before it (Main 1586-1593). Caption: "Drawn and listed
+  against what the drive wrote, so that a cache that fills up shows at the same place for every run.
+  Each value is the median speed over the last {step}; a dash means that run had already ended, or
+  that its course is not known there." (Main 1594; gap H7).
   With the laptop's two runs (about 51 GB each) the step is 2.5 GB and there are 21 rows.
 - Column widths: the first column at least 110 px (block sizes) or 90 px (sustained writes), run
   columns at least 130 px, or 150 px and 96 px narrow for sustained writes (Main 1581, 1593).
@@ -3157,9 +3206,9 @@ card, the text or the files, with two exceptions, the model and the note, which 
   with." or, for a virtual drive and any other, "The drive’s model is left out: this is not a kind
   of drive whose model is known to be one." The second is also said of a USB drive that is not
   plugged in and is known by more than one serial number, such as one in an enclosure that has its
-  own, or whose record is older than M6 and does not say so. Nothing else brings it back. A name that
-  the computer had once, and that somebody gave to a drive, is not found: that is why the row on
-  privacy says that the model is shared as the drive reports it.
+  own, or whose record is older than M6 and does not say so. Nothing else brings it back. A name
+  that the computer had once, and that somebody gave to a drive, is not found: that is why the row
+  on privacy says that the model is shared as the drive reports it.
 - **The note** is the user's own text and goes out as it was written, only with "Include the Note".
 
 Nor is the time zone in them, the release of the kernel, the ID of the run, or the free text of a
@@ -3243,8 +3292,8 @@ In the application (M6):
   the service in between. A filesystem that Podokes does not know is "other filesystem".
 - On Btrfs a value of ordinary files that came from memory is "Normal files: not from the drive",
   and one with fewer repeats has them behind it: "Normal files {v} (3 of 5)".
-- Block sizes of a test that was stopped in the middle of a round are "Median of 2 to 3 repeats at 13
-  block sizes", and after one round "Speeds of 1 repeat at 13 block sizes".
+- Block sizes of a test that was stopped in the middle of a round are "Median of 2 to 3 repeats at
+  13 block sizes", and after one round "Speeds of 1 repeat at 13 block sizes".
 
 A long model or note is cut with an ellipsis. The versions of Podokes and fio are those that
 measured, from the record; one that is not of a form that Podokes gives itself is "version not

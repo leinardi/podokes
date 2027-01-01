@@ -194,7 +194,7 @@ fn writes_are_overlaid_against_what_the_drive_wrote() {
     // B wrote 55 GB and the stick less than 2.
     assert_eq!(
         (&*curves.list.first, curves.list.rows.len()),
-        ("Written", 23)
+        ("The drive wrote", 23)
     );
     assert_eq!(curves.list.rows[0].name, "2.5 GB");
     assert_eq!(curves.list.rows[1].name, "5 GB");

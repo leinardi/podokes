@@ -1542,7 +1542,7 @@ const SHADOW: [(f32, f32, f32); 3] = [(0.15, 5.0, 14.0), (0.10, 2.0, 5.0), (0.05
 
 /// Saves `window` as `<directory>/<name>.png`. Gives whether there was something on it: in its first frames a
 /// window can have its background alone.
-fn save(window: &Window, directory: &Path, name: &str) -> Result<bool, String> {
+pub(super) fn save(window: &Window, directory: &Path, name: &str) -> Result<bool, String> {
     let scale = window.scale_factor();
     if scale != 1 {
         return Err(format!("the scale of the window is {scale}, not 1"));

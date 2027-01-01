@@ -285,10 +285,6 @@ pub(crate) fn reference_named(label: &str) -> String {
     gettext_f("Reference, {label}", &[("label", label)])
 }
 
-pub(crate) fn speed_in_sentence(speed: &str) -> String {
-    gettext_f("{speed} MB/s", &[("speed", speed)])
-}
-
 pub(crate) fn not_measured_in_sentence() -> String {
     gettext("not measured")
 }
@@ -375,8 +371,9 @@ pub(crate) fn block_size_column() -> String {
     gettext("Block size")
 }
 
+/// The amounts of the curves are what the drive counted, for every program (ui.md, rule 42).
 pub(crate) fn written_column() -> String {
-    gettext("Written")
+    gettext("The drive wrote")
 }
 
 /// What is below the list of block sizes, whose values are medians of `repeats`. `has_dash` is whether one is missing.

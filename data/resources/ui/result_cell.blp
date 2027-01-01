@@ -10,10 +10,9 @@ template $PodokesResultCell: Adw.Bin {
     orientation: vertical;
     spacing: 3;
     valign: start;
-    // The cell says all of it in one sentence.
-    accessibility {
-      hidden: true;
-    }
+    // The cell says all of it in one sentence. GTK takes the state "hidden" back when a widget is shown, but not
+    // the role, which leaves out everything below it too.
+    accessible-role: presentation;
 
     Label direction {
       xalign: 0;
