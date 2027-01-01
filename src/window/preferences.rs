@@ -29,7 +29,7 @@ use crate::{
     history_view::Obstacle,
     settings::{
         FILE_SIZE, FILE_SIZES, KeepResults, READING_ONLY, REPEATS, SUSTAINED_MINUTES,
-        SUSTAINED_SHARE, TEST_KEYS, TestSettings,
+        SUSTAINED_SHARE, TestSettings, reset_tests,
     },
     words::{
         history::{not_changed, not_while_testing},
@@ -323,9 +323,7 @@ impl Preferences {
 
     fn reset(&self) {
         if let Some(settings) = self.imp().settings.get() {
-            for key in TEST_KEYS {
-                settings.reset(key);
-            }
+            reset_tests(settings);
         }
         self.add_toast(toast(&gettext("Test settings reset"), None, None));
     }

@@ -1037,9 +1037,16 @@ impl Window {
 
     fn save_state(&self, settings: &gio::Settings) -> Result<(), glib::BoolError> {
         let (width, height) = self.default_size();
-        settings.set_int("window-width", width)?;
-        settings.set_int("window-height", height)?;
-        settings.set_boolean("is-maximized", self.is_maximized())?;
+        for (key, value) in [
+            ("window-width", width.to_variant()),
+            ("window-height", height.to_variant()),
+            ("is-maximized", self.is_maximized().to_variant()),
+        ] {
+            // One that is locked would take what was chosen during a test with it (settings::choose).
+            if settings.is_writable(key) {
+                settings.set_value(key, &value)?;
+            }
+        }
         Ok(())
     }
 }

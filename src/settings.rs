@@ -155,6 +155,15 @@ pub(crate) fn choose(
     settings.set_string(key, value)
 }
 
+/// Gives the keys of the tests their usual values, but for those that are locked, as in [`choose`].
+pub(crate) fn reset_tests(settings: &gio::Settings) {
+    for key in TEST_KEYS {
+        if settings.is_writable(key) {
+            settings.reset(key);
+        }
+    }
+}
+
 /// How the tests are run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct TestSettings {

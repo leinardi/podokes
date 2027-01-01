@@ -63,6 +63,7 @@ readonly SETTINGS_TESTS=(
 	what_is_chosen_during_a_test_is_written_after_it
 	a_test_waits_for_the_settings_on_their_way
 	a_stop_does_not_wait_for_the_settings
+	a_locked_setting_leaves_the_other_choices
 	what_was_chosen_outlives_the_window
 )
 # The check of the look of the graph (src/window/check/graph.rs), which runs in both contrasts.

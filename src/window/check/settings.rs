@@ -28,7 +28,8 @@ use std::{
 
 use super::*;
 use crate::{
-    settings::QuickView,
+    config,
+    settings::{QuickView, REPEATS, reset_tests},
     window::{ImageStyle, ShareDialog, preferences::Preferences, result_dialog::ResultDialog},
 };
 
@@ -334,6 +335,44 @@ fn a_stop_does_not_wait_for_the_settings() {
     stays("nothing of the test", || {
         !bed.app.is_testing() && bed.is_untouched()
     });
+}
+
+/// An administrator can lock a key. What was chosen beside it during a test is written all the same.
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn a_locked_setting_leaves_the_other_choices() {
+    settings_file();
+    let bed = Bed::new(WORK);
+    let directory = tempfile::tempdir().expect("a directory");
+    let file = directory.path().join("keyfile");
+    let path = bed.app.settings().path().expect("a fixed path");
+    let locks = ["repeats", "window-width"].map(|key| format!("{path}{key}\n"));
+    fs::write(directory.path().join("locks"), locks.concat()).expect("the locks");
+    // The default one makes its type known.
+    let kind = gio::SettingsBackend::default().type_();
+    let backend = glib::Object::builder_with_type(kind)
+        .property("filename", file.to_str().expect("a path"))
+        .property("defaults-dir", directory.path().to_str().expect("a path"))
+        .build()
+        .downcast::<gio::SettingsBackend>()
+        .expect("a backend");
+    let settings = gio::Settings::with_backend(config::APP_ID, &backend);
+    assert!(!settings.is_writable(REPEATS) && !settings.is_writable("window-width"));
+    settings.delay();
+    let window = &bed.window;
+    let save = |settings: &gio::Settings| window.save_state(settings).expect("the state");
+    let acts: [&dyn Fn(&gio::Settings); 2] = [&reset_tests, &save];
+    for act in acts {
+        QuickView::Details.write(&settings).expect("the setting");
+        settings.apply();
+        QuickView::Grid.write(&settings).expect("the setting");
+        act(&settings);
+        settings.apply();
+        gio::Settings::sync();
+        let text = fs::read_to_string(&file).expect("the settings");
+        assert!(text.contains("quick-result-view='grid'"), "{text}");
+    }
+    bed.window.destroy();
 }
 
 /// Another process of this executable, which is `role` and is let go by the file `let_go`.
