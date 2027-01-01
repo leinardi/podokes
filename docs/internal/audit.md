@@ -3,6 +3,7 @@
 Made on 2026-12-26 on `m7/audit`, task 6 of M7: every rule and state of [ui.md](ui.md), and every
 state of section 13 of the [brief](design/interface-brief.md), held against the application as it
 is. At the wish of the maintainer it is short: a row for each rule, and one table for the states.
+The rules 45 to 50 and the states of the grid came with M8, on 2027-01-01.
 
 ## What changed for users
 
@@ -28,6 +29,9 @@ For the maintainer to look at. Each was found by the audit and is corrected.
   room of every text, in the usual, the large and the mirrored window, wide and narrow; the keyboard
   alone; and what a screen reader is told, from the accessibility bus.
 - **The code**: two readings of the 44 rules against it, with the test that shows each.
+- **The grid**, on 2027-01-01: every picture of its states was looked at, and the states in high
+  contrast, in large and in mirrored text too. `make demo-check` has one check more for it, and
+  another sees that no setting is written during a test.
 - **Real runs** are those of the records in `bench/tests/testdata/records/`, and `0.9.0` on two
   laptops on 2026-12-26. No drive was tested for the audit; the gate does that.
 
@@ -81,6 +85,12 @@ For the maintainer to look at. Each was found by the audit and is corrected.
 | 42 | Whose amount | `the_header_gives_what_was_counted_to_the_drive` | corrected |
 | 43 | Older versions | `an_old_record_without_a_second_says_why_nothing_is_known` | as asked |
 | 44 | Nothing changes during a test | `nothing_is_saved_while_a_test_runs`, `what_was_refused_for_a_test_is_done_after_it` | decided otherwise |
+| 45 | Two views of a quick test | `the_grid_is_a_second_view_of_a_quick_test`, `only_a_quick_test_with_a_value_has_a_grid` | as asked |
+| 46 | No value of its own | `the_grid_says_what_the_table_says` | as asked |
+| 47 | The scale of the bar | `the_bar_has_one_scale`; drawn, by the grid check | as asked |
+| 48 | Trust in the grid | `values_from_memory_are_counted_and_the_others_are_confirmed_only_if_they_are`, `each_value_of_btrfs_has_its_own_doubt` | as asked |
+| 49 | Short labels | `a_row_has_its_short_label_and_what_it_means` | as asked |
+| 50 | No setting is written during a test | `what_is_chosen_during_a_test_is_written_after_it`, `a_test_waits_for_the_settings_on_their_way`, `a_stop_does_not_wait_for_the_settings` | as asked |
 
 ## The states
 
@@ -90,7 +100,7 @@ reader every state on one place, and the one of the keyboard 24 main states. The
 as `f-pool`, `f-share` and `folder`, were seen in pictures alone.
 
 The IDs are those of the tables in the [roadmap](roadmap.md), which name each state of ui.md.
-`window`, `untestable` and `history-damaged` are none of its 55, but what the application shows.
+`window`, `untestable` and `history-damaged` are none of its states, but what the application shows.
 
 | Of the brief | States of the demo |
 | --- | --- |
@@ -107,6 +117,7 @@ The IDs are those of the tables in the [roadmap](roadmap.md), which name each st
 | Data: not verified, reached through the intermediary | `finished` in the places `f-pool`, `f-share` and `folder` |
 | Data: a value with a remark | `finished` in the place `e`: "Varied a lot" |
 | Data: the ends of a sustained write | a slowdown: `sustained-drop` in `a-steam`, `d` and `h`; the amount: `sustained-steady` in `a-home`; the time: `sustained-steady` in `b`, `c` and `e` |
+| The grid of M8, which the brief does not have | `grid-finished`, `grid-fast`, `grid-slow`, `grid-history`, `grid-baseline`, `grid-marks`, `grid-not-from-drive`, `grid-not-verified`, `grid-btrfs`, `grid-reading-only`, `grid-one`, `grid-stopped`, `grid-early`, `grid-failed`, `grid-running`, `grid-blocks` |
 | Dialogs, which the brief has elsewhere | `share-quick`, `share-blocks`, `share-sustained`, `share-text`, `share-no-fio`, `preferences`, `report`, `shortcuts`, `about` |
 
 Two things in the pictures are the demo's alone: About names a fixed version, so that the pictures

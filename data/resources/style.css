@@ -229,6 +229,97 @@ graph > .graph-shade {
   text-decoration-line: line-through;
 }
 
+/* The grid of a quick test (docs/internal/ui.md, "The grid of a quick test"). Its sizes follow those of the text. */
+
+.grid-head {
+  font-size: 0.82em;
+  font-weight: bold;
+}
+
+/* As far from the edge as the number below it. */
+.grid-column {
+  padding: 0 1.33em;
+}
+
+.grid-code {
+  font-size: 1.16em;
+  font-weight: bold;
+}
+
+.grid-name {
+  font-size: 0.92em;
+  line-height: 1.35;
+}
+
+.grid-tile {
+  min-height: 4.36em;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.grid-tile.outlined {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border-color);
+}
+
+.grid-content {
+  padding: 8px 16px;
+}
+
+.grid-number {
+  font-size: 2.32em;
+  font-weight: 800;
+}
+
+.grid-number.missing {
+  font-weight: normal;
+}
+
+.grid-words {
+  font-size: 0.85em;
+  line-height: 1.35;
+}
+
+.grid-words.grave {
+  font-weight: bold;
+}
+
+.grid-tile.outlined .grid-words:not(.error) {
+  opacity: var(--dim-opacity);
+}
+
+.result-grid.narrow .grid-tile {
+  min-height: 3.55em;
+}
+
+.result-grid.narrow .grid-content {
+  padding: 6px 12px;
+}
+
+.result-grid.narrow .grid-column {
+  padding: 0 1em;
+}
+
+.result-grid.narrow .grid-number {
+  font-size: 1.77em;
+}
+
+@media (prefers-contrast: more) {
+  .grid-tile,
+  .grid-tile.outlined {
+    background: none;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 60%, transparent);
+  }
+
+  .grid-head.dimmed,
+  .grid-tile .grid-number.dimmed,
+  .grid-tile .grid-words,
+  .grid-tile.outlined .grid-words:not(.error) {
+    color: var(--card-fg-color);
+    opacity: 1;
+  }
+}
+
 /* The table of results (docs/internal/ui.md, "The results table"). */
 
 .result-head {

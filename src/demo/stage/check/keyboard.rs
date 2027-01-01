@@ -23,7 +23,7 @@ use gtk::glib;
 
 use super::{
     Demo, check,
-    desktop::{Keyboard, is_planted, pass, tree},
+    desktop::{Keyboard, is_planted, pass, plants, tree},
     says, until,
 };
 use crate::{
@@ -308,11 +308,27 @@ fn everything_is_done_with_the_keyboard() {
     if is_planted() {
         trap_the_focus(&demo);
     }
+    if plants("switch") {
+        demo.put_up(State::Finished, Target::place(PlaceId::Home));
+        leave_out_the_switch(demo.window.upcast_ref());
+        the_view_is_switched(&demo, &mut keyboard);
+    }
     nothing_is_out_of_reach(&demo, &mut keyboard);
     the_shortcuts_leave_a_dialog_alone(&demo, &mut keyboard);
     the_shortcuts_do_what_they_say(&demo, &mut keyboard);
     a_test_is_made_read_compared_and_shared(&demo, &mut keyboard);
     the_window_is_closed(demo, &mut keyboard);
+}
+
+/// The control of the switch: it can be clicked, and does not take the focus.
+fn leave_out_the_switch(widget: &gtk::Widget) {
+    for child in children(widget) {
+        if child.type_().name() == "AdwToggleGroup" {
+            child.set_can_focus(false);
+        } else {
+            leave_out_the_switch(&child);
+        }
+    }
 }
 
 /// The control of this check: "Start Quick Test" keeps the Tab key for itself.
@@ -544,6 +560,36 @@ fn the_shortcuts_do_what_they_say(demo: &Demo, keyboard: &mut Keyboard) {
     until_dialog(demo, false, "Escape closes the dialog");
 }
 
+/// The grid and back, with the focus on the switch all the time, and the opened row as it was.
+fn the_view_is_switched(demo: &Demo, keyboard: &mut Keyboard) {
+    const ABOUT_GRID: &str = "Details has every repeat, and more about this drive and the test.";
+    let is_on = |toggle: &str| {
+        let widget = focus_now(demo)?;
+        check(
+            words(&widget) == toggle,
+            &format!("“{toggle}” has the focus, not {}", say(&widget)),
+        )
+    };
+    go_to(demo, keyboard, "Details");
+    keyboard.press("Right");
+    keyboard.press("space");
+    until("the grid", || {
+        says(demo, ABOUT_GRID)?;
+        check(
+            says(demo, "Operations per second").is_err(),
+            "the table is not shown",
+        )?;
+        is_on("Grid")
+    });
+    keyboard.press("Left");
+    keyboard.press("space");
+    until("the details again", || {
+        says(demo, "Operations per second")?;
+        check(says(demo, ABOUT_GRID).is_err(), "the grid is not shown")?;
+        is_on("Details")
+    });
+}
+
 /// The way of a user, from the button of the page on.
 fn a_test_is_made_read_compared_and_shared(demo: &Demo, keyboard: &mut Keyboard) {
     demo.put_up(State::Ready, Target::place(PlaceId::Home));
@@ -569,6 +615,7 @@ fn a_test_is_made_read_compared_and_shared(demo: &Demo, keyboard: &mut Keyboard)
     go_to(demo, keyboard, "Large files, many requests at once");
     keyboard.press("space");
     until("the opened row", || says(demo, "Operations per second"));
+    the_view_is_switched(demo, keyboard);
 
     go_to(demo, keyboard, "Share…");
     keyboard.press("Return");

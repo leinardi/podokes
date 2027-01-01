@@ -107,9 +107,7 @@ impl ResultView {
                 from_memory.as_deref(),
                 not_verified.as_deref(),
             );
-            answer
-                .notes
-                .insert(0, Note::led(Glyph::Warning, Tint::Warning, lead, text));
+            answer.tell_damaged(Note::led(Glyph::Warning, Tint::Warning, lead, text));
         }
         Some(Self {
             title,

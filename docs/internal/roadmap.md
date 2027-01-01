@@ -1368,6 +1368,8 @@ not protected yet.
 - **One laptop stays on the published `0.9.0`** until `1.0.0` is out, so that the way of the users
   is the one that is tested.
 - **The maintainer looks at the pictures of the demo as a contact sheet**, with one for each state.
+- **The gate and `1.0.0` wait for [M8](#m8-the-grid-of-a-quick-test)** (maintainer, 2027-01-01), so
+  that the gate measures what is released.
 
 1. **(code) Ready to be seen.** Everything that has to be right before the repository is public,
    made and checked while it is still private.
@@ -1556,13 +1558,13 @@ not protected yet.
      passes on both manifests. On the built repository it reports two things, which end with task 4:
      the screenshots, which it cannot fetch from a private repository, and that there is no
      `<release>` before the first one.
-9. **(devices) The gate.** The conditions below, each with its evidence, from the bundle of the dry
-   run of `1.0.0`, on the development machine, a laptop and a USB drive.
+9. **(devices) The gate.** After M8. The conditions below, each with its evidence, from the bundle
+   of the dry run of `1.0.0`, on the development machine, a laptop and a USB drive.
    - Ten quick tests on the SATA SSD again, on another day than those of M6 task 9, and compared
      with them: whether two equal tests of different days are called different has been open since
      spike 4. They write up to 116 GB, which the maintainer approves first.
    - Done when: every condition of the gate has a dated result.
-10. **`1.0.0`.** Released with the pipeline, once the gate is passed. From then on the version
+10. **`1.0.0`.** After M8. Released with the pipeline, once the gate is passed. From then on the version
     follows from the types of the commits.
     - Done when: the bundle of the release has passed task 4's check, on both laptops: as an upgrade
       from `0.9.0` on one, and from the bundle of the gate on the other.
@@ -1587,6 +1589,101 @@ slows down in a sustained write (9), and the decision on Flathub (10), which is 
   generated or assisted with, and submissions that an AI tool opens. The marker `first-submission`
   and `FLATHUB := none` stay. If this changes, the maintainer writes that manifest and opens the
   submission.
+
+## M8: the grid of a quick test
+
+- A second, optional view of a finished quick test: four rows, reading and writing, large numbers,
+  each on a bar with one fixed scale.
+- No setting is written to a drive while a test runs.
+
+Planned on 2027-01-01, before tasks 9 and 10 of M7. People who come from Windows know disk
+benchmarks as such a grid, and the quick test already measures exactly its eight values. What to
+build is in [ui.md](ui.md#the-grid-of-a-quick-test), with the rules 45 to 50, from round 7 of the
+prototype. Nothing in M8 changes what is measured, so it needs no drive. DW stands for the same
+checks as in M7. The tasks are one pull request, from `m8/grid`, and its CI run is that of all.
+
+**Settled before task 1**, on 2027-01-01. (maintainer)
+
+- Details stays the default. The switch is in the head of the result, and the choice is remembered.
+- The bar has one fixed scale, the same for every drive, row and direction.
+- The grid has no value of its own: it is made from the cells of the table, without GTK.
+- The short labels, such as `SEQ1M Q8T1`, are the same in the grid, the shared image and the text for
+  forums. The shared image and the command line get no grid and no bars.
+- The store listing and the site get one picture of the grid, `quick-test-grid`.
+
+1. **(code) The documents.** This section, the part of ui.md with its rules and states, and the
+   state in `AGENTS.md`.
+   - Done when: DW, plus ui.md answers every case where the prototype is silent. **Done** on
+     2027-01-01: all of it holds.
+2. **(code) What the grid says, without GTK.** `src/result_grid.rs` makes the head, the rows, the
+   tiles and the notes from the cells of the table, which get the speed as a number, the range of a
+   value that varied, and all there is to know of the value of normal files.
+   - Done when: DW, plus unit tests for each case of ui.md, each end of a test, each pair of trust of
+     the two values on Btrfs, a limit that cuts the last repeat, and the scale; and the records of
+     real drives give the same numbers, marks and sentences in the grid as in the table. **Done** on
+     2027-01-01: all of it holds. The value of normal files now keeps its repeats and every mark, so
+     the table and the grid derive its doubt from the same place. One thing changed in the table: on
+     Btrfs, normal files that could not be checked say so too where the value of the drive came from
+     memory, and a doubt that both values have stands once. The labels of the shared image and of the
+     text for forums are the new ones. The views show the grid from task 4 on.
+3. **(code) No setting is written during a test.** The file of the settings can be on the drive that
+   is measured. One state of the settings is used by all; it is written at once without a test, and
+   with one after its worker has returned. A test waits for writes that were made before its start.
+   - Done when: DW, plus checks in the real window show that nothing is written meanwhile, that the
+     start waits and that "Stop" and closing do not, and that a second process finds the choice.
+     Each fails with its guard taken out. **Done** on 2027-01-01: all of it holds. Six guards were
+     taken out, one at a time, and the check of each failed: no writing during a test, writing after
+     it, the wait of the start, "Stop" ending that wait, the look at "Stop" after it, and the
+     application staying until the drain returns.
+4. **(code) The widgets and the switch.** The grid, its tile with the bar, the switch in the head of
+   the answer and the setting `quick-result-view`, on the page and in the dialog of a result.
+   - Done when: DW, plus the switch keeps the focus, "Done" still has it when a test ends, and the
+     checks of task 3 switch the view too. **Done** on 2027-01-01: all of it holds. The accessibility
+     bus gives the table, its rows, the heads of the rows and the cells; the heads of the columns are
+     cells, as ui.md says. A number that is still typed when the Preferences close is taken, and the
+     style of the image is not chosen where it is locked.
+5. **(code) The demo and its checks.** The states 56 to 71, and checks of the switch, the choice,
+   the bars and the screen reader, each with a planted fault.
+   - Done when: DW, plus `make demo-capture` has the pairs below, each picture was looked at, all
+     eight values of a complete test are visible without scrolling in the usual window, and of the
+     older pictures only those with the switch, the short labels or "both values" changed. **Done**
+     on 2027-01-01, with 69 new pictures, 526 in all, but for the last point: 54 older ones changed
+     too, for the better. Looking at the new ones showed two faults that were there before, and one
+     of the grid. An answer could open scrolled down to where "Done" was in the answer before, and
+     so could the page when the sidebar folded, which also moved the focus: now an answer begins at
+     its top, and the focus stays. A long remark in large text took room from the names, and the
+     columns did not line up. `make demo-check` looks for all three, and a fault is planted in
+     each part of the new check, in the switch by the keyboard and in a tile for a screen reader.
+6. **(code) What users read.** The pages on the tests, on trust and on the history, the picture in
+   the listing and on the site, and the audit with the new rules and states.
+   - Done when: DW, plus `make docs-build` has no warning, and `make screenshots` twice gives the
+     same files. **Done** on 2027-01-01: all of it holds. The pictures of the quick test have the
+     switch now.
+
+**The pairs of state and place that M8 adds**, in the form of the table of M3. `x` is the drive X of
+the prototype, "Scratch", which only this state has; it is not among the `testable` ones.
+
+| State | ID | Places or machines | Task | Any other place |
+| --- | --- | --- | --- | --- |
+| Grid, finished (56) | `grid-finished` | `a-home`, `h`, `folder` | M8.5 | `a-home` |
+| Grid, a very fast drive (57) | `grid-fast` | `x` | M8.5 | `x` |
+| Grid, a slow drive (58) | `grid-slow` | `d` | M8.5 | `d` |
+| Grid, an older result (59) | `grid-history` | `desktop`, `laptop` | M8.5 | by its machine |
+| Grid, compared with the baseline (60) | `grid-baseline` | `a-home` | M8.5 | `a-home` |
+| Grid, marked values (61) | `grid-marks` | `a-home` | M8.5 | `a-home` |
+| Grid, values not from the drive (62) | `grid-not-from-drive` | `a-home`, `c` | M8.5 | `a-home` |
+| Grid, cannot be verified (63) | `grid-not-verified` | `f-pool`, `f-share` | M8.5 | `f-pool` |
+| Grid, Btrfs (64) | `grid-btrfs` | `c` | M8.5 | `c` |
+| Grid, reading only (65) | `grid-reading-only` | `a-home` | M8.5 | `a-home` |
+| Grid, one workload (66) | `grid-one` | `a-home` | M8.5 | `a-home` |
+| Grid, stopped with fewer repeats (67) | `grid-stopped` | `a-home` | M8.5 | `a-home` |
+| Grid, stopped in the first round (68) | `grid-early` | `a-home` | M8.5 | `a-home` |
+| Grid, failed, drive unplugged (69) | `grid-failed` | `d` | M8.5 | `d` |
+| Grid chosen, a test runs (70) | `grid-running` | `a-home` | M8.5 | `a-home` |
+| Grid chosen, a result of block sizes (71) | `grid-blocks` | `a-home` | M8.5 | `a-home` |
+
+**By hand** (maintainer): a look at the pictures of the grid, the grid on a real result in the Devel
+build, and the merge of the pull request.
 
 ## After `1.0.0`
 

@@ -221,7 +221,7 @@ pub(crate) fn measuring_now(speed: &str) -> String {
 }
 
 fn normal_files_in_sentence(normal: &NormalFiles) -> String {
-    match normal.doubt {
+    match normal.said_doubt() {
         None => gettext_f("normal files {speed} MB/s", &[("speed", &normal.speed)]),
         Some(doubt) => gettext_f(
             // Translators: {doubt} is for example "not verified".
@@ -426,15 +426,17 @@ pub(crate) fn note_verified() -> (String, String) {
 
 /// Once it has ended.
 pub(crate) fn verified(count: usize) -> (String, String) {
-    (
-        gettext("Verified."),
+    let text = if count == 2 {
+        gettext("The drive’s own counters confirm that both values came from the drive.")
+    } else {
         ngettext_f(
             "The drive’s own counters confirm that the value came from the drive.",
             "The drive’s own counters confirm that all {count} values came from the drive.",
             plural(count),
             &[("count", &count.to_string())],
-        ),
-    )
+        )
+    };
+    (gettext("Verified."), text)
 }
 
 pub(crate) fn from_memory(count: usize) -> (String, String) {
@@ -452,6 +454,27 @@ pub(crate) fn from_memory(count: usize) -> (String, String) {
             &[],
         ),
     )
+}
+
+/// That `count` values came from memory, and that the `confirmed` other ones did not, where that is known. It is what
+/// the grid says, which names no value.
+pub(crate) fn mostly_from_memory(count: usize, confirmed: Option<usize>) -> (String, String) {
+    let (lead, _) = from_memory(count);
+    let mut text = vec![ngettext_f(
+        "It came mostly from memory, so it says nothing about the drive’s speed.",
+        "They came mostly from memory, so they say nothing about its speed.",
+        plural(count),
+        &[],
+    )];
+    text.extend(confirmed.map(|others| {
+        ngettext_f(
+            "The drive’s own counters confirm the other value.",
+            "The drive’s own counters confirm the other {count}.",
+            plural(others),
+            &[("count", &others.to_string())],
+        )
+    }));
+    (lead, text.join(" "))
 }
 
 /// Why block sizes with `count` values from memory name no full speed.
@@ -632,6 +655,124 @@ pub(crate) fn failure(failure: &Failure, subject: &Subject, is_flatpak: bool) ->
         | Failure::NoCounters
         | Failure::Closed => run::failure(failure, is_flatpak),
     }
+}
+
+/// How often the values of the grid were measured.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Repeats {
+    Once,
+    /// Each as often as the test has rounds.
+    All(usize),
+    /// Some less often than that.
+    Finished,
+}
+
+/// The head of the first column of the grid.
+pub(crate) fn grid_head(repeats: Repeats) -> String {
+    match repeats {
+        Repeats::Once => gettext("One measurement each"),
+        Repeats::All(count) => ngettext_f(
+            "Median of {count} repeat",
+            "Median of {count} repeats",
+            plural(count),
+            &[("count", &count.to_string())],
+        ),
+        Repeats::Finished => gettext("Median of the finished repeats"),
+    }
+}
+
+/// The head of a column of values in the grid, which have no unit of their own.
+pub(crate) fn grid_column(direction: Direction) -> String {
+    match direction {
+        Direction::Reading => gettext("Reading, MB/s"),
+        Direction::Writing => gettext("Writing, MB/s"),
+    }
+}
+
+/// What a row of the grid is, for who knows the terms and for who does not.
+pub(crate) fn grid_tooltip(workload: Workload) -> String {
+    gettext_f(
+        // Translators: {technical} is for example "Sequential · 1 MiB · queue depth 8", {meaning} a sentence.
+        "{technical} · 1 thread. {meaning}",
+        &[
+            ("technical", &technical(workload.shape())),
+            ("meaning", &meaning(workload)),
+        ],
+    )
+}
+
+/// The head of a row of the grid as one sentence; `code` is its short label.
+pub(crate) fn grid_row(name: &str, code: &str, shape: Shape) -> String {
+    let (size, depth) = (binary_size(shape.block_size), shape.depth.to_string());
+    let named = [
+        ("name", name),
+        ("code", code),
+        ("size", &size),
+        ("depth", &depth),
+    ];
+    match shape.access {
+        Access::Sequential => gettext_f(
+            // Translators: {code} is a short label such as SEQ1M Q8T1, {size} a size such as 1 MiB.
+            "{name}. {code}: sequential, {size}, queue depth {depth}, 1 thread.",
+            &named,
+        ),
+        Access::Random => gettext_f(
+            // Translators: {code} is a short label such as RND4K Q1T1, {size} a size such as 4 KiB.
+            "{name}. {code}: random, {size}, queue depth {depth}, 1 thread.",
+            &named,
+        ),
+    }
+}
+
+/// That a value varied a lot, and how far.
+pub(crate) fn varied_from(range: &str) -> String {
+    // Translators: {range} is for example "1,180–2,360".
+    gettext_f("Varied a lot, {range}", &[("range", range)])
+}
+
+/// How to read the grid.
+pub(crate) fn reading_the_grid(repeats: Repeats) -> (String, String) {
+    let lead = match repeats {
+        Repeats::Once => gettext("Measured once."),
+        Repeats::All(count) => ngettext_f(
+            "The median of {count} repeat, not the best one.",
+            "The median of {count} repeats, not the best one.",
+            plural(count),
+            &[("count", &count.to_string())],
+        ),
+        Repeats::Finished => gettext("The median of the finished repeats, not the best one."),
+    };
+    (
+        lead,
+        gettext(
+            "The bar has the same scale for every drive: each sixth of the tile is ten times the speed, so a little longer can be a lot faster.",
+        ),
+    )
+}
+
+/// What a folder behind a service of the system means for the values of the grid.
+pub(crate) fn grid_indirect() -> String {
+    gettext(
+        "This folder is reached indirectly, which makes small pieces much slower than the drive is.",
+    )
+}
+
+pub(crate) fn grid_processor() -> String {
+    gettext("Where the processor was the limit, the drive can probably do more.")
+}
+
+pub(crate) fn grid_varied() -> String {
+    gettext("Where the repeats varied a lot, only very large differences can be seen.")
+}
+
+pub(crate) fn grid_activity() -> String {
+    gettext("Values measured while other programs used the drive are probably too low.")
+}
+
+pub(crate) fn grid_btrfs() -> String {
+    gettext(
+        "The large number and the bar are what the drive can do. Below them is what normal files get on Btrfs.",
+    )
 }
 
 /// After a failure, when something was measured before it.

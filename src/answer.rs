@@ -25,10 +25,11 @@ use bench::{
 };
 
 use crate::{
-    beside::{Beside, Offer},
+    beside::{Beside, Offer, not_saved},
     history_view::Obstacle,
     live_write::Limits,
     note::{Glyph, Note, Tint},
+    result_grid::ResultGrid,
     results_table::{Mark, Measured, NormalFiles},
     words::{
         format::{NOTHING, amount, duration, speed},
@@ -93,6 +94,8 @@ pub(crate) struct Answer {
     /// What the figures are of.
     pub(crate) about_figures: Option<String>,
     pub(crate) notes: Vec<Note>,
+    /// The other view of a quick test that has a value.
+    pub(crate) grid: Option<ResultGrid>,
     /// What can be done with the baseline of its place, and why not now.
     pub(crate) offer: Option<Offer>,
     pub(crate) obstacle: Option<Obstacle>,
@@ -155,6 +158,7 @@ impl Answer {
             } else {
                 Vec::new()
             },
+            grid: ResultGrid::of(measured, Some(end)),
             offer: None,
             obstacle: None,
             has_values,
@@ -180,6 +184,7 @@ impl Answer {
             } else {
                 Vec::new()
             },
+            grid: ResultGrid::of(measured, None),
             offer: None,
             obstacle: None,
             has_values,
@@ -198,6 +203,7 @@ impl Answer {
             figures: Vec::new(),
             about_figures: None,
             notes: Vec::new(),
+            grid: None,
             offer: None,
             obstacle: None,
             has_values: false,
@@ -213,12 +219,32 @@ impl Answer {
             self.caption = line(&[std::mem::take(&mut self.caption), tag(Tag::Baseline)]);
         }
         self.notes_after_trust(beside.about_baseline.clone());
+        if let Some(grid) = &mut self.grid {
+            grid.compare(beside.tally);
+        }
         self.offer.clone_from(&beside.offer);
         self.obstacle = beside.obstacle;
     }
 
+    /// Says that the history does not have the result.
+    pub(crate) fn tell_not_saved(&mut self) {
+        let note = not_saved();
+        if let Some(grid) = &mut self.grid {
+            grid.tell_not_saved(note.clone());
+        }
+        self.notes_after_trust(Some(note));
+    }
+
+    /// Says with `note` what the damage of the record means, before anything else.
+    pub(crate) fn tell_damaged(&mut self, note: Note) {
+        if let Some(grid) = &mut self.grid {
+            grid.tell_damaged(note.clone());
+        }
+        self.notes.insert(0, note);
+    }
+
     /// Puts `note` after those that say whether the values can be trusted.
-    pub(crate) fn notes_after_trust(&mut self, note: Option<Note>) {
+    fn notes_after_trust(&mut self, note: Option<Note>) {
         let is_of_trust =
             |note: &&Note| matches!(note.glyph, Glyph::Cross | Glyph::Question | Glyph::Check);
         let at = self.notes.iter().take_while(is_of_trust).count();
@@ -497,16 +523,7 @@ fn notes(measured: Measured<'_>, end: Option<&End>) -> Vec<Note> {
             words::fewer_repeats(rounds),
         ));
     }
-    if measured.test.limit.is_some()
-        && let Some(end) = end
-    {
-        notes.push(Note::led(
-            Glyph::Info,
-            Tint::Neutral,
-            words::limit(),
-            summary::written(measured.test, end).join(" "),
-        ));
-    }
+    notes.extend(end.and_then(|end| about_limit(measured, end)));
     notes.extend(notes_without_curve(measured));
     if subject.is_indirect {
         notes.push(led(Glyph::Indirect, Tint::Warning, words::indirect()));
@@ -515,9 +532,21 @@ fn notes(measured: Measured<'_>, end: Option<&End>) -> Vec<Note> {
     notes
 }
 
+/// What was written, and what the limit was, of a test that was started with one.
+pub(crate) fn about_limit(measured: Measured<'_>, end: &End) -> Option<Note> {
+    measured.test.limit.is_some().then(|| {
+        Note::led(
+            Glyph::Info,
+            Tint::Neutral,
+            words::limit(),
+            summary::written(measured.test, end).join(" "),
+        )
+    })
+}
+
 /// The line of trust: what the counters of the drive say of the values. More than one when they do not all say the
 /// same.
-fn trust(measured: Measured<'_>, values: &[ValueResult]) -> Vec<Note> {
+pub(crate) fn trust(measured: Measured<'_>, values: &[ValueResult]) -> Vec<Note> {
     let kind = measured.test.kind;
     let mut notes = Vec::new();
     let from_memory = values

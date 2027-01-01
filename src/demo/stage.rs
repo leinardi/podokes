@@ -53,6 +53,7 @@ use crate::{
     conditions::ConditionsWorker,
     place_entry::PlaceEntry,
     places_worker::{PlacesWorker, Timing},
+    settings::QuickView,
     shell::{Notice, Pick, Removed},
     start_view::Setup,
     window::{ImageStyle, Window},
@@ -308,6 +309,15 @@ impl Stage {
         self.controls.set_start_fails(false);
         self.is_putting_up.set(false);
         self.set_root();
+        // Whatever the user has chosen meanwhile.
+        let view = if matches!(chosen, State::Grid(_)) {
+            QuickView::Grid
+        } else {
+            QuickView::Details
+        };
+        if let Err(error) = view.write(app.settings()) {
+            tracing::error!("The view of the state cannot be chosen: {error}");
+        }
 
         let stage = Rc::downgrade(self);
         glib::spawn_future_local(async move {
@@ -416,10 +426,7 @@ impl Stage {
 
     /// Plays `test` in `entry`, the place that is selected.
     pub(crate) fn start_test(self: &Rc<Self>, app: &Application, entry: PlaceEntry, test: Test) {
-        let Some(id) = PlaceId::ALL
-            .into_iter()
-            .find(|id| id.is(&entry) && self.has(*id))
-        else {
+        let Some(id) = PlaceId::of(&entry).filter(|id| self.has(*id)) else {
             return;
         };
         self.test.set(test);
@@ -482,14 +489,14 @@ impl Stage {
         let maker = Arc::clone(&self.seeder);
         let run_at = scene.target.place.zip(scene.run.clone());
         let test = scene.test;
-        let evidence = self.evidence();
+        let (evidence, manner) = (self.evidence(), scene.manner);
         let version = (!scene.lacks_fio_version).then_some(FIO);
         let made = gio::spawn_blocking(move || {
             let seeded = maker.seed(&paths, generation, computer, history);
             let run = run_at.and_then(|(place, run)| {
-                let ground = Ground::of(&Hardware::new(place.computer()).root());
+                let ground = Ground::of(&Hardware::with(place).root());
                 let test = ground.asked(place, test)?;
-                let player = ground.run(place, test, evidence, AS_USUAL)?;
+                let player = ground.run_like(manner, place, test, evidence)?;
                 let mut ending = player.clone();
                 begin(&run, &mut ending);
                 let record = ending
@@ -640,6 +647,7 @@ impl Stage {
                 .collect(),
             needs_restart: self.controls.needs_restart(),
             on_battery: self.controls.battery(),
+            has_scratch: self.controls.target().place == Some(PlaceId::Scratch),
             load: Load {
                 drives: self.controls.shared(),
                 processor: self.controls.processor(),
@@ -920,7 +928,7 @@ pub(super) fn sustained_write() -> Test {
 /// The run of `test` in `place`, at its start. It reads the computer that is made up, and is slow
 /// enough for a thread of its own.
 pub(super) fn run_of(place: PlaceId, test: Test, evidence: Evidence) -> Option<Player> {
-    Ground::of(&Hardware::new(place.computer()).root()).run(place, test, evidence, AS_USUAL)
+    Ground::of(&Hardware::with(place).root()).run(place, test, evidence, AS_USUAL)
 }
 
 /// Brings `player` to where `run` stands.

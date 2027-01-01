@@ -62,6 +62,8 @@ pub(crate) enum Evidence {
     SmallReadsFromMemory,
     /// The drive counts it, and what another program moves beside it.
     Shared,
+    /// That program moves something only during the small writes.
+    SmallWritesShared,
     /// The drive is not known.
     Unknown,
 }
@@ -310,7 +312,10 @@ impl Writer<'_> {
             self.at += Duration::from_secs(1);
             let second = match self.script.evidence {
                 Evidence::Shared => written + of_others(written),
-                Evidence::Counted | Evidence::SmallReadsFromMemory | Evidence::Unknown => written,
+                Evidence::Counted
+                | Evidence::SmallReadsFromMemory
+                | Evidence::SmallWritesShared
+                | Evidence::Unknown => written,
             };
             if self.script.evidence != Evidence::Unknown {
                 seconds.push(second);
@@ -343,10 +348,8 @@ impl Writer<'_> {
         let requests = (bytes_per_second / shape.block_size).max(1);
         let latency = Duration::from_nanos(u64::from(shape.depth) * 1_000_000_000 / requests);
         let is_small = shape.access == Access::Random;
-        let is_limited = self.script.performance.is_limited_by_processor
-            && is_small
-            && shape.depth > 1
-            && Direction::of(job.work) == Direction::Reading;
+        let limited = self.script.performance.limited_by_processor;
+        let is_limited = is_small && shape.depth > 1 && limited.contains(&Direction::of(job.work));
         let report = Report {
             fio: format!("fio-{}.{}", FIO.major, FIO.minor),
             error: 0,
@@ -382,12 +385,15 @@ impl Writer<'_> {
 
     /// What the drive counts of the `bytes` that `job` moved.
     fn counted(&self, job: &Job, bytes: u64, elapsed: Duration) -> Result<Counted, Unverified> {
-        let is_small_read =
-            Direction::of(job.work) == Direction::Reading && job.shape.access == Access::Random;
+        let is_small = job.shape.access == Access::Random;
+        let is_reading = Direction::of(job.work) == Direction::Reading;
         let (own, others) = match self.script.evidence {
             Evidence::Unknown => return Err(Unverified::NoDrive),
-            Evidence::SmallReadsFromMemory if is_small_read => (bytes / 50, 0),
-            Evidence::Counted | Evidence::SmallReadsFromMemory => (bytes, 0),
+            Evidence::SmallReadsFromMemory if is_small && is_reading => (bytes / 50, 0),
+            Evidence::SmallWritesShared if is_small && !is_reading => (bytes, of_others(bytes)),
+            Evidence::Counted | Evidence::SmallReadsFromMemory | Evidence::SmallWritesShared => {
+                (bytes, 0)
+            }
             Evidence::Shared => (bytes, of_others(bytes)),
         };
         let (read_bytes, written_bytes) = match Direction::of(job.work) {

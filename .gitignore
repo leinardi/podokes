@@ -39,6 +39,9 @@ __pycache__/
 /build-aux/cargo-sources.json
 *.flatpak
 
+# Core dumps, which hold the memory and the environment of a process.
+core.[0-9]*
+
 # The documentation site and the uv environment that builds it.
 /site/
 /tools/docs/.venv/

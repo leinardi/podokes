@@ -23,6 +23,7 @@
 //! without the stripes of a development build; with `--store-dark`, the same ones in the dark style.
 
 mod driver;
+mod grid;
 pub(super) mod manifest;
 
 use std::{
@@ -49,7 +50,7 @@ use self::{
 };
 use super::{
     hardware::{Computer, PlaceId},
-    scene::{State, Target},
+    scene::{Grid, State, Target},
     script::FIO,
     seed::{AFTER, MANY},
     stage::{Stage, sustained_write, usual_test},
@@ -210,7 +211,8 @@ fn title_of_untestable(place: PlaceId) -> Option<String> {
         | PlaceId::FPool
         | PlaceId::FShare
         | PlaceId::Folder
-        | PlaceId::Laptop => None,
+        | PlaceId::Laptop
+        | PlaceId::Scratch => None,
     }
 }
 
@@ -254,6 +256,13 @@ fn results(state: State, target: Target) -> usize {
         | State::SustainedDrop
         | State::SustainedSteady
         | State::SustainedStopped => all + 1,
+        State::Grid(grid) => {
+            if matches!(grid, Grid::History | Grid::Running) {
+                all
+            } else {
+                all + 1
+            }
+        }
         State::Window
         | State::Loading
         | State::None
@@ -305,7 +314,8 @@ const fn on_drive_of(place: PlaceId) -> usize {
         | PlaceId::GFull
         | PlaceId::GReadOnly
         | PlaceId::GNotMounted
-        | PlaceId::GNoAccess => 0,
+        | PlaceId::GNoAccess
+        | PlaceId::Scratch => 0,
     }
 }
 
@@ -522,6 +532,12 @@ fn says_baseline(state: State, place: PlaceId, texts: &[String]) -> Readiness {
         starts(lead.trim_end_matches(':')) == is_compared && starts(&none) == is_first,
         "the answer says what is known of the baseline, if the test can be compared",
     )?;
+    offers_baseline(is_compared, is_first, texts)
+}
+
+/// Whether `texts` offer to compare with the baseline, if the test `is_compared`, and to mark one, if it can be the
+/// `is_first`.
+fn offers_baseline(is_compared: bool, is_first: bool, texts: &[String]) -> Readiness {
     let has = |text: String| texts.contains(&text);
     check(
         has(gettext("Compare With Baseline")) == is_compared
@@ -802,7 +818,9 @@ fn titles_of_answer(state: State) -> Vec<String> {
         | State::SustainedRunning
         | State::SustainedDrop
         | State::SustainedSteady
-        | State::SustainedStopped => Vec::new(),
+        | State::SustainedStopped
+        // They have answers of their own.
+        | State::Grid(_) => Vec::new(),
     }
 }
 
@@ -867,6 +885,7 @@ const fn is_of_history(state: State) -> bool {
             | State::HistorySelect
             | State::HistoryDamaged
             | State::HistoryResult
+            | State::Grid(Grid::History)
     ) || is_comparison(state)
         || matches!(state, State::ShareBlocks | State::ShareSustained)
 }
@@ -1093,6 +1112,8 @@ fn page_of_history(state: State, target: Target, shown: &Shown) -> Readiness {
     )?;
     if state == State::HistoryResult {
         dialog_of_result(target.computer, &shown.dialog)
+    } else if state == State::Grid(Grid::History) {
+        grid::dialog_of_grid(target.computer, &shown.dialog)
     } else if is_comparison(state) {
         dialog_of_comparison(state, &shown.dialog)
     } else if let Some(place) = target.place.filter(|_| is_shared(state)) {
@@ -1102,17 +1123,22 @@ fn page_of_history(state: State, target: Target, shown: &Shown) -> Readiness {
     }
 }
 
-/// Whether `dialog` is that of the newest quick test on `computer`.
-fn dialog_of_result(computer: Computer, dialog: &[String]) -> Readiness {
-    let has = |text: &str| dialog.iter().any(|label| label == text);
-    // That of the desktop is in a folder, and that of the laptop in its only place, with a note for its title.
-    let (place, title) = match computer {
+/// The place of the newest quick test on `computer`, and the title of its dialog: that of the desktop is in a folder, and
+/// that of the laptop in its only place, with a note for its title.
+fn newest(computer: Computer) -> (PlaceId, String) {
+    match computer {
         Computer::Laptop => (PlaceId::Laptop, sentences::quoted(AFTER)),
         Computer::Desktop | Computer::None => (
             PlaceId::Folder,
             run::title(usual_test().kind, &How::Finished),
         ),
-    };
+    }
+}
+
+/// Whether `dialog` is that of the newest quick test on `computer`.
+fn dialog_of_result(computer: Computer, dialog: &[String]) -> Readiness {
+    let has = |text: &str| dialog.iter().any(|label| label == text);
+    let (place, title) = newest(computer);
     check(
         has(&title)
             && Workload::ALL
@@ -1130,7 +1156,9 @@ fn dialog_of_result(computer: Computer, dialog: &[String]) -> Readiness {
 /// Whether `shown` is what `shot` is a picture of.
 pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     let target = shot.target();
-    let places = places(target.computer);
+    let mut places = places(target.computer);
+    // It has come to the others.
+    places.extend(target.place.filter(|place| *place == PlaceId::Scratch));
     // With one place there is no sidebar (ui.md, "One place only").
     let has_sidebar = shot.state != State::Loading && places.len() > 1;
     let is_sidebar_alone =
@@ -1140,12 +1168,17 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
     } else {
         page_shown(shot, shown, is_sidebar_alone)?;
     }
+    let (is_in_dialog, shows_grid) = (is_of_history(shot.state), grid::shows_grid(shot.state));
+    grid::has_grid(&shown.content, shows_grid && !is_in_dialog)?;
+    grid::has_grid(&shown.dialog, shows_grid && is_in_dialog)?;
     let is_asked = shown.dialog.contains(&questions::stop_heading());
     check(
         if shot.state == State::Closing {
             is_asked
-        } else if shot.state == State::HistoryResult
-            || is_comparison(shot.state)
+        } else if matches!(
+            shot.state,
+            State::HistoryResult | State::Grid(Grid::History)
+        ) || is_comparison(shot.state)
             || is_shared(shot.state)
         {
             // Its page knows what is in the dialog.
@@ -1185,9 +1218,12 @@ pub(super) fn shows(shot: Shot, shown: &Shown) -> Readiness {
         return check(shown.sidebar.is_empty(), "the sidebar is away");
     }
     let is_listed = |place: PlaceId| shown.sidebar.contains(&place.name());
-    let gone = target
-        .place
-        .filter(|_| matches!(shot.state, State::Gone | State::FailedUnplugged));
+    let gone = target.place.filter(|_| {
+        matches!(
+            shot.state,
+            State::Gone | State::FailedUnplugged | State::Grid(Grid::Failed)
+        )
+    });
     check(
         places
             .into_iter()
@@ -1299,6 +1335,7 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
             page_of_answer(State::Finished, place?, shown)?;
             dialog_of_share(shot.state, place?, &shown.dialog)
         }
+        State::Grid(chosen) if chosen != Grid::History => grid::page_of_grid(chosen, place?, shown),
         // The history has a page of its own.
         State::HistoryEmpty
         | State::History
@@ -1315,7 +1352,8 @@ fn page_shown(shot: Shot, shown: &Shown, is_sidebar_alone: bool) -> Readiness {
         | State::CompareBlocks
         | State::CompareSustained
         | State::ShareBlocks
-        | State::ShareSustained => Err(unknown),
+        | State::ShareSustained
+        | State::Grid(_) => Err(unknown),
     }
 }
 

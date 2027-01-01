@@ -1,0 +1,87 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PodokesResultGrid: Adw.Bin {
+  styles [
+    "result-grid",
+  ]
+
+  child: Box table {
+    orientation: vertical;
+    spacing: 8;
+    accessible-role: table;
+
+    accessibility {
+      label: _("Results in MB/s");
+    }
+
+    // Its labels are cells: GTK does not tell the accessibility bus of the head of a column, which would be a filler
+    // there.
+    Box head {
+      spacing: 8;
+      accessible-role: row;
+
+      Label repeats {
+        xalign: 0;
+        yalign: 1;
+        wrap: true;
+        accessible-role: cell;
+
+        styles [
+          "grid-head",
+          "dimmed",
+        ]
+      }
+
+      Box columns {
+        spacing: 8;
+        homogeneous: true;
+        hexpand: true;
+
+        Label reading {
+          xalign: 1;
+          yalign: 1;
+          wrap: true;
+          justify: right;
+          accessible-role: cell;
+
+          styles [
+            "grid-head",
+            "grid-column",
+            "dimmed",
+          ]
+        }
+
+        Label writing {
+          xalign: 1;
+          yalign: 1;
+          wrap: true;
+          justify: right;
+          accessible-role: cell;
+
+          styles [
+            "grid-head",
+            "grid-column",
+            "dimmed",
+          ]
+        }
+      }
+    }
+  };
+}
+
+SizeGroup first_column {
+  mode: horizontal;
+
+  widgets [
+    repeats,
+  ]
+}
+
+SizeGroup values {
+  mode: horizontal;
+
+  widgets [
+    columns,
+  ]
+}

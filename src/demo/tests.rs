@@ -30,7 +30,7 @@ use super::{
     controls::Controls,
     hardware::{Hardware, Usb},
     player::Player,
-    scene::{History, RunScene},
+    scene::{Grid, History, Manner, RunScene},
     script::{AS_USUAL, Evidence},
     seed::{Ground, Seeder, seed},
     stage::{begin, run_of, sustained_write, usual_test},
@@ -242,7 +242,7 @@ fn quick() -> Test {
 }
 
 fn run(place: PlaceId, test: Test, evidence: Evidence) -> Player {
-    Ground::of(&Hardware::new(place.computer()).root())
+    Ground::of(&Hardware::with(place).root())
         .run(place, test, evidence, AS_USUAL)
         .unwrap_or_else(|| panic!("a test can run in {}", place.id()))
 }
@@ -287,6 +287,7 @@ fn every_drive_has_a_quick_test_with_its_values() {
             PlaceId::FPool | PlaceId::FShare | PlaceId::Folder => {
                 Trust::NotVerified(Unverified::NoDrive)
             }
+            PlaceId::Scratch => panic!("it is in no state but its own"),
             PlaceId::Home
             | PlaceId::Steam
             | PlaceId::SataSsd
@@ -321,6 +322,73 @@ fn every_drive_has_a_quick_test_with_its_values() {
             .0
             .varied_a_lot()
     );
+}
+
+/// The drive of its one state is there for that state alone, with the highest value of the demo.
+#[test]
+fn the_very_fast_drive_is_in_its_own_state_only() {
+    let scratch = |hardware: &Hardware| {
+        entries_of(hardware)
+            .into_iter()
+            .filter(|entry| PlaceId::of(entry) == Some(PlaceId::Scratch))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(scratch(&Hardware::new(Computer::Desktop)), []);
+    let found = scratch(&Hardware::with(PlaceId::Scratch));
+    let [entry] = found.as_slice() else {
+        panic!("it is {} entries", found.len());
+    };
+    assert!(entry.can_be_tested());
+    assert_eq!(entry.name, PlaceId::Scratch.name());
+    assert_eq!(model(&entry.storage), PlaceId::Scratch.model());
+    for state in State::ALL {
+        for place in PlaceId::ALL.into_iter().chain([PlaceId::Scratch]) {
+            let shown = state.target(Target::place(place)).place;
+            let is_its_own = state == State::Grid(Grid::Fast);
+            assert_eq!(
+                shown == Some(PlaceId::Scratch),
+                is_its_own,
+                "{}",
+                state.id()
+            );
+        }
+    }
+    let target = Target::place(PlaceId::Scratch);
+    assert_eq!(State::fitting(target), State::Grid(Grid::Fast));
+    let state = finished(PlaceId::Scratch, Evidence::Counted);
+    let (reading, trust, _) = value(&state, Workload::LargeMany, Direction::Reading);
+    assert_eq!((reading.median, trust), (14_722_000_000, Trust::Verified));
+}
+
+/// The grid is shown with every mark, and against a baseline that was faster.
+#[test]
+fn a_run_goes_as_its_state_says() {
+    let ended = |manner| {
+        let ground = Ground::of(&Hardware::with(PlaceId::Home).root());
+        let run = ground.run_like(manner, PlaceId::Home, quick(), Evidence::Counted);
+        let mut run = run.expect("a run");
+        run.finish();
+        run.state().clone()
+    };
+    let marked = ended(Manner::Marked);
+    for value in &marked.values {
+        let is_small_write = value.id.direction == Direction::Writing
+            && [Workload::SmallMany, Workload::SmallOne]
+                .map(Workload::shape)
+                .contains(&value.id.shape);
+        assert_eq!(value.has_other_activity(), is_small_write, "{:?}", value.id);
+    }
+    let (writing, ..) = value(&marked, Workload::LargeOne, Direction::Writing);
+    assert!(writing.varied_a_lot());
+    let (usual, slower) = (ended(Manner::Usual), ended(Manner::SlowerThanBaseline));
+    for workload in Workload::ALL {
+        for direction in [Direction::Reading, Direction::Writing] {
+            let median = |state| value(state, workload, direction).0.median;
+            let is_large = matches!(workload, Workload::LargeMany | Workload::LargeOne);
+            let is_slower = is_large && direction == Direction::Writing;
+            assert_eq!(median(&slower) < median(&usual), is_slower, "{workload:?}");
+        }
+    }
 }
 
 #[test]
@@ -735,6 +803,7 @@ fn untranslatable(texts: &[String]) -> Vec<&String> {
         include_str!("../demo.rs"),
         include_str!("controls.rs"),
         include_str!("scene.rs"),
+        include_str!("scene/grid.rs"),
     ]
     .into_iter()
     .flat_map(messages)

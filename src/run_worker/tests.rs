@@ -13,7 +13,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::Path,
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
+    time::Duration,
+};
 
 use bench::{
     schedule::Refusal,
@@ -48,6 +53,7 @@ fn end(bench: &Bench, paths: &Paths, target: &Target) -> StartError {
     match told.recv_blocking().unwrap() {
         Told::Ended(ended) => ended.expect_err("it began"),
         Told::Events(events) => panic!("it began: {events:?}"),
+        Told::CalledOff => panic!("nobody stopped it"),
     }
 }
 
@@ -162,4 +168,45 @@ fn another_filesystem_at_the_place_is_not_tested() {
             "{target:?}: {error}"
         );
     }
+}
+
+/// Whether the drains of the test below return.
+static IS_LET_GO: AtomicBool = AtomicBool::new(false);
+static RETURNED: AtomicUsize = AtomicUsize::new(0);
+
+fn held() {
+    while !IS_LET_GO.load(Ordering::SeqCst) {
+        thread::sleep(Duration::from_millis(1));
+    }
+    RETURNED.fetch_add(1, Ordering::SeqCst);
+}
+
+/// The place takes no test, so a worker that went on would say so.
+#[test]
+fn a_test_waits_for_the_settings_or_for_a_stop() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = paths(directory.path());
+    let bench = Bench {
+        drain: held,
+        ..computer(&paths, "uuid-home", "uuid-stick")
+    };
+    let seen = seen(&bench.root, &paths, PROJECTS);
+    let home = target(&seen, |key| *key == PlaceKey::OwnStorage);
+    let begin = || start(bench.clone(), paths.clone(), quick(), home.clone()).unwrap();
+
+    let (stop, called_off) = begin();
+    stop.ask();
+    assert!(matches!(called_off.recv_blocking(), Ok(Told::CalledOff)));
+    assert_eq!(RETURNED.load(Ordering::SeqCst), 0, "it is still held");
+    called_off.recv_blocking().unwrap_err();
+
+    let (_stop, waiting) = begin();
+    thread::sleep(Duration::from_millis(50));
+    assert!(waiting.is_empty(), "nothing begins");
+    assert!(!paths.data.exists() && !paths.state.exists());
+    IS_LET_GO.store(true, Ordering::SeqCst);
+    assert!(matches!(
+        waiting.recv_blocking(),
+        Ok(Told::Ended(Err(StartError::Refused(Refusal::FioMissing))))
+    ));
 }

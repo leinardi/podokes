@@ -105,6 +105,11 @@ pub(crate) fn against_baseline(day: &str) -> String {
     gettext_f("Compared with the baseline of {day}:", &[("day", day)])
 }
 
+/// The same where the day is left out.
+pub(crate) fn against_the_baseline() -> String {
+    gettext("Compared with the baseline:")
+}
+
 /// The lead of what the baseline of `day` has shown.
 pub(crate) fn baseline_of(day: &str) -> String {
     gettext_f("The baseline of {day}:", &[("day", day)])

@@ -152,6 +152,11 @@ mod imp {
             self.parent_constructed();
             self.answer.be_in_dialog();
             let obj = self.obj();
+            self.answer.connect_shows_grid_notify(clone!(
+                #[weak]
+                obj,
+                move |_| obj.show_table()
+            ));
             self.note.connect_changed(clone!(
                 #[weak]
                 obj,
@@ -231,8 +236,14 @@ fn install_actions(class: &mut <imp::ResultDialog as ObjectSubclass>::Class) {
 }
 
 impl ResultDialog {
-    /// The dialog of the record `id`, which `view` shows, with what the history has `beside` it.
-    pub(super) fn new(id: RunId, view: ResultView, beside: &Beside) -> Self {
+    /// The dialog of the record `id`, which `view` shows, with what the history has `beside` it. A quick test is shown as
+    /// `settings` say.
+    pub(super) fn new(
+        id: RunId,
+        view: ResultView,
+        beside: &Beside,
+        settings: &gio::Settings,
+    ) -> Self {
         let dialog: Self = glib::Object::builder()
             .property("title", &view.title)
             .build();
@@ -245,7 +256,21 @@ impl ResultDialog {
         imp.id.get_or_init(|| id);
         imp.view.get_or_init(|| view);
         dialog.show(beside, false, false);
+        imp.answer.follow(settings);
         dialog
+    }
+
+    /// Shows the table, if there is one, unless the grid is in its place. Its open rows stay open.
+    fn show_table(&self) {
+        let imp = self.imp();
+        let has_table = imp.view.get().is_some_and(|view| view.table.is_some());
+        imp.table.set_visible(has_table && !imp.answer.shows_grid());
+    }
+
+    /// Presses the toggle of `view`, and gives whether the switch is there.
+    #[cfg(test)]
+    pub(crate) fn press_view(&self, view: crate::settings::QuickView) -> bool {
+        self.imp().answer.press_view(view)
     }
 
     /// The record that is shown.

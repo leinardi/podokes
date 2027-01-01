@@ -41,6 +41,7 @@ use gtk::{gio, glib};
 use machine::{Reading, Root, places::PlaceIdentity, synthetic::Machine};
 
 mod graph;
+mod settings;
 mod write;
 
 use super::{KEEP, STOP, Window, start_dialog::StartDialog};
@@ -174,6 +175,11 @@ fn whole_file(file: &File, progress: &Progress) -> Result<Written, WriteError> {
 impl Bed {
     /// With a fio that runs `script` for each job. There it can wait until the file `release` is made.
     fn new(script: &str) -> Self {
+        Self::with_drain(script, gio::Settings::sync)
+    }
+
+    /// The same, where `drain` waits for the settings.
+    fn with_drain(script: &str, drain: fn()) -> Self {
         register_resources();
         let directory = tempfile::tempdir().expect("a directory");
         let path = |name: &str| directory.path().join(name);
@@ -218,6 +224,7 @@ impl Bed {
                     .into(),
             },
             writer: whole_file,
+            drain,
         };
         let app = Application::with_bench(paths.clone(), bench);
         let window = open(&app);
@@ -228,11 +235,16 @@ impl Bed {
             directory,
         };
         until("the places", || bed.key("KINGSTON").is_some());
-        let stick = bed.key("KINGSTON").expect("the stick");
-        assert!(bed.app.shell_mut(|shell| shell.select(&stick)));
-        bed.window.refresh();
-        assert!(says(&bed.window, "Start Quick Test"));
+        bed.show_stick();
         bed
+    }
+
+    /// Opens the page of the stick.
+    fn show_stick(&self) {
+        let stick = self.key("KINGSTON").expect("the stick");
+        assert!(self.app.shell_mut(|shell| shell.select(&stick)));
+        self.window.refresh();
+        assert!(says(&self.window, "Start Quick Test"));
     }
 
     fn path(&self, name: &str) -> PathBuf {
@@ -309,7 +321,7 @@ impl Bed {
 
     /// Whether the window has left its size to the settings, as it does when it closes.
     fn has_saved(&self) -> bool {
-        self.window.settings().int("window-width") == NEW_WIDTH
+        self.app.settings().int("window-width") == NEW_WIDTH
     }
 }
 

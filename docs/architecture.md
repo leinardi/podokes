@@ -678,6 +678,17 @@ in GX52 and Cautes.
   runner looks again before it writes. "Run Again" makes a new target, of a place with the same
   filesystem and the same folder of it, because a drive that was plugged in again has another device
   number and mount ID.
+- **The settings are one object**, which the application owns and all that reads or changes them
+  uses (`src/application/saving.rs`). It is in the delayed mode of `GSettings`: a choice is in it at
+  once, and `apply()` writes it, at once without a test, and once the worker has returned with one.
+- **A write of the settings is followed by a drain**: `g_settings_sync`, which waits until nothing is
+  on its way any more, blocks and cannot be interrupted, so it has a thread of its own. The
+  application holds itself until it returns, also without a window. It gives no status, so a write
+  that failed is not noticed.
+- **A test starts with a drain of its own.** The worker waits for its end or for "Stop", whichever is
+  first, before it makes a record, a folder, a file or a job. A test that is stopped there ends
+  without a result, and a drain that ends later starts nothing. The drain is a part of `Bench`, so
+  that a check can hold it.
 - **What a run tells** goes from the runner through `Pacer` (`src/pacer.rs`) to the main thread: the
   first event at once, then what gathered in 250 ms as one batch, in order and complete. The end
   follows when the worker has returned, with the test files gone and the record on the disk; until
@@ -751,7 +762,7 @@ A state is never told by colour alone: it is a word, a shape and a colour.
 
 | What | Where | Format |
 | --- | --- | --- |
-| Window state and preferences (test file size, rounds, reading only, the sustained write's limits, how long results are kept) | GSettings, schema `com.leinardi.Podokes` (its own for `.Devel`) | keys |
+| Window state and preferences (test file size, rounds, reading only, the sustained write's limits, how long results are kept, the style of a shared image, the view of a quick test) | GSettings, schema `com.leinardi.Podokes` (its own for `.Devel`) | keys |
 | Runs | `$XDG_DATA_HOME/podokes/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
 | Notes and baselines | `$XDG_DATA_HOME/podokes/history.json` | JSON |
 | What excludes a test and a change of the history | `$XDG_DATA_HOME/podokes/history.lock`, beside `active-run.lock` and `fio.lock` | empty |
@@ -917,6 +928,7 @@ has no recording, because its computer is made up.
 | Real fio | Every job of the three tests, shortened, with io_uring and libaio, on a file in the build directory (`bench/tests/real_fio.rs`): in `meson test` of the Devel Flatpak on both architectures, and by hand with `PODOKES_FIO=/usr/bin/fio cargo test -p bench --test real_fio -- --ignored` |
 | Run records | Replay of recorded journals; a record cut off at every line loads as a failed run and never fails to load |
 | Application logic | Tests without a display: GSettings with the memory backend, list models |
+| The application on its window | `src/window/check.rs`, run by `scripts/demo-check.sh` with a fake fio and a computer that is made up; those of when the settings are written with the keyfile backend, each in directories of its own |
 | Interface | A development-only demo mode: the drives A to H of the brief, recorded or built by hand, and scripted runs behind the real interface. It is what the review controls of the prototype are, and it makes the screenshots |
 | The repository | The `meta` workspace |
 
@@ -964,9 +976,9 @@ the widgets and compared with what the demo knows of its computers, never with t
 was given. A state whose page the capture does not know is never ready, and a picture that is not
 ready in 20 s ends the capture with an error that names it and what was missing. `--never-ready`
 adds one, to see that; `--list-shots` prints the names of the files. With `--store` it takes the
-five screenshots of the store listing instead (`STORE` in `src/demo/capture/manifest.rs`), in a
+six screenshots of the store listing instead (`STORE` in `src/demo/capture/manifest.rs`), in a
 window of 1000 × 700, under names of their own and without the stripes of a development build; the
-two with a graph are scrolled until it is whole. `--store-dark` takes the same five in the dark
+two with a graph are scrolled until it is whole. `--store-dark` takes the same six in the dark
 style, for the site and the README. A test compares the manifest with the tables of the roadmap, up
 to the last task whose pairs are due.
 
@@ -1000,6 +1012,10 @@ pointer over it, and counts its drawings: `DEMO_CHECK_PICTURES=DIR scripts/demo-
 keeps its pictures. A row of the table opens and gives its commands to the clipboard. One runs
 `podokes run` on the same files, and opens what it wrote from the history.
 
+`src/demo/stage/check/grid.rs` clicks the switch of a quick test that has ended, and finds the choice
+in an open dialog and after the next test, no switch where there is no grid, and every answer shown
+from its top. It measures the bars in what is drawn, mirrored too.
+
 Three more look at every state of the demo, or at the main ones, as people use them
 (`src/demo/stage/check/`):
 
@@ -1018,9 +1034,10 @@ The last two need an X server, on which `scripts/demo-desktop.py` presses the ke
 accessibility bus. The script starts both for itself, in the session of the check.
 `DEMO_CHECK_ONLY=keyboard scripts/demo-check.sh _build` runs one check alone.
 
-The target runs the check of the controls and these three again with a fault planted in each: another
-page over that of a state, a text without room, a button that keeps the focus and one without a name.
-Each has to fail for that.
+The target runs the check of the controls, that of the grid and these three again with faults planted
+in them: another page over that of a state, a text without room, a button that keeps the focus and
+one without a name, and one in each part of what is checked of the grid, its switch by the keyboard
+and its tiles for a screen reader included. Each has to fail for its fault.
 
 ### The command line
 

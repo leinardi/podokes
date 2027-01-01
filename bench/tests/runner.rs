@@ -531,7 +531,10 @@ fn every_failure_of_fio_or_the_drive_ends_the_run_with_its_reason() {
         ),
         ("refuse 1", Failure::NoEngine),
         ("refuse 38", Failure::NoEngine),
-        ("kill -SEGV $$", fio("fio was ended by signal 11")),
+        (
+            "ulimit -c 0; kill -SEGV $$",
+            fio("fio was ended by signal 11"),
+        ),
         (
             "echo 'fio: bad option' >&2; exit 1",
             fio("fio refused the job: fio: bad option"),

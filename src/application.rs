@@ -55,6 +55,7 @@ use crate::{
 
 pub(crate) mod reporting;
 pub(crate) mod results;
+mod saving;
 mod testing;
 
 /// What is kept while the worker of a test has not returned: the application stays, and the computer does
@@ -120,6 +121,9 @@ mod imp {
         /// Why a "Clear History" that was cut off could not be finished by the last change.
         pub(super) uncleared: RefCell<Option<String>>,
         pub(super) settings: OnceCell<gio::Settings>,
+        /// Whether a write of them may be on its way, and whether there was another one since that was looked at.
+        pub(super) is_draining: Cell<bool>,
+        pub(super) has_applied: Cell<bool>,
         /// The thread that watches what may disturb a test, what it watches, and what it saw of that.
         pub(super) conditions: RefCell<Option<ConditionsWorker>>,
         pub(super) watched: RefCell<Option<Watched>>,
@@ -167,6 +171,7 @@ mod imp {
             gtk::Window::set_default_icon_name(config::APP_ID);
             let obj = self.obj();
             obj.setup_actions();
+            obj.save_choices();
             obj.follow_settings();
             if let Some(session) = self.session.take() {
                 self.stage.get_or_init(|| Stage::start(&obj, session));
@@ -314,12 +319,6 @@ impl Application {
         self.set_accels_for_action("win.share", &["<Shift><Control>s"]);
         self.set_accels_for_action("win.start-test", &["<Control>Return", "<Control>KP_Enter"]);
         self.set_accels_for_action("win.stop-test", &["<Control>period"]);
-    }
-
-    pub(crate) fn settings(&self) -> &gio::Settings {
-        self.imp()
-            .settings
-            .get_or_init(|| gio::Settings::new(config::APP_ID))
     }
 
     /// Shows what the settings of the tests change on the page.

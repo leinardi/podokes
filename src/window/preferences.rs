@@ -29,7 +29,7 @@ use crate::{
     history_view::Obstacle,
     settings::{
         FILE_SIZE, FILE_SIZES, KeepResults, READING_ONLY, REPEATS, SUSTAINED_MINUTES,
-        SUSTAINED_SHARE, TEST_KEYS, TestSettings,
+        SUSTAINED_SHARE, TestSettings, reset_tests,
     },
     words::{
         history::{not_changed, not_while_testing},
@@ -38,7 +38,7 @@ use crate::{
 };
 
 mod imp {
-    use std::cell::{Cell, OnceCell};
+    use std::cell::{Cell, OnceCell, RefCell};
 
     use adw::subclass::prelude::*;
     use gtk::{gio, glib};
@@ -69,6 +69,8 @@ mod imp {
         /// Whether the row "Keep Results" follows what is kept, and nobody chooses.
         pub(super) is_following: Cell<bool>,
         pub settings: OnceCell<gio::Settings>,
+        /// What follows them.
+        pub(super) described: RefCell<Option<glib::SignalHandlerId>>,
     }
 
     #[glib::object_subclass]
@@ -118,7 +120,7 @@ fn show_choice_whole(row: &adw::ComboRow) {
 }
 
 impl Preferences {
-    /// The dialog of `settings`, an object of its own: its handlers end with the dialog.
+    /// The dialog of `settings`, which outlive it: it lets go of them when it closes.
     pub(super) fn new(settings: gio::Settings) -> Self {
         let dialog: Self = glib::Object::new();
         let imp = dialog.imp();
@@ -154,7 +156,7 @@ impl Preferences {
             .bind(SUSTAINED_SHARE, &*imp.capacity, "value")
             .build();
         dialog.set_up_history();
-        settings.connect_changed(
+        let described = settings.connect_changed(
             None,
             clone!(
                 #[weak]
@@ -162,6 +164,8 @@ impl Preferences {
                 move |settings, _| dialog.describe(settings)
             ),
         );
+        imp.described.replace(Some(described));
+        dialog.connect_closed(Self::let_go);
         dialog.describe(&settings);
         imp.reset.connect_activated(clone!(
             #[weak]
@@ -170,6 +174,26 @@ impl Preferences {
         ));
         imp.settings.get_or_init(|| settings);
         dialog
+    }
+
+    /// Follows the settings no longer, and writes none. A number that is still typed is taken before that.
+    fn let_go(&self) {
+        let imp = self.imp();
+        for row in [&imp.repeats, &imp.minutes, &imp.capacity] {
+            row.update();
+        }
+        for (row, property) in [
+            (imp.file_size.upcast_ref::<gtk::Widget>(), "selected"),
+            (imp.repeats.upcast_ref(), "value"),
+            (imp.reading_only.upcast_ref(), "active"),
+            (imp.minutes.upcast_ref(), "value"),
+            (imp.capacity.upcast_ref(), "value"),
+        ] {
+            gio::Settings::unbind(row, property);
+        }
+        if let Some((settings, described)) = imp.settings.get().zip(imp.described.take()) {
+            settings.disconnect(described);
+        }
     }
 
     fn set_up_history(&self) {
@@ -253,6 +277,12 @@ impl Preferences {
         )
     }
 
+    /// Types `text` as the minutes of a sustained write, and stays in the row.
+    #[cfg(test)]
+    pub(crate) fn type_minutes(&self, text: &str) {
+        self.imp().minutes.set_text(text);
+    }
+
     /// Presses "Reset to Defaults".
     #[cfg(test)]
     pub(crate) fn press_reset(&self) {
@@ -293,9 +323,7 @@ impl Preferences {
 
     fn reset(&self) {
         if let Some(settings) = self.imp().settings.get() {
-            for key in TEST_KEYS {
-                settings.reset(key);
-            }
+            reset_tests(settings);
         }
         self.add_toast(toast(&gettext("Test settings reset"), None, None));
     }

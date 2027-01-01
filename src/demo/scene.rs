@@ -22,11 +22,14 @@ use bench::{
 };
 use gettextrs::gettext;
 
+pub(crate) use self::grid::Grid;
 use super::{
     hardware::{Computer, PlaceId, Usb},
     stage::{sustained_write, usual_test},
 };
 use crate::{start_view::BLOCK_SIZES, window::Part};
+
+mod grid;
 
 /// A state of the review controls.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -93,6 +96,8 @@ pub(crate) enum State {
     SustainedDrop,
     SustainedSteady,
     SustainedStopped,
+    /// One with the grid of a quick test.
+    Grid(Grid),
 }
 
 /// What a state is shown on.
@@ -126,7 +131,7 @@ impl Default for Target {
 }
 
 impl State {
-    pub(crate) const ALL: [Self; 58] = [
+    pub(crate) const ALL: [Self; 74] = [
         Self::Window,
         Self::First,
         Self::Loading,
@@ -185,6 +190,22 @@ impl State {
         Self::SustainedDrop,
         Self::SustainedSteady,
         Self::SustainedStopped,
+        Self::Grid(Grid::Finished),
+        Self::Grid(Grid::Fast),
+        Self::Grid(Grid::Slow),
+        Self::Grid(Grid::History),
+        Self::Grid(Grid::Baseline),
+        Self::Grid(Grid::Marks),
+        Self::Grid(Grid::NotFromDrive),
+        Self::Grid(Grid::NotVerified),
+        Self::Grid(Grid::Btrfs),
+        Self::Grid(Grid::ReadingOnly),
+        Self::Grid(Grid::One),
+        Self::Grid(Grid::Stopped),
+        Self::Grid(Grid::Early),
+        Self::Grid(Grid::Failed),
+        Self::Grid(Grid::Running),
+        Self::Grid(Grid::Blocks),
     ];
 
     /// Its name on the command line and in the table of the roadmap.
@@ -248,6 +269,7 @@ impl State {
             Self::SustainedDrop => "sustained-drop",
             Self::SustainedSteady => "sustained-steady",
             Self::SustainedStopped => "sustained-stopped",
+            Self::Grid(grid) => grid.id(),
         }
     }
 
@@ -318,15 +340,21 @@ impl State {
             Self::SustainedDrop => gettext("Sustained · Finished, a drop found"),
             Self::SustainedSteady => gettext("Sustained · Finished, no slowdown within the limit"),
             Self::SustainedStopped => gettext("Sustained · Stopped"),
+            Self::Grid(grid) => grid.title(),
         }
     }
 
     /// The state of the start that `target` has.
     pub(crate) fn fitting(target: Target) -> Self {
-        [Self::Ready, Self::ReadyNew, Self::Untestable]
-            .into_iter()
-            .find(|state| state.target(target) == target)
-            .unwrap_or(Self::None)
+        [
+            Self::Ready,
+            Self::ReadyNew,
+            Self::Untestable,
+            Self::Grid(Grid::Fast),
+        ]
+        .into_iter()
+        .find(|state| state.target(target) == target)
+        .unwrap_or(Self::None)
     }
 
     /// The state in which `target` is shown after this one: this one, if it is for that place too.
@@ -344,6 +372,12 @@ impl State {
             FPool, FShare, Folder, GFull, GNoAccess, GNotMounted, GReadOnly, HardDisk, Home,
             Laptop, SataSsd, Steam, Stick, UsbSsd,
         };
+        // No other state has that drive.
+        let asked = if asked.place == Some(PlaceId::Scratch) {
+            Target::default()
+        } else {
+            asked
+        };
         let one_of = |places: &[PlaceId], other: PlaceId| {
             Target::place(
                 asked
@@ -354,6 +388,7 @@ impl State {
         };
         match self {
             Self::Loading => asked,
+            Self::Grid(grid) => grid.target(asked),
             Self::Window
             | Self::HistoryEmpty
             | Self::History
@@ -440,17 +475,7 @@ impl State {
     /// What it is made of on `asked`.
     pub(crate) fn scene(self, asked: Target) -> Scene {
         let target = self.target(asked);
-        let base = Scene {
-            target,
-            page: Page::Place,
-            history: History::Seeded,
-            test: usual_test(),
-            run: None,
-            is_from_memory: false,
-            lacks_fio_version: false,
-            has_leftover: false,
-            comes_late: None,
-        };
+        let base = Scene::on(target);
         // A target of these states has a place.
         let place = target.place.unwrap_or(PlaceId::Home);
         let with_page = |page| Scene {
@@ -538,6 +563,7 @@ impl State {
             Self::SustainedStopped => with_test(sustained_write(), RunScene::StoppedAt(40)),
             Self::BlocksRunning => with_test(BLOCK_SIZES, RunScene::Running(58)),
             Self::BlocksFinished => with_test(BLOCK_SIZES, RunScene::Finished),
+            Self::Grid(grid) => grid.scene(base),
         }
     }
 }
@@ -624,6 +650,8 @@ pub(crate) struct Scene {
     pub(crate) test: Test,
     /// The run that goes on or has ended.
     pub(crate) run: Option<RunScene>,
+    /// How the run goes.
+    pub(crate) manner: Manner,
     /// Whether the small reads of the run come from memory.
     pub(crate) is_from_memory: bool,
     /// Whether the record of the run does not name the version of fio.
@@ -632,6 +660,35 @@ pub(crate) struct Scene {
     pub(crate) has_leftover: bool,
     /// The drive that is plugged in once the rest is shown.
     pub(crate) comes_late: Option<Usb>,
+}
+
+/// How a run goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Manner {
+    /// As the drive does.
+    Usual,
+    /// Slower than the baseline in two values.
+    SlowerThanBaseline,
+    /// With a value that varies a lot, and with others that use the drive during the small writes.
+    Marked,
+}
+
+impl Scene {
+    /// The page of the place of `target`, with the history and no test.
+    fn on(target: Target) -> Self {
+        Self {
+            target,
+            page: Page::Place,
+            history: History::Seeded,
+            test: usual_test(),
+            run: None,
+            manner: Manner::Usual,
+            is_from_memory: false,
+            lacks_fio_version: false,
+            has_leftover: false,
+            comes_late: None,
+        }
+    }
 }
 
 /// What the content pane shows.

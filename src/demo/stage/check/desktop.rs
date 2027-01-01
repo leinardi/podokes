@@ -40,7 +40,12 @@ const MOMENT: Duration = Duration::from_millis(40);
 
 /// Whether the check has to find a fault that it plants itself.
 pub(super) fn is_planted() -> bool {
-    env::var_os(PLANTED).is_some_and(|value| value == "1")
+    plants("1")
+}
+
+/// Whether the check has to find `fault`, which it plants itself.
+pub(super) fn plants(fault: &str) -> bool {
+    env::var_os(PLANTED).is_some_and(|value| value == fault)
 }
 
 /// Lets the application run for `time`.

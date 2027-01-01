@@ -16,12 +16,20 @@
 //! What a screen reader is told of the main states, read from the accessibility bus as Orca reads it: what takes the
 //! focus has a name of its own, a value is one sentence, a glyph beside a text is not read, and a graph has a summary.
 
+use adw::prelude::*;
+
 use super::{
     Demo,
-    desktop::{Announcements, Node, is_planted, tree},
+    desktop::{Announcements, Node, is_planted, plants, tree},
     until,
 };
-use crate::demo::scene::{State, Target};
+use crate::{
+    demo::{
+        hardware::PlaceId,
+        scene::{State, Target},
+    },
+    settings::QuickView,
+};
 
 /// The roles of what holds others, and passes the focus on to them. That none of them keeps it without a name is looked at
 /// with the keyboard, at every stop of Tab (`super::keyboard`).
@@ -151,12 +159,79 @@ fn way(nodes: &[Node], node: &Node) -> String {
     names.join(" in ")
 }
 
+/// The places of the cells of the row `row`, and of its head.
+fn cells(nodes: &[Node], row: usize) -> Vec<usize> {
+    let is_cell = |node: &Node| matches!(node.role.as_str(), "row header" | "table cell");
+    (0..nodes.len())
+        .filter(|index| is_cell(&nodes[*index]) && is_below(nodes, &nodes[*index], row))
+        .collect()
+}
+
+/// The control of the grid: a tile below `widget` has a text that is read beside its sentence. Gives whether there was one.
+fn add_to_a_tile(widget: &gtk::Widget) -> bool {
+    if widget.type_().name() == "PodokesGridTile" {
+        let tile = widget.downcast_ref::<gtk::Box>().expect("a box");
+        tile.append(&gtk::Label::new(Some("3,325")));
+        return true;
+    }
+    let mut children = std::iter::successors(widget.first_child(), WidgetExt::next_sibling);
+    children.any(|child| add_to_a_tile(&child))
+}
+
+/// The grid is a table, whose cells are the sentences of the table of Details, and nothing in it is read twice.
+fn the_grid_is_a_table(demo: &Demo) {
+    demo.put_up(State::Finished, Target::place(PlaceId::Home));
+    let details = tree();
+    assert!(demo.window.press_view(QuickView::Grid), "it has the switch");
+    if plants("tile") {
+        add_to_a_tile(demo.window.upcast_ref());
+    }
+    let nodes = tree();
+    assert!(demo.window.press_view(QuickView::Details));
+    let table = nodes
+        .iter()
+        .position(|node| node.role == "table" && node.name == "Results in MB/s")
+        .expect("the table");
+    let rows: Vec<Vec<usize>> = (0..nodes.len())
+        .filter(|index| nodes[*index].role == "table row" && nodes[*index].parent == Some(table))
+        .map(|row| cells(&nodes, row))
+        .collect();
+    let told = |row: &[usize]| -> Vec<&str> {
+        let cells = row.iter().map(|cell| nodes[*cell].name.as_str());
+        cells.collect()
+    };
+    assert_eq!(rows.len(), 5);
+    assert_eq!(
+        told(&rows[0]),
+        ["Median of 5 repeats", "Reading, MB/s", "Writing, MB/s"]
+    );
+    assert_eq!(
+        told(&rows[1])[0],
+        "Large files, many requests at once. SEQ1M Q8T1: sequential, 1 MiB, queue depth 8, 1 thread."
+    );
+    for row in &rows {
+        assert_eq!(row.len(), 3);
+        for cell in row {
+            let inside = nodes.iter().find(|node| is_below(&nodes, node, *cell));
+            assert_eq!(inside, None, "a cell is read once");
+        }
+    }
+    for sentence in rows[1..].iter().flat_map(|row| told(row).split_off(1)) {
+        assert!(sentence.contains(" MB/s, median of 5 repeats, from "));
+        let is_told = details.iter().any(|node| node.name == sentence);
+        assert!(is_told, "Details says it too: {sentence}");
+    }
+}
+
 #[test]
 #[ignore = "needs an X server and the accessibility bus: scripts/demo-check.sh runs it"]
 fn a_screen_reader_is_told_what_is_shown() {
     let demo = Demo::start();
     if is_planted() {
         demo.add_to_header(&gtk::Button::from_icon_name("list-add-symbolic"));
+    }
+    if plants("tile") {
+        the_grid_is_a_table(&demo);
     }
     let mut found = Vec::new();
     for state in State::ALL {
@@ -174,6 +249,7 @@ fn a_screen_reader_is_told_what_is_shown() {
             }
         }
     }
+    the_grid_is_a_table(&demo);
     let announcements = Announcements::new();
     demo.put_up(State::Ready, Target::default());
     demo.put_up(State::Leftover, Target::default());

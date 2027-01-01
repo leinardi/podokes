@@ -87,7 +87,7 @@ impl Window {
             return app.load_history().await;
         };
         if !self.has_dialog() {
-            let dialog = ResultDialog::new(id, view, &beside);
+            let dialog = ResultDialog::new(id, view, &beside, app.settings());
             self.imp().result.set(Some(&dialog));
             dialog.present(Some(self));
             self.update_result(&app);

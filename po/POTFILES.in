@@ -11,6 +11,7 @@ data/resources/ui/preferences.blp
 data/resources/ui/report_dialog.blp
 data/resources/ui/result_cell.blp
 data/resources/ui/result_dialog.blp
+data/resources/ui/result_grid.blp
 data/resources/ui/results_table.blp
 data/resources/ui/run_page.blp
 data/resources/ui/share_dialog.blp
@@ -22,8 +23,10 @@ src/application/testing.rs
 src/cli/run.rs
 src/demo.rs
 src/demo/capture.rs
+src/demo/capture/grid.rs
 src/demo/controls.rs
 src/demo/scene.rs
+src/demo/scene/grid.rs
 src/i18n.rs
 src/window.rs
 src/window/comparison_table.rs

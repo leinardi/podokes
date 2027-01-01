@@ -14,12 +14,12 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! What the capture takes: the pairs of state and place of the roadmap ("The pairs of state and place that M3
-//! shows" and the tables of M4 to M6) that are due. A test compares it with the tables there. Every pair is taken wide
+//! shows" and the tables of M4 to M6 and of M8) that are due. A test compares it with the tables there. Every pair is taken wide
 //! and light; only one of each state, and the few of [`ALSO_WHOLE`], are taken narrow and dark too.
 
 use super::super::{
     hardware::{Computer, PlaceId},
-    scene::{State, Target},
+    scene::{Grid, State, Target},
 };
 
 /// A task of the roadmap, in the order of the work: "M3.8".
@@ -33,8 +33,8 @@ pub(super) struct Task {
 /// The last task of the roadmap whose pairs are due. The task that delivers the next ones raises it.
 #[cfg(test)]
 pub(super) const CURRENT_TASK: Task = Task {
-    milestone: 6,
-    number: 7,
+    milestone: 8,
+    number: 5,
 };
 
 /// What a state is taken on: a place, or the computer where it has none.
@@ -574,6 +574,74 @@ pub(super) const MANIFEST: &[Entry] = &[
             On::Place(PlaceId::Laptop),
         ],
     },
+    Entry {
+        state: State::Grid(Grid::Finished),
+        on: &[
+            On::Place(PlaceId::Home),
+            On::Place(PlaceId::Laptop),
+            On::Place(PlaceId::Folder),
+        ],
+    },
+    Entry {
+        state: State::Grid(Grid::Fast),
+        on: &[On::Place(PlaceId::Scratch)],
+    },
+    Entry {
+        state: State::Grid(Grid::Slow),
+        on: &[On::Place(PlaceId::Stick)],
+    },
+    Entry {
+        state: State::Grid(Grid::History),
+        on: &BOTH,
+    },
+    Entry {
+        state: State::Grid(Grid::Baseline),
+        on: &[On::Place(PlaceId::Home)],
+    },
+    Entry {
+        state: State::Grid(Grid::Marks),
+        on: &[On::Place(PlaceId::Home)],
+    },
+    Entry {
+        state: State::Grid(Grid::NotFromDrive),
+        on: &[On::Place(PlaceId::Home), On::Place(PlaceId::UsbSsd)],
+    },
+    Entry {
+        state: State::Grid(Grid::NotVerified),
+        on: &[On::Place(PlaceId::FPool), On::Place(PlaceId::FShare)],
+    },
+    Entry {
+        state: State::Grid(Grid::Btrfs),
+        on: &[On::Place(PlaceId::UsbSsd)],
+    },
+    Entry {
+        state: State::Grid(Grid::ReadingOnly),
+        on: &[On::Place(PlaceId::Home)],
+    },
+    Entry {
+        state: State::Grid(Grid::One),
+        on: &[On::Place(PlaceId::Home)],
+    },
+    Entry {
+        state: State::Grid(Grid::Stopped),
+        on: &[On::Place(PlaceId::Home)],
+    },
+    Entry {
+        state: State::Grid(Grid::Early),
+        on: &[On::Place(PlaceId::Home)],
+    },
+    Entry {
+        state: State::Grid(Grid::Failed),
+        on: &[On::Place(PlaceId::Stick)],
+    },
+    Entry {
+        state: State::Grid(Grid::Running),
+        on: &[On::Place(PlaceId::Home)],
+    },
+    Entry {
+        state: State::Grid(Grid::Blocks),
+        on: &[On::Place(PlaceId::Home)],
+    },
 ];
 
 /// The other pairs that are taken wide and narrow, light and dark, since their page is built in another way: one place
@@ -730,6 +798,12 @@ pub(super) const STORE: &[StoreShot] = &[
     StoreShot {
         name: "quick-test",
         state: State::Finished,
+        on: On::Place(PlaceId::Home),
+        is_of_graph: false,
+    },
+    StoreShot {
+        name: "quick-test-grid",
+        state: State::Grid(Grid::Finished),
         on: On::Place(PlaceId::Home),
         is_of_graph: false,
     },

@@ -29,7 +29,7 @@ use gtk::{gio, glib, glib::clone};
 use crate::{
     application::Application,
     closing::Answer,
-    config, demo,
+    demo,
     place_entry::{PlaceKey, Target},
     settings::TestSettings,
     shell::{Content, Notice},
@@ -46,6 +46,7 @@ mod check;
 mod comparison_dialog;
 mod comparison_table;
 mod graph;
+mod grid_tile;
 mod history_item;
 mod history_page;
 mod history_row;
@@ -61,6 +62,7 @@ mod result_actions;
 mod result_card;
 mod result_cell;
 mod result_dialog;
+mod result_grid;
 mod result_row;
 mod results_table;
 mod run_page;
@@ -70,6 +72,7 @@ mod sidebar;
 mod sparkline;
 mod spread_strip;
 mod start_dialog;
+mod steady_size;
 mod toast;
 mod write_curve;
 
@@ -83,7 +86,7 @@ const KEEP: &str = "keep";
 const STOP: &str = "stop";
 
 mod imp {
-    use std::cell::{Cell, OnceCell, RefCell};
+    use std::cell::{Cell, RefCell};
 
     use adw::{prelude::*, subclass::prelude::*};
     use bench::test::Workloads;
@@ -170,13 +173,31 @@ mod imp {
         pub(super) menu_dialog: glib::WeakRef<adw::Dialog>,
         /// The place whose page was shown last.
         pub(super) shown_place: RefCell<Option<PlaceKey>>,
-        pub settings: OnceCell<gio::Settings>,
     }
 
     impl Window {
         fn set_narrow(&self, narrow: bool) {
             self.narrow.set(narrow);
-            self.obj().update_layout();
+            let window = self.obj();
+            // The page gets another parent when the sidebar folds. GTK would then move the focus on by itself, and the
+            // page would go there.
+            let focus = GtkWindowExt::focus(&*window);
+            window.update_layout();
+            // One of the two is out of sight then, and nothing in it gets the focus.
+            let split = &self.split;
+            let hidden = if !split.is_collapsed() {
+                None
+            } else if split.shows_content() {
+                split.sidebar()
+            } else {
+                split.content()
+            };
+            let is_shown = |widget: &gtk::Widget| {
+                widget.is_visible() && !hidden.is_some_and(|page| widget.is_ancestor(&page))
+            };
+            if let Some(widget) = focus.filter(is_shown) {
+                GtkWindowExt::set_focus(&*window, Some(&widget));
+            }
         }
     }
 
@@ -296,7 +317,6 @@ mod imp {
             if config::is_devel() {
                 obj.add_css_class("devel");
             }
-            obj.load_window_state();
             obj.follow_sidebar();
             obj.follow_history();
             // The page of a full drive asks to free space and to come back.
@@ -331,7 +351,9 @@ mod imp {
                 Some(Close::Wait) => return glib::Propagation::Stop,
                 Some(Close::Now) | None => {}
             }
-            if let Err(err) = obj.save_window_state() {
+            if let Some(app) = obj.app()
+                && let Err(err) = obj.save_state(app.settings())
+            {
                 tracing::warn!("Failed to save the window state: {err}");
             }
             self.parent_close_request()
@@ -390,6 +412,8 @@ impl Window {
                 .primary_menu
                 .prepend_section(Some(&title), &menu);
         }
+        window.load_state(app.settings());
+        window.imp().run.follow(app.settings());
         window.refresh();
         window
     }
@@ -685,6 +709,18 @@ impl Window {
     #[cfg(test)]
     pub(crate) fn press_row(&self, index: usize) {
         self.imp().run.table().row(index).press();
+    }
+
+    /// How far the page of the test is scrolled down.
+    #[cfg(test)]
+    pub(crate) fn test_scrolled(&self) -> f64 {
+        self.imp().run.scrolled()
+    }
+
+    /// Shows the test that is over in `view`, by the switch. Gives whether that is there.
+    #[cfg(test)]
+    pub(crate) fn press_view(&self, view: crate::settings::QuickView) -> bool {
+        self.imp().run.press_view(view)
     }
 
     /// Presses "Copy Commands" in the row `index` of the results.
@@ -992,26 +1028,25 @@ impl Window {
         }
     }
 
-    fn settings(&self) -> &gio::Settings {
-        self.imp()
-            .settings
-            .get_or_init(|| gio::Settings::new(config::APP_ID))
-    }
-
-    fn load_window_state(&self) {
-        let settings = self.settings();
+    fn load_state(&self, settings: &gio::Settings) {
         self.set_default_size(settings.int("window-width"), settings.int("window-height"));
         if settings.boolean("is-maximized") {
             self.maximize();
         }
     }
 
-    fn save_window_state(&self) -> Result<(), glib::BoolError> {
-        let settings = self.settings();
+    fn save_state(&self, settings: &gio::Settings) -> Result<(), glib::BoolError> {
         let (width, height) = self.default_size();
-        settings.set_int("window-width", width)?;
-        settings.set_int("window-height", height)?;
-        settings.set_boolean("is-maximized", self.is_maximized())?;
+        for (key, value) in [
+            ("window-width", width.to_variant()),
+            ("window-height", height.to_variant()),
+            ("is-maximized", self.is_maximized().to_variant()),
+        ] {
+            // One that is locked would take what was chosen during a test with it (settings::choose).
+            if settings.is_writable(key) {
+                settings.set_value(key, &value)?;
+            }
+        }
         Ok(())
     }
 }

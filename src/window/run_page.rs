@@ -18,7 +18,7 @@
 //! a test is not to be disturbed (ui.md, rule 7).
 
 use adw::{prelude::*, subclass::prelude::*};
-use gtk::glib;
+use gtk::{gio, glib};
 
 #[cfg(test)]
 use super::results_table::ResultsTable;
@@ -35,7 +35,10 @@ mod imp {
     use std::cell::{Cell, RefCell};
 
     use adw::subclass::prelude::*;
-    use gtk::{glib, prelude::*};
+    use gtk::{
+        glib::{self, clone},
+        prelude::*,
+    };
 
     use super::super::{
         answer_card::AnswerCard, block_sizes::BlockSizes, results_table::ResultsTable,
@@ -148,7 +151,17 @@ mod imp {
     }
 
     #[glib::derived_properties]
-    impl ObjectImpl for RunPage {}
+    impl ObjectImpl for RunPage {
+        fn constructed(&self) {
+            self.parent_constructed();
+            self.answer.connect_shows_grid_notify(clone!(
+                #[weak(rename_to = page)]
+                self.obj(),
+                move |_| page.show_table()
+            ));
+        }
+    }
+
     impl WidgetImpl for RunPage {}
     impl BinImpl for RunPage {}
 }
@@ -181,6 +194,22 @@ impl RunPage {
         imp.write_curve.set_reads_out(!is_running);
         imp.write_curve.show(view.write.as_ref());
         imp.view.replace(Some(view));
+        self.show_table();
+    }
+
+    /// Follows the view of a finished quick test that is chosen in `settings`.
+    pub(super) fn follow(&self, settings: &gio::Settings) {
+        self.imp().answer.follow(settings);
+    }
+
+    /// Shows the table, if there is one, unless the grid is in its place. Its open rows stay open.
+    fn show_table(&self) {
+        let imp = self.imp();
+        let has_table = imp.view.borrow().as_ref().is_some_and(|view| {
+            let has_grid = matches!(view.card, Card::Over(_)) && imp.answer.shows_grid();
+            view.table.is_some() && !has_grid
+        });
+        imp.table.set_visible(has_table);
     }
 
     fn show_progress(&self, progress: &Progress) {
@@ -225,9 +254,7 @@ impl RunPage {
     /// Goes back to the top with every row closed, for another test.
     pub(super) fn start_over(&self) {
         self.imp().table.close_rows();
-        if let Some(scroller) = self.child().and_downcast::<gtk::ScrolledWindow>() {
-            scroller.vadjustment().set_value(0.0);
-        }
+        self.scroll_to_top();
     }
 
     /// Scrolls until the graph of the test is whole at the lower edge, for a picture. Gives whether it already was.
@@ -273,19 +300,41 @@ impl RunPage {
         self.imp().write_curve.open_list()
     }
 
+    /// How far the page is scrolled down.
+    #[cfg(test)]
+    pub(super) fn scrolled(&self) -> f64 {
+        let scroller = self.child().and_downcast::<gtk::ScrolledWindow>();
+        scroller.map_or(0.0, |scroller| scroller.vadjustment().value())
+    }
+
+    /// Presses the toggle of `view`, and gives whether the switch is there.
+    #[cfg(test)]
+    pub(super) fn press_view(&self, view: crate::settings::QuickView) -> bool {
+        self.imp().answer.press_view(view)
+    }
+
     /// The table of results.
     #[cfg(test)]
     pub(super) fn table(&self) -> &ResultsTable {
         &self.imp().table
     }
 
-    /// Gives the focus to the button there is: "Stop", or "Done".
+    /// Gives the focus to the button there is: "Stop", or "Done". An answer is shown from its top, however far down its
+    /// button is.
     pub(super) fn focus_button(&self) {
         let imp = self.imp();
-        if imp.answer.is_visible() {
-            imp.answer.focus_done();
-        } else {
+        if !imp.answer.is_visible() {
             imp.stop.grab_focus();
+            return;
+        }
+        imp.answer.focus_done();
+        // GTK has gone to where the button was in the answer before.
+        self.scroll_to_top();
+    }
+
+    fn scroll_to_top(&self) {
+        if let Some(scroller) = self.child().and_downcast::<gtk::ScrolledWindow>() {
+            scroller.vadjustment().set_value(0.0);
         }
     }
 }

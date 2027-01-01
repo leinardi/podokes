@@ -34,7 +34,6 @@ use gtk::{
 
 use super::{Application, Testing};
 use crate::{
-    beside::not_saved,
     closing::Answer,
     live_run::LiveRun,
     log::{End, NotStarted as NotStartedKind, diagnostic},
@@ -153,6 +152,7 @@ impl Application {
             match told.recv().await {
                 Ok(Told::Events(events)) => self.test_told(&events),
                 Ok(Told::Ended(ended)) => return self.test_ended(ended),
+                Ok(Told::CalledOff) => return self.test_called_off(),
                 Err(async_channel::RecvError) => {
                     return self.test_ended(Err(StartError::Files(std::io::Error::other(
                         "the thread of the test ended by itself",
@@ -231,7 +231,7 @@ impl Application {
                     }
                 }
                 None if run.state().end.is_some() && run.state().has_values() => {
-                    answer.notes_after_trust(Some(not_saved()));
+                    answer.tell_not_saved();
                 }
                 None => {}
             }
@@ -380,9 +380,20 @@ impl Application {
                 .tested()
                 .map(|entry| NotStarted::new(entry.spot(), &error, shell.seen().is_flatpak))
         };
-        let was_shown = *self.shell().content() == Content::Test;
         imp.not_started.replace(refused);
-        imp.run.take();
+        self.forget_test();
+    }
+
+    /// The test was asked to stop before it had begun: there is nothing of it, and nothing to say.
+    fn test_called_off(&self) {
+        diagnostic!("test_called_off");
+        self.forget_test();
+    }
+
+    /// The worker of a test that has no answer has returned: the page of its place is back.
+    fn forget_test(&self) {
+        let was_shown = *self.shell().content() == Content::Test;
+        self.imp().run.take();
         self.shell_mut(Shell::end_test);
         self.give_test_back();
         if was_shown && let Some(window) = self.window() {
@@ -401,6 +412,7 @@ impl Application {
         let imp = self.imp();
         // Given back at the end, so that the application is still there when the window closes.
         let _testing = self.take_test();
+        self.save_settings();
         self.look_again();
         let mut closing = imp.closing.get();
         let closes = closing.test_ended();

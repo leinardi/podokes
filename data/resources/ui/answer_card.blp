@@ -16,45 +16,72 @@ template $PodokesAnswerCard: Adw.Bin {
       "run-top",
     ]
 
-    Box {
+    Box head {
       spacing: 18;
 
-      Image badge {
-        pixel-size: 24;
-        valign: start;
-        accessible-role: presentation;
-
-        styles [
-          "run-badge",
-        ]
-      }
-
       Box {
-        orientation: vertical;
-        spacing: 6;
-        hexpand: true;
-        valign: center;
+        spacing: 18;
 
-        Label caption {
-          wrap: true;
-          wrap-mode: word_char;
-          xalign: 0;
+        Image badge {
+          pixel-size: 24;
+          valign: start;
+          accessible-role: presentation;
 
           styles [
-            "caption",
-            "dimmed",
-            "numeric",
+            "run-badge",
           ]
         }
 
-        Label title {
-          wrap: true;
-          xalign: 0;
-          accessible-role: heading;
+        Box {
+          orientation: vertical;
+          spacing: 6;
+          hexpand: true;
+          valign: center;
 
-          styles [
-            "title-2",
-          ]
+          Label caption {
+            wrap: true;
+            wrap-mode: word_char;
+            xalign: 0;
+
+            styles [
+              "caption",
+              "dimmed",
+              "numeric",
+            ]
+          }
+
+          Label title {
+            wrap: true;
+            xalign: 0;
+            accessible-role: heading;
+
+            styles [
+              "title-2",
+            ]
+          }
+        }
+      }
+
+      Adw.ToggleGroup view {
+        valign: start;
+        visible: false;
+
+        accessibility {
+          label: _("View of the result");
+        }
+
+        Adw.Toggle {
+          name: "details";
+          label: _("Details");
+          icon-name: "view-list-symbolic";
+          tooltip: _("The answer, and a table with every repeat");
+        }
+
+        Adw.Toggle {
+          name: "grid";
+          label: _("Grid");
+          icon-name: "view-grid-symbolic";
+          tooltip: _("All values at a glance");
         }
       }
     }
@@ -93,9 +120,25 @@ template $PodokesAnswerCard: Adw.Bin {
       }
     }
 
+    $PodokesResultGrid grid {
+      visible: false;
+    }
+
     Box notes {
       orientation: vertical;
       spacing: 9;
+    }
+
+    Label about_grid {
+      label: _("Details has every repeat, and more about this drive and the test.");
+      wrap: true;
+      xalign: 0;
+      visible: false;
+
+      styles [
+        "caption",
+        "dimmed",
+      ]
     }
 
     Adw.WrapBox actions {
