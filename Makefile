@@ -24,12 +24,16 @@ MK_COMMON_VERSION     ?= v1
 MK_COMMON_DIR         := $(REPO_ROOT)/.mk
 
 # Shared snippets coming from make-common
-MK_COMMON_FILES       := help.mk pre-commit.mk meson.mk flatpak.mk app-release.mk
+MK_COMMON_FILES       := help.mk pre-commit.mk zensical.mk meson.mk flatpak.mk app-release.mk
 
 # Scripts those snippets and the release workflows run, fetched into scripts/ and committed like the
 # snippets; build-aux/release.conf configures them
 MK_COMMON_SCRIPTS     := app-release-bump.sh flathub-manifest.sh flathub-refs.jq release-conf.sh \
   release-policy.sh release.sh
+
+# zensical.mk in uv mode: the Zensical of the documentation site from tools/docs/uv.lock, run through uv
+# (make docs-build, make docs-serve); set before the include below
+DOCS_UV_PROJECT       := tools/docs
 
 # A release goes to GitHub only. build-aux/flathub/first-submission says that Flathub has no repository
 # for the application; both go together (docs/internal/release.md, "Flathub"; meta/tests/release_conf.rs)

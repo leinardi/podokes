@@ -1,0 +1,21 @@
+/* Podokes brand colours, the purples of the app icon (data/icons/com.leinardi.Podokes.svg): GNOME purple 4 on
+ * the light scheme, and GNOME purple 1 on slate, where purple 4 is too dark to read.
+ * Checked with: docstool contrast #813d9c --slate #dc8add */
+
+:root > * {
+  --md-primary-fg-color: #813d9c;
+  --md-primary-fg-color--light: #813d9c;
+  --md-primary-fg-color--dark: #813d9c;
+  --md-accent-fg-color: #813d9c;
+  --md-typeset-a-color: #813d9c;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #dc8add;
+  --md-primary-fg-color--light: #dc8add;
+  --md-primary-fg-color--dark: #dc8add;
+  --md-primary-bg-color: #0b0c0f;
+  --md-accent-fg-color: #dc8add;
+  --md-accent-bg-color: #0b0c0f;
+  --md-typeset-a-color: #dc8add;
+}

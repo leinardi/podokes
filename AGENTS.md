@@ -14,8 +14,8 @@ the tasks of the current milestone and their results; what to build is in
 why is in the [research](docs/internal/research/README.md).
 
 **State**: M0 to M6 are complete, but for the maintainer's look at the pictures. Of M7 (public,
-`0.9.0` and `1.0.0`), the repository is public and `0.9.0` is released and tested on two laptops;
-left are the audit, the documentation, the gate and `1.0.0`, which goes to GitHub only. In place are
+`0.9.0` and `1.0.0`), the repository is public, `0.9.0` is released and tested on two laptops, and
+the audit and the documentation are done; left are the gate and `1.0.0`, on GitHub only. In place are
 the tooling, the Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI and
 release workflows, the `machine` crate with the recorded trees of four computers, the `bench` crate
 with records of real drives as test data, the command line (`run`, `places`, `history`, `export`,
@@ -66,7 +66,7 @@ make meson-run     # meson devenv -C _build ./src/podokes: run uninstalled
 GSETTINGS_BACKEND=memory meson devenv -C _build ./src/podokes demo --place d --state running
 make demo-check    # meson-compile, then on the real window, headless: the demo's controls, a refused start, every text's room, the keyboard, the screen reader; planted errors fail (DEMO_CHECK_ONLY=name with the script runs one)
 make demo-capture  # flatpak-install, then a picture of every state that is due, in _demo/captures
-make screenshots   # flatpak-install, then the screenshots of the store listing, in data/screenshots
+make screenshots   # flatpak-install, then the screenshots: of the store listing in data/screenshots, dark ones in data/screenshots-dark
 
 make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (runs meson test)
 make flatpak-install  # the same without the tests, installed
@@ -76,6 +76,9 @@ make flatpak-build-stable   # the stable manifest, offline and from a clean stat
 make smoke-test-stable   # the same, then its bundle through the smoke test, as a release has it
 make flatpak-lint-manifest  # flatpak-builder-lint on both manifests (also a pre-commit hook)
 make cargo-sources # regenerate build-aux/cargo-sources.json from Cargo.lock (network required)
+
+make docs-build    # the documentation site, strict, into site/ (uv; network the first time)
+make docs-serve    # the same with live reload, on localhost:8000
 
 make -s release-version           # the version the tree carries (Cargo.toml [package] version)
 make release-bump VERSION=X.Y.Z   # write it into the four version files, no commit
@@ -119,7 +122,11 @@ listed in the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile its
   so both can be installed side by side.
 - Prose in Markdown wraps at 100 columns (markdownlint in `make check`).
 - A serial number of a drive never enters the repository, not even in a fixture or a commit message.
-- No other product is named in the application or its store listing. fio is, as a part of Podokes.
+- The pages of `docs/` outside `docs/internal/` are the site (`zensical.toml`). They link to what is
+  not published by its address on GitHub, and their screenshots are those of `data/screenshots/` and
+  `data/screenshots-dark/`.
+- No other product is named in the application, its store listing or the site. fio is, as a part of
+  Podokes, and `docs/architecture.md` names the author's own projects that code comes from.
 
 ## Project skills
 
@@ -156,7 +163,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `meson.build`, `data/com.leinardi.Podokes.metainfo.xml.in.in` (the version) | `cargo test --manifest-path meta/Cargo.toml --locked --test version` |
 | `build-aux/*.json`, `build-aux/modules/**` | `make flatpak-lint-manifest`, `make smoke-test` (which runs `make flatpak-build` and its tests; `make flatpak-install` skips the tests), `make flatpak-build-stable`; a permission also in the list of `docs/architecture.md`, which `cargo test --manifest-path meta/Cargo.toml --locked --test permissions` compares |
 | `src/demo/**`, `machine/src/synthetic.rs`, `src/graph.rs`, `src/window/**`, `src/application.rs`, `src/application/**`, `scripts/demo-{capture,check}.sh`, `scripts/demo-desktop.py`, `.mk/demo.mk` | `make verify`, `make demo-check`, `make demo-capture` and a look at the pictures it changes; for `src/demo/capture/**` and the script also `scripts/demo-capture.sh --never-ready` |
-| `data/screenshots/**`, `STORE` in `src/demo/capture/manifest.rs`, `.mk/screenshots.mk`, the listing in the metainfo | never by hand: `make screenshots` twice, which gives the same files, and a look at them; `cargo test --manifest-path meta/Cargo.toml --locked --test metainfo --test screenshots`; the table in `docs/internal/release.md` |
+| `data/screenshots/**`, `data/screenshots-dark/**`, `STORE` in `src/demo/capture/manifest.rs`, `.mk/screenshots.mk`, the listing in the metainfo | never by hand: `make screenshots` twice, which gives the same files, and a look at them; `cargo test --manifest-path meta/Cargo.toml --locked --test metainfo --test screenshots`; the table in `docs/internal/release.md` |
 | `src/cli.rs`, `src/cli/**` | `make verify`, `make smoke-test` (it runs every command in the Flatpak, without a display) |
 | `scripts/fio-check.sh`, `scripts/smoke-test.sh`, `.mk/smoke-test.mk` | `make smoke-test`, `make smoke-test-stable`, `cargo test --manifest-path meta/Cargo.toml --locked --test fio_check --test smoke_test` |
 | `bench/src/guard.rs`, `bench/src/fio/**`, `bench/src/runner.rs`, `bench/src/runner/**`, `bench/tests/real_fio.rs` | `make verify`, `PODOKES_FIO=/usr/bin/fio cargo test -p bench --test real_fio -- --ignored`, `make smoke-test` (its build gives the bundled fio the same jobs) |
@@ -173,6 +180,8 @@ Run before considering an edit done. `make check` applies to every row.
 | `.github/workflows/**`, `.github/ci-changes.rules` | `pre-commit run actionlint --all-files`, `cargo test --manifest-path meta/Cargo.toml --locked` |
 | `.ai-code-review.yaml` | `uvx check-jsonschema --schemafile https://raw.githubusercontent.com/leinardi/ai-code-review/v1/schema/settings.schema.json .ai-code-review.yaml` (network) |
 | `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |
+| `zensical.toml`, `tools/docs/**`, `overrides/**`, `docs/stylesheets/**`, `docs/assets/**`, `.github/workflows/docs.yaml`, a page of `docs/` outside `docs/internal/` | `make docs-build`, without a warning, and the Markdown row; for the home page a look at 1440, 768 and 390 pixels, light and dark |
+| the help in `src/words/cli.rs`, `docs/command-line.md` | both together: `cargo test -p podokes the_page_of_the_site` compares them |
 | `docs/**/*.md`, other Markdown, `.agents/skills/**` | `pre-commit run markdownlint-cli2 --all-files` (relative links and fragments; without `--all-files`, pre-commit hides unstaged edits from the hook) |
 
 ## Pull request reviews

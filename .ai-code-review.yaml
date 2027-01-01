@@ -25,6 +25,7 @@ instructions:
       - .mk/help.mk
       - .mk/meson.mk
       - .mk/pre-commit.mk
+      - .mk/zensical.mk
       - scripts/app-release-bump.sh
       - scripts/bootstrap-mk-common.sh
       - scripts/flathub-manifest.sh
@@ -33,7 +34,7 @@ instructions:
       - scripts/release-policy.sh
       - scripts/release.sh
 
-# Not written here: recorded on real machines and drives. Lock files are left out by default, and in
+# Not written here: recorded on real machines and drives, or copied as shipped. Lock files are left out by default, and in
 # Dependabot's updates they are reviewed by their release notes.
 exclude:
   # Records of the research and of the design, never shipped, so a change to nothing else needs no
@@ -43,8 +44,10 @@ exclude:
   - path: spikes/**
     approve: true
   - bench/tests/testdata/records/**
+  - docs/stylesheets/home.css
   - machine/tests/expectations/**
   - machine/tests/testdata/captures/**
+  - overrides/home.html
 
 skip:
   titles: [WIP]

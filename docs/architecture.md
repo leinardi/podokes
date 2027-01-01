@@ -2,10 +2,10 @@
 
 How Podokes is put together: the crates, the processes and threads, where state lives, what is
 stored, and how it is tested. It follows Cautes and GX52 where the applications are alike; [the
-reference note](internal/research/02-reference.md) says what is copied and what differs. The facts
-about fio, drives and the sandbox come from the [research](internal/research/README.md); the
-interface comes from the [prototype](../art/prototype) and its specification,
-[ui.md](internal/ui.md).
+reference note][reference] says what is copied and what differs. The facts
+about fio, drives and the sandbox come from the [research][research]; the
+interface comes from the [prototype][prototype] and its specification,
+[ui.md][ui].
 
 A task that changes what this document says changes the document in the same commit.
 
@@ -66,7 +66,7 @@ The version is the root package's, set by the release scripts in `Cargo.toml`, `
 metainfo has no `<release>`. The other members keep `0.0.0`.
 
 fio and libaio are not Cargo members. They are modules of the Flatpak manifest
-([spike 1](internal/research/spikes/01-fio-flatpak.md)), and a dependency for distributions.
+([spike 1][spike-1]), and a dependency for distributions.
 
 ## Names
 
@@ -101,7 +101,7 @@ What the research settled for this crate:
 - **A place's drive is known, not known, or not one drive.** The result is a list of physical drives
   with the chain that led there, or the reason there is none: a network share, a loop device, a ZFS
   pool in the first version, Btrfs on several drives. The interface says "Not verified" with that
-  reason ([spike 3](internal/research/spikes/03-drive-behind-folder.md)).
+  reason ([spike 3][spike-3]).
 - **"Not opened" is what is seen.** A drive says whether a filesystem on it is mounted, whether
   another device is made of it, or whether neither is seen. The sandbox does not see a filesystem
   mounted outside its folders, so there "not seen" does not prove that a drive is not opened.
@@ -138,7 +138,7 @@ What the research settled for this crate:
   `/run/udev/data`, where udev keeps a file for each block device. The last one is what tells of a
   drive without a mount in the Flatpak, where the desktop's monitor sees mounts only. A permitted
   folder that did not exist when the sandbox started stays invisible, and the interface says so
-  ([spike 1](internal/research/spikes/01-fio-flatpak.md)).
+  ([spike 1][spike-1]).
 
 ### Host and sandbox
 
@@ -190,7 +190,7 @@ place and the facts about its drive give a `Schedule`: the ordered list of steps
 run a job) with what each writes, its limits and an estimate. Building it is a pure function, so
 "five rounds, reads before writes, random writes last, both Btrfs folders" is a unit test.
 
-| Test | Schedule ([research decisions](internal/research/README.md#the-tests)) |
+| Test | Schedule ([research decisions][research-tests]) |
 | --- | --- |
 | Quick test | Five rounds. Each: a new test file (1 GiB, or 64 or 256 MiB on a slow drive, chosen while the first is written), the four reads for 3 s after 1 s of warm-up, then the four writes, each stopped at its amount (512, 512, 128, 32 MiB) or after 5 s. On Btrfs the writes run in a folder without copy-on-write and again in a normal folder |
 | Block sizes | Three rounds. Each: a new test file, the 13 reads from 4 KiB to 16 MiB for 2 s each, then the 13 writes, 128 MiB or 2 s each. Without copy-on-write on Btrfs |
@@ -228,8 +228,8 @@ without the drive's counters, a limit of the run below the test files of its fir
 
 The application writes each test file itself, with random data that does not compress, with direct
 writes, syncs it, and uses it for one round only
-([spike 2](internal/research/spikes/02-fio-control.md),
-[spike 4](internal/research/spikes/04-repeatability.md)). fio never creates or lays out a file.
+([spike 2][spike-2],
+[spike 4][spike-4]). fio never creates or lays out a file.
 
 - Files live in a directory of the run, `.podokes-<run id>` at the top of the place, removed at the
   end of the run, after a stop or a failure too. On Btrfs it has a subfolder, `nocow`, with the
@@ -292,7 +292,7 @@ new one is started.
 **Writing** (`bench::file::write`). The space of the file is reserved with `fallocate`, then 8
 threads fill it, each with its own random data in blocks of 1 MiB, with direct writes; the file is
 synced at the end. That is as fast as fio's own sequential write on the fastest drive measured
-([research decisions](internal/research/README.md#the-tests)). Where the filesystem cannot reserve
+([research decisions][research-tests]). Where the filesystem cannot reserve
 space, one thread writes in order, because the filesystem would take one write at a time anyway. On
 FAT, reserving with a new length would write zeros for all of it first, so there the space is
 reserved without the length and one thread writes in order. A
@@ -329,13 +329,13 @@ I/O, `--thread`, the application's test file, `--allow_file_create=0`, no `--ref
   The checks and the jobs run in a subshell, so a refusal does not close the terminal the text was
   pasted into.
 - **Engine**: io_uring, with libaio when io_uring is refused, as hardened systems do; the engine
-  used is recorded with the result ([spike 1](internal/research/spikes/01-fio-flatpak.md)). Refused
+  used is recorded with the result ([spike 1][spike-1]). Refused
   means that fio cannot set io_uring up (`ENOSYS` or `EPERM` from `io_queue_init`, which it says on
   its standard output before the JSON). An error of a request is a failure of the job, never a
   reason for another engine.
 - **fio's version** is read at start: at least 3.41, else the tests are unavailable, with that
   reason. fio's JSON is parsed for what the application uses and nothing else; unknown keys are
-  ignored ([spike 2](internal/research/spikes/02-fio-control.md)). It is refused when it is larger
+  ignored ([spike 2][spike-2]). It is refused when it is larger
   than 1 MiB, when it is cut short, and when its job name or one of its options is not the one that
   was asked for. A stopped fio writes a line before it, which is skipped.
 - **Latency** is the whole time of a request, from when it is handed to the engine
@@ -355,7 +355,7 @@ dead runs left. A test that is refused leaves no trace. The free space is read a
 on Btrfs after a sync of the filesystem too, which counts the space as free only then.
 
 - **Live values come from the counters, results from fio's JSON.** fio's own status output gives
-  averages since the start only ([spike 2](internal/research/spikes/02-fio-control.md)).
+  averages since the start only ([spike 2][spike-2]).
 - **Stopping** is a state of its own: a request to the guard, which sends SIGTERM, then SIGKILL
   after 5 s. The runner never signals fio itself. fio ends a job within a fraction of a second and
   leaves its JSON; a stop during the application's own file writing ends that write. A stopped run
@@ -391,7 +391,7 @@ on Btrfs after a sync of the filesystem too, which counts the space as free only
 ### A sustained write
 
 The start, the recording and the format are in place since task 2 of
-[M5](internal/roadmap.md#m5-the-sustained-write), the page of a run since task 3 and the result
+[M5][roadmap-m5], the page of a run since task 3 and the result
 since task 4.
 
 **The drive's counters are needed**, since the speed over time comes from them. That they can be
@@ -506,7 +506,7 @@ Pure functions over what a job reported and what the drive counted:
   drive** below that, **not verified** when no physical drive is known, when its counters could not
   be read or went back, or when the job moved nothing. What a read's warm-up put on the counters, by
   the job's speed, is taken off first: fio does not count it. More bytes than fio's prove nothing
-  ([spike 3](internal/research/spikes/03-drive-behind-folder.md)).
+  ([spike 3][spike-3]).
 - **Other activity**: what the counters show beyond the job's own bytes, against the provisional
   threshold of ui.md. A write of a job reaches the counters one to one. A read has a warm-up, which
   the drive counts and fio does not say, so other programs' reads show only beyond twice the job's
@@ -515,14 +515,14 @@ Pure functions over what a job reported and what the drive counted:
 - **Results**: the median and the range of the repeats; "varied a lot" by rule 24 of ui.md.
 - **Comparison**: "faster" or "slower" only when the ranges do not overlap and the medians differ by
   more than 5 %; values of different settings, of stopped runs or not from the drive are not
-  comparable ([spike 4](internal/research/spikes/04-repeatability.md)). That is decided from what the
+  comparable ([spike 4][spike-4]). That is decided from what the
   records of the two runs say, before their values are compared (`bench::analysis::Comparable`). The
   history keeps that of each run in memory, so a note on an answer reads no record.
 - **Block sizes**: full speed is the smallest size reaching 90 % of the highest median. It is named
   only for a test that finished with three repeats of all 13 sizes in both directions, with no value
   known not to come from the drive, and whose record is not damaged.
 - **Sustained write**: a drop is a level, the median over 10 s, below 70 % of the best level so far,
-  held for 20 s ([spike 5](internal/research/spikes/05-sustained-write.md)). A drop too late to
+  held for 20 s ([spike 5][spike-5]). A drop too late to
   hold for that long is told apart from none. A curve is uneven when its speeds swing around the
   level by more than the provisional share of ui.md.
 - **Warnings before a start**: a busy drive, a busy processor, the battery and the power saver, from
@@ -569,7 +569,7 @@ never rewritten.
 
 ### Notes, baselines and deleting
 
-This part is built by [M6](internal/roadmap.md#m6-comparison-sharing-and-the-rest-of-history),
+This part is built by [M6][roadmap-m6],
 task 1, and shown from task 2 on.
 
 **`history.json`** (format 1, `bench::record::marks`) has the notes by run, and the baselines, each
@@ -732,7 +732,7 @@ run, the history index with notes and baselines, the preferences.
 ## Interface
 
 Blueprint files compiled to composite templates, one per window, page, dialog and custom widget. The
-structure is the prototype's, specified in [ui.md](internal/ui.md): a navigation split view with the
+structure is the prototype's, specified in [ui.md][ui]: a navigation split view with the
 places and History in the sidebar, a place page that a run replaces while it runs and when it ends,
 dialogs for results, comparisons, sharing and preferences.
 
@@ -888,7 +888,7 @@ has no recording, because its computer is made up.
   that `/sys` does not have, and later for the labels of ZFS; `--filesystem=/sys/fs/btrfs:ro` for
   the devices of a Btrfs filesystem, because the sandbox has no `/sys/fs`. No network, no devices,
   no session or system bus names beyond the portals
-  ([spike 1](internal/research/spikes/01-fio-flatpak.md)). The `permissions` meta-test holds both
+  ([spike 1][spike-1]). The `permissions` meta-test holds both
   manifests to this list; the Devel one adds variables of the environment.
 - **Btrfs loaded late**: Flatpak leaves out a folder that does not exist when the application
   starts. If the kernel's Btrfs module is loaded after that, the drive behind a Btrfs place stays
@@ -935,8 +935,8 @@ gives; and `podokes harness clean`, which removes what earlier runs left.
 
 `GSETTINGS_BACKEND=memory podokes demo [--machine ID] [--place ID] [--state ID]`, in development
 builds only, opens the real window on a computer that is made up. The IDs are those of the tables in
-the roadmap, for [M3](internal/roadmap.md#m3-the-window-and-the-quick-test) and
-[M4](internal/roadmap.md#m4-block-sizes); a state that needs another place goes there. The section
+the roadmap, for [M3][roadmap-m3] and
+[M4][roadmap-m4]; a state that needs another place goes there. The section
 "Demo" of the primary menu holds the review controls of the prototype.
 
 - **The computers** (`src/demo/hardware.rs`) are trees of `machine::synthetic`, seen from inside the
@@ -967,13 +967,14 @@ ready in 20 s ends the capture with an error that names it and what was missing.
 adds one, to see that; `--list-shots` prints the names of the files. With `--store` it takes the
 five screenshots of the store listing instead (`STORE` in `src/demo/capture/manifest.rs`), in a
 window of 1000 × 700, under names of their own and without the stripes of a development build; the
-two with a graph are scrolled until it is whole. A test compares the manifest
-with the tables of the roadmap, up to the last task whose pairs are due.
+two with a graph are scrolled until it is whole. `--store-dark` takes the same five in the dark
+style, for the site and the README. A test compares the manifest with the tables of the roadmap, up
+to the last task whose pairs are due.
 
 `make demo-capture` installs the Devel Flatpak and runs that in it on a headless compositor, in a
 D-Bus session, a runtime directory and an environment of its own, with the fonts, the scale and the
 renderer fixed, so two captures of the same build are equal byte for byte. `make screenshots` does
-the same with `--store` ([release.md](internal/release.md#screenshots)).
+the same with `--store` and `--store-dark` ([release.md][release-screenshots]).
 
 `make demo-check` (`src/demo/stage/check.rs`) starts the application of the Meson build in a test,
 on a headless compositor, and works the controls by the actions of the menu: another computer brings
@@ -1008,7 +1009,7 @@ Three more look at every state of the demo, or at the main ones, as people use t
   picture of each.
 - `keyboard.rs` presses real keys. Tab reaches everything that can be pressed, and is neither lost nor
   trapped; the arrows go through the lists; at each stop a screen reader has a name for the focus. The
-  shortcuts do what [ui.md](internal/ui.md) says, and nothing over a dialog. A test is started,
+  shortcuts do what [ui.md][ui] says, and nothing over a dialog. A test is started,
   watched, read and shared, and two results are compared, without a pointer.
 - `reader.rs` reads the tree that assistive technology gets, over the accessibility bus as a screen
   reader does: what takes the focus has a name of its own, a value is one sentence, a picture that
@@ -1096,3 +1097,19 @@ Sizes are whole MiB or GiB, times whole seconds, minutes or hours.
 Left open on purpose, each settled by the first task that needs it:
 
 - The exact provisional thresholds of ui.md, checked on real drives.
+
+[prototype]: https://github.com/leinardi/podokes/tree/main/art/prototype
+[reference]: https://github.com/leinardi/podokes/blob/main/docs/internal/research/02-reference.md
+[release-screenshots]: https://github.com/leinardi/podokes/blob/main/docs/internal/release.md#screenshots
+[research]: https://github.com/leinardi/podokes/blob/main/docs/internal/research/README.md
+[research-tests]: https://github.com/leinardi/podokes/blob/main/docs/internal/research/README.md#the-tests
+[roadmap-m3]: https://github.com/leinardi/podokes/blob/main/docs/internal/roadmap.md#m3-the-window-and-the-quick-test
+[roadmap-m4]: https://github.com/leinardi/podokes/blob/main/docs/internal/roadmap.md#m4-block-sizes
+[roadmap-m5]: https://github.com/leinardi/podokes/blob/main/docs/internal/roadmap.md#m5-the-sustained-write
+[roadmap-m6]: https://github.com/leinardi/podokes/blob/main/docs/internal/roadmap.md#m6-comparison-sharing-and-the-rest-of-history
+[spike-1]: https://github.com/leinardi/podokes/blob/main/docs/internal/research/spikes/01-fio-flatpak.md
+[spike-2]: https://github.com/leinardi/podokes/blob/main/docs/internal/research/spikes/02-fio-control.md
+[spike-3]: https://github.com/leinardi/podokes/blob/main/docs/internal/research/spikes/03-drive-behind-folder.md
+[spike-4]: https://github.com/leinardi/podokes/blob/main/docs/internal/research/spikes/04-repeatability.md
+[spike-5]: https://github.com/leinardi/podokes/blob/main/docs/internal/research/spikes/05-sustained-write.md
+[ui]: https://github.com/leinardi/podokes/blob/main/docs/internal/ui.md

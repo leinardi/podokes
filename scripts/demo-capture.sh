@@ -24,9 +24,10 @@
 # pictures. Every picture the application lists has to come out of the run; a run that fails leaves those of
 # the last one as they were. With --never-ready the run has a last picture that is never ready, and this
 # script succeeds when the application fails and names it. With --store it takes the screenshots of the store
-# listing instead (make screenshots), which have to be those that the metainfo names, in its order.
+# listing instead (make screenshots), which have to be those that the metainfo names, in its order; with
+# --store-dark the same ones in the dark style, under the same names, for the site and the README.
 #
-# Usage: scripts/demo-capture.sh [--store] [--never-ready] [OUTPUT_DIR]   (default: _demo/captures)
+# Usage: scripts/demo-capture.sh [--store|--store-dark] [--never-ready] [OUTPUT_DIR]   (default: _demo/captures)
 
 set -euo pipefail
 
@@ -50,7 +51,7 @@ store=
 never_ready=
 while [[ ${1:-} == --* ]]; do
 	case $1 in
-	--store) store=--store ;;
+	--store | --store-dark) store=$1 ;;
 	--never-ready) never_ready=--never-ready ;;
 	*) die "unknown option $1" ;;
 	esac

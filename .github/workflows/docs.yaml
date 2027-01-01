@@ -1,0 +1,72 @@
+# The documentation site, on GitHub Pages: built on every pull request, published from main. The
+# source in Settings > Pages has to be "GitHub Actions"; until then the deploy job fails.
+#
+# The setup is that of cautes at b931766 (same author), from the zensical-site skill of
+# repo-docs-toolkit. Zensical runs through uv from the committed lock, tools/docs/uv.lock.
+name: Docs
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOCS_UV_PROJECT: tools/docs
+
+# One deployment at a time; a newer push waits for the running one instead of cancelling it. A
+# pull request's build is only a check, so a newer push to it cancels the running one.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # uv itself is the latest release (the action's default); every package comes from uv.lock.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # --locked refuses a lock that no longer matches pyproject.toml; uv installs from the lock,
+      # hashes included. --strict fails the build on a broken link, a missing anchor or a missing
+      # snippet file.
+      - name: Build the site
+        run: uv run --project "$DOCS_UV_PROJECT" --locked zensical build --strict --clean
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

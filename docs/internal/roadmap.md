@@ -1529,7 +1529,17 @@ not protected yet.
      /poˈdɔː.kɛːs/, "poh-DAW-kess". It is the ancient Greek *podōkēs* (ποδώκης), "swift-footed", which
      Homer calls Achilles." The README has the same reading.
    - Done when: DW, plus every command and every number on the pages is checked against the code,
-     and the site is built without a warning and served by GitHub Pages.
+     and the site is built without a warning and served by GitHub Pages. **Built** on 2026-12-26, not
+     served yet: that needs the merge, and "GitHub Actions" as the source in the settings of Pages.
+     - `make docs-build` is strict and has no warning. The home page was looked at in light and dark
+       at 1440, 768 and 390 pixels, the other pages at 1280 and 390, on a build for this computer.
+     - The page of the command line has the help word for word. A test of the application holds the
+       two together, not one of `meta/`, which cannot call the code that prints it.
+     - Each command of that page was run from the build of this branch, small tests of the drive
+       included, or refused for the reason the page gives. The commands that install a bundle are
+       those of the laptop test of task 4; removing one was not tried.
+     - The numbers come from the constants of the code and the dated measurements of the
+       [research](research/README.md#the-tests).
 8. **(code) The metainfo.** The description, the screenshots, the brand colours and the release
    notes, by Flathub's quality guidelines.
    - Done when: DW, plus `flatpak-builder-lint` passes on the manifest and on the built repository

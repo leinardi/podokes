@@ -1,0 +1,5 @@
+/* What `podokes help` prints has whole sentences on one line: wrapped, not cut (docs/command-line.md). */
+
+.podokes-help pre > code {
+  white-space: pre-wrap;
+}

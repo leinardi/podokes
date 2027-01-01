@@ -20,7 +20,7 @@
 //! everything that has to be on the screen is there, and saved after the frames that draw it. When a shot is
 //! never ready the capture ends, says which one and what was missing, and the program fails. With `--store` it
 //! takes the screenshots of the store listing instead ([`STORE`]), each under its own name and
-//! without the stripes of a development build.
+//! without the stripes of a development build; with `--store-dark`, the same ones in the dark style.
 
 mod driver;
 pub(super) mod manifest;
@@ -45,7 +45,7 @@ use gtk::{gdk, glib, graphene, gsk};
 
 use self::{
     driver::{Action, Driver, Input, ShotPlan},
-    manifest::{MANIFEST, STORE, Shot, ShotSet, StoreShot, Width},
+    manifest::{MANIFEST, STORE, Shot, ShotSet, StoreShot, Style, Width},
 };
 use super::{
     hardware::{Computer, PlaceId},
@@ -109,7 +109,7 @@ fn check(holds: bool, condition: &'static str) -> Readiness {
 #[derive(Clone, Copy, Debug)]
 enum Planned {
     Shot(Shot),
-    Store(StoreShot),
+    Store(StoreShot, Style),
     NeverReady,
 }
 
@@ -118,14 +118,14 @@ impl Planned {
     const fn shot(self) -> Option<Shot> {
         match self {
             Self::Shot(shot) => Some(shot),
-            Self::Store(store) => Some(store.shot()),
+            Self::Store(store, style) => Some(store.shot(style)),
             Self::NeverReady => None,
         }
     }
 
     /// Whether it is scrolled to the graph of its test.
     const fn is_of_graph(self) -> bool {
-        matches!(self, Self::Store(store) if store.is_of_graph)
+        matches!(self, Self::Store(store, _) if store.is_of_graph)
     }
 
     fn plan(self) -> ShotPlan {
@@ -134,7 +134,7 @@ impl Planned {
                 name: shot.name(),
                 timeout: SHOT_TIMEOUT,
             },
-            Self::Store(store) => ShotPlan {
+            Self::Store(store, _) => ShotPlan {
                 name: store.name.to_owned(),
                 timeout: SHOT_TIMEOUT,
             },
@@ -153,7 +153,10 @@ fn planned(set: ShotSet) -> Vec<Planned> {
             .into_iter()
             .map(Planned::Shot)
             .collect(),
-        ShotSet::Store => STORE.iter().copied().map(Planned::Store).collect(),
+        ShotSet::Store(style) => STORE
+            .iter()
+            .map(|store| Planned::Store(*store, style))
+            .collect(),
     }
 }
 
@@ -1393,7 +1396,7 @@ impl Runner {
     ) -> Rc<Self> {
         let mut shots = planned(capture.set);
         // The listing shows Podokes as it is installed: only a development build has the stripes.
-        if capture.set == ShotSet::Store {
+        if matches!(capture.set, ShotSet::Store(_)) {
             window.remove_css_class("devel");
         }
         if capture.has_never_ready {

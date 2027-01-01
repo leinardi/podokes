@@ -362,15 +362,15 @@ fn a_state_is_taken_whole_once_and_its_other_places_wide_and_light() {
     assert_eq!((pairs, MANIFEST.len(), shots.len()), (274, 58, 457));
 }
 
-/// The listing shows nothing that the review of the pictures does not, in the window of the listing, light, and
-/// under names of its own.
+/// The listing shows nothing that the review of the pictures does not, in the window of the listing, and under
+/// names of its own.
 #[test]
 fn every_store_shot_is_a_pair_of_the_manifest() {
     let review = shots(MANIFEST);
     let mut names = BTreeSet::new();
     for store in STORE {
-        let shot = store.shot();
-        assert_eq!((shot.width, shot.style), (Width::Listing, Style::Light));
+        let shot = store.shot(Style::Dark);
+        assert_eq!((shot.width, shot.style), (Width::Listing, Style::Dark));
         assert!(
             review
                 .iter()

@@ -2,7 +2,7 @@ version: 2
 
 # Adapted from gx52/.github/dependabot.yml at 6b0934e. No docker ecosystem: there is no image. The
 # Flatpak runtime (org.gnome.Platform), the rust-stable SDK extension and the fio and libaio modules
-# have no Dependabot ecosystem and are bumped by hand. The uv one comes with the documentation site.
+# have no Dependabot ecosystem and are bumped by hand.
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -66,3 +66,13 @@ updates:
       cargo-meta-crates:
         patterns:
           - "*"
+
+  # tools/docs: the Zensical that builds the documentation site (make docs-build). chore, not fix: the
+  # site is no part of the application.
+  - package-ecosystem: "uv"
+    directory: "/tools/docs"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "chore(deps)"
+    labels: ["dependencies", "ci"]
