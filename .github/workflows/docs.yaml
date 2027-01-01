@@ -1,5 +1,6 @@
 # The documentation site, on GitHub Pages: built on every pull request, published from main. The
-# source in Settings > Pages has to be "GitHub Actions"; until then the deploy job fails.
+# source in Settings > Pages has to be "GitHub Actions", or the deploy job fails; gh-leinardi-iac sets
+# it.
 #
 # The setup is that of cautes at b931766 (same author), from the zensical-site skill of
 # repo-docs-toolkit. Zensical runs through uv from the committed lock, tools/docs/uv.lock.

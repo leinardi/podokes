@@ -1,4 +1,5 @@
-# The Podokes documentation site, for Zensical 0.1.7 (from the repo-docs-toolkit zensical-site skill).
+# The Podokes documentation site, from the zensical-site skill of repo-docs-toolkit. The version of
+# Zensical is in tools/docs.
 # make docs-build and docs.yaml both build into site/, which git ignores; make docs-serve reloads live.
 
 [project]
@@ -45,7 +46,7 @@ features = [
   "navigation.tabs",
   "navigation.top",
   "search.highlight",
-  # Do not add search.suggest or search.share: Zensical 0.1.7 ignores both.
+  # Do not add search.suggest or search.share: Zensical ignores both.
   # navigation.indexes does not work with toc.integrate; navigation.prune not with navigation.expand.
 ]
 
@@ -134,7 +135,7 @@ combine_header_slug = true
 custom_checkbox = true
 [project.markdown_extensions."pymdownx.tilde"]
 
-# Link and anchor checks in the build (the Zensical 0.1.7 defaults, written out).
+# Link and anchor checks in the build (Zensical's defaults, written out).
 [project.validation]
 invalid_links = true
 invalid_link_anchors = true
