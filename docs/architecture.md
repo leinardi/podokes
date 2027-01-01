@@ -976,9 +976,9 @@ the widgets and compared with what the demo knows of its computers, never with t
 was given. A state whose page the capture does not know is never ready, and a picture that is not
 ready in 20 s ends the capture with an error that names it and what was missing. `--never-ready`
 adds one, to see that; `--list-shots` prints the names of the files. With `--store` it takes the
-five screenshots of the store listing instead (`STORE` in `src/demo/capture/manifest.rs`), in a
+six screenshots of the store listing instead (`STORE` in `src/demo/capture/manifest.rs`), in a
 window of 1000 × 700, under names of their own and without the stripes of a development build; the
-two with a graph are scrolled until it is whole. `--store-dark` takes the same five in the dark
+two with a graph are scrolled until it is whole. `--store-dark` takes the same six in the dark
 style, for the site and the README. A test compares the manifest with the tables of the roadmap, up
 to the last task whose pairs are due.
 

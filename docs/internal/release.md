@@ -118,7 +118,7 @@ as of 2026-12-25:
 | Name: short, only the name, plain | "Podokes", 7 characters |
 | Summary: at most 35 characters, not technical, sentence case, no name, no article | "Benchmark your drives", 21 characters |
 | Description: does not repeat the summary, neither short nor long, no long list | three short paragraphs and a list of the three tests, each as the question it answers; what "verified" means and where a result is not; what a test writes; fio |
-| Screenshots: 3 to 6, the best first, captions | five, the quick test first; each has one sentence without a full stop |
+| Screenshots: 3 to 6, the best first, captions | six, the quick test first and its grid after it; each has one sentence without a full stop |
 | Screenshots: English, tagged | taken in English, the language of the untagged ones |
 | Screenshots: only the window, its shadow and corners, on Linux, default settings, at most 1000 × 700 | taken so by `make screenshots`, [below](#screenshots) |
 | Screenshots: good content, up to date | the made-up computers of the demo, with results; taken again when what they show changes |

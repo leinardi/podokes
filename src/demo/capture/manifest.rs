@@ -802,6 +802,12 @@ pub(super) const STORE: &[StoreShot] = &[
         is_of_graph: false,
     },
     StoreShot {
+        name: "quick-test-grid",
+        state: State::Grid(Grid::Finished),
+        on: On::Place(PlaceId::Home),
+        is_of_graph: false,
+    },
+    StoreShot {
         name: "sustained-write",
         state: State::SustainedDrop,
         on: On::Place(PlaceId::Steam),
