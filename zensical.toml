@@ -1,4 +1,5 @@
-# The Podokes documentation site, for Zensical 0.1.7 (from the repo-docs-toolkit zensical-site skill).
+# The Podokes documentation site, from the zensical-site skill of repo-docs-toolkit. The version of
+# Zensical is in tools/docs.
 # make docs-build and docs.yaml both build into site/, which git ignores; make docs-serve reloads live.
 
 [project]

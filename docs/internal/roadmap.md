@@ -1508,19 +1508,19 @@ not protected yet.
      the symbolic icon. At 16 pixels the stripes of the Devel build and the single colour of the
      symbolic icon tell the three apart, on both backgrounds, though the wing itself is hardly
      recognised at that size, which the maintainer accepted. `make meson-test` and `make check`
-     pass. Still open: the rest of DW, with the green CI run.
+     pass, and CI is green since #7. Still open: the rest of DW.
 6. **(code) The audit.** Every rule and every state of [ui.md](ui.md) and of the brief is held
    against the application: the demo, the real window, a narrow one, the dark style, large text, the
    keyboard alone and a screen reader.
    - What differs is corrected, or ui.md says what was decided instead and why.
    - Every value that is marked provisional in ui.md or in the code is measured, or stays marked.
    - Done when: DW, plus a table names each rule and state with where it was seen, and none is open.
-     **Done** on 2026-12-26, but for the green CI run: the [audit](audit.md) has the table, what
-     changed for users and what could not be checked. At the wish of the maintainer it has a row for
-     each rule, and the states together. `make demo-check` looks at the room of every text and at what
-     a screen reader is told in every state, and at the keyboard alone in 24 main ones, and a fault
-     planted in each fails. Two provisional values are settled; the others stay marked, each with its
-     evidence.
+     **Done** on 2026-12-26, and merged on 2027-01-01 with #13, whose CI run is green: the
+     [audit](audit.md) has the table, what changed for users and what could not be checked. At the
+     wish of the maintainer it has a row for each rule, and the states together. `make demo-check`
+     looks at the room of every text and at what a screen reader is told in every state, and at
+     the keyboard alone in 24 main ones, and a fault planted in each fails. Two provisional values are
+     settled; the others stay marked, each with its evidence.
 7. **(code) The documentation.** The site from GX52's setup, with pages for users: what the three
    tests measure, what "verified" means and what it does not, what a test writes to the drive, how
    two results are compared, the command line, and what a shared result and a report hold.
@@ -1529,8 +1529,12 @@ not protected yet.
      /poˈdɔː.kɛːs/, "poh-DAW-kess". It is the ancient Greek *podōkēs* (ποδώκης), "swift-footed", which
      Homer calls Achilles." The README has the same reading.
    - Done when: DW, plus every command and every number on the pages is checked against the code,
-     and the site is built without a warning and served by GitHub Pages. **Built** on 2026-12-26, not
-     served yet: that needs the merge, and "GitHub Actions" as the source in the settings of Pages.
+     and the site is built without a warning and served by GitHub Pages. **Done** on 2027-01-01,
+     with #14: the site is at <https://leinardi.github.io/podokes/>. Pages is set up in
+     gh-leinardi-iac, as the other settings of the repository are.
+     - Before the merge the home page was written anew, around the doubts of a reader, and the
+       screenshots are taken in the dark style too. Nobody has tried it with the keyboard alone or
+       with a screen reader yet.
      - `make docs-build` is strict and has no warning. The home page was looked at in light and dark
        at 1440, 768 and 390 pixels, the other pages at 1280 and 390, on a build for this computer.
      - The page of the command line has the help word for word. A test of the application holds the
