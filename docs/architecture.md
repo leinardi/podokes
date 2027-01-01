@@ -14,21 +14,20 @@ A task that changes what this document says changes the document in the same com
 Podokes runs fio as a child process on a test file it writes itself, watches the drive's own
 counters while fio runs, and turns what both report into results it can vouch for.
 
-```text
-              +-----------------------------------------------+
-              |  podokes (GTK 4, libadwaita)                  |
-              |  places, runs, history, sharing, preferences  |
-              +------^--------------------------+-------------+
-          events     |                          |  commands
-              +------+--------------------------v-------------+
-              |  bench: schedule, test file, runner, fio      |
-              |  supervisor, verification, analysis, records  |
-              +----^-----------------------^------------------+
-   counters 4/s    |                       |  pipe (JSON), signals
-   +---------------+-------------+    +----+--------+
-   | machine: places, drives,    |    | fio         |
-   | links, counters, power, load|    | one per job |
-   +-----------------------------+    +-------------+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+flowchart TB
+    app["<b>podokes</b> (GTK 4, libadwaita)<br>places, runs, history, sharing, preferences"]
+    bench["<b>bench</b><br>schedule, test file, runner, fio supervisor,<br>verification, analysis, records"]
+    machine["<b>machine</b><br>places, drives, links,<br>counters, power, load"]
+    fio["<b>fio</b><br>one per job"]
+
+    app -->|commands| bench
+    bench -->|events| app
+    bench ~~~ machine
+    machine -->|counters, 4/s| bench
+    bench -->|signals| fio
+    fio -->|"JSON, by a pipe"| bench
 ```
 
 Everything below the top box has no GTK in it and runs a complete test without a window. The
