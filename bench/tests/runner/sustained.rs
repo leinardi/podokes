@@ -584,7 +584,7 @@ fn what_fio_and_its_guard_say_decides_what_ended_the_write() {
             0,
         ),
         (
-            "kill -SEGV $$",
+            "ulimit -c 0; kill -SEGV $$",
             EndedBy::Unknown,
             failed("fio was ended by signal 11"),
             0,
