@@ -185,7 +185,9 @@ and records the result in the research decisions.
     last finished sustained write whose record is not damaged and whose value is not from memory,
     and says "Up to {minutes} min" without one (S20).
 30. **A drop too late to confirm** keeps "No slowdown within …" and adds the note "The speed fell in
-    the last seconds, too briefly to tell." when the last level was below 70 % of the best (S6).
+    the last seconds, too briefly to tell." when the last level was below 70 % of the best (S6), or
+    only the last whole second was, which the graph shows as a fall too. On an uneven drive (rule
+    31) a single second says nothing. (maintainer, 2027-01-01)
 31. **The note for uneven drives** appears when the 1-second speeds swing by more than 20 % around
     the level, *provisional*, with one general wording for every drive, and not before 30 s of the
     curve, since a fall of the speed would pass for a swing (S13).

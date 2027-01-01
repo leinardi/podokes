@@ -19,6 +19,7 @@
 use std::time::Duration;
 
 use bench::{
+    analysis::{Course, ends_slow},
     schedule::free_space_for,
     state::{Coverage, Finding, RunState},
     test::Kind,
@@ -72,8 +73,11 @@ impl WriteFacts {
 
 /// What has to be known beside the sentence: why there is none, or what else its numbers are of.
 pub(crate) fn remarks(state: &RunState, finding: Option<Finding>) -> Vec<Note> {
-    let is_too_late =
-        finding.is_some_and(|finding| finding.course == bench::analysis::Course::TooLate);
+    let is_too_late = finding.is_some_and(|finding| match finding.course {
+        Course::TooLate => true,
+        Course::NoDrop => ends_slow(state.course_seconds()),
+        Course::TooShort | Course::Dropped(_) => false,
+    });
     let of_gaps = match state.coverage {
         Coverage::Whole => None,
         Coverage::WithGap => Some(Note::plain(

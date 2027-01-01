@@ -25,7 +25,7 @@ mod warnings;
 pub(crate) use self::course::total;
 pub use self::{
     comparison::{Comparable, ComparedValue, RunReason, Tally, ValueReason},
-    course::{Course, Drop, JUDGED_FROM, course, is_uneven},
+    course::{Course, Drop, JUDGED_FROM, course, ends_slow, is_uneven},
     repeats::{Comparison, Summary, Verdict, compare, full_speed},
     warnings::{Load, Power, WATCHED, Warning, warnings},
 };

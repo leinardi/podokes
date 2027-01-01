@@ -22,7 +22,7 @@ use std::{collections::BTreeMap, time::Duration};
 use bench::{
     analysis::{
         Course, Drop, JUDGED_FROM, Load, Power, Summary, Verdict, WATCHED, Warning, compare,
-        course, full_speed, is_uneven, warnings,
+        course, ends_slow, full_speed, is_uneven, warnings,
     },
     event::{EndedBy, Failure, How, WriteEnd},
     schedule::{Folder, block_sizes},
@@ -216,6 +216,24 @@ fn a_drop_is_below_70_percent_for_20_levels() {
     assert_eq!(course(&[1000; 10]), Course::NoDrop);
     // A drive that stands still has no speed to fall from.
     assert_eq!(course(&[0; 60]), Course::NoDrop);
+}
+
+#[test]
+fn one_slow_second_at_the_end_is_told_from_a_swing_and_a_stall() {
+    let after = |end: &[u64]| [&[1000; 30], end].concat();
+    assert!(ends_slow(&after(&[699])));
+    assert!(ends_slow(&after(&[699, 699, 699])));
+    assert!(!ends_slow(&after(&[700])));
+    assert!(!ends_slow(&after(&[300, 300, 300, 1000])));
+    // It is no course of its own.
+    assert_eq!(course(&after(&[699])), Course::NoDrop);
+    let swinging: Vec<u64> = (0..40)
+        .map(|second| if second % 2 == 0 { 1000 } else { 500 })
+        .collect();
+    assert!(!ends_slow(&swinging));
+    assert!(!ends_slow(&[1000; 9]));
+    assert!(!ends_slow(&[0; 60]));
+    assert!(!ends_slow(&[]));
 }
 
 #[test]

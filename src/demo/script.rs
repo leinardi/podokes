@@ -305,7 +305,16 @@ impl Writer<'_> {
             };
             let swing = SWINGS[index % SWINGS.len()];
             let swinging = sway(speed * 1_000, self.script.performance.swing, swing);
-            let written = swinging.min(amount - bytes);
+            let left = amount - bytes;
+            if left < swinging {
+                // As the runner: a second that the amount cuts short is none.
+                let time = time_for(left, swinging);
+                bytes = amount;
+                elapsed += time;
+                self.at += time;
+                break;
+            }
+            let written = swinging;
             bytes += written;
             index += 1;
             elapsed += Duration::from_secs(1);
