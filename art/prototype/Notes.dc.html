@@ -30,7 +30,7 @@ body{margin:0}
 <div class="adw-root nt">
   <div style="display: flex; flex-direction: column; gap: 8px">
     <h1>Design notes</h1>
-    <p class="dim">The whole design as of round 5, final apart from the app icon, which is a placeholder and designed separately. The prototype is the artboard “Podokes, interactive prototype”: the window on the left, the review controls on the right. The review controls switch between the drives of the brief and about fifty states, grouped as Start, Quick, Failure, Window, Block sizes, Sustained, History, Compare, Share and Dialogs. <span class="new">New</span> marks what round 5 changed.</p>
+    <p class="dim">The whole design as of round 7, final apart from the app icon, which is a placeholder and designed separately. The prototype is the artboard “Podokes, interactive prototype”: the window on the left, the review controls on the right. The review controls switch between the drives of the brief and about seventy states, grouped as Start, Quick, Grid, Failure, Window, Block sizes, Sustained, History, Compare, Share and Dialogs. <span class="new">New</span> marks what round 7 changed.</p>
   </div>
 
   <h2>Structure</h2>
@@ -55,6 +55,73 @@ body{margin:0}
     <li><b>Stopped</b>: values from finished repeats are kept and labelled “3 of 5 repeats”; they are never compared and the run can’t be a baseline.</li>
     <li><b>Could not start</b>: fio is missing, so the installation is incomplete; the support report is offered.</li>
     <li><b>Estimates</b>: a drive measured before gets “About 6 min”; an unknown one “Estimated 4–8 min from its connection”, refined as the test runs.</li>
+  </ul>
+
+  <h2>Quick test, the grid view</h2>
+  <p>A second way to look at a finished quick test, for people who know disk benchmarks as a grid of large numbers: four rows, reading and writing, the familiar short labels. It is the same result: the grid takes its cells from the results table and computes nothing of its own.</p>
+  <ul>
+    <li><b>Where it lives</b>: two toggles, <b>Details</b> and <b>Grid</b>, in the head of the result, beside its title. Details is the view described above and the default. One press switches, one press goes back, and the pressed toggle keeps the focus. The switch is in the same place for a result that has just finished and for one opened from the history, because both show the same run view.</li>
+    <li><b>Why not elsewhere</b>: in Preferences nobody would find it; in a menu it takes two steps and the way back is hidden; in the header bar it would be far from what it changes, and the dialog of an older result has a different header bar.</li>
+    <li><b>Why these names</b>: “Details” says what the other view adds. “Grid” with the grid icon is a picture of what people are looking for. The pair stays short in translation.</li>
+    <li><b>Remembered</b>: the last choice applies to every finished quick test, also after a restart. There is no row in Preferences, because the switch itself is the setting. Reset to Defaults there concerns the test settings and leaves the view alone.</li>
+    <li><b>While a test runs</b> there is no switch and the running view does not change: progress, the live speed and the repeats need the table. When the test ends, the result opens in the chosen view. A test that ended without any value has no switch either.</li>
+    <li><b>Block Sizes and Sustained Write</b> never show the switch, whatever was chosen.</li>
+    <li><b>The rows</b>: the short label is large, since it is what people look for (SEQ1M Q8T1, SEQ1M Q1T1, RND4K Q32T1, RND4K Q1T1). Under it stands the plain name, word for word as in Details, so the two views teach each other. “T1”, one thread, is part of the label because other programs also have rows with many threads, whose numbers are far higher and must not be compared with ours.</li>
+    <li><b>The values</b>: right-aligned on quiet tiles, with the unit in the column heads and the usual number format, from 0.022 to 14,722. All eight are visible without scrolling at the normal window size, in the history dialog too.</li>
+    <li><b>The bar</b> <span class="new">New</span>: each tile fills from its start edge, behind the number. fill = log10(MB/s × 10) / 6, limited to 0 to 100 %, from the displayed median. One fixed logarithmic scale for every drive, every row, reading and writing: empty at 0.1 MB/s or less, full at 100,000 MB/s, one sixth more for every ten times the speed. Examples: 14,722 = 86 %, 3,325 = 75 %, 669 = 64 %, 70 = 47 %, 19 = 38 %, 0.022 = 0 %.</li>
+    <li><b>Why this scale</b> <span class="new">New</span>: people already know it from other disk benchmarks, so a length means to them what it always meant. It is fixed, so bars of different drives and different days can be compared, and no drive sets the full length for another. It is logarithmic, so a slow stick and a fast drive both show something. The price is that a small difference in length can be a large one in speed, and the line under the grid says so.</li>
+    <li><b>The bar’s look</b> <span class="new">New</span>: one neutral grey, the same for all values, with a straight end and no animation. Not the accent colour: the user can set it to green or red, and filled with accent it looks like progress. The number and the words are in the text colour, with only the glyph of a remark in the warning colour, so they stay readable on both sides of the bar’s edge.</li>
+    <li><b>Empty is not missing</b> <span class="new">New</span>: at 0.1 MB/s or less the tile keeps its filled background, with a 3 px line at its start, and a bold number. A missing value has an outline, a dash and its reason. A value that did not come from the drive has the outline too, because without a bar it has no place on the scale.</li>
+    <li><b>Only in the grid</b> <span class="new">New</span>: Details and the shared image have no bars. Details shows how far the repeats are apart, a different question; the image has to speak for itself, without the line that explains the scale.</li>
+    <li><b>Median, not best</b>: the head of the grid says “Median of 5 repeats”, and the second line under it “not the best one”, together with the bar’s scale.</li>
+    <li><b>Trust</b> is the first line under the grid: verified, not verified, or which values did not come from the drive. Such a value is struck through, grey, and says “Not from the drive” in its tile.</li>
+    <li><b>Marked values</b> say why in the tile, as a glyph and words: Limited by the processor; Varied a lot, with the range; Other programs used the drive. In a place that can’t be verified, each value has the question mark and the line under the grid explains it.</li>
+    <li><b>Little text under the grid</b> <span class="new">New</span>: the trust line, one line on how to read the grid, then one short line per kind of remark, with its glyph, that says what it means for the number and doesn’t repeat the tile. Two to five lines in all. What doesn’t change how a number is read is left to Details: encryption, the speed of the connection, the size of the test file, which rows a remark is about, and the invitation to mark a baseline. A last dimmed line says that Details has more.</li>
+    <li><b>Missing values</b>: all four rows stay, so each number keeps its place. An empty tile has an outline, a dash and the reason: Reading only, Not part of this test, Not measured. A value with fewer repeats says “2 of 5 repeats” and has its bar.</li>
+    <li><b>Btrfs</b>: the large number and the bar are what the drive can do, as in Details; “Normal files 260 MB/s” stands under it.</li>
+    <li><b>The baseline</b> <span class="new">New</span>: one line, and only when something really changed: “Compared with the baseline: slower in 2, no meaningful difference in 6 of 8 values.” A drive that became slower is news that nobody should have to look for; “no meaningful difference” is not, and it doesn’t change how a number is read. “Not comparable” is left to Details as well. The button Compare With Baseline or Mark as Baseline stays in both views. No difference in the tiles: next to a large number it would read as a verdict on the drive.</li>
+    <li><b>Narrow window</b>: label and name above their two tiles, the switch under the title. All eight values of a complete result fit at 360 pixels; with remarks, an older result or Large Text the last rows scroll.</li>
+    <li><b>Keyboard</b>: Tab reaches the switch first in the result, the arrow keys move between the toggles, Space or Enter chooses. The grid holds no controls, so the next stop is Done. No shortcut of its own: the switch is one Tab away.</li>
+    <li><b>Right-to-left</b>: columns and tiles mirror and the bars fill from the right; the short labels and ranges keep left-to-right.</li>
+    <li><b>The shared image</b> keeps its one layout and doesn’t follow the view. It already is this grid, with the drive, the date and the trust line, and it is for the reader, who has not chosen a view; two looks for one result would only raise questions. One thing changed: the card and the text for forums now use the same short labels as the grid (before: “SEQ 1 MiB Q8”), because readers recognise them and the thread count prevents wrong comparisons.</li>
+  </ul>
+  <p><b>Every new text</b></p>
+  <table>
+    <tr><th>Where</th><th>Text</th><th>When</th></tr>
+    <tr><td>Switch</td><td>“Details”, tooltip “The answer, and a table with every repeat” · “Grid”, tooltip “All values at a glance” · accessible name of the group “View of the result”</td><td>Finished quick test with a value</td></tr>
+    <tr><td>Column heads</td><td>“Median of 5 repeats” · “Median of the finished repeats” · “One measurement each” · “Reading, MB/s” · “Writing, MB/s”</td><td>Complete · ended early · one repeat set</td></tr>
+    <tr><td>Row labels, not translated</td><td>SEQ1M Q8T1 · SEQ1M Q1T1 · RND4K Q32T1 · RND4K Q1T1</td><td>Always</td></tr>
+    <tr><td>Row tooltip</td><td>“Sequential · 1 MiB · queue depth 8 · 1 thread. Copying big files at full speed.”</td><td>Pointer on a label</td></tr>
+    <tr><td>In a tile</td><td>“Varied a lot, 1,180–2,360” · “Normal files 260 MB/s”; all others are words the table already uses</td><td>Where they apply</td></tr>
+    <tr><td>Trust, first line <span class="new">New</span></td><td>“<b>2 values did not come from the drive</b> but mostly from memory, so they say nothing about its speed. The drive’s own counters confirm the other 6.” Verified and Not verified as in Details</td><td>Values from memory</td></tr>
+    <tr><td>How to read it <span class="new">New</span></td><td>“<b>The median of 5 repeats, not the best one.</b> The bar has the same scale for every drive: each sixth of the tile is ten times the speed, so a little longer can be a lot faster.” Or: “<b>The median of the finished repeats, not the best one.</b>” · “<b>Measured once.</b>”</td><td>Always. Or: ended early · one repeat</td></tr>
+    <tr><td>Remarks <span class="new">New</span></td><td>“Where the processor was the limit, the drive can probably do more.” · “Where the repeats varied a lot, only large differences to other results mean something.” · “Values measured while other programs used the drive are probably too low.” · “This folder is reached indirectly, which makes small pieces much slower than the drive is.” · “The large number and the bar are what the drive can do; normal files on Btrfs get the smaller one.”</td><td>Once each, where it applies</td></tr>
+    <tr><td>Baseline <span class="new">New</span></td><td>“<b>Compared with the baseline:</b> slower in 2, no meaningful difference in 6 of 8 values.”</td><td>A meaningful difference</td></tr>
+    <tr><td>Last line <span class="new">New</span></td><td>“Details has every repeat, and more about this drive and the test.”</td><td>Always</td></tr>
+  </table>
+  <p><b>Removed from the grid</b> <span class="new">New</span>, still in Details except for the first</p>
+  <ul>
+    <li>“A program that shows its best repeat gives a higher number. Details shows every repeat and explains the rows.”</li>
+    <li>The table’s sentences with the names of the rows: “Not from the drive: …”, “Limited by the processor: …”, “Varied a lot: …”, “Other activity: …”, “Btrfs: …”, “Reading only: …”, “Test file of 256 MB, …”.</li>
+    <li>“Compared with the baseline of …: no meaningful difference …” or “not comparable …”, “No baseline for this place yet: …”, “Fewer repeats: …” (the sentence under the title of a stopped test already says it).</li>
+    <li>The remarks about the drive: the connection or slot that limits it, and the encryption.</li>
+  </ul>
+  <p><b>What a screen reader says</b></p>
+  <ul>
+    <li><b>Switch</b>: “View of the result, Grid, radio button, checked, 2 of 2”.</li>
+    <li><b>Row</b>: “Large files, many requests at once. SEQ1M Q8T1: sequential, 1 MiB, queue depth 8, 1 thread.”</li>
+    <li><b>Value</b>: the sentence of the table’s cell, unchanged: “Reading: 669 MB/s, median of 5 repeats, from 656 to 682, limited by the processor.” · “Reading: 1,950 MB/s, median of 5 repeats, from 1,931 to 1,970, not from the drive, not compared.” · “Writing: Reading only.”</li>
+    <li>The grid is a table to it, named “Results in MB/s”, with row and column headers. The visible parts of a tile are hidden from it, the bar too, so nothing is read twice. The bar has no role and no value of its own; in particular it is not a progress bar or a level bar.</li>
+  </ul>
+  <p><b>How to build it</b></p>
+  <ul>
+    <li><b>Switch</b>: AdwToggleGroup with two AdwToggle, icon and label (view-list-symbolic, view-grid-symbolic), its active-name bound to a string key in GSettings, for example “quick-result-view” with “details” (default) and “grid”. In a narrow window an AdwBreakpoint moves it under the title.</li>
+    <li><b>Grid</b>: GtkGrid with the accessible roles table, row, row header and cell, spacing 8. Column 0 is one sixth wider than the two others, which are equal: a GtkSizeGroup for the tiles and hexpand. At the breakpoint the labels move to their own rows, spanning both columns.</li>
+    <li><b>Tile</b>: a vertical GtkBox with one style class: background currentColor at 5 %, radius 12 px, at least 64 px high (52 narrow), overflow hidden; no bar: no background, a 1 px inset border.</li>
+    <li><b>Bar</b> <span class="new">New</span>: a small GtkBox subclass for the tile that overrides snapshot: gtk_snapshot_append_color over the start part of the allocation, then the parent’s snapshot for the labels. Width = max(3 px, fill × width), full height, square end; from the right when gtk_widget_get_direction is RTL; clipped by the tile’s overflow. Colour: the widget’s own text colour (gtk_widget_get_color) with its alpha times 0.15, so light and dark need no code. One property, the speed in MB/s or “none”, and queue_draw when it changes. GtkLevelBar and GtkProgressBar don’t fit: they bring their own look, colours that change with the value, and an accessible value.</li>
+    <li><b>High contrast</b> <span class="new">New</span>: AdwStyleManager:high-contrast, or the media query prefers-contrast: more. Every tile gets a 1 px outline at 60 % instead of its background, the bar’s alpha is 0.28, and remarks and column heads use the full text colour. No line at the bar’s edge, because it would cut through the digits.</li>
+    <li><b>Number</b>: GtkLabel, 34 px at weight 800 (26 px narrow), tabular figures (the “numeric” class), end-aligned; struck through with a Pango attribute. The remarks are wrapping labels at 12.5 px with their glyph. All sizes follow the text scale.</li>
+    <li><b>Labels</b>: the short label in the monospace font at 17 px, bold, wrapped in a left-to-right isolate (U+2066 and U+2069). It is not marked for translation.</li>
   </ul>
 
   <h2>Block sizes</h2>
@@ -106,7 +173,7 @@ body{margin:0}
   <ul>
     <li><b>One dialog, three tabs</b>: Image, Text, Files.</li>
     <li><b>The result card</b> is always 800 × 450, light or dark as chosen: Podokes and its icon, the kind of test and the date, the drive, connection, filesystem and test file, the results, the trust line and the version. Quick test: the four workloads, reading and writing. Block sizes and sustained write: the sentence and a small curve.</li>
-    <li><b>fio is named in every shared result</b> <span class="new">New</span>, because its licence file (MORAL-LICENSE) asks that published results say that fio was used, and which version. The wording is “Measured with fio 3.43”; when a result has no version, “Measured with fio, version not recorded”. On the card it stands in the head, dimmed, under “Podokes”; in the text for forums it is the last line, after the trust line. JSON and CSV carry it as data.</li>
+    <li><b>fio is named in every shared result</b>, because its licence file (MORAL-LICENSE) asks that published results say that fio was used, and which version. The wording is “Measured with fio 3.43”; when a result has no version, “Measured with fio, version not recorded”. On the card it stands in the head, dimmed, under “Podokes”; in the text for forums it is the last line, after the trust line. JSON and CSV carry it as data.</li>
     <li><b>Text for forums</b>: monospace columns that survive a code block, with the range of each value.</li>
     <li><b>Files</b>: JSON with everything, CSV for the table or the curve.</li>
     <li><b>Left out</b>, and said so in the dialog: the serial number, the computer’s name, the user name and folder paths. The note stays out unless “Include the Note” is on.</li>
@@ -121,7 +188,7 @@ body{margin:0}
 
   <h2>Keyboard, screen reader, right-to-left</h2>
   <ul>
-    <li><b>Every action has a control</b> that takes focus: start, the ⋯ menu, stop, the row buttons of the results table, Copy Commands, Done, Run Again, Share, Mark as Baseline, Compare With Baseline, History’s search, drive filter, Select, check buttons, Compare and Delete, the result menu, the share tabs and style, the comparison’s reference and Reading/Writing. The pointer readout of a graph has no keyboard form; the same values are in the block-size table and the sustained write’s 10-second list.</li>
+    <li><b>Every action has a control</b> that takes focus: start, the ⋯ menu, stop, the row buttons of the results table, Copy Commands, the switch between Details and Grid, Done, Run Again, Share, Mark as Baseline, Compare With Baseline, History’s search, drive filter, Select, check buttons, Compare and Delete, the result menu, the share tabs and style, the comparison’s reference and Reading/Writing. The pointer readout of a graph has no keyboard form; the same values are in the block-size table and the sustained write’s 10-second list.</li>
     <li><b>Focus order</b> in the results table: each workload’s row button, then, when open, its Copy Commands, then the next workload. In a comparison: the reference, Reading or Writing, then out of the table, which holds no controls.</li>
     <li><b>Shortcuts</b>: the dialog lists exactly what exists: Ctrl+Return, Ctrl+Period, Ctrl+O; Ctrl+H, Ctrl+F, Shift+Ctrl+S; Ctrl+Comma, F10, Ctrl+Question, Ctrl+W, Ctrl+Q.</li>
     <li><b>Screen reader</b>: each value cell reads as one sentence, “Reading: 3,325 MB/s, median of 5 repeats, from 3,290 to 3,360, limited by the processor”, while the visible parts are hidden from it; the spread strip is described by its range. Each comparison cell reads “14 Apr 2026, Front port, large files, writing: 88.8 MB/s. Slower than the reference by 20 percent.” Graphs carry a summary (the sentence, the duration and amount) and point to their values as text.</li>
@@ -137,6 +204,7 @@ body{margin:0}
     <tr><td>State pill</td><td>Glyph and word on a tint: Measuring, Writing test file, Stopping, Indirect, Cannot be verified.</td><td>Custom drawing, cheap</td></tr>
     <tr><td>Run header, live speed, sparkline</td><td>As in Cautes; the sparkline covers the current measurement only and has its highest value as a scale. Hidden for the sustained write, whose graph shows the same.</td><td>Stock widgets and a cheap drawing</td></tr>
     <tr><td>Results table and value cell</td><td>Rows that open; median, unit, marks, spread strip, range or count, the Btrfs second value.</td><td>GtkGrid or GtkColumnView, labels, a drawing</td></tr>
+    <tr><td>Result grid</td><td>Four rows of a label cell and two value tiles: a bar on a fixed scale, the number, and where needed glyph and words.</td><td>GtkGrid and labels; a GtkBox subclass draws the bar, cheap</td></tr>
     <tr><td>Opened row</td><td>A metric table on the row’s own column grid, and Copy Commands.</td><td>GtkGrid of labels</td></tr>
     <tr><td>Spread strip and marks</td><td>Repeats on a relative scale; 16 px squares with a glyph.</td><td>Custom drawing, cheap</td></tr>
     <tr><td>Answer figures and sentence</td><td>Two or three large tabular figures; a 22 px sentence for block sizes and the sustained write.</td><td>Labels with CSS</td></tr>
@@ -156,10 +224,12 @@ body{margin:0}
   <h2>Still open</h2>
   <ol>
     <li><b>The app icon</b> is a placeholder, designed separately.</li>
+    <li><b>The grid while a test runs</b>: the running view stays as it is. If people who chose the grid miss it filling up live, the same tiles could show the live table’s cells.</li>
+    <li><b>Programs with other rows</b>: some show rows that Podokes doesn’t measure (128 KiB blocks, 16 threads). The labels make the difference visible, but nothing in the window explains it. Worth a sentence in the online help.</li>
   </ol>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":6800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":9760}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }

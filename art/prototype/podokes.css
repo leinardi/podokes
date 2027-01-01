@@ -324,3 +324,42 @@ p{margin:0}
 .pk-refdd button{max-width:100%}
 .pk-refdd button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pk-live .pk-col svg{width:100%;flex:none;min-width:0}
+
+/* ---------- the grid view of a quick test ---------- */
+.pk-views{flex:none;max-width:100%}
+.pk-narrow .pk-verdict-head{flex-wrap:wrap}
+.pk-narrow .pk-verdict-head > .pk-grow{flex:1 1 200px}
+.pk-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:8px;--k:var(--adw-text-scale,1)}
+.pk-grid-row{display:contents}
+.pk-grid-cap,.pk-grid-h{font-size:calc(12.03px * var(--k));font-weight:700;color:var(--dimmed-fg-color);align-self:end}
+.pk-grid-h{text-align:end;padding-inline-end:16px}
+.pk-grid-wl{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;padding-inline-end:8px}
+.pk-grid-lab{font-family:var(--font-mono);font-size:calc(17px * var(--k));font-weight:700}
+.pk-grid-name{font-size:calc(13.5px * var(--k));line-height:1.35}
+.pk-tile{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:2px;min-width:0;min-height:64px;box-sizing:border-box;padding:8px 16px;border-radius:12px;background:color-mix(in srgb,var(--window-fg-color) 5%,transparent)}
+/* the bar: neutral, never the accent, which can be green or red. Its 3 px minimum marks the start of the scale */
+.pk-tile-bar{position:absolute;z-index:-1;inset-block:0;inset-inline-start:0;min-width:3px;background:color-mix(in srgb,var(--window-fg-color) 15%,transparent)}
+.pk-tile.is-empty{background:none;box-shadow:inset 0 0 0 1px var(--border-color)}
+.pk-tile-num{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pk-tile-num b{font-size:calc(34px * var(--k));font-weight:800;line-height:1.15}
+.pk-tile.is-empty .pk-tile-num:not(.is-bad) b{font-weight:400;color:var(--dimmed-fg-color)}
+.pk-tile-num.is-bad b{text-decoration:line-through;text-decoration-thickness:2px;color:var(--dimmed-fg-color)}
+.pk-tile-word,.pk-tile-alt{display:block;max-width:100%;overflow-wrap:anywhere;font-size:calc(12.5px * var(--k));line-height:1.35;text-align:end}
+.pk-tile-alt b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pk-tile-word svg{width:12px;height:12px;vertical-align:-1.5px;margin-inline-end:5px}
+.pk-tile-word.is-bad{font-weight:700;color:var(--error-color)}
+.pk-tile-word.is-warn svg{color:var(--warning-color)}
+.pk-tile.is-empty .pk-tile-word:not(.is-bad){color:var(--dimmed-fg-color)}
+.pk-range2{display:inline-block;direction:ltr;unicode-bidi:isolate}
+.pk-narrow .pk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
+.pk-narrow .pk-grid-cap,.pk-narrow .pk-grid-wl{grid-column:1 / -1}
+.pk-narrow .pk-grid-wl{padding-top:6px}
+.pk-narrow .pk-grid-h{padding-inline-end:12px}
+.pk-narrow .pk-tile{min-height:52px;padding:6px 12px}
+.pk-narrow .pk-tile-num b{font-size:calc(26px * var(--k))}
+@media (prefers-contrast:more){
+.pk-tile,.pk-tile.is-empty{background:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--window-fg-color) 60%,transparent)}
+/* a stronger fill, no line at its edge: a line would cut through the digits */
+.pk-tile-bar{background:color-mix(in srgb,var(--window-fg-color) 28%,transparent)}
+.pk-tile .pk-tile-word,.pk-tile.is-empty .pk-tile-num b,.pk-grid-cap,.pk-grid-h{color:var(--window-fg-color) !important}
+}
