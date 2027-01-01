@@ -716,9 +716,11 @@ exactly these keys, is described with the dialogs. (Main 23, 286-304, 1331-1341,
 While a dialog is open libadwaita gives the window no key, so the dialog of a result answers
 Shift+Ctrl+S itself.
 
-**Focus**: every action has a control that takes focus; the pointer readout of a graph is the only
-thing without a keyboard form, and its values are in the block-size table and the sustained write's
-10-second list. The focus order inside the results table and the comparison is given in their parts.
+**Focus**: it stays where it is when the window crosses a width at which the page changes, but for
+a focus in the pane that is then out of sight. Every action has a control that takes focus; the
+pointer readout of a graph is the only thing without a keyboard form, and its values are in the
+block-size table and the sustained write's 10-second list. The focus order inside the results table
+and the comparison is given in their parts.
 (Notes 123-124)
 
 ### Screen reader
@@ -1880,7 +1882,8 @@ the title.
   Preferences, and "Reset to Defaults" leaves it alone, since it is no setting of a test.
 - Tab reaches the switch first in the result, the arrow keys move between the toggles, and the
   toggle keeps the focus when the view changes. When a test ends, "Done" has the focus in both
-  views. The grid holds no controls. The switch has no shortcut.
+  views, and the page is shown from its top, also where "Done" is below its edge. The grid holds no
+  controls. The switch has no shortcut.
 
 #### What the view changes
 

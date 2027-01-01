@@ -177,7 +177,26 @@ mod imp {
     impl Window {
         fn set_narrow(&self, narrow: bool) {
             self.narrow.set(narrow);
-            self.obj().update_layout();
+            let window = self.obj();
+            // The page gets another parent when the sidebar folds. GTK would then move the focus on by itself, and the
+            // page would go there.
+            let focus = GtkWindowExt::focus(&*window);
+            window.update_layout();
+            // One of the two is out of sight then, and nothing in it gets the focus.
+            let split = &self.split;
+            let hidden = if !split.is_collapsed() {
+                None
+            } else if split.shows_content() {
+                split.sidebar()
+            } else {
+                split.content()
+            };
+            let is_shown = |widget: &gtk::Widget| {
+                widget.is_visible() && !hidden.is_some_and(|page| widget.is_ancestor(&page))
+            };
+            if let Some(widget) = focus.filter(is_shown) {
+                GtkWindowExt::set_focus(&*window, Some(&widget));
+            }
         }
     }
 

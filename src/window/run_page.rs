@@ -254,9 +254,7 @@ impl RunPage {
     /// Goes back to the top with every row closed, for another test.
     pub(super) fn start_over(&self) {
         self.imp().table.close_rows();
-        if let Some(scroller) = self.child().and_downcast::<gtk::ScrolledWindow>() {
-            scroller.vadjustment().set_value(0.0);
-        }
+        self.scroll_to_top();
     }
 
     /// Scrolls until the graph of the test is whole at the lower edge, for a picture. Gives whether it already was.
@@ -314,13 +312,22 @@ impl RunPage {
         &self.imp().table
     }
 
-    /// Gives the focus to the button there is: "Stop", or "Done".
+    /// Gives the focus to the button there is: "Stop", or "Done". An answer is shown from its top, however far down its
+    /// button is.
     pub(super) fn focus_button(&self) {
         let imp = self.imp();
-        if imp.answer.is_visible() {
-            imp.answer.focus_done();
-        } else {
+        if !imp.answer.is_visible() {
             imp.stop.grab_focus();
+            return;
+        }
+        imp.answer.focus_done();
+        // GTK has gone to where the button was in the answer before.
+        self.scroll_to_top();
+    }
+
+    fn scroll_to_top(&self) {
+        if let Some(scroller) = self.child().and_downcast::<gtk::ScrolledWindow>() {
+            scroller.vadjustment().set_value(0.0);
         }
     }
 }
