@@ -240,7 +240,11 @@ if [[ -n $planted ]]; then
 		start_desk
 		fails "$READER_TEST" 'a button that takes the focus has no name' "${desk[@]}"
 	fi
-	echo "demo-check: each check failed for the fault that was planted, as it has to"
+	if [[ $only == window || $only == graph ]]; then
+		echo "demo-check: no fault is planted in the check $only, so nothing ran"
+	else
+		echo "demo-check: each check failed for the fault that was planted, as it has to"
+	fi
 	exit
 fi
 # Whether the test $1, which ended with $status, passed without a complaint of GTK.
