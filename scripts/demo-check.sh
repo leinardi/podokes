@@ -28,7 +28,7 @@
 # Usage: scripts/demo-check.sh [--planted] <meson build directory>
 #
 # DEMO_CHECK_PICTURES names a directory for the pictures of the graph and of the large and the mirrored text, for who
-# wants to look at them. DEMO_CHECK_ONLY names one check to run alone: demo, window, graph, layout, keyboard or reader.
+# wants to look at them. DEMO_CHECK_ONLY names one check to run alone: demo, window, settings, graph, layout, keyboard or reader.
 
 set -euo pipefail
 
@@ -57,6 +57,13 @@ readonly WINDOW_TESTS=(
 	write::a_sustained_write_that_is_stopped_keeps_its_seconds
 	write::a_sustained_write_ends_with_its_drop
 	write::the_window_closes_after_a_sustained_write_and_its_seconds_are_kept
+)
+# Those that look at the file of the settings (src/window/check/settings.rs), each in a profile of its own.
+readonly SETTINGS_TESTS=(
+	what_is_chosen_during_a_test_is_written_after_it
+	a_test_waits_for_the_settings_on_their_way
+	a_stop_does_not_wait_for_the_settings
+	what_was_chosen_outlives_the_window
 )
 # The check of the look of the graph (src/window/check/graph.rs), which runs in both contrasts.
 readonly GRAPH_TEST=graph::the_graph_is_drawn_as_it_has_to_be
@@ -94,7 +101,7 @@ for launcher in /usr/libexec/at-spi-bus-launcher /usr/lib/at-spi2-core/at-spi-bu
 done
 [[ -n $accessibility ]] || die "at-spi2-core is not installed"
 only=${DEMO_CHECK_ONLY:-}
-[[ $only =~ ^(|demo|window|graph|layout|keyboard|reader)$ ]] || die "there is no check $only"
+[[ $only =~ ^(|demo|window|settings|graph|layout|keyboard|reader)$ ]] || die "there is no check $only"
 [[ -f $build/data/resources/resources.gresource ]] || die "$build is not built: run make meson-compile"
 cd "$(dirname "$self")/.."
 
@@ -240,7 +247,7 @@ if [[ -n $planted ]]; then
 		start_desk
 		fails "$READER_TEST" 'a button that takes the focus has no name' "${desk[@]}"
 	fi
-	if [[ $only == window || $only == graph ]]; then
+	if [[ $only == window || $only == settings || $only == graph ]]; then
 		echo "demo-check: no fault is planted in the check $only, so nothing ran"
 	else
 		echo "demo-check: each check failed for the fault that was planted, as it has to"
@@ -291,6 +298,14 @@ for name in "${WINDOW_TESTS[@]}"; do
 	run_test "window::check::$name" || status=$?
 	passed "$name"
 done
+for name in "${SETTINGS_TESTS[@]}"; do
+	wanted settings || break
+	profile=$XDG_RUNTIME_DIR/profile-$name
+	mkdir -p "$profile/config" "$profile/data"
+	run_test "window::check::settings::$name" GSETTINGS_BACKEND=keyfile \
+		"XDG_CONFIG_HOME=$profile/config" "XDG_DATA_HOME=$profile/data" || status=$?
+	passed "$name"
+done
 for contrast in normal high; do
 	wanted graph || break
 	pictures=$XDG_RUNTIME_DIR/graph-$contrast
@@ -317,4 +332,5 @@ if [[ -n $only ]]; then
 fi
 echo "demo-check: the graph follows its values, the pointer, the width, the style and the contrast"
 echo "demo-check: a test that cannot begin, is stopped, loses its drive or its window ends as it has to"
+echo "demo-check: no setting is written during a test, and none is on its way when one starts"
 echo "demo-check: the menu, the places, the history, the window and the runs follow the demo's controls"

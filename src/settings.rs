@@ -85,6 +85,10 @@ impl KeepResults {
     ///
     /// The settings cannot be written.
     pub(crate) fn write(self, settings: &gio::Settings) -> Result<(), glib::BoolError> {
+        // A choice that is not applied yet is taken whether or not it can be written later.
+        if !settings.is_writable(KEEP_RESULTS) {
+            return Err(glib::bool_error!("the key {KEEP_RESULTS} is not writable"));
+        }
         settings.set_string(KEEP_RESULTS, self.name())
     }
 

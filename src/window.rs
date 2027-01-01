@@ -29,7 +29,7 @@ use gtk::{gio, glib, glib::clone};
 use crate::{
     application::Application,
     closing::Answer,
-    config, demo,
+    demo,
     place_entry::{PlaceKey, Target},
     settings::TestSettings,
     shell::{Content, Notice},
@@ -83,7 +83,7 @@ const KEEP: &str = "keep";
 const STOP: &str = "stop";
 
 mod imp {
-    use std::cell::{Cell, OnceCell, RefCell};
+    use std::cell::{Cell, RefCell};
 
     use adw::{prelude::*, subclass::prelude::*};
     use bench::test::Workloads;
@@ -170,7 +170,6 @@ mod imp {
         pub(super) menu_dialog: glib::WeakRef<adw::Dialog>,
         /// The place whose page was shown last.
         pub(super) shown_place: RefCell<Option<PlaceKey>>,
-        pub settings: OnceCell<gio::Settings>,
     }
 
     impl Window {
@@ -296,7 +295,6 @@ mod imp {
             if config::is_devel() {
                 obj.add_css_class("devel");
             }
-            obj.load_window_state();
             obj.follow_sidebar();
             obj.follow_history();
             // The page of a full drive asks to free space and to come back.
@@ -331,7 +329,9 @@ mod imp {
                 Some(Close::Wait) => return glib::Propagation::Stop,
                 Some(Close::Now) | None => {}
             }
-            if let Err(err) = obj.save_window_state() {
+            if let Some(app) = obj.app()
+                && let Err(err) = obj.save_state(app.settings())
+            {
                 tracing::warn!("Failed to save the window state: {err}");
             }
             self.parent_close_request()
@@ -390,6 +390,7 @@ impl Window {
                 .primary_menu
                 .prepend_section(Some(&title), &menu);
         }
+        window.load_state(app.settings());
         window.refresh();
         window
     }
@@ -992,22 +993,14 @@ impl Window {
         }
     }
 
-    fn settings(&self) -> &gio::Settings {
-        self.imp()
-            .settings
-            .get_or_init(|| gio::Settings::new(config::APP_ID))
-    }
-
-    fn load_window_state(&self) {
-        let settings = self.settings();
+    fn load_state(&self, settings: &gio::Settings) {
         self.set_default_size(settings.int("window-width"), settings.int("window-height"));
         if settings.boolean("is-maximized") {
             self.maximize();
         }
     }
 
-    fn save_window_state(&self) -> Result<(), glib::BoolError> {
-        let settings = self.settings();
+    fn save_state(&self, settings: &gio::Settings) -> Result<(), glib::BoolError> {
         let (width, height) = self.default_size();
         settings.set_int("window-width", width)?;
         settings.set_int("window-height", height)?;

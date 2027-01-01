@@ -17,7 +17,9 @@
 //! now, tells the main thread through a channel what happens, at most four times a second, and at the end
 //! how it ended.
 
-use std::{fs::File, io, thread};
+use std::{fs::File, io, sync::mpsc, thread};
+
+use gtk::gio;
 
 use bench::{
     event::RunEvent,
@@ -49,6 +51,24 @@ pub(crate) enum Told {
     Events(Vec<RunEvent>),
     /// It has returned. Nothing comes after it.
     Ended(Ended),
+    /// It has returned too, without a beginning: it was asked to stop while it waited for the settings.
+    CalledOff,
+}
+
+/// Asks a test to stop, also while it waits for the settings.
+#[derive(Debug)]
+pub(crate) struct Stopper {
+    stop: Stop,
+    wakes: mpsc::Sender<()>,
+}
+
+impl Stopper {
+    /// Asks for it. It never waits.
+    pub(crate) fn ask(&self) {
+        self.stop.ask();
+        // Once the test has begun nobody listens there any more.
+        let _ = self.wakes.send(());
+    }
 }
 
 /// What a test runs on and with: this computer and its fio, but in a test.
@@ -58,6 +78,25 @@ pub(crate) struct Bench {
     pub(crate) fio: Fio,
     /// Writes a test file.
     pub(crate) writer: fn(&File, &Progress) -> Result<Written, WriteError>,
+    /// Waits until the settings that were applied are no longer on their way. It cannot be interrupted, so it has a
+    /// thread of its own: [`drain`].
+    pub(crate) drain: fn(),
+}
+
+/// Lets the `drain` of a [`Bench`] run on a thread of its own, which then calls `tell`.
+///
+/// # Errors
+///
+/// A thread cannot be started.
+pub(crate) fn drain(drain: fn(), tell: impl FnOnce() + Send + 'static) -> io::Result<()> {
+    let wait = move || {
+        drain();
+        tell();
+    };
+    thread::Builder::new()
+        .name("settings".to_owned())
+        .spawn(wait)?;
+    Ok(())
 }
 
 impl Bench {
@@ -66,6 +105,7 @@ impl Bench {
             root: Root::live("/"),
             fio: paths::fio(),
             writer: runner::fill,
+            drain: gio::Settings::sync,
         }
     }
 }
@@ -80,8 +120,9 @@ pub(crate) fn start(
     paths: Paths,
     test: Test,
     target: Target,
-) -> io::Result<(Stop, async_channel::Receiver<Told>)> {
+) -> io::Result<(Stopper, async_channel::Receiver<Told>)> {
     let stop = Stop::new();
+    let (wakes, woken) = mpsc::channel();
     let (told, receiver) = async_channel::unbounded();
     // The channel has no bound, so sending never waits. Nobody listens any more when the application has
     // ended.
@@ -90,14 +131,38 @@ pub(crate) fn start(
         let _ = events.send_blocking(Told::Events(batch));
     })?;
     let asked = stop.clone();
+    let written = wakes.clone();
     thread::Builder::new()
         .name("run".to_owned())
         .spawn(move || {
-            let result = run(&bench, &paths, test, &target, &asked, &pace);
+            // What was chosen just before the start can still be on its way to the drive that is measured.
+            let is_called_off = wait_for_settings(bench.drain, written, &woken, &asked);
+            let result = match is_called_off {
+                Ok(true) => None,
+                Ok(false) => Some(run(&bench, &paths, test, &target, &asked, &pace)),
+                Err(error) => Some(Err(StartError::Files(error))),
+            };
             pace.finish();
-            let _ = told.send_blocking(Told::Ended(result.map(Box::new)));
+            let _ = told.send_blocking(
+                result.map_or(Told::CalledOff, |result| Told::Ended(result.map(Box::new))),
+            );
         })?;
-    Ok((stop, receiver))
+    Ok((Stopper { stop, wakes }, receiver))
+}
+
+/// Waits until `drain` has returned, which it says with `written`, or the test is asked to `stop`, whichever is first:
+/// both wake it through `woken`. Gives whether the test is called off. A drain that returns later finds nobody.
+fn wait_for_settings(
+    drain: fn(),
+    written: mpsc::Sender<()>,
+    woken: &mpsc::Receiver<()>,
+    stop: &Stop,
+) -> io::Result<bool> {
+    self::drain(drain, move || {
+        let _ = written.send(());
+    })?;
+    let _ = woken.recv();
+    Ok(stop.is_asked())
 }
 
 fn run(

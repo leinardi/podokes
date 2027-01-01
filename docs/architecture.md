@@ -678,6 +678,17 @@ in GX52 and Cautes.
   runner looks again before it writes. "Run Again" makes a new target, of a place with the same
   filesystem and the same folder of it, because a drive that was plugged in again has another device
   number and mount ID.
+- **The settings are one object**, which the application owns and all that reads or changes them
+  uses (`src/application/saving.rs`). It is in the delayed mode of `GSettings`: a choice is in it at
+  once, and `apply()` writes it, at once without a test, and once the worker has returned with one.
+- **A write of the settings is followed by a drain**: `g_settings_sync`, which waits until nothing is
+  on its way any more, blocks and cannot be interrupted, so it has a thread of its own. The
+  application holds itself until it returns, also without a window. It gives no status, so a write
+  that failed is not noticed.
+- **A test starts with a drain of its own.** The worker waits for its end or for "Stop", whichever is
+  first, before it makes a record, a folder, a file or a job. A test that is stopped there ends
+  without a result, and a drain that ends later starts nothing. The drain is a part of `Bench`, so
+  that a check can hold it.
 - **What a run tells** goes from the runner through `Pacer` (`src/pacer.rs`) to the main thread: the
   first event at once, then what gathered in 250 ms as one batch, in order and complete. The end
   follows when the worker has returned, with the test files gone and the record on the disk; until
@@ -917,6 +928,7 @@ has no recording, because its computer is made up.
 | Real fio | Every job of the three tests, shortened, with io_uring and libaio, on a file in the build directory (`bench/tests/real_fio.rs`): in `meson test` of the Devel Flatpak on both architectures, and by hand with `PODOKES_FIO=/usr/bin/fio cargo test -p bench --test real_fio -- --ignored` |
 | Run records | Replay of recorded journals; a record cut off at every line loads as a failed run and never fails to load |
 | Application logic | Tests without a display: GSettings with the memory backend, list models |
+| The application on its window | `src/window/check.rs`, run by `scripts/demo-check.sh` with a fake fio and a computer that is made up; those of when the settings are written with the keyfile backend, each in directories of its own |
 | Interface | A development-only demo mode: the drives A to H of the brief, recorded or built by hand, and scripted runs behind the real interface. It is what the review controls of the prototype are, and it makes the screenshots |
 | The repository | The `meta` workspace |
 

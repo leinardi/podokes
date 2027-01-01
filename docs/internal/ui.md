@@ -247,6 +247,16 @@ and records the result in the research decisions.
     runs", in a dialog that is open too, until the test has ended. Looking, searching, comparing and
     copying work.
 
+Settled for M8 (maintainer, 2027-01-01):
+
+50. **No setting is written while a test runs**, since the file of the settings can be on the drive
+    that is measured. What is chosen meanwhile, in the Preferences or with a result that is open,
+    holds at once everywhere in the window, and is written once the test has ended, also when the
+    window was closed. A test that is started waits, as "Preparing", until choices made just before
+    are no longer on their way, and "Stop" does not wait for that: the page of the place is back at
+    once, without a result. Whether writing worked is not known, so nothing says that a choice is
+    saved.
+
 ### What a sustained write can say
 
 40. **A sustained write ends at one of three things**: a slowdown that is certain, the time, or the

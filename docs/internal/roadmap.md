@@ -1631,7 +1631,10 @@ checks as in M7. The tasks are one pull request, from `m8/grid`, and its CI run 
    with one after its worker has returned. A test waits for writes that were made before its start.
    - Done when: DW, plus checks in the real window show that nothing is written meanwhile, that the
      start waits and that "Stop" and closing do not, and that a second process finds the choice.
-     Each fails with its guard taken out.
+     Each fails with its guard taken out. **Done** on 2027-01-01: all of it holds. Six guards were
+     taken out, one at a time, and the check of each failed: no writing during a test, writing after
+     it, the wait of the start, "Stop" ending that wait, the look at "Stop" after it, and the
+     application staying until the drain returns.
 4. **(code) The widgets and the switch.** The grid, its tile with the bar, the switch in the head of
    the answer and the setting `quick-result-view`, on the page and in the dialog of a result.
    - Done when: DW, plus the switch keeps the focus, "Done" still has it when a test ends, and the

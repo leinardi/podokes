@@ -17,10 +17,7 @@
 //! the history is cleared, the support report, the keyboard shortcuts and "About Podokes".
 
 use adw::{prelude::*, subclass::prelude::*};
-use gtk::{
-    gio,
-    glib::{self, clone},
-};
+use gtk::glib::{self, clone};
 
 use super::{Window, imp, preferences::Preferences, report_dialog::ReportDialog};
 use crate::{
@@ -92,8 +89,7 @@ impl Window {
         let Some(app) = self.app() else {
             return;
         };
-        // The dialog gets settings of its own, whose handlers end with it.
-        let dialog = Preferences::new(gio::Settings::new(config::APP_ID));
+        let dialog = Preferences::new(app.settings().clone());
         dialog.follow(app.kept());
         self.open_from_menu(&dialog);
     }
