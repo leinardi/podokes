@@ -5,7 +5,8 @@ Install Podokes, run the first quick test, and read its result.
 ## Install
 
 Podokes is a Flatpak for x86-64 and for 64-bit ARM (aarch64). Its bundles are on the
-[releases page](https://github.com/leinardi/podokes/releases); it is not on Flathub.
+[releases page](https://github.com/leinardi/podokes/releases); it is not on Flathub. You need Flatpak,
+and no administrator rights: not to install it, and not to test a drive.
 
 1. Download `podokes-x86_64.flatpak`, or `podokes-aarch64.flatpak` for ARM.
 2. In the folder of the download, run:
@@ -50,6 +51,15 @@ A place that cannot be tested is listed too, and says why:
 | Read-only | The test needs to write a file, so this place cannot be tested |
 | No access | You have no permission to write there |
 
+### If your drive is not in the list
+
+- **You have just plugged it in**: some desktops mount a drive in a folder that did not exist when
+  Podokes started. The window then says that a drive plugged in now appears only after Podokes is
+  started again. Close it and open it again.
+- **It is mounted somewhere else**, such as `/data`: use **Test Another Folder…**.
+- **It has no partition yet, or a partition that is not mounted**: it is listed as "Not opened".
+  Podokes never formats or mounts a drive, so do that in Disks or Files first.
+
 ## Run the first test
 
 Press **Start Quick Test**, or Ctrl+Enter. The line below the button says how long it takes and how
@@ -60,8 +70,9 @@ A warning above the button says when the result may be lower than the drive can 
 uses the drive heavily or keeps the processor busy, the computer runs on battery, or it is in
 power-saver mode. You can start anyway.
 
-While the test runs, leave the computer alone if you can. **Stop**, or Ctrl+., ends it and keeps
-what was measured. Closing the window asks first, because the test cannot go on without it.
+While the test runs, leave the computer alone if you can. Podokes asks the desktop not to suspend it
+meanwhile. **Stop**, or Ctrl+., ends the test and keeps what was measured. Closing the window asks
+first, because the test cannot go on without it.
 
 ## Read the result
 

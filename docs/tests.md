@@ -80,6 +80,19 @@ these:
 This test needs the drive's own counters, so it cannot run on a network share or a ZFS pool. It
 cannot run on FAT either, where Linux would first fill the whole file with zeros. exFAT is fine.
 
+## When a test does not start
+
+Nothing was written then. The message says why:
+
+| It says | What to do |
+| --- | --- |
+| A test is already running | One test runs at a time, in the window and in the terminal together. Wait for it or stop it |
+| The previous test is still ending, or Podokes is still saving | Try again in a moment |
+| The place has less free than the test needs | Free the amount it names, or choose a smaller test file in the Preferences |
+| The filesystem takes no file larger than 4 GiB | This is FAT with a test file of 4 GiB. Choose a smaller one |
+| What is mounted at the place has changed | Another drive is there now. Check the place and start again |
+| Podokes could not find fio | In the Flatpak, install Podokes again. Otherwise install fio 3.41 or later |
+
 ## When a test does not finish
 
 | What happened | What you keep |

@@ -51,6 +51,22 @@ A verified value can still be lower than the drive can do. The remarks say when 
 Hints about the computer are beside them: a slot or a port that is slower than the drive, a USB 2.0
 connection, and encryption, whose cost is in the result.
 
+## Slower than the number on the box?
+
+The number on the box is usually that of large files with many requests at once: compare it with the
+two large figures, not with the rest of the table. If those are much lower too, look for the reason
+in this order:
+
+1. **The connection.** The result says when a slot, a port or USB 2.0 limits the drive. USB 2.0 alone
+   ends at about 40 MB/s, whatever the drive can do.
+2. **The computer.** Battery, power-saver mode and a busy processor slow fast drives down.
+3. **Encryption.** Its cost is in every value, and Podokes cannot measure without it.
+4. **Another program** that uses the drive, which gets a remark.
+5. **A full cache.** Many drives slow down during a long write. The
+   [sustained write](tests.md#sustained-write) shows when yours does.
+
+Podokes does not know what your drive was sold with, so it never calls a result good or bad.
+
 ## Noise from other programs
 
 Podokes measures the drive as it is at that moment, with everything else that uses it. In our

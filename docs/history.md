@@ -21,6 +21,15 @@ seconds for **Undo**.
 forever. It never deletes a baseline. "Clear History…" deletes everything at once, notes and baselines
 included, and cannot be undone.
 
+### Messages about old results
+
+| It says | What it means |
+| --- | --- |
+| Damaged | Part of what the test recorded cannot be read. What is left is shown, and not compared |
+| A result of a newer version | A newer Podokes recorded it. Update Podokes to see it again |
+| Notes and baselines cannot be read | Results are shown without them, and nothing in the history can be changed. Only "Clear History…" replaces their file |
+| Nothing is deleted: Podokes does not know every baseline | "Keep Results" waits, because it could delete a baseline. Choose the period again if that is fine |
+
 ## Comparing
 
 A **baseline** is the result you compare others with, one for each place and kind of test. Mark one
