@@ -16,9 +16,10 @@ The parts below were extracted from the prototype's source by one agent per area
 by string against it by a second; line references such as (Main 812-840) point into
 `art/prototype/Main.dc.html` and its sibling files as first exported, in commit `bc1ae19`, so any
 statement can be checked. Later exports moved the lines; the references were left as they are. The
-grid of a quick test, which the export of 2027-01-01 added, is not described here yet. Where the
-prototype was silent, inconsistent or a sample, the rules in [Decisions on the
-gaps](#decisions-on-the-gaps) apply and take precedence over the parts.
+grid of a quick test, which the export of 2027-01-01 added, is not described here yet, nor are the
+short labels it gives the result card and the text for forums ("SEQ1M Q8T1"). Where the prototype
+was silent, inconsistent or a sample, the rules in [Decisions on the gaps](#decisions-on-the-gaps)
+apply and take precedence over the parts.
 
 ## How to read this
 
