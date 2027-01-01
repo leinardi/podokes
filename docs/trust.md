@@ -15,6 +15,8 @@ before and after every measurement and compares them with what fio says it moved
 | **Not from the drive** | The drive counted less, so data came from memory. The value is struck through and never compared |
 | **Not verified** | Podokes could not check. The value may be right |
 
+In the grid of a quick test a question mark before the number stands for "Not verified".
+
 The gap between the first two is wide: when this was tried on seven drives, from a USB stick
 to NVMe, direct reads showed 100 % of their bytes on the counters, and reads from memory 1 to 4 %.
 
@@ -54,8 +56,9 @@ connection, and encryption, whose cost is in the result.
 ## Slower than the number on the box?
 
 The number on the box is usually that of large files with many requests at once: compare it with the
-two large figures, not with the rest of the table. If those are much lower too, look for the reason
-in this order:
+two large figures, or with the first row of the grid, and not with the other values. Podokes shows the
+[median, not the best repeat](tests.md#the-two-views-of-a-result), which takes a little off. If those
+two are much lower too, look for the reason in this order:
 
 1. **The connection.** The result says when a slot, a port or USB 2.0 limits the drive. USB 2.0 alone
    ends at about 40 MB/s, whatever the drive can do.

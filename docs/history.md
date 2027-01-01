@@ -14,6 +14,8 @@ nothing.
 - **mark it as the baseline** of its place;
 - run the same test again, share it, or delete it.
 
+A quick test opens in the [view](tests.md#the-two-views-of-a-result) you chose last, Details or Grid.
+
 **Select** lets you choose several results to compare or to delete. After a deletion you have 7
 seconds for **Undo**.
 
@@ -58,9 +60,11 @@ value that did not come from the drive.
 | Form | What it is |
 | --- | --- |
 | Image | A card of 800 × 450, light or dark, for a forum or a chat |
-| Text | A table that keeps its columns in the code block of a forum |
+| Text | A table that keeps its columns in the code block of a forum. A quick test has the short labels of its workloads, such as `SEQ1M Q8T1` |
 | JSON | Everything the test measured, for other programs |
 | CSV | One line for each repeat, or for each second of a sustained write, for a spreadsheet |
+
+The view changes nothing here: the image and the text are the same for Details and Grid.
 
 **What is in it**: the kind of test and its settings, the values with their repeats and remarks, the
 drive's model and connection, the filesystem, the date, and the versions of Podokes and fio.

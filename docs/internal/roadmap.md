@@ -1598,7 +1598,7 @@ slows down in a sustained write (9), and the decision on Flathub (10), which is 
 
 Planned on 2027-01-01, before tasks 9 and 10 of M7. People who come from Windows know disk
 benchmarks as such a grid, and the quick test already measures exactly its eight values. What to
-build is in [ui.md](ui.md#the-grid-of-a-quick-test), with the rules 45 to 49, from round 7 of the
+build is in [ui.md](ui.md#the-grid-of-a-quick-test), with the rules 45 to 50, from round 7 of the
 prototype. Nothing in M8 changes what is measured, so it needs no drive. DW stands for the same
 checks as in M7. The tasks are one pull request, from `m8/grid`, and its CI run is that of all.
 
@@ -1657,7 +1657,8 @@ checks as in M7. The tasks are one pull request, from `m8/grid`, and its CI run 
 6. **(code) What users read.** The pages on the tests, on trust and on the history, the picture in
    the listing and on the site, and the audit with the new rules and states.
    - Done when: DW, plus `make docs-build` has no warning, and `make screenshots` twice gives the
-     same files.
+     same files. **Done** on 2027-01-01: all of it holds. The pictures of the quick test have the
+     switch now.
 
 **The pairs of state and place that M8 adds**, in the form of the table of M3. `x` is the drive X of
 the prototype, "Scratch", which only this state has; it is not among the `testable` ones.

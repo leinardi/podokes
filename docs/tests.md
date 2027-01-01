@@ -27,12 +27,15 @@ write it with [fio](https://github.com/axboe/fio), and remove it afterwards.
 
 Four ways of working, each reading and writing:
 
-| Workload | What it stands for | Requests |
-| --- | --- | --- |
-| Large files, many requests at once | Copying big files at full speed | 1 MiB in order, 8 waiting |
-| Large files, one request at a time | Playing or loading one big file | 1 MiB in order, 1 waiting |
-| Small pieces, many requests at once | Heavy parallel work | 4 KiB at random, 32 waiting |
-| Small pieces, one request at a time | Starting programs, everyday responsiveness | 4 KiB at random, 1 waiting |
+| Workload | Short label | What it stands for | Requests |
+| --- | --- | --- | --- |
+| Large files, many requests at once | `SEQ1M Q8T1` | Copying big files at full speed | 1 MiB in order, 8 waiting |
+| Large files, one request at a time | `SEQ1M Q1T1` | Playing or loading one big file | 1 MiB in order, 1 waiting |
+| Small pieces, many requests at once | `RND4K Q32T1` | Heavy parallel work | 4 KiB at random, 32 waiting |
+| Small pieces, one request at a time | `RND4K Q1T1` | Starting programs, everyday responsiveness | 4 KiB at random, 1 waiting |
+
+The short label says the same as the last column: in order (`SEQ`) or at random (`RND`), the size of
+a request, how many are waiting (`Q`) and how many threads send them (`T`), which is always one.
 
 It has five rounds. Each writes a new test file, then reads it in the four ways for 3 seconds each,
 after a warm-up, and then writes in the four ways. A write ends after 512 MiB for large files, 128
@@ -46,6 +49,34 @@ the four ways.
 
 **On Btrfs** writing is measured twice: in a folder without copy-on-write, which shows what the drive
 can do, and with normal files, which cost more there. That writes up to 23 GB.
+
+### The two views of a result
+
+The switch at the top of a finished quick test changes how it is shown, not what was measured.
+Podokes remembers your choice for every quick test.
+
+- **Details** is the answer in words, and a table with every repeat, every remark and what is known
+  about the drive.
+- **Grid** is all values at a glance, in large numbers. Trust stays visible: a value that is in doubt
+  says so in its tile, and the line below the grid says whether the drive confirmed them.
+
+![The grid of a quick test: four workloads, reading and writing, each number on its bar](https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/quick-test-grid.png)
+
+**How to read the bar.** It has one scale for every drive, for reading and for writing, so you can
+compare any two bars. Each sixth of the tile is ten times the speed:
+
+| The bar ends at | Speed |
+| --- | --- |
+| Half of the tile | 100 MB/s |
+| Two thirds | 1,000 MB/s |
+| Five sixths | 10,000 MB/s |
+
+So a bar that is only a little longer can mean a much faster drive. Look at the number for how much.
+
+**Why the number can be lower than elsewhere.** Podokes shows the median of the repeats, which is
+what the drive does usually, and not the best repeat. The best one is in Details, as the highest
+value beside the median. How many requests wait and how many threads send them changes the number too,
+so compare only values with the same short label.
 
 ## Block Sizes
 
