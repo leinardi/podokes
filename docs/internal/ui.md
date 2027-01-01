@@ -15,11 +15,9 @@ index](research/README.md#interface), with every other decision behind it.
 The parts below were extracted from the prototype's source by one agent per area and checked string
 by string against it by a second; line references such as (Main 812-840) point into
 `art/prototype/Main.dc.html` and its sibling files as first exported, in commit `bc1ae19`, so any
-statement can be checked. Later exports moved the lines; the references were left as they are. The
-grid of a quick test, which the export of 2027-01-01 added, is not described here yet, nor are the
-short labels it gives the result card and the text for forums ("SEQ1M Q8T1"). Where the prototype
-was silent, inconsistent or a sample, the rules in [Decisions on the gaps](#decisions-on-the-gaps)
-apply and take precedence over the parts.
+statement can be checked. Later exports moved the lines; the references were left as they are. Where
+the prototype was silent, inconsistent or a sample, the rules in [Decisions on the
+gaps](#decisions-on-the-gaps) apply and take precedence over the parts.
 
 ## How to read this
 
@@ -270,6 +268,28 @@ and records the result in the research decisions.
     It is shown with its course and a note that says so, unless its seconds themselves show a gap:
     then rule 41 holds. Which limit ended it is said only when the report shows that one alone was
     reached.
+
+### The two views of a quick test
+
+Settled for M8 (maintainer, 2027-01-01). What the grid shows is in [its
+part](#the-grid-of-a-quick-test).
+
+45. **Two views of one result.** A finished quick test has the views "Details", the default, and
+    "Grid". The switch is in the head of the result, and the choice is remembered for every quick
+    test. The view changes nothing else: what is measured, compared, shared or told by the command
+    line is the same in both.
+46. **The grid has no value of its own.** Its numbers, marks and sentences are those of the results
+    table. The number is the median, and the grid says that it is not the best repeat.
+47. **One fixed scale for the bar**: `fill = log10(MB/s × 10) / 6`, limited to 0 to 1, from the
+    median. It is the same for every drive, row and direction, so that two bars can always be
+    compared. The bars are in the grid only, not in Details, the shared image or the command line.
+48. **Trust stays visible.** Whether the values can be trusted is said below the grid before how to
+    read it, and a value that is in doubt says so in its tile. Less than in Details may be said
+    there, never more.
+49. **The short labels** are `SEQ1M Q8T1`, `SEQ1M Q1T1`, `RND4K Q32T1` and `RND4K Q1T1`, in the
+    grid, the shared image and the text for forums. They are not translated. "T1" is true of every
+    job of Podokes, which has one thread, and keeps its numbers from being compared with those of
+    many threads.
 
 ### What was decided otherwise
 
@@ -852,8 +872,8 @@ Notes 91)
 
 The review control "Show" (an AdwComboRow with a search field, in the group "State", with the
 description "Puts Podokes into a state of the brief, on this drive where it can. A test then goes
-on live. Comparisons use the drives that have the runs.") puts the prototype into one of 55
-states. (Main 335-336, 538-554, 1760)
+on live. Comparisons use the drives that have the runs.") puts the prototype into one of 71
+states, 16 of them (56 to 71) since round 7. (Main 335-336, 538-554, 1760)
 
 Every state starts from the same base: the place page of the drive chosen under "Drive", the
 seeded history of its machine, every USB drive plugged in, no test, no dialog, no toast, no
@@ -988,6 +1008,31 @@ of the [roadmap](roadmap.md#m5-the-sustained-write) has the pairs.
 
 51. "Dialogs · Preferences". 52. "Dialogs · Support report". 53. "Dialogs · Keyboard shortcuts".
 54. "Dialogs · About". Each opens its dialog over the place page. (Main 1283-1286)
+
+**Grid**
+
+Since round 7. Each has chosen [the grid](#the-grid-of-a-quick-test), and every state before these
+shows Details.
+
+56. "Grid · Finished": as state 12.
+57. "Grid · A very fast drive": a complete quick test on "Scratch", a drive X that only this state
+    has (Samsung SSD 9100 PRO 4TB, NVMe, PCIe 5.0), with 14,722 MB/s as its highest value.
+58. "Grid · A slow drive, values below 1": a complete quick test, forced to D.
+59. "Grid · An older result from the history": the latest complete quick test in its dialog, over
+    History.
+60. "Grid · Compared with the baseline": as state 13, with two values that are slower.
+61. "Grid · Marked values": forced to A's "Home"; values limited by the processor, one that varied a
+    lot, and two measured while other programs used the drive.
+62. "Grid · Values not from the drive": as state 15.
+63. "Grid · Cannot be verified": a complete quick test, forced to F.
+64. "Grid · Btrfs, a second value for writing": a complete quick test, forced to C.
+65. "Grid · Reading only": a complete quick test that only reads.
+66. "Grid · One workload": a complete quick test of small pieces, one request at a time.
+67. "Grid · Stopped, fewer repeats": as state 16.
+68. "Grid · Stopped in the first round, values missing": stopped at 13 % of its time.
+69. "Grid · Failed, drive unplugged": as state 17.
+70. "Grid · Chosen, while a test runs": as state 10, where nothing differs: no switch, no grid.
+71. "Grid · Chosen, a Block Sizes result": as state 27, which has no switch either.
 
 ### Review controls (prototype only, not part of Podokes)
 
@@ -1691,9 +1736,9 @@ There is no score and no colour for good or bad (research README, "Interface").
 
 The first note under the figures, when the run has at least one value (Main 1048-1054; Notes 54):
 
-- **Verified** (check glyph): "Verified." "The drive’s own counters confirm that all {n} values came
-  from the drive." With one value: "… confirm that the value came from the drive." A quiet line:
-  neutral glyph, no colour.
+- **Verified** (check glyph): "Verified." "The drive’s own counters confirm that all {n} values
+  came from the drive." With one value: "… confirm that the value came from the drive." With two:
+  "… confirm that both values came from the drive." A quiet line: neutral glyph, no colour.
 - **Not from the drive** (cross, error colour): "{n} value(s) did not come from the drive." "They
   are struck through and never compared. The table says which." Example: "2 values did not come
   from the drive."
@@ -1798,6 +1843,131 @@ result dialog is described in its own part.
   whether the temporary file was removed or is still there.
 - "Save Support Report…" is on the page only. A test that could not start is no result, so the
   dialog of a result never has it.
+
+### The grid of a quick test
+
+A second view of a finished quick test, for people who know disk benchmarks as a grid of large
+numbers: four rows, reading and writing (`ResultGrid.dc.html`, and "Quick test, the grid view" in
+`Notes.dc.html`, of round 7). The rules are 45 to 49. Where this part says something else than the
+prototype, this part holds.
+
+#### The switch
+
+An `AdwToggleGroup` at the end of the head of the answer, with the accessible name "View of the
+result" and two toggles with an icon and a label:
+
+- "Details" (`view-list-symbolic`), tooltip "The answer, and a table with every repeat".
+- "Grid" (`view-grid-symbolic`), tooltip "All values at a glance".
+
+It is there for a quick test that is over and has a value, also when what followed the test in the
+application broke off. It is not there on the page of a running test, where an older result that is
+opened meanwhile has it, nor for block sizes and a sustained write. In a narrow window it is below
+the title.
+
+- The choice is the setting `quick-result-view`, `details` or `grid`. It applies to every finished
+  quick test at once, on the page and in an open dialog, and after a restart. It has no row in
+  Preferences, and "Reset to Defaults" leaves it alone, since it is no setting of a test.
+- Tab reaches the switch first in the result, the arrow keys move between the toggles, and the
+  toggle keeps the focus when the view changes. When a test ends, "Done" has the focus in both
+  views. The grid holds no controls. The switch has no shortcut.
+
+#### What the view changes
+
+In the grid view the grid takes the place of the two figures with their caption, of the notes of the
+answer and of the results table with its notes. The head, the body of a stopped or failed test and
+the actions are the same. The rows of the table that were open are still open when Details is shown
+again. Below the grid and its notes is a dimmed line: "Details has every repeat, and more about this
+drive and the test."
+
+#### Rows and tiles
+
+The head has three cells: how often was measured, "Reading, MB/s" and "Writing, MB/s". The first is
+
+- "One measurement each" for a test with one round;
+- "Median of {n} repeats" when every value that is shown has all its repeats;
+- "Median of the finished repeats" otherwise.
+
+A row has the short label, large and monospace, always from left to right; below it the plain name,
+word for word that of the table; and two tiles. The tooltip of the label is "Sequential · 1 MiB ·
+queue depth 8 · 1 thread. Copying big files at full speed." All four rows are always there, so that
+each number keeps its place. In a narrow window the label is above its two tiles.
+
+A tile has the number of the table's cell, without a unit, on a quiet background. Below it, each on
+its own line when it applies:
+
+1. On Btrfs, for writing: "Normal files {v} MB/s", struck through when that value came from memory.
+   Below it is the doubt of that value, "Not from the drive" or "Not verified", unless the value of
+   the drive says the same one, and "{k} of {n} repeats" when it has fewer than that value.
+2. The marks of the value, each with its glyph: "Not from the drive", "Limited by the processor",
+   "Varied a lot, {min}–{max}", "Other programs used the drive".
+3. "{k} of {n} repeats", when it has fewer than the test has rounds.
+
+- **Not verified**, whatever the reason: a question mark before the number. The bar stays.
+- **Not from the drive**: the number is struck through and dimmed. The tile has an outline and no
+  bar, since the value has no place on the scale.
+- **No value**: an outline, a dash and the reason of the table: "Reading only", "Not part of this
+  test" or "Not measured".
+
+#### The bar
+
+Each tile fills from its start, behind the number, by rule 47: empty at 0.1 MB/s or less, full at
+100,000 MB/s, and a sixth more for every ten times the speed.
+
+| MB/s | 0.022 | 0.1 | 19 | 70 | 669 | 3,325 | 14,722 | 100,000 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Filled | 0 % | 0 % | 38 % | 47 % | 64 % | 75 % | 86 % | 100 % |
+
+It is at least 3 px wide, so a very slow value still has the start of its bar, and looks different
+from a missing one. On Btrfs it is always the bar of the drive's value. It is the colour of the text
+at 15 %, and at 28 % in high contrast, with a straight end: never the accent colour, which can be
+green or red and would look like progress. It fills from the right in a mirrored window, and it is
+not animated.
+
+#### The notes below the grid
+
+Only what is needed to read the numbers, in this order, each when it applies. A sentence that
+Details has is the same one here.
+
+1. **Damaged record**: the note "Damaged:" of Details, word for word. Nothing is said to be confirmed
+   beyond it.
+2. **Trust**:
+   - all values verified, or not verified: the lines of Details;
+   - values from memory: "{n} values did not come from the drive." "They came mostly from memory, so
+     they say nothing about its speed." When all other values are verified, "The drive’s own counters
+     confirm the other {n}." follows. When some are not, the line of Details for those follows
+     instead.
+3. **Not saved**: the warning "This result was not saved:" of Details.
+4. **How to read it**, always: "Measured once.", "The median of {n} repeats, not the best one." or
+   "The median of the finished repeats, not the best one.", chosen as the head of the first column.
+   Then "The bar has the same scale for every drive: each sixth of the tile is ten times the speed,
+   so a little longer can be a lot faster."
+5. **Limit**: the note "Limit:", whenever Details has it, whatever the repeats and the end. A last
+   job that was cut short can count as a whole repeat.
+6. **Reached indirectly**: "This folder is reached indirectly, which makes small pieces much slower
+   than the drive is."
+7. **Remarks**, one line for each kind, whatever the number of its values:
+   - "Where the processor was the limit, the drive can probably do more."
+   - "Where the repeats varied a lot, only very large differences can be seen."
+   - "Values measured while other programs used the drive are probably too low."
+8. **Btrfs**, when writing was measured: "The large number and the bar are what the drive can do.
+   Below them is what normal files get on Btrfs."
+9. **Baseline**, only when a value is faster or slower: "Compared with the baseline:" and the
+   summary of Details, for example "slower in 2, no meaningful difference in 6 of 8 values."
+
+- **What is counted** is every value that was measured, those of normal files on Btrfs too, as
+  Details counts: 12 for a whole test on Btrfs.
+- A remark that only a value of normal files has gets its line here, as it does in the notes of the
+  table. The remarks of a value from memory are in its tile only.
+- Everything else is left to Details: the names of the values that a remark is about, the size of
+  the test file, the hints about the drive, "Fewer repeats:", "Reading only:", and the baseline where
+  there is none, where nothing differs or where it cannot be compared.
+
+#### For a screen reader
+
+The grid is a table named "Results in MB/s", with row and column headers. A row is "Large files, many
+requests at once. SEQ1M Q8T1: sequential, 1 MiB, queue depth 8, 1 thread." A tile is the sentence of
+the table's cell, unchanged. What is visible in a tile is hidden from it, so that nothing is read
+twice, and the bar has no role and no value.
 
 ### Reading only
 
@@ -3252,7 +3422,7 @@ translated (brief 15). Parts, top to bottom:
 3. **Body**, by kind:
    - **Quick test**: a grid with the headers "Median of {n} repeats, MB/s", "Reading", "Writing" and
      the four workloads, each with its short name ("Large files, many at once") and, in small
-     monospace, its code ("SEQ 1 MiB Q8", "SEQ 1 MiB Q1", "RND 4 KiB Q32", "RND 4 KiB Q1"). Each
+     monospace, its code ("SEQ1M Q8T1", "SEQ1M Q1T1", "RND4K Q32T1", "RND4K Q1T1"; rule 49). Each
      value in bold with tabular figures, or "—"; under it in small dimmed type "Not from the drive"
      (the value struck through and dimmed), "{k} of {n} repeats", or for writing on Btrfs "Normal
      files {v}". No ranges (Main 1130-1136; ResultCard 33-42; Main 430-433).
@@ -3346,13 +3516,13 @@ Samsung SSD 990 PRO 4TB · NVMe, PCIe 3.0 · ext4, encrypted · 1 GB test file
 Median of 5 repeats, MB/s (range)
                                          Reading             Writing
 Large files, many at once    3,292 (3,252–3,331) 3,497 (3,469–3,532)
-  SEQ 1 MiB Q8
+  SEQ1M Q8T1
 Large files, one at a time   2,075 (2,044–2,094) 2,321 (2,301–2,346)
-  SEQ 1 MiB Q1
+  SEQ1M Q1T1
 Small pieces, many at once         662 (649–676)       300 (293–309)
-  RND 4 KiB Q32
+  RND4K Q32T1
 Small pieces, one at a time     69.3 (67.2–70.5)       156 (154–160)
-  RND 4 KiB Q1
+  RND4K Q1T1
 
 Verified with the drive’s own counters.
 Measured with fio 3.43.
