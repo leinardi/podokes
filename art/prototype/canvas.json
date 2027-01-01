@@ -2,19 +2,100 @@
   "v": 3,
   "attachments": {},
   "boards": {
-    "Compare.dc.html": {"h": 700, "title": "Comparison (component of Main)", "w": 880, "x": 880, "y": 2283},
-    "Graph.dc.html": {"h": 420, "title": "Graph (component of RunView and Compare)", "w": 880, "x": 2776, "y": 1263},
-    "Main.dc.html": {"h": 920, "is_interactive": true, "title": "Podokes, interactive prototype", "w": 1716, "x": 0, "y": 0},
-    "Notes.dc.html": {"h": 6800, "title": "Design notes", "w": 900, "x": 1796, "y": 0},
-    "ResultCard.dc.html": {"h": 450, "title": "Result card (component of Main)", "w": 800, "x": 0, "y": 2283},
-    "ResultTable.dc.html": {"h": 520, "title": "Results table (component of RunView)", "w": 880, "x": 0, "y": 3103},
-    "RunView.dc.html": {"h": 900, "title": "Run view (component of Main)", "w": 880, "x": 0, "y": 1263}
+    "Compare.dc.html": {
+      "h": 700,
+      "title": "Comparison (component of Main)",
+      "w": 880,
+      "x": 880,
+      "y": 2283
+    },
+    "Graph.dc.html": {
+      "h": 420,
+      "title": "Graph (component of RunView and Compare)",
+      "w": 880,
+      "x": 2776,
+      "y": 1263
+    },
+    "Main.dc.html": {
+      "h": 920,
+      "is_interactive": true,
+      "title": "Podokes, interactive prototype",
+      "w": 1716,
+      "x": 0,
+      "y": 0
+    },
+    "Notes.dc.html": {
+      "h": 9760,
+      "title": "Design notes",
+      "w": 900,
+      "x": 1796,
+      "y": 0
+    },
+    "ResultCard.dc.html": {
+      "h": 450,
+      "title": "Result card (component of Main)",
+      "w": 800,
+      "x": 0,
+      "y": 2283
+    },
+    "ResultTable.dc.html": {
+      "h": 520,
+      "title": "Results table (component of RunView)",
+      "w": 880,
+      "x": 0,
+      "y": 3103
+    },
+    "RunView.dc.html": {
+      "h": 900,
+      "title": "Run view (component of Main)",
+      "w": 880,
+      "x": 0,
+      "y": 1263
+    },
+    "ResultGrid.dc.html": {
+      "h": 420,
+      "title": "Result grid (component of RunView)",
+      "w": 880,
+      "x": 880,
+      "y": 3103
+    }
   },
-  "createdOnFiles": {"at": "2026-12-20T20:46:20Z", "v": 1},
-  "designSystems": [{"artifact": "https://claude.ai/artifact/PGx7ga7fDxeqyXTEZbV3Z2", "copiedAt": "2026-12-20T20:46:20Z", "namespace": "adw", "title": "Adwaita Design System", "version": "1795115354-8302"}],
-  "launch": {"file": "Main.dc.html", "view": "focused"},
-  "notes": {"components": {"kind": "title1", "maxW": 2800, "text": "Components drawn with live data inside Main", "x": 0, "y": 1000}},
-  "order": ["Main.dc.html", "Notes.dc.html", "RunView.dc.html", "ResultTable.dc.html", "Graph.dc.html", "ResultCard.dc.html", "Compare.dc.html"],
+  "createdOnFiles": {
+    "at": "2026-12-20T20:46:20Z",
+    "v": 1
+  },
+  "designSystems": [
+    {
+      "artifact": "https://claude.ai/artifact/PGx7ga7fDxeqyXTEZbV3Z2",
+      "copiedAt": "2026-12-20T20:46:20Z",
+      "namespace": "adw",
+      "title": "Adwaita Design System",
+      "version": "1795115354-8302"
+    }
+  ],
+  "launch": {
+    "file": "Main.dc.html",
+    "view": "focused"
+  },
+  "notes": {
+    "components": {
+      "kind": "title1",
+      "maxW": 2800,
+      "text": "Components drawn with live data inside Main",
+      "x": 0,
+      "y": 1000
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Notes.dc.html",
+    "RunView.dc.html",
+    "ResultTable.dc.html",
+    "ResultGrid.dc.html",
+    "Graph.dc.html",
+    "ResultCard.dc.html",
+    "Compare.dc.html"
+  ],
   "pages": [],
   "title": "Podokes prototype"
 }

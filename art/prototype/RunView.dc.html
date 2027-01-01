@@ -78,6 +78,7 @@ body{margin:0}
           <span class="caption pk-dim">{{rv.v.caption}}</span>
           <h2 class="title-2" style="margin: 0">{{rv.v.title}}</h2>
         </div>
+        <sc-if value="{{rv.v.hasViews}}" hint-placeholder-val="{{ false }}"><div class="pk-views"><x-import component-from-global-scope="Adw.ToggleGroup" items="{{rv.v.viewItems}}" selected="{{rv.v.viewSel}}" on-select="{{rv.v.onView}}" label="View of the result"></x-import></div></sc-if>
       </div>
       <sc-if value="{{rv.v.hasSentence}}" hint-placeholder-val="{{ false }}"><p class="pk-sentence">{{rv.v.sentence}}</p></sc-if>
       <sc-if value="{{rv.v.hasText}}" hint-placeholder-val="{{ false }}"><p class="body">{{rv.v.text}}</p></sc-if>
@@ -96,11 +97,13 @@ body{margin:0}
           <span class="caption pk-dim">{{rv.v.figsNote}}</span>
         </div>
       </sc-if>
+      <sc-if value="{{rv.hasGrid}}" hint-placeholder-val="{{ false }}"><dc-import name="ResultGrid" g="{{rv.grid}}" hint-size="100%,400px"></dc-import></sc-if>
       <div class="pk-notes">
         <sc-for list="{{rv.v.notes}}" as="n" hint-placeholder-count="1">
           <div class="{{n.cls}}"><span class="pk-note-icon" aria-hidden="true"><svg viewBox="0 0 12 12" width="16" height="16"><path class="{{n.gcls}}" d="{{n.gd}}"></path></svg></span><span><b>{{n.lead}}</b> {{n.text}}</span></div>
         </sc-for>
       </div>
+      <sc-if value="{{rv.v.hasMore}}" hint-placeholder-val="{{ false }}"><p class="caption pk-dim">Details has every repeat, and more about this drive and the test.</p></sc-if>
       <div class="pk-verdict-acts">
         <sc-if value="{{rv.v.showDone}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Button" label="Done" shape="pill" variant="suggested" on-click="{{rv.v.onDone}}"></x-import></sc-if>
         <sc-if value="{{rv.v.showAgain}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Button" label="Run Again" shape="pill" disabled="{{rv.v.againDisabled}}" on-click="{{rv.v.onAgain}}"></x-import></sc-if>

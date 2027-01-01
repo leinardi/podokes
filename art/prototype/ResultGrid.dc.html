@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Podokes result grid</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="ds/adw/components/bundle.css">
+<link rel="stylesheet" href="podokes.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+  <div class="adw-root pk-placeholder-art" style="width: 880px">
+    <p class="title-3">Result grid</p>
+    <p class="body">The second view of a finished quick test: the same eight values, large, each on a bar with one scale for every drive, under the short technical labels and the plain names. Anything that matters for reading a value stands in its tile as a glyph and words. Drawn with live data inside Main.</p>
+  </div>
+</sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
+  <div class="pk-grid" role="table" aria-label="Results in MB/s">
+    <div class="pk-grid-row" role="row">
+      <span class="pk-grid-cap" role="columnheader">{{g.cap}}</span>
+      <span class="pk-grid-h" role="columnheader">Reading, MB/s</span>
+      <span class="pk-grid-h" role="columnheader">Writing, MB/s</span>
+    </div>
+    <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="4">
+      <div class="pk-grid-row" role="row">
+        <div class="pk-grid-wl" role="rowheader" title="{{r.tip}}">
+          <span class="pk-sr">{{r.sr}}</span>
+          <span class="pk-grid-lab" aria-hidden="true"><bdo dir="ltr">{{r.lab}}</bdo></span>
+          <span class="pk-grid-name" aria-hidden="true">{{r.name}}</span>
+        </div>
+        <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="2">
+          <div class="{{c.cls}}" role="cell" title="{{c.tip}}">
+            <sc-if value="{{c.hasBar}}" hint-placeholder-val="{{ true }}"><span class="pk-tile-bar" style="{{c.barStyle}}" aria-hidden="true"></span></sc-if>
+            <span class="pk-sr">{{c.sr}}</span>
+            <span class="{{c.numCls}}" aria-hidden="true"><sc-if value="{{c.hasUnk}}" hint-placeholder-val="{{ false }}"><span class="pk-mark"><svg viewBox="0 0 12 12"><path class="{{c.unkGcls}}" d="{{c.unkGd}}"></path></svg></span></sc-if><b>{{c.value}}</b></span>
+            <sc-if value="{{c.hasAlt}}" hint-placeholder-val="{{ false }}"><span class="pk-tile-alt" aria-hidden="true">Normal files <b>{{c.alt}}</b></span></sc-if>
+            <sc-for list="{{c.words}}" as="w" hint-placeholder-count="0"><span class="{{w.cls}}" aria-hidden="true"><sc-if value="{{w.hasG}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 12 12"><path class="{{w.gcls}}" d="{{w.gd}}"></path></svg></sc-if><span>{{w.t}}<sc-if value="{{w.hasR}}" hint-placeholder-val="{{ false }}">, <span class="pk-range2">{{w.r}}</span></sc-if></span></span></sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"g":{"editor":null},"$preview":{"width":880,"height":420}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var g = this.props.g;
+    return { g: g || { rows: [] }, has: !!g, empty: !g };
+  }
+}
+</script>
+</body>
+</html>

@@ -427,10 +427,10 @@ function gl(k) { var g = GL[k] || GL.info; return { gd: g.d, gcls: 'pk-g' + (g.f
 
 /* ---------- the workloads of the quick test ---------- */
 var WL = [
-  { title: 'Large files, many requests at once', tech: 'Sequential · 1 MiB · queue depth 8', what: 'Copying big files at full speed.', short: 'large files, many at once', txt: 'SEQ 1 MiB Q8', seq: true, qd: 8, bs: '1M', rw: ['read', 'write'] },
-  { title: 'Large files, one request at a time', tech: 'Sequential · 1 MiB · queue depth 1', what: 'Playing or loading one big file.', short: 'large files, one at a time', txt: 'SEQ 1 MiB Q1', seq: true, qd: 1, bs: '1M', rw: ['read', 'write'] },
-  { title: 'Small pieces, many requests at once', tech: 'Random · 4 KiB · queue depth 32', what: 'Heavy parallel work.', short: 'small pieces, many at once', txt: 'RND 4 KiB Q32', seq: false, qd: 32, bs: '4k', rw: ['randread', 'randwrite'] },
-  { title: 'Small pieces, one request at a time', tech: 'Random · 4 KiB · queue depth 1', what: 'Starting programs, everyday responsiveness.', short: 'small pieces, one at a time', txt: 'RND 4 KiB Q1', seq: false, qd: 1, bs: '4k', rw: ['randread', 'randwrite'] }
+  { title: 'Large files, many requests at once', tech: 'Sequential · 1 MiB · queue depth 8', what: 'Copying big files at full speed.', short: 'large files, many at once', txt: 'SEQ1M Q8T1', seq: true, qd: 8, bs: '1M', rw: ['read', 'write'] },
+  { title: 'Large files, one request at a time', tech: 'Sequential · 1 MiB · queue depth 1', what: 'Playing or loading one big file.', short: 'large files, one at a time', txt: 'SEQ1M Q1T1', seq: true, qd: 1, bs: '1M', rw: ['read', 'write'] },
+  { title: 'Small pieces, many requests at once', tech: 'Random · 4 KiB · queue depth 32', what: 'Heavy parallel work.', short: 'small pieces, many at once', txt: 'RND4K Q32T1', seq: false, qd: 32, bs: '4k', rw: ['randread', 'randwrite'] },
+  { title: 'Small pieces, one request at a time', tech: 'Random · 4 KiB · queue depth 1', what: 'Starting programs, everyday responsiveness.', short: 'small pieces, one at a time', txt: 'RND4K Q1T1', seq: false, qd: 1, bs: '4k', rw: ['randread', 'randwrite'] }
 ];
 var DIRS = ['reading', 'writing'];
 var KIB = [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384];
@@ -469,11 +469,14 @@ var DRV = {
   H: { model: 'KIOXIA KBG40ZNS512G', size: '512 GB', conn: 'NVMe, PCIe 3.0', icon: 'drive-harddisk', fileMB: 1024, f: 1, c: 3.5, cb: 1.9, p99: 2.2, jit: 0.02, link: 'fast',
     cells: [[{ m: 2280, sp: .015 }, { m: 1640, sp: .02 }], [{ m: 1510, sp: .02 }, { m: 1390, sp: .02 }], [{ m: 498, sp: .03, cpu: true }, { m: 356, sp: .03 }], [{ m: 52, sp: .03 }, { m: 131, sp: .03 }]],
     blk: { r: [150, 2290, 260], w: [130, 1650, 240], sp: .02 } },
+  X: { model: 'Samsung SSD 9100 PRO 4TB', size: '4 TB', conn: 'NVMe, PCIe 5.0', icon: 'drive-harddisk', fileMB: 1024, f: 1, c: 3.5, cb: 1.9, p99: 2, jit: 0.02, link: 'fast',
+    cells: [[{ m: 14722, sp: .01 }, { m: 13408, sp: .012 }], [{ m: 9870, sp: .015 }, { m: 10940, sp: .012 }], [{ m: 1184, sp: .02, cpu: true }, { m: 967, sp: .03, cpu: true }], [{ m: 86.9, sp: .03 }, { m: 230, sp: .025 }]],
+    blk: { r: [330, 14700, 420], w: [310, 13400, 400], sp: .02 } },
   G1: { model: 'WDC WD20EZAZ-00G', size: '2 TB', conn: 'SATA, 6 Gb/s', icon: 'drive-harddisk' },
   G2: { model: 'SD Card Reader', size: '64 GB', conn: 'USB 2.0, 480 Mb/s', usb: true, icon: 'drive-removable-media' },
   G3: { model: 'ST2000DM008-2FR102', size: '2 TB', conn: 'SATA, 6 Gb/s', icon: 'drive-harddisk' }
 };
-var DRIVE_ORDER = ['A', 'B', 'C', 'D', 'E', 'F', 'N', 'H'];
+var DRIVE_ORDER = ['A', 'B', 'C', 'D', 'E', 'F', 'N', 'H', 'X'];
 /* the sustained write: drop point in MB, and the limit the brief uses for that drive */
 var SUST_DROP = { A: 100000, D: 180, H: 20000 };
 /* the default limit: a time, with a cap on the amount: at most a share of the drive's capacity, and never so much that less than 10 % of the free space remains */
@@ -541,6 +544,10 @@ var PRESETS = [
   ['leftover', 'Start · A test file from last time was removed'],
   ['file', 'Quick · Writing the test file'], ['running', 'Quick · Running'], ['stopping', 'Quick · Stopping'], ['done', 'Quick · Finished'],
   ['done-base', 'Quick · Finished, compared with the baseline'], ['no-base', 'Quick · Finished, no baseline yet'], ['mem', 'Quick · Values not from the drive'], ['stopped', 'Quick · Stopped by the user'],
+  ['g-done', 'Grid · Finished'], ['g-fast', 'Grid · A very fast drive'], ['g-slow', 'Grid · A slow drive, values below 1'], ['g-hist', 'Grid · An older result from the history'], ['g-base', 'Grid · Compared with the baseline'],
+  ['g-marks', 'Grid · Marked values'], ['g-mem', 'Grid · Values not from the drive'], ['g-unk', 'Grid · Cannot be verified'], ['g-btrfs', 'Grid · Btrfs, a second value for writing'],
+  ['g-read', 'Grid · Reading only'], ['g-one', 'Grid · One workload'], ['g-stop', 'Grid · Stopped, fewer repeats'], ['g-early', 'Grid · Stopped in the first round, values missing'], ['g-fail', 'Grid · Failed, drive unplugged'],
+  ['g-run', 'Grid · Chosen, while a test runs'], ['g-none', 'Grid · Chosen, a Block Sizes result'],
   ['f-unplug', 'Failure · Drive unplugged'], ['f-full', 'Failure · Drive became full'], ['f-read', 'Failure · Read error'], ['f-write', 'Failure · Write error'], ['f-nostart', 'Failure · Could not start'],
   ['closing', 'Window · Closing during a test'], ['gone', 'Window · Drive unplugged while selected'], ['plugged', 'Window · Drive plugged in while a result is shown'],
   ['b-setup', 'Block sizes · Before the start'], ['b-run', 'Block sizes · Running'], ['b-done', 'Block sizes · Finished'],
@@ -552,6 +559,8 @@ var PRESETS = [
   ['share', 'Share · A quick test'], ['share-b', 'Share · Block sizes'], ['share-s', 'Share · A sustained write'], ['share-t', 'Share · Text for forums'], ['share-v', 'Share · fio version missing'],
   ['prefs', 'Dialogs · Preferences'], ['report', 'Dialogs · Support report'], ['keys', 'Dialogs · Keyboard shortcuts'], ['about', 'Dialogs · About']
 ];
+/* the grid shown on states that exist already */
+var GRID_AS = { 'g-done': 'done', 'g-base': 'done-base', 'g-mem': 'mem', 'g-stop': 'stopped', 'g-fail': 'f-unplug', 'g-run': 'running', 'g-none': 'b-done' };
 var SIZE_ITEMS = ['Automatic', '64 MB', '256 MB', '1 GB', '4 GB'];
 var SIZE_MB = [0, 64, 256, 1024, 4096];
 var KIND = { quick: 'Quick test', blocks: 'Block sizes', sust: 'Sustained write' };
@@ -603,6 +612,7 @@ function val(run, row, dir, k, alt) {
   var c = d.cells[row][dir];
   if (run.rf && run.rf[row]) f *= run.rf[row][dir];
   if (run.portal && row >= 2) f *= 0.42;
+  if (run.bi && run.bi[row + '-' + dir] && !alt) return run.bi[row + '-' + dir][k % 5] * f;
   if (c.bi && !alt) return c.bi[k % 5] * f;
   var m = alt ? c.alt : c.m, p = PAT[(row * 2 + dir) % 4][k % 5] * (k >= 5 ? 0.7 : 1);
   return m * (1 + c.sp * p) * f;
@@ -964,6 +974,43 @@ function buildTable(s, run, t, live, self) {
   });
   return { rows: rows, writeHead: run.btrfs ? 'Writing · drive / normal files' : 'Writing', notes: tableNotes(run, t, live), hasFoot: true };
 }
+/* the bar of a tile: one fixed logarithmic scale for every drive, empty at 0.1 MB/s, full at 100,000 */
+function barFill(mbs) { return mbs > 0 ? Math.max(0, Math.min(1, Math.log10(mbs * 10) / 6)) : 0; }
+/* the grid: the cells of the results table, shown large. It computes no value of its own */
+function buildGrid(run, table) {
+  var n = run.rounds, full = run.end === 'complete';
+  return {
+    cap: n === 1 ? 'One measurement each' : full ? 'Median of ' + n + ' repeats' : 'Median of the finished repeats',
+    rows: table.rows.map(function (r, row) {
+      var w = WL[row], bits = w.tech.split(' · ');
+      return { lab: w.txt, name: w.title, tip: w.tech + ' · 1 thread. ' + w.what, sr: w.title + '. ' + w.txt + ': ' + bits.join(', ').toLowerCase().replace(/ib/g, 'iB').replace(/ kib/i, ' KiB').replace(/ mib/i, ' MiB') + ', 1 thread.',
+        cells: r.cells.map(function (c, dir) {
+          var has = c.hasUnit, words = [], unk = null;
+          if (!has) words.push({ t: c.sub, hasG: false, cls: 'pk-tile-word' });
+          c.marks.forEach(function (m) {
+            if (m.tip === 'Not verified') { unk = m; return; }
+            words.push({ t: m.tip, hasG: true, gd: m.gd, gcls: m.gcls, hasR: m.tip === 'Varied a lot', r: c.subCls === 'pk-range' ? c.sub : '', cls: 'pk-tile-word' + (/is-bad/.test(m.cls) ? ' is-bad' : /is-warn/.test(m.cls) ? ' is-warn' : '') });
+          });
+          if (has && / repeats$/.test(c.sub)) words.push({ t: c.sub, hasG: false, cls: 'pk-tile-word' });
+          var bar = has && !/is-bad/.test(c.valCls);
+          return { value: c.value, sr: c.sr, tip: c.tip, hasBar: bar, barStyle: { width: (bar ? barFill(Number(c.value.replace(/,/g, ''))) * 100 : 0).toFixed(1) + '%' }, cls: 'pk-tile' + (bar ? '' : ' is-empty'), numCls: 'pk-tile-num' + (/is-bad/.test(c.valCls) ? ' is-bad' : ''), words: words, hasUnk: !!unk, unkGd: unk ? unk.gd : '', unkGcls: unk ? unk.gcls : '', hasAlt: has && c.hasAlt, alt: c.hasAlt ? c.alt : '' };
+        }) };
+    }) };
+}
+/* under the grid: only what is needed to read the numbers. The trust line, how to read the grid, then what a tile's words don't say about its value */
+function gridNotes(run, t, notes, bl) {
+  var nMem = 0, nAll = 0, cpu = false, varied = false, act = false, n = run.rounds, out = [];
+  WL.forEach(function (w, row) { [0, 1].forEach(function (dir) { var I = cellInfo(run, row, dir, t, false); if (!I.vals.length) return; nAll++; if (I.mem) { nMem++; return; } if (I.cpu) cpu = true; if (I.varied) varied = true; if (I.act) act = true; }); });
+  out.push(nMem ? N(' is-err', 'fail', plural(nMem, 'value') + ' did not come from the drive', 'but mostly from memory, so ' + (nMem > 1 ? 'they say' : 'it says') + ' nothing about its speed.' + (nAll > nMem ? ' The drive’s own counters confirm the other ' + (nAll - nMem) + '.' : '')) : notes[0]);
+  out.push(N('', 'info', n === 1 ? 'Measured once.' : run.end === 'complete' ? 'The median of ' + n + ' repeats, not the best one.' : 'The median of the finished repeats, not the best one.', 'The bar has the same scale for every drive: each sixth of the tile is ten times the speed, so a little longer can be a lot faster.'));
+  if (run.portal) out.push(N(' is-warn', 'ind', '', 'This folder is reached indirectly, which makes small pieces much slower than the drive is.'));
+  if (cpu) out.push(N('', 'cpu', '', 'Where the processor was the limit, the drive can probably do more.'));
+  if (varied) out.push(N(' is-warn', 'wave', '', 'Where the repeats varied a lot, only large differences to other results mean something.'));
+  if (act) out.push(N(' is-warn', 'act', '', 'Values measured while other programs used the drive are probably too low.'));
+  if (run.btrfs) out.push(N('', 'fs', '', 'The large number and the bar are what the drive can do; normal files on Btrfs get the smaller one.'));
+  if (bl && run.end === 'complete' && !run.baseline) { var sm = compareSummary(bl, run); if (!sm.nc && (sm.c.faster || sm.c.slower)) out.push(N('', 'cmp', 'Compared with the baseline:', sm.text.charAt(0).toLowerCase() + sm.text.slice(1))); }
+  return out;
+}
 function N(cls, g, lead, text) { var G = gl(g); return { cls: 'pk-note' + cls, gd: G.gd, gcls: G.gcls, lead: lead, text: text }; }
 function tableNotes(run, t, live) {
   var n = [], cpu = [], varied = [], act = [], mem = [], unk = false;
@@ -1093,6 +1140,13 @@ function buildRV(s, run, mode, self) {
     v.notes = notes;
   }
   if (run.kind === 'quick') { if (live) rv.hasTable = true; rv.table = rv.hasTable ? buildTable(s, run, t, live, self) : null; }
+  /* the second view of a finished quick test: the same values as a grid */
+  if (run.kind === 'quick' && !live && hasAny(resultsAt(run, t))) {
+    var gridOn = s.resView === 'grid', vv = rv.v;
+    vv.hasViews = true; vv.viewSel = gridOn ? 1 : 0; vv.onView = function (i) { self.setState({ resView: i === 1 ? 'grid' : 'details' }); };
+    vv.viewItems = [{ label: 'Details', icon: 'view-list', tooltip: 'The answer, and a table with every repeat' }, { label: 'Grid', icon: 'view-grid', tooltip: 'All values at a glance' }];
+    if (gridOn) { rv.hasGrid = true; rv.grid = buildGrid(run, rv.table); vv.notes = gridNotes(run, t, vv.notes, baselineOf(s.hist, run)); vv.hasMore = true; vv.hasFigs = false; rv.hasTable = false; }
+  }
   if (run.kind === 'blocks' && (live || run.end !== 'fail' || hasAny(resultsAt(run, t)))) {
     var R2 = blkMedians(run, t, 0), W2 = blkMedians(run, t, 1), kr2 = kneeOf(R2), kw2 = kneeOf(W2), seg2 = live ? segAt(run, t) : null;
     rv.hasBlk = true;
@@ -1185,7 +1239,7 @@ class Component extends DCLogic {
       if (['constructor', 'renderVals', 'componentDidMount', 'componentWillUnmount'].indexOf(n) < 0 && typeof self[n] === 'function') self[n] = self[n].bind(self);
     });
     var set = { size: 0, repeats: 5, readOnly: false, sPct: 10, sMin: 2, keep: 0 };
-    var base = { theme: 'light', narrow: false, speed: 1, front: true, set: set, conds: { busyDrive: false, busyCpu: false, battery: false, mem: false }, startFails: false, hideNew: false,
+    var base = { theme: 'light', narrow: false, speed: 1, front: true, set: set, conds: { busyDrive: false, busyCpu: false, battery: false, mem: false }, startFails: false, hideNew: false, resView: 'details',
       notifs: [], open: {}, windowShown: true, presetIdx: 3, pickIdx: 0 };
     this.state = Object.assign(base, this.presetState('ready', 'a-home', base));
   }
@@ -1205,6 +1259,7 @@ class Component extends DCLogic {
 
   /* ---------- presets ---------- */
   presetState(key, pick, cur) {
+    var shown = key; key = GRID_AS[key] || key;
     var machine = pick === 'h-home' ? 'laptop' : 'desk', sel = pick, dir = null, self = this;
     if (pick === 'dir') { dir = { id: 'dir', d: 'A', name: 'Projects', fs: 'ext4', total: '771 GB', free: '115 GB', sec: 'other', portal: true, path: '~/Projects', mount: '/run/user/1000/doc/3f1a2b7c/Projects' }; sel = 'dir'; }
     var p0 = (dir && sel === 'dir') ? dir : ALLP.filter(function (x) { return x.id === sel; })[0];
@@ -1220,6 +1275,11 @@ class Component extends DCLogic {
     if (key === 'c-same' || key === 'c-blocks' || key === 'c-empty') force('a-home');
     if (key === 'p-other') force('a-steam');
     if (key === 'no-base' && ['A', 'D', 'E', 'H'].indexOf(p0.d) >= 0 && p0.id !== 'a-steam') force('b');
+    if (key === 'g-slow') force('d');
+    if (key === 'g-unk' && !DRV[p0.d].unk) force('f');
+    if (key === 'g-btrfs') force('c');
+    if (key === 'g-marks') force('a-home');
+    if (key === 'g-fast') { machine = 'desk'; dir = { id: 'dir', d: 'X', name: 'Scratch', fs: 'ext4', total: '3.7 TB', free: '3.1 TB', sec: 'pc', mount: '/mnt/scratch' }; sel = 'dir'; p0 = dir; }
     if (key === 'c-three') force('e');
     if (key === 'c-not') force('d');
     if (key === 'c-mixed' || key === 'c-sust') force('h-home');
@@ -1228,13 +1288,14 @@ class Component extends DCLogic {
     var set = Object.assign({}, cur.set);
     var p = { machine: machine, sel: sel, dir: dir, plugged: { c: true, d: true, e: true, 'g-ro': true }, run: null, hist: seedHistory(machine, set), loading: false, gone: null, showContent: true, view: 'place',
       alert: null, toast: null, notifs: [], prefsOpen: false, shortcutsOpen: false, aboutOpen: false, reportOpen: false, chooserOpen: false, resultId: null, shareId: null, cmp: null, setup: null, open: {}, windowShown: true,
-      conds: { busyDrive: false, busyCpu: false, battery: false, mem: false }, startFails: false, presetKey: key, hq: '', hDrive: 0, hSel: false, hPicked: {}, hMore: {}, hover: null, shareTab: 0, cardTheme: 'light', shareNote: false, undo: null };
+      conds: { busyDrive: false, busyCpu: false, battery: false, mem: false }, startFails: false, presetKey: shown, hq: '', hDrive: 0, hSel: false, hPicked: {}, hMore: {}, hover: null, shareTab: 0, cardTheme: 'light', shareNote: false, undo: null };
     var known = function (kind) { return p.hist.some(function (h) { return h.d === p0.d && h.kind === kind; }); };
     function Q(frac, phase, mem) { var r = makeQuick(p0, {}, set, known('quick'), mem); r.t = Math.round(r.total * frac * 4) / 4; r.phase = phase || 'run'; r.spark = self.fakeSpark(r); return r; }
     function done(r, end, fail) { r.phase = 'done'; r.end = end; if (fail) r.fail = fail; if (end === 'complete') r.t = r.total; p.hist = [r].concat(p.hist); return r; }
     function lim() { return defLim(p0, set); }
     function latest(kind, filt) { return p.hist.filter(function (h) { return h.kind === kind && (!filt || filt(h)); }).sort(function (a, b) { return b.startedAt - a.startedAt; })[0]; }
     function byNote(d, kind, note) { return p.hist.filter(function (h) { return h.d === d && h.kind === kind && h.note === note; })[0]; }
+    if (shown.indexOf('g-') === 0) p.resView = 'grid';
     switch (key) {
       case 'first': p.hist = []; break;
       case 'loading': p.loading = true; break;
@@ -1253,6 +1314,12 @@ class Component extends DCLogic {
       case 'done-base': if (!p.hist.some(function (h) { return h.baseline && h.d === p0.d && h.kind === 'quick'; })) { force('a-home'); p.sel = sel; p.machine = machine; p.dir = null; p.hist = seedHistory(machine, set); } p.run = done(Q(1), 'complete'); break;
       case 'mem': p.run = done(Q(1, 'run', true), 'complete'); break;
       case 'stopped': p.run = done(this.atCellEnd(Q(0.5)), 'stop'); break;
+      case 'g-fast': case 'g-slow': case 'g-unk': case 'g-btrfs': p.run = done(Q(1), 'complete'); break;
+      case 'g-marks': { var gm = Q(1); gm.flags = { '2-1': true, '3-1': true }; gm.bi = { '1-1': [2344, 1180, 2351, 1190, 2360] }; p.run = done(gm, 'complete'); break; }
+      case 'g-read': p.run = done(makeQuick(p0, {}, Object.assign({}, set, { readOnly: true }), true), 'complete'); break;
+      case 'g-one': p.run = done(makeQuick(p0, { rows: [3] }, set, true), 'complete'); break;
+      case 'g-hist': { p.view = 'history'; var full = function (h) { return h.end === 'complete'; }; p.resultId = (latest('quick', function (h) { return full(h) && h.d === p0.d; }) || latest('quick', full)).id; break; }
+      case 'g-early': p.run = done(this.atCellEnd(Q(0.13)), 'stop'); break;
       case 'f-unplug': p.run = done(this.atCellEnd(Q(0.32)), 'fail', 'unplug'); p.plugged[sel] = false; break;
       case 'f-full': p.run = done(this.atCellEnd(Q(0.62)), 'fail', 'full'); break;
       case 'f-read': p.run = done(this.atCellEnd(Q(0.41)), 'fail', 'read'); break;
@@ -1291,16 +1358,18 @@ class Component extends DCLogic {
       case 'keys': p.shortcutsOpen = true; break;
       case 'about': p.aboutOpen = true; break;
     }
+    if (shown === 'g-base') p.run.rf = { 0: [1, 0.78], 1: [1, 0.81] };
     return p;
   }
   atCellEnd(r) { var s = segAt(r, r.t); if (s) r.t = s.t0; r.spark = this.fakeSpark(r); return r; }
   fakeSpark(r) { var sg = segAt(r, r.t), out = []; r.sparkSeg = r.segs.indexOf(sg); for (var i = 79; i >= 0; i--) { var tt = r.t - i * 0.25; if (tt < 0 || (sg && tt < sg.t0)) continue; var v = liveAt(r, tt); out.push(v == null ? 0 : v); } return out; }
   applyPreset(i, pickIdx) {
     var pk = pickIdx == null ? this.state.pickIdx : pickIdx, p = this.presetState(PRESETS[i][0], PICKS[pk][0], this.state);
+    if (pickIdx == null && !p.resView) p.resView = 'details';
     p.presetIdx = i; p.pickIdx = pk; this.setState(p, this.maybeLoad);
   }
   onPreset(i) { this.applyPreset(i); }
-  onPick(i) { var key = PRESETS[this.state.presetIdx][0]; if (['none', 'gone', 'f-unplug', 'plugged'].indexOf(key) >= 0 || key.indexOf('c-') === 0) this.applyPreset(3, i); else this.applyPreset(this.state.presetIdx, i); }
+  onPick(i) { var key = PRESETS[this.state.presetIdx][0]; if (['none', 'gone', 'f-unplug', 'g-fail', 'plugged'].indexOf(key) >= 0 || key.indexOf('c-') === 0) this.applyPreset(3, i); else this.applyPreset(this.state.presetIdx, i); }
   maybeLoad() { var self = this; clearTimeout(this._lt); if (this.state.loading) this._lt = setTimeout(function () { self.setState({ loading: false }); }, 2600); }
   restart() { var p = this.presetState('ready', PICKS[this.state.pickIdx][0], this.state); p.loading = true; p.hist = this.state.hist; p.presetIdx = 1; this.setState(p, this.maybeLoad); }
 
@@ -1616,16 +1685,16 @@ class Component extends DCLogic {
         'win.keys': { activate: function () { self.setState({ shortcutsOpen: true }); } }, 'app.about': { activate: function () { self.setState({ aboutOpen: true }); } } } };
 
     /* sidebar */
-    var sections = [{ items: [{ title: 'History', icon: 'document-open-recent', subtitle: plural(s.hist.filter(function (h) { return h.phase === 'done'; }).length, 'result') }] }], selIdx = s.view === 'history' ? 0 : -1;
+    var sections = [{ items: [{ name: '__history', title: 'History', icon: 'document-open-recent', subtitle: plural(s.hist.filter(function (h) { return h.phase === 'done'; }).length, 'result') }] }], selIdx = s.view === 'history' ? 0 : -1;
     SECTIONS.forEach(function (sec) {
       var its = [];
       items.forEach(function (it, idx) {
         if (it.action === 'history') return;
         if (it.action === 'folder' ? sec[0] !== 'other' : it.sec !== sec[0]) return;
-        if (it.action === 'folder') { its.push({ title: 'Another Folder…', icon: 'folder-open', tooltip: 'Test a folder you choose' }); return; }
+        if (it.action === 'folder') { its.push({ name: it.id, title: 'Another Folder…', icon: 'folder-open', tooltip: 'Test a folder you choose' }); return; }
         var d = DRV[it.d], running = live && s.run.placeId === it.id;
         if (it.id === s.sel && s.view === 'place') selIdx = idx;
-        its.push({ title: it.name, subtitle: it.bad ? BAD[it.bad].short : it.portal ? 'Folder, reached indirectly' : d.model, icon: it.portal ? 'folder' : d.icon,
+        its.push({ name: it.id, title: it.name, subtitle: it.bad ? BAD[it.bad].short : it.portal ? 'Folder, reached indirectly' : d.model, icon: it.portal ? 'folder' : d.icon,
           suffix: running ? { type: 'Spinner', size: 16, label: 'Testing' } : undefined, tooltip: it.bad ? BAD[it.bad].short : d.model + (d.size ? ', ' + d.size : '') });
       });
       if (its.length) sections.push({ title: sec[1], items: its });
