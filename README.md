@@ -3,7 +3,7 @@
   <br>Podokes
 </h1>
 
-<p align="center"><strong>Measure how fast a drive is, and whether the result can be trusted.</strong></p>
+<p align="center"><strong>Find out how fast your drive really is, and whether you can trust the number.</strong></p>
 
 <p align="center">
   <a href="https://github.com/leinardi/podokes/actions/workflows/ci.yaml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/leinardi/podokes/ci.yaml?branch=main&style=flat-square"></a>
@@ -19,8 +19,11 @@
 </p>
 
 <p align="center">
-  <img alt="A finished quick test: reading and writing speeds, verified by the drive's own counters"
-    src="data/screenshots/quick-test.png" width="800">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="data/screenshots-dark/quick-test.png">
+    <img alt="A finished quick test: reading and writing speeds, verified by the drive's own counters"
+      src="data/screenshots/quick-test.png" width="800">
+  </picture>
 </p>
 
 Podokes is a GNOME application that measures how fast a drive reads and writes. A speed can come from
@@ -41,8 +44,11 @@ it does not.
   for a forum, or as JSON and CSV.
 
 <p align="center">
-  <img alt="A sustained write that fell from 3,390 to 1,550 MB/s after about 101 GB"
-    src="data/screenshots/sustained-write.png" width="800">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="data/screenshots-dark/sustained-write.png">
+    <img alt="A sustained write that fell from 3,390 to 1,550 MB/s after about 101 GB"
+      src="data/screenshots/sustained-write.png" width="800">
+  </picture>
 </p>
 
 ## 📦 Installation

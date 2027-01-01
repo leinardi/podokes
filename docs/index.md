@@ -3,80 +3,65 @@ title: Home
 template: home.html
 hide: [navigation, toc]
 home:
-  tagline: Measure how fast a drive is, and whether the result can be trusted.
+  tagline: Find out how fast your drive really is, and whether you can trust the number.
   logo: https://raw.githubusercontent.com/leinardi/podokes/main/data/icons/com.leinardi.Podokes.svg
   actions:
-    - { text: Download, link: https://github.com/leinardi/podokes/releases, primary: true }
-    - { text: Getting started, link: getting-started/ }
+    - { text: Install, link: getting-started/#install, primary: true }
     - { text: GitHub, link: https://github.com/leinardi/podokes }
 ---
 
 <div class="rdt-showcase" markdown>
 
-![A finished quick test: 3,325 MB/s reading and 3,532 MB/s writing, verified by the drive's own counters](https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/quick-test.png)
+![A quick test: 3,325 MB/s reading, 3,532 MB/s writing][quick-test]{ .only-light }
+![A quick test: 3,325 MB/s reading, 3,532 MB/s writing, dark style][quick-test-dark]{ .only-dark }
 
 </div>
 
-<div class="rdt-install" markdown>
+## A number you can trust
 
-```bash
-flatpak remote-add --user --if-not-exists flathub \
-  https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user ./podokes-x86_64.flatpak
-flatpak run com.leinardi.Podokes
-```
+A speed can come from your computer's memory instead of the drive. Podokes makes sure that you notice:
 
-</div>
+1. **It goes around the memory**, so that the drive has to do the work.
+2. **It asks the drive's own counters** how much it really read and wrote.
+3. **It tells you the answer.** The result says "Verified", or why not.
 
-## Features
+[What "verified" means, and what it does not](trust.md)
 
-<div class="grid cards" markdown>
+## See what the big number hides
 
-- :lucide-shield-check:{ .lg }
+<div class="rdt-gallery" markdown>
 
-    **Results you can trust**
+![A long write that slows down after about 101 GB][sustained-write]{ .only-light }
+![A long write that slows down after about 101 GB, dark style][sustained-write-dark]{ .only-dark }
+Long writes: see whether your drive slows down, and after how much.
 
-    Every value is compared with what the drive itself counted. It is called verified only when the
-    two agree, and [the page says why not](trust.md) when they do not.
+![The speed at 13 block sizes][block-sizes]{ .only-light }
+![The speed at 13 block sizes, dark style][block-sizes-dark]{ .only-dark }
+Block sizes: find the smallest one that reaches full speed.
 
-- :lucide-gauge:{ .lg }
-
-    **Three tests, three questions**
-
-    How fast is the drive, which block size reaches full speed, and does a long write slow down?
-    [Each test](tests.md) says what it writes before it starts.
-
-- :lucide-search:{ .lg }
-
-    **What held it back**
-
-    A slot that is too slow, a USB 2.0 connection, encryption, a busy processor or another program,
-    named beside the result where that is known.
-
-- :lucide-history:{ .lg }
-
-    **History and sharing**
-
-    Every result is kept, to [compare](history.md) before and after a change, or to share as an
-    image, as text for a forum, or as JSON and CSV.
+![Two quick tests compared, before and after an update][comparison]{ .only-light }
+![Two quick tests compared, before and after an update, dark style][comparison-dark]{ .only-dark }
+Before and after: know whether a change made a real difference.
 
 </div>
+
+## Easy on your drive and your files
+
+- **You see the amount before you start.** A quick test writes up to 12 GB, or 23 GB on Btrfs, and
+  [each test](tests.md) names its own.
+- **Your files stay as they are.** Podokes works in a temporary folder and removes it afterwards.
+- **It measures speed, not health.** A fast drive can still be a failing one.
 
 ## The name
 
 Podokes is said /poˈdɔː.kɛːs/, "poh-DAW-kess". It is the ancient Greek *podōkēs* (ποδώκης),
 "swift-footed", which Homer calls Achilles.
 
-## Screenshots
-
-<div class="grid" markdown>
-
-![A sustained write that fell from 3,390 to 1,550 MB/s after about 101 GB](https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/sustained-write.png)
-
-![The speed at 13 block sizes, with the size that reaches full speed marked](https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/block-sizes.png)
-
-![Two quick tests compared, before and after a firmware update](https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/comparison.png)
-
-![The history, with the results of each drive](https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/history.png)
-
-</div>
+[quick-test]: https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/quick-test.png
+[quick-test-dark]: https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots-dark/quick-test.png
+[sustained-write]: https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/sustained-write.png
+[sustained-write-dark]: https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots-dark/sustained-write.png
+[block-sizes]: https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/block-sizes.png
+[block-sizes-dark]: https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots-dark/block-sizes.png
+[comparison]: https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots/comparison.png
+[comparison-dark]: https://raw.githubusercontent.com/leinardi/podokes/main/data/screenshots-dark/comparison.png

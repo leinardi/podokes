@@ -4,7 +4,7 @@
 [project]
 site_name = "Podokes"
 site_url = "https://leinardi.github.io/podokes/"  # needed for instant navigation and the sitemap
-site_description = "Measure how fast a drive is, and whether the result can be trusted."
+site_description = "Find out how fast your drive really is, and whether you can trust the number."
 repo_url = "https://github.com/leinardi/podokes"
 edit_uri = "edit/main/docs/"
 copyright = "Copyright &copy; 2026 Roberto Leinardi"
