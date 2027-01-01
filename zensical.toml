@@ -1,5 +1,5 @@
 # The Podokes documentation site, for Zensical 0.1.7 (from the repo-docs-toolkit zensical-site skill).
-# Local builds go to a scratch directory (docstool site-build); docs.yaml builds into site/ on CI.
+# make docs-build and docs.yaml both build into site/, which git ignores; make docs-serve reloads live.
 
 [project]
 site_name = "Podokes"
