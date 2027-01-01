@@ -36,9 +36,9 @@ use machine::{Root, Snapshot, drives::IdentityKey, places::read_folder};
 
 use super::{
     hardware::{Computer, FOLDER, Hardware, OWN_STORAGE, PlaceId},
-    performance,
+    performance::{self, Performance},
     player::Player,
-    scene::{Comparison, History},
+    scene::{Comparison, History, Manner},
     script::{AS_USUAL, Evidence, FIO, Script},
 };
 use crate::{
@@ -214,6 +214,7 @@ const fn drive(place: PlaceId) -> char {
         PlaceId::FPool => 'F',
         PlaceId::FShare => 'N',
         PlaceId::Laptop => 'H',
+        PlaceId::Scratch => 'X',
         PlaceId::GFull | PlaceId::GReadOnly | PlaceId::GNotMounted | PlaceId::GNoAccess => 'G',
     }
 }
@@ -261,9 +262,41 @@ impl Ground {
         evidence: Evidence,
         factors: [[u64; 2]; 4],
     ) -> Option<Player> {
+        self.play(place, test, performance::of(place), evidence, factors)
+    }
+
+    /// The run of `test` in `place` that goes like `manner`, at its start. What its counters show is `evidence`,
+    /// unless that is a part of the manner.
+    pub(super) fn run_like(
+        &self,
+        manner: Manner,
+        place: PlaceId,
+        test: Test,
+        evidence: Evidence,
+    ) -> Option<Player> {
+        /// Writing large files is slower.
+        const SLOWER: [[u64; 2]; 4] = [[1_000, 780], [1_000, 810], [1_000; 2], [1_000; 2]];
+        match manner {
+            Manner::Usual => self.run(place, test, evidence, AS_USUAL),
+            Manner::SlowerThanBaseline => self.run(place, test, evidence, SLOWER),
+            Manner::Marked => {
+                let (drive, evidence) = (&performance::VARYING_SSD, Evidence::SmallWritesShared);
+                self.play(place, test, drive, evidence, AS_USUAL)
+            }
+        }
+    }
+
+    fn play(
+        &self,
+        place: PlaceId,
+        test: Test,
+        performance: &Performance,
+        evidence: Evidence,
+        factors: [[u64; 2]; 4],
+    ) -> Option<Player> {
         let script = Script {
             schedule: self.schedule(place, test)?,
-            performance: performance::of(place),
+            performance,
             evidence: if place.is_on_known_drive() {
                 evidence
             } else {
@@ -342,7 +375,7 @@ impl Seeder {
         if number < last.number {
             return Ok(None);
         }
-        let ground = Ground::of(&Hardware::new(place.computer()).root());
+        let ground = Ground::of(&Hardware::with(place).root());
         let entry = ground
             .entry(place)
             .ok_or_else(|| io::Error::other(format!("no place {}", place.id())))?;

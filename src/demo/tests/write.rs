@@ -51,7 +51,7 @@ fn write(bytes: u64) -> Test {
 
 /// `test` in `place`, before it begins.
 fn started(place: PlaceId, test: Test) -> LiveRun {
-    let entries = entries_of(&Hardware::new(place.computer()));
+    let entries = entries_of(&Hardware::with(place));
     let entry = entries.iter().find(|entry| place.is(entry));
     let entry = entry.expect("the place");
     let past = Past::default();
@@ -218,7 +218,7 @@ fn the_limits_are_those_that_the_runner_tells() {
 fn the_page_follows_a_sustained_write_to_its_end() {
     let mut with_drop = Vec::new();
     for place in PlaceId::ALL.into_iter().filter(|place| place.is_testable()) {
-        let ground = Ground::of(&Hardware::new(place.computer()).root());
+        let ground = Ground::of(&Hardware::with(place).root());
         let test = ground.asked(place, sustained_write());
         assert_eq!(test.is_some(), place.is_on_known_drive(), "{}", place.id());
         let Some(test) = test else {
@@ -264,7 +264,7 @@ fn the_page_follows_a_sustained_write_to_its_end() {
 
 /// The answer of the write of the demo in `place` that `end` ends.
 fn answer(place: PlaceId, end: impl Fn(&mut Player)) -> (Answer, WriteCurve) {
-    let ground = Ground::of(&Hardware::new(place.computer()).root());
+    let ground = Ground::of(&Hardware::with(place).root());
     let test = ground.asked(place, sustained_write()).expect("a test");
     let player = ground.run(place, test, Evidence::Counted, AS_USUAL);
     let mut player = player.expect("a run");
@@ -335,7 +335,7 @@ fn every_drive_has_its_answer() {
 #[test]
 fn a_run_of_the_demo_is_the_one_that_the_window_starts() {
     for place in [PlaceId::Home, PlaceId::Steam, PlaceId::Stick] {
-        let ground = Ground::of(&Hardware::new(place.computer()).root());
+        let ground = Ground::of(&Hardware::with(place).root());
         let test = ground.asked(place, sustained_write()).expect("a test");
         let Kind::SustainedWrite(asked) = test.kind else {
             panic!("{test:?}");
@@ -343,7 +343,7 @@ fn a_run_of_the_demo_is_the_one_that_the_window_starts() {
         let Amount::Bytes(bytes) = asked.amount() else {
             panic!("{asked:?}");
         };
-        let entries = entries_of(&Hardware::new(place.computer()));
+        let entries = entries_of(&Hardware::with(place));
         let entry = entries.iter().find(|entry| place.is(entry));
         let free = facts_of(entry.expect("the place")).expect("its facts");
         assert!(bytes <= free.free_bytes / 10 * 9);

@@ -23,8 +23,10 @@ src/application/testing.rs
 src/cli/run.rs
 src/demo.rs
 src/demo/capture.rs
+src/demo/capture/grid.rs
 src/demo/controls.rs
 src/demo/scene.rs
+src/demo/scene/grid.rs
 src/i18n.rs
 src/window.rs
 src/window/comparison_table.rs

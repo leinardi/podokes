@@ -1012,6 +1012,10 @@ pointer over it, and counts its drawings: `DEMO_CHECK_PICTURES=DIR scripts/demo-
 keeps its pictures. A row of the table opens and gives its commands to the clipboard. One runs
 `podokes run` on the same files, and opens what it wrote from the history.
 
+`src/demo/stage/check/grid.rs` clicks the switch of a quick test that has ended, and finds the choice
+in an open dialog and after the next test, no switch where there is no grid, and every answer shown
+from its top. It measures the bars in what is drawn, mirrored too.
+
 Three more look at every state of the demo, or at the main ones, as people use them
 (`src/demo/stage/check/`):
 
@@ -1030,9 +1034,10 @@ The last two need an X server, on which `scripts/demo-desktop.py` presses the ke
 accessibility bus. The script starts both for itself, in the session of the check.
 `DEMO_CHECK_ONLY=keyboard scripts/demo-check.sh _build` runs one check alone.
 
-The target runs the check of the controls and these three again with a fault planted in each: another
-page over that of a state, a text without room, a button that keeps the focus and one without a name.
-Each has to fail for that.
+The target runs the check of the controls, that of the grid and these three again with faults planted
+in them: another page over that of a state, a text without room, a button that keeps the focus and
+one without a name, and one in each part of what is checked of the grid, its switch by the keyboard
+and its tiles for a screen reader included. Each has to fail for its fault.
 
 ### The command line
 

@@ -711,6 +711,12 @@ impl Window {
         self.imp().run.table().row(index).press();
     }
 
+    /// How far the page of the test is scrolled down.
+    #[cfg(test)]
+    pub(crate) fn test_scrolled(&self) -> f64 {
+        self.imp().run.scrolled()
+    }
+
     /// Shows the test that is over in `view`, by the switch. Gives whether that is there.
     #[cfg(test)]
     pub(crate) fn press_view(&self, view: crate::settings::QuickView) -> bool {

@@ -109,9 +109,12 @@ pub(crate) enum PlaceId {
     GNotMounted,
     /// A place without access.
     GNoAccess,
+    /// The very fast drive X, which is there only in the state for it.
+    Scratch,
 }
 
 impl PlaceId {
+    /// Those of the computers as they are in every state, which is all but [`Self::Scratch`].
     pub(crate) const ALL: [Self; 14] = [
         Self::Home,
         Self::Steam,
@@ -146,11 +149,22 @@ impl PlaceId {
             Self::GReadOnly => "g-read-only",
             Self::GNotMounted => "g-not-mounted",
             Self::GNoAccess => "g-no-access",
+            Self::Scratch => "x",
         }
     }
 
     pub(crate) fn from_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|place| place.id() == id)
+        Self::find(|place| place.id() == id)
+    }
+
+    /// The one that `entry` is.
+    pub(crate) fn of(entry: &PlaceEntry) -> Option<Self> {
+        Self::find(|place| place.is(entry))
+    }
+
+    fn find(is_it: impl Fn(Self) -> bool) -> Option<Self> {
+        let mut all = Self::ALL.into_iter().chain([Self::Scratch]);
+        all.find(|place| is_it(*place))
     }
 
     /// The computer it is on.
@@ -169,7 +183,8 @@ impl PlaceId {
             | Self::GFull
             | Self::GReadOnly
             | Self::GNotMounted
-            | Self::GNoAccess => Computer::Desktop,
+            | Self::GNoAccess
+            | Self::Scratch => Computer::Desktop,
         }
     }
 
@@ -189,6 +204,7 @@ impl PlaceId {
             Self::GReadOnly => "Photos",
             Self::GNotMounted => "ST2000DM008-2FR102",
             Self::GNoAccess => "Office",
+            Self::Scratch => "Scratch",
         };
         name.to_owned()
     }
@@ -214,15 +230,16 @@ impl PlaceId {
             Self::GFull | Self::GNoAccess => "WDC WD20EZAZ-00G",
             Self::GReadOnly => "SD Card Reader",
             Self::GNotMounted => "ST2000DM008-2FR102",
+            Self::Scratch => "Samsung SSD 9100 PRO 4TB",
         };
         model.to_owned()
     }
 
-    /// Whether a test can run there.
+    /// Whether the states of every test are shown there: it can be tested, and is in all of them.
     pub(crate) const fn is_testable(self) -> bool {
         !matches!(
             self,
-            Self::GFull | Self::GReadOnly | Self::GNotMounted | Self::GNoAccess
+            Self::GFull | Self::GReadOnly | Self::GNotMounted | Self::GNoAccess | Self::Scratch
         )
     }
 
@@ -243,6 +260,7 @@ impl PlaceId {
             Self::GFull => at("/mnt/Archive"),
             Self::GReadOnly => at("/run/media/alex/Photos"),
             Self::GNoAccess => at("/mnt/Office"),
+            Self::Scratch => at("/mnt/Scratch"),
         }
     }
 
@@ -262,7 +280,8 @@ impl PlaceId {
             | Self::Laptop
             | Self::GFull
             | Self::GNotMounted
-            | Self::GNoAccess => None,
+            | Self::GNoAccess
+            | Self::Scratch => None,
         }
     }
 }
@@ -296,6 +315,8 @@ pub(crate) struct Hardware {
     pub(crate) needs_restart: bool,
     /// Whether the laptop runs on its battery.
     pub(crate) on_battery: bool,
+    /// Whether the desktop has the drive of [`PlaceId::Scratch`].
+    pub(crate) has_scratch: bool,
     pub(crate) load: Load,
 }
 
@@ -318,7 +339,16 @@ impl Hardware {
             plugged_in: Usb::ALL.into(),
             needs_restart: false,
             on_battery: false,
+            has_scratch: false,
             load: Load::default(),
+        }
+    }
+
+    /// The computer with `place`, and with everything plugged in.
+    pub(crate) fn with(place: PlaceId) -> Self {
+        Self {
+            has_scratch: place == PlaceId::Scratch,
+            ..Self::new(place.computer())
         }
     }
 
@@ -460,6 +490,21 @@ impl Hardware {
         });
         for (index, usb) in Usb::ALL.into_iter().enumerate() {
             self.usb_drive(machine, usb, 4 + index);
+        }
+        if self.has_scratch {
+            let nvme = Connection::Nvme {
+                drive: pcie(PcieGeneration::Gen5),
+                slot: pcie(PcieGeneration::Gen5),
+            };
+            machine.disk(&disk(
+                "Samsung SSD 9100 PRO 4TB",
+                "MADE-UP-X",
+                4 * TB,
+                nvme,
+                1,
+            ));
+            let on = partition(4 + Usb::ALL.len(), 1, false);
+            machine.mount(&volume("/mnt/Scratch", on, 3_700 * GB, 3_100 * GB, 8));
         }
         machine.mount(&Volume {
             file_system: "zfs",

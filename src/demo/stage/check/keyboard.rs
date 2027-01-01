@@ -23,7 +23,7 @@ use gtk::glib;
 
 use super::{
     Demo, check,
-    desktop::{Keyboard, is_planted, pass, tree},
+    desktop::{Keyboard, is_planted, pass, plants, tree},
     says, until,
 };
 use crate::{
@@ -308,11 +308,27 @@ fn everything_is_done_with_the_keyboard() {
     if is_planted() {
         trap_the_focus(&demo);
     }
+    if plants("switch") {
+        demo.put_up(State::Finished, Target::place(PlaceId::Home));
+        leave_out_the_switch(demo.window.upcast_ref());
+        the_view_is_switched(&demo, &mut keyboard);
+    }
     nothing_is_out_of_reach(&demo, &mut keyboard);
     the_shortcuts_leave_a_dialog_alone(&demo, &mut keyboard);
     the_shortcuts_do_what_they_say(&demo, &mut keyboard);
     a_test_is_made_read_compared_and_shared(&demo, &mut keyboard);
     the_window_is_closed(demo, &mut keyboard);
+}
+
+/// The control of the switch: it can be clicked, and does not take the focus.
+fn leave_out_the_switch(widget: &gtk::Widget) {
+    for child in children(widget) {
+        if child.type_().name() == "AdwToggleGroup" {
+            child.set_can_focus(false);
+        } else {
+            leave_out_the_switch(&child);
+        }
+    }
 }
 
 /// The control of this check: "Start Quick Test" keeps the Tab key for itself.

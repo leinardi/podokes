@@ -293,7 +293,7 @@ fn the_next_test_counts_what_the_last_requests_took_in_an_earlier_one() {
             fs::write(&journal, lines.join("\n") + "\n").expect("a journal");
         }
         assert!(changed > 0);
-        let entries = entries_of(&Hardware::new(place.computer()));
+        let entries = entries_of(&Hardware::with(place));
         let entry = entries
             .iter()
             .find(|entry| place.is(entry))

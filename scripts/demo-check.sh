@@ -28,7 +28,7 @@
 # Usage: scripts/demo-check.sh [--planted] <meson build directory>
 #
 # DEMO_CHECK_PICTURES names a directory for the pictures of the graph and of the large and the mirrored text, for who
-# wants to look at them. DEMO_CHECK_ONLY names one check to run alone: demo, window, settings, graph, layout, keyboard or reader.
+# wants to look at them. DEMO_CHECK_ONLY names one check to run alone: demo, window, settings, graph, grid, layout, keyboard or reader.
 
 set -euo pipefail
 
@@ -69,6 +69,8 @@ readonly SETTINGS_TESTS=(
 readonly GRAPH_TEST=graph::the_graph_is_drawn_as_it_has_to_be
 # Large and mirrored text, in every state (src/demo/stage/check/layout.rs).
 readonly LAYOUT_TEST=demo::stage::check::layout::large_and_mirrored_text_has_its_room
+# The grid of a quick test (src/demo/stage/check/grid.rs).
+readonly GRID_TEST=demo::stage::check::grid::the_grid_is_a_second_view_of_a_quick_test
 # What needs keys or the accessibility bus (src/demo/stage/check/keyboard.rs and reader.rs).
 readonly KEYBOARD_TEST=demo::stage::check::keyboard::everything_is_done_with_the_keyboard
 readonly READER_TEST=demo::stage::check::reader::a_screen_reader_is_told_what_is_shown
@@ -101,7 +103,7 @@ for launcher in /usr/libexec/at-spi-bus-launcher /usr/lib/at-spi2-core/at-spi-bu
 done
 [[ -n $accessibility ]] || die "at-spi2-core is not installed"
 only=${DEMO_CHECK_ONLY:-}
-[[ $only =~ ^(|demo|window|settings|graph|layout|keyboard|reader)$ ]] || die "there is no check $only"
+[[ $only =~ ^(|demo|window|settings|graph|grid|layout|keyboard|reader)$ ]] || die "there is no check $only"
 [[ -f $build/data/resources/resources.gresource ]] || die "$build is not built: run make meson-compile"
 cd "$(dirname "$self")/.."
 
@@ -235,6 +237,14 @@ if [[ -n $planted ]]; then
 	if wanted demo; then
 		fails "$TEST" 'gone-d-wide-light: not met: the page of the unplugged drive is shown'
 	fi
+	if wanted grid; then
+		fails "$GRID_TEST" 'the pointer does not reach “Grid”' PODOKES_DEMO_CHECK_PLANTED=pointer
+		fails "$GRID_TEST" 'the grid in a dialog: not met' PODOKES_DEMO_CHECK_PLANTED=choice
+		fails "$GRID_TEST" 'a test that runs has no switch' PODOKES_DEMO_CHECK_PLANTED=running
+		fails "$GRID_TEST" 'the bar of 14722 MB/s fills' PODOKES_DEMO_CHECK_PLANTED=bars
+		fails "$GRID_TEST" 'the tile 4 is out of its column' PODOKES_DEMO_CHECK_PLANTED=columns
+		fails "$GRID_TEST" 'is scrolled down by' PODOKES_DEMO_CHECK_PLANTED=top
+	fi
 	limit=$LONG_LIMIT
 	if wanted layout; then
 		fails "$LAYOUT_TEST" 'far too long for the header bar'
@@ -242,10 +252,12 @@ if [[ -n $planted ]]; then
 	if wanted keyboard; then
 		start_desk
 		fails "$KEYBOARD_TEST" 'the focus does not leave GtkButton “Start Quick Test”' "${desk[@]}"
+		fails "$KEYBOARD_TEST" 'Tab does not come to “Details”' "${desk[@]}" PODOKES_DEMO_CHECK_PLANTED=switch
 	fi
 	if wanted reader; then
 		start_desk
 		fails "$READER_TEST" 'a button that takes the focus has no name' "${desk[@]}"
+		fails "$READER_TEST" 'a cell is read once' "${desk[@]}" PODOKES_DEMO_CHECK_PLANTED=tile
 	fi
 	if [[ $only == window || $only == settings || $only == graph ]]; then
 		echo "demo-check: no fault is planted in the check $only, so nothing ran"
@@ -265,6 +277,11 @@ passed() {
 if wanted demo; then
 	run_test "$TEST" || status=$?
 	passed "$TEST"
+fi
+if wanted grid; then
+	run_test "$GRID_TEST" || status=$?
+	passed "$GRID_TEST"
+	echo "demo-check: the grid is a second view of a quick test"
 fi
 limit=$LONG_LIMIT
 if wanted layout; then

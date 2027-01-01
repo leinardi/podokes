@@ -17,7 +17,7 @@
 //! `art/prototype/Main.dc.html`), in whole kB/s and thousandths, so that every run of the demo gives the
 //! same.
 
-use bench::test::Workload;
+use bench::{state::Direction, test::Workload};
 
 use super::hardware::PlaceId;
 
@@ -123,8 +123,8 @@ pub(super) struct Performance {
     pub(super) swing: u64,
     /// How much longer than the mean 99 % of the requests take at most, in tenths.
     pub(super) latency_99: u32,
-    /// Whether the processor limits "small pieces, many at once".
-    pub(super) is_limited_by_processor: bool,
+    /// Where the processor limits "small pieces, many at once".
+    pub(super) limited_by_processor: &'static [Direction],
 }
 
 impl Performance {
@@ -150,6 +150,7 @@ pub(super) const fn of(place: PlaceId) -> &'static Performance {
         PlaceId::FPool => &POOL,
         PlaceId::FShare => &SHARE,
         PlaceId::Folder => &FOLDER,
+        PlaceId::Scratch => &NEWEST_SSD,
         PlaceId::Laptop
         | PlaceId::GFull
         | PlaceId::GReadOnly
@@ -174,7 +175,38 @@ const FAST_SSD: Performance = Performance {
     sustained: Course::Drops(100_000, 3_380_000, 1_550_000),
     swing: 20,
     latency_99: 22,
-    is_limited_by_processor: true,
+    limited_by_processor: &[Direction::Reading],
+};
+
+/// The fast SSD with a value that varies a lot.
+pub(super) const VARYING_SSD: Performance = Performance {
+    cells: [
+        FAST_SSD.cells[0],
+        cell(
+            Around(2_096_000, 15),
+            These([2_344_000, 1_180_000, 2_351_000, 1_190_000, 2_360_000]),
+        ),
+        FAST_SSD.cells[2],
+        FAST_SSD.cells[3],
+    ],
+    ..FAST_SSD
+};
+
+const NEWEST_SSD: Performance = Performance {
+    file: 4_300_000,
+    cells: [
+        cell(Around(14_722_000, 10), Around(13_408_000, 12)),
+        cell(Around(9_870_000, 15), Around(10_940_000, 12)),
+        cell(Around(1_184_000, 20), Around(967_000, 30)),
+        cell(Around(86_900, 30), Around(230_000, 25)),
+    ],
+    curve_reading: Curve::new(220_000, 14_700_000, 400),
+    curve_writing: Curve::new(240_000, 13_400_000, 360),
+    curve_spread: 20,
+    sustained: Course::Drops(400_000, 13_000_000, 1_900_000),
+    swing: 20,
+    latency_99: 20,
+    limited_by_processor: &[Direction::Reading, Direction::Writing],
 };
 
 const SATA_SSD: Performance = Performance {
@@ -194,7 +226,7 @@ const SATA_SSD: Performance = Performance {
     sustained: Course::Steady(465_000),
     swing: 20,
     latency_99: 25,
-    is_limited_by_processor: false,
+    limited_by_processor: &[],
 };
 
 const USB_SSD: Performance = Performance {
@@ -223,7 +255,7 @@ const USB_SSD: Performance = Performance {
     sustained: Course::Steady(465_000),
     swing: 30,
     latency_99: 28,
-    is_limited_by_processor: false,
+    limited_by_processor: &[],
 };
 
 const STICK: Performance = Performance {
@@ -240,7 +272,7 @@ const STICK: Performance = Performance {
     sustained: Course::Drops(180, 20_000, 7_500),
     swing: 160,
     latency_99: 40,
-    is_limited_by_processor: false,
+    limited_by_processor: &[],
 };
 
 const HARD_DISK: Performance = Performance {
@@ -257,7 +289,7 @@ const HARD_DISK: Performance = Performance {
     sustained: Course::Steady(105_000),
     swing: 140,
     latency_99: 35,
-    is_limited_by_processor: false,
+    limited_by_processor: &[],
 };
 
 const POOL: Performance = Performance {
@@ -274,7 +306,7 @@ const POOL: Performance = Performance {
     sustained: Course::Steady(1_350_000),
     swing: 30,
     latency_99: 25,
-    is_limited_by_processor: false,
+    limited_by_processor: &[],
 };
 
 const SHARE: Performance = Performance {
@@ -291,7 +323,7 @@ const SHARE: Performance = Performance {
     sustained: Course::Steady(108_000),
     swing: 60,
     latency_99: 30,
-    is_limited_by_processor: false,
+    limited_by_processor: &[],
 };
 
 /// A's home through the service that shows a picked folder, which slows small transfers down by more than
@@ -303,7 +335,7 @@ const FOLDER: Performance = Performance {
         cell(Around(230_000, 30), Around(118_000, 40)),
         cell(Around(24_000, 40), Around(41_000, 40)),
     ],
-    is_limited_by_processor: false,
+    limited_by_processor: &[],
     ..FAST_SSD
 };
 
@@ -321,5 +353,5 @@ const LAPTOP: Performance = Performance {
     sustained: Course::Drops(20_000, 1_600_000, 380_000),
     swing: 20,
     latency_99: 22,
-    is_limited_by_processor: true,
+    limited_by_processor: &[Direction::Reading],
 };

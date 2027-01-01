@@ -227,6 +227,8 @@ fn place_title(place: PlaceId) -> String {
         PlaceId::GNoAccess => gettext("G · Drive without access"),
         PlaceId::Folder => gettext("Another folder, reached indirectly"),
         PlaceId::Laptop => gettext("H · Laptop, nothing plugged in"),
+        // It is no item: its state puts it up.
+        PlaceId::Scratch => place.name(),
     }
 }
 

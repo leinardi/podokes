@@ -50,6 +50,7 @@ use crate::{
 
 mod comparison;
 mod desktop;
+mod grid;
 mod history;
 mod keyboard;
 mod layout;

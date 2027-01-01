@@ -1646,7 +1646,14 @@ checks as in M7. The tasks are one pull request, from `m8/grid`, and its CI run 
    the bars and the screen reader, each with a planted fault.
    - Done when: DW, plus `make demo-capture` has the pairs below, each picture was looked at, all
      eight values of a complete test are visible without scrolling in the usual window, and of the
-     older pictures only those with the switch, the short labels or "both values" changed.
+     older pictures only those with the switch, the short labels or "both values" changed. **Done**
+     on 2027-01-01, with 69 new pictures, 526 in all, but for the last point: 54 older ones changed
+     too, for the better. Looking at the new ones showed two faults that were there before, and one
+     of the grid. An answer could open scrolled down to where "Done" was in the answer before, and
+     so could the page when the sidebar folded, which also moved the focus: now an answer begins at
+     its top, and the focus stays. A long remark in large text took room from the names, and the
+     columns did not line up. `make demo-check` looks for all three, and a fault is planted in
+     each part of the new check, in the switch by the keyboard and in a tile for a screen reader.
 6. **(code) What users read.** The pages on the tests, on trust and on the history, the picture in
    the listing and on the site, and the audit with the new rules and states.
    - Done when: DW, plus `make docs-build` has no warning, and `make screenshots` twice gives the

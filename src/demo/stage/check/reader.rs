@@ -16,9 +16,11 @@
 //! What a screen reader is told of the main states, read from the accessibility bus as Orca reads it: what takes the
 //! focus has a name of its own, a value is one sentence, a glyph beside a text is not read, and a graph has a summary.
 
+use adw::prelude::*;
+
 use super::{
     Demo,
-    desktop::{Announcements, Node, is_planted, tree},
+    desktop::{Announcements, Node, is_planted, plants, tree},
     until,
 };
 use crate::{
@@ -165,11 +167,25 @@ fn cells(nodes: &[Node], row: usize) -> Vec<usize> {
         .collect()
 }
 
+/// The control of the grid: a tile below `widget` has a text that is read beside its sentence. Gives whether there was one.
+fn add_to_a_tile(widget: &gtk::Widget) -> bool {
+    if widget.type_().name() == "PodokesGridTile" {
+        let tile = widget.downcast_ref::<gtk::Box>().expect("a box");
+        tile.append(&gtk::Label::new(Some("3,325")));
+        return true;
+    }
+    let mut children = std::iter::successors(widget.first_child(), WidgetExt::next_sibling);
+    children.any(|child| add_to_a_tile(&child))
+}
+
 /// The grid is a table, whose cells are the sentences of the table of Details, and nothing in it is read twice.
 fn the_grid_is_a_table(demo: &Demo) {
     demo.put_up(State::Finished, Target::place(PlaceId::Home));
     let details = tree();
     assert!(demo.window.press_view(QuickView::Grid), "it has the switch");
+    if plants("tile") {
+        add_to_a_tile(demo.window.upcast_ref());
+    }
     let nodes = tree();
     assert!(demo.window.press_view(QuickView::Details));
     let table = nodes
@@ -213,6 +229,9 @@ fn a_screen_reader_is_told_what_is_shown() {
     let demo = Demo::start();
     if is_planted() {
         demo.add_to_header(&gtk::Button::from_icon_name("list-add-symbolic"));
+    }
+    if plants("tile") {
+        the_grid_is_a_table(&demo);
     }
     let mut found = Vec::new();
     for state in State::ALL {

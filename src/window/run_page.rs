@@ -300,6 +300,13 @@ impl RunPage {
         self.imp().write_curve.open_list()
     }
 
+    /// How far the page is scrolled down.
+    #[cfg(test)]
+    pub(super) fn scrolled(&self) -> f64 {
+        let scroller = self.child().and_downcast::<gtk::ScrolledWindow>();
+        scroller.map_or(0.0, |scroller| scroller.vadjustment().value())
+    }
+
     /// Presses the toggle of `view`, and gives whether the switch is there.
     #[cfg(test)]
     pub(super) fn press_view(&self, view: crate::settings::QuickView) -> bool {
