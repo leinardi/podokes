@@ -19,7 +19,10 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::glib;
 
-use super::grid_tile::GridTile;
+use super::{
+    grid_tile::GridTile,
+    steady_size::{SteadySize, Wish},
+};
 use crate::result_grid;
 
 mod imp {
@@ -46,6 +49,9 @@ mod imp {
         /// Gives the first column one width, and with it the others.
         #[template_child]
         pub first_column: TemplateChild<gtk::SizeGroup>,
+        /// The same for the two columns of values together.
+        #[template_child]
+        pub values: TemplateChild<gtk::SizeGroup>,
         pub(super) is_narrow: Cell<bool>,
         pub(super) rows: RefCell<Vec<Row>>,
     }
@@ -81,7 +87,8 @@ glib::wrapper! {
 #[derive(Clone, Debug)]
 pub struct Row {
     line: gtk::Box,
-    workload: gtk::Box,
+    workload: SteadySize,
+    values: SteadySize,
     code: gtk::Label,
     name: gtk::Label,
     tiles: [GridTile; 2],
@@ -107,10 +114,7 @@ impl Row {
             .build();
         names.append(&code);
         names.append(&name);
-        let workload = gtk::Box::builder()
-            .accessible_role(gtk::AccessibleRole::RowHeader)
-            .build();
-        workload.append(&names);
+        let workload = SteadySize::new(&names, Wish::Usual, gtk::AccessibleRole::RowHeader);
         let tiles = [GridTile::default(), GridTile::default()];
         let values = gtk::Box::builder()
             .spacing(8)
@@ -120,15 +124,15 @@ impl Row {
         for tile in &tiles {
             values.append(tile);
         }
-        let line = gtk::Box::builder()
-            .spacing(8)
-            .accessible_role(gtk::AccessibleRole::Row)
-            .build();
+        // A long remark wraps before the name does.
+        let values = SteadySize::new(&values, Wish::Least, gtk::AccessibleRole::Generic);
+        let line = gtk::Box::builder().spacing(8).build();
         line.append(&workload);
         line.append(&values);
         Self {
             line,
             workload,
+            values,
             code,
             name,
             tiles,
@@ -165,7 +169,13 @@ impl ResultGrid {
         while rows.len() < grid.rows.len() {
             let row = Row::new();
             imp.first_column.add_widget(&row.workload);
-            imp.table.append(&row.line);
+            imp.values.add_widget(&row.values);
+            // The row is as high as its texts are.
+            imp.table.append(&SteadySize::new(
+                &row.line,
+                Wish::Usual,
+                gtk::AccessibleRole::Row,
+            ));
             rows.push(row);
         }
         for (widgets, row) in rows.iter().zip(&grid.rows) {
@@ -184,6 +194,7 @@ impl ResultGrid {
             (gtk::Orientation::Horizontal, gtk::SizeGroupMode::Horizontal)
         };
         imp.first_column.set_mode(mode);
+        imp.values.set_mode(mode);
         super::set_class(self, "narrow", narrow);
         imp.head.set_orientation(orientation);
         for row in imp.rows.borrow().iter() {

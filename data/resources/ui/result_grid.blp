@@ -33,7 +33,7 @@ template $PodokesResultGrid: Adw.Bin {
         ]
       }
 
-      Box {
+      Box columns {
         spacing: 8;
         homogeneous: true;
         hexpand: true;
@@ -75,5 +75,13 @@ SizeGroup first_column {
 
   widgets [
     repeats,
+  ]
+}
+
+SizeGroup values {
+  mode: horizontal;
+
+  widgets [
+    columns,
   ]
 }

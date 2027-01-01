@@ -72,6 +72,7 @@ mod sidebar;
 mod sparkline;
 mod spread_strip;
 mod start_dialog;
+mod steady_size;
 mod toast;
 mod write_curve;
 
