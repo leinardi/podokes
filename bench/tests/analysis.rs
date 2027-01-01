@@ -225,6 +225,9 @@ fn one_slow_second_at_the_end_is_told_from_a_swing_and_a_stall() {
     assert!(ends_slow(&after(&[699, 699, 699])));
     assert!(!ends_slow(&after(&[700])));
     assert!(!ends_slow(&after(&[300, 300, 300, 1000])));
+    // In a short curve the fall itself would pass for a swing.
+    assert!(ends_slow(&[&[1000; 12][..], &[300; 3]].concat()));
+    assert!(ends_slow(&[&[1000; 10][..], &[300]].concat()));
     // It is no course of its own.
     assert_eq!(course(&after(&[699])), Course::NoDrop);
     let swinging: Vec<u64> = (0..40)

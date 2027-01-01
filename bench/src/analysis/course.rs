@@ -113,11 +113,15 @@ pub fn course(seconds: &[u64]) -> Course {
 /// for a [`Course`], and on a drive whose speed swings that much anyway it says nothing.
 #[must_use]
 pub fn ends_slow(seconds: &[u64]) -> bool {
-    let best = seconds.windows(WINDOW).map(level).max();
-    let is_slow = best
-        .zip(seconds.last())
-        .is_some_and(|(best, last)| !is_at_least(*last, DROP_PERCENT, best));
-    is_slow && !is_uneven(seconds)
+    let Some(best) = seconds.windows(WINDOW).map(level).max() else {
+        return false;
+    };
+    // Without the fall itself, which would pass for a swing in a short curve.
+    let before = seconds
+        .iter()
+        .rposition(|speed| is_at_least(*speed, DROP_PERCENT, best))
+        .map_or(0, |last| last + 1);
+    before < seconds.len() && !is_uneven(&seconds[..before])
 }
 
 /// Whether the speeds swing so much around their level that the text has to say so.
