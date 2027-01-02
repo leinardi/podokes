@@ -3,7 +3,7 @@ project(
     'rust',
     # Set by make release-bump together with Cargo.toml's, 0.0.0 until the first release; the version
     # meta-test keeps the two equal.
-    version: '0.9.0',
+    version: '1.0.0',
     meson_version: '>= 1.1',
     license: 'GPL-3.0-or-later',
 )
