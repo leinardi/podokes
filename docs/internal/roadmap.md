@@ -1573,6 +1573,21 @@ not protected yet.
     follows from the types of the commits.
     - Done when: the bundle of the release has passed task 4's check, on both laptops: as an upgrade
       from `0.9.0` on one, and from the bundle of the gate on the other.
+      **Released** on 2027-01-02 from `d352e1e`, on GitHub only, and **done** on the same day.
+    - The notes for users are in `first-stable.txt` (#21), which was found missing before the bump,
+      and stand on the page of the release too.
+    - The x86-64 bundle from the page of the release passes the smoke test on the development
+      machine. The aarch64 one was tested by its build only.
+    - **Laptop 2 went from `0.9.0` to `1.0.0`**, the path of the users (Flatpak commits `6e17d1d` and
+      `d10075e`). Its 25 files of data were the same after it, with the note, the baseline and the
+      stopped test. The exports as JSON and CSV are equal to those made with `0.9.0`; the text for
+      forums has the short labels of M8 and nothing else new.
+    - **Laptop 1 went from the bundle of the gate to `1.0.0`** (`6443810` and `d10075e`), with the
+      same history and the same files.
+    - A quick test was verified on each, on battery, and wrote 12 GB and left no file behind. Large
+      files, many at once: 5,844 MB/s reading and 3,703 MB/s writing on the Samsung 990 PRO 2TB,
+      beside 6,197 and 3,808 in the gate, and 538 and 513 MB/s on the Micron 1100 SATA 512GB, beside
+      523 and 256 on mains on 2026-12-26. That drive writes at one of two speeds, as spike 4 found.
 
 **By hand** (maintainer): the two laptops online and the USB drives plugged in, for the scan (task
 1), the public repository, its settings and the App of the reviews (2), the choice of the icon (5),
@@ -1751,3 +1766,4 @@ result in the Devel build; and the merge of the pull request, done on the same d
 - Mixed read and write, and copy workloads with large or many small files.
 - A file-based check of a stick's real capacity.
 - Temperature during a run.
+- Whether `podokes run` warns before a start, of the battery for example, as the window does.
