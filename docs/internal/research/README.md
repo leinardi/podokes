@@ -340,9 +340,17 @@ beyond the brief and the decisions above:
 The specification of every view, dialog and state, written from the prototype, is
 [`../ui.md`](../ui.md).
 
+## Settled by the gate for `1.0.0`
+
+The numbers are in the [roadmap](../roadmap.md#the-results). (2027-01-02)
+
+- **The drop of an SSD with a large fast cache**: the Samsung 990 PRO 2TB slowed down after about
+  231 GB, which Podokes found. The default limit of 10 % of the capacity, 200 GB there, would have
+  ended before it.
+- **Two tests of one drive on different days**: the rule for a difference stays. It called 0.6 % of
+  the values different, and 5 % in the worst row, beside 0.8 % within one day. All are of one
+  test, in which the drive was slower and less steady.
+
 ## Open
 
-- An SSD with a large fast cache that drops within a limit people accept: none was at hand.
 - Inside the sandbox: the udev label that names the drives of a ZFS pool, for a later version.
-- Two tests of one drive on different days, to see whether the rule for a difference holds over
-  time.

@@ -1568,6 +1568,7 @@ not protected yet.
      with them: whether two equal tests of different days are called different has been open since
      spike 4. They write up to 116 GB, which the maintainer approves first.
    - Done when: every condition of the gate has a dated result.
+     **Done** on 2027-01-02: every condition holds, and the [results](#the-results) are below.
 10. **`1.0.0`.** After M8. Released with the pipeline, once the gate is passed. From then on the version
     follows from the types of the commits.
     - Done when: the bundle of the release has passed task 4's check, on both laptops: as an upgrade
@@ -1593,6 +1594,61 @@ slows down in a sustained write (9), and the decision on Flathub (10), which is 
   generated or assisted with, and submissions that an AI tool opens. The marker `first-submission`
   and `FLATHUB := none` stay. If this changes, the maintainer writes that manifest and opens the
   submission.
+
+#### The results
+
+Measured on 2027-01-01 and 2027-01-02 with the x86-64 bundle of the dry run of `1.0.0` at `47ec8b5`
+(run 53192195226, green on both architectures). Exceptions are named.
+
+| Condition | Result | Evidence |
+| --- | --- | --- |
+| Every state shown and looked at | holds, 2027-01-01 | `make demo-capture`, the [audit](audit.md) and a sheet with one picture of each state, which the maintainer approved |
+| Each test on the development machine, a laptop and a USB drive | holds, 2027-01-02 | the table below: every run verified, no test file left |
+| No open bug report | holds, 2027-01-02 | GitHub has no open issue |
+| A crash leaves no test file | holds, 2027-01-01 | the window and the command line as the next start, below |
+| The drop of a real drive | holds, 2027-01-02 | the Samsung 990 PRO 2TB, below |
+| fio's licence | holds, 2027-01-01 | `COPYING` and `MORAL-LICENSE` are in the bundle; the code of About names fio with its page (`src/window/menu_dialogs.rs`) |
+| Flathub | taken, 2026-12-26 | not now, above |
+
+| Computer and drive | Quick test | Block sizes | Sustained write |
+| --- | --- | --- | --- |
+| Development machine, SanDisk SATA SSD, ext4 | ten, with the Devel bundle of the same tree | 8.5 GB | 5 GiB |
+| Development machine, USB SSD, Btrfs | 23.2 GB | 8.5 GB | 5 GiB |
+| Laptop 1, Samsung 990 PRO 2TB, ext4, encrypted | 12 GB, on battery | 8.5 GB, on mains | 268 GB, on mains |
+
+- **The drop.** With `--amount 279GiB --time 5m`, the 990 PRO fell after about 231 GB from 6,406 to
+  1,543 MB/s. The test ended by itself after 61 s and 268 GB, once the drop was certain, as rule 40
+  of [ui.md](ui.md) says. A separate script finds the fall at 231.1 GB in the samples that are taken
+  four times a second, and Podokes says 230.8 GB.
+- **The crash.** During a sustained write, `podokes` was killed with `SIGKILL`. The guard and fio
+  were gone within 0.1 s, and the folder of the run, its files and its entry in `pending.json` were
+  still there. The next start removed them: once that of the window, which said so, and once that of
+  the command line.
+- **Equal tests of different days.** The ten tests of M6 task 9, of 2026-12-21, are no longer in the
+  history, so ten quick tests of 2027-01-01 were compared with ten of 2026-12-24, on the same SATA
+  SSD.
+  - Of the 800 values of the 100 pairs, 5 were called different, 0.6 %. All five are large files,
+    many at once, writing, and all are of one new test, whose repeats were between 371 and 502 MB/s
+    and which Podokes marked "varied a lot".
+  - In 14 of the 50 new repeats that write was below 400 MB/s, in none of 2026-12-24. The counters
+    show no writes of other programs, so the drive itself is the likely cause, which is not proven.
+    Among the new tests 1 value of 360 was called different, among the old ones none.
+  - In that one row it is 5 of 100, 5 %, beside at most 0.8 % in the worst row of spike 4, whose
+    rounds were of one day. So other days do add differences. The rule stays as it is, because this
+    difference was there: the drive was slower and less steady in that test.
+  - None of the 400 measurements has the mark for other activity, so its limit marks nothing by
+    mistake on a quiet SSD.
+- **The upgrade on laptop 1**, from the published `0.9.0` to the bundle of the gate, kept the result
+  of 2026-12-26. Its quick test on battery gave 6,197 MB/s reading and 3,808 MB/s writing for large
+  files, many at once, against 6,245 and 3,532 then, also on battery.
+- **The warning about the battery** was left open by task 4. The window shows it, as the maintainer
+  saw on laptop 1. `podokes run` has no warnings before a start, so there was nothing to look for;
+  whether it should have them is a question for after `1.0.0`.
+- **Laptop 2** stays on the published `0.9.0` until `1.0.0` is out. It has a history for that
+  upgrade: four results, among them a stopped test, with a note and a baseline. Their exports and
+  the checksums of its data are kept outside the repository.
+- **Not done**: nobody listened to the application with a screen reader. The maintainer skipped it
+  on 2027-01-02. What a screen reader is told is checked by `make demo-check` only.
 
 ## M8: the grid of a quick test
 
