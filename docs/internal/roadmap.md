@@ -1603,7 +1603,7 @@ Measured on 2027-01-01 and 2027-01-02 with the x86-64 bundle of the dry run of `
 | Condition | Result | Evidence |
 | --- | --- | --- |
 | Every state shown and looked at | holds, 2027-01-01 | `make demo-capture`, the [audit](audit.md) and a sheet with one picture of each state, which the maintainer approved |
-| Each test on three computers and drives | holds, 2027-01-02 | the table below: every run verified, no test file left |
+| Each test on the development machine, a laptop and a USB drive | holds, 2027-01-02 | the table below: every run verified, no test file left |
 | No open bug report | holds, 2027-01-02 | GitHub has no open issue |
 | A crash leaves no test file | holds, 2027-01-01 | the window and the command line as the next start, below |
 | The drop of a real drive | holds, 2027-01-02 | the Samsung 990 PRO 2TB, below |
@@ -1633,8 +1633,9 @@ Measured on 2027-01-01 and 2027-01-02 with the x86-64 bundle of the dry run of `
   - In 14 of the 50 new repeats that write was below 400 MB/s, in none of 2026-12-24. The counters
     show no writes of other programs, so the drive itself is the likely cause, which is not proven.
     Among the new tests 1 value of 360 was called different, among the old ones none.
-  - The rule stays as it is: the rate is that of spike 4, which had up to 0.8 %, and the difference
-    was there.
+  - In that one row it is 5 of 100, 5 %, beside at most 0.8 % in the worst row of spike 4, whose
+    rounds were of one day. So other days do add differences. The rule stays as it is, because this
+    difference was there: the drive was slower and less steady in that test.
   - None of the 400 measurements has the mark for other activity, so its limit marks nothing by
     mistake on a quiet SSD.
 - **The upgrade on laptop 1**, from the published `0.9.0` to the bundle of the gate, kept the result
