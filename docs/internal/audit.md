@@ -130,7 +130,7 @@ falls at the very end.
 | --- | --- | --- |
 | "Varied a lot" above 25 % | M2: marks the drive whose writes vary, and none of the steady ones | settled |
 | Busy processor above 50 % | M2: at 51 % the values moved by at most 4 %, at 100 % by up to 38 % | settled |
-| Other activity above 10 % of the bytes | M2: right each time on SSDs; a hard disk loses 5 to 7 % without it | stays; the ten quick tests of the gate show whether it appears on a quiet SSD |
+| Other activity above 10 % of the bytes | M2: right each time on SSDs; a hard disk loses 5 to 7 % without it | on SSDs settled by the gate: none of 400 measurements on a quiet one has the mark; stays for hard disks |
 | Other programs above 10 MB/s before a start | the same measurements | stays, for hard disks |
 | Uneven above 20 % | spike 5: 36 % and 25 % on uneven drives, 10 % and 2 % on SSDs; M2: 16 % and 6 % | stays: no uneven drive is at hand |
 | Nothing is said of swings before 30 s | none of its own | stays |
@@ -142,6 +142,7 @@ falls at the very end.
 ## What could not be checked
 
 - **A real screen reader.** What Orca is given was read from the accessibility bus; nobody listened.
+  The maintainer skipped it for `1.0.0`, on 2027-01-02.
 - **Libadwaita's own parts**: the rows of the keyboard shortcuts and the text of an alert or of a
   status page take the focus without a name of their own.
 - **A mirrored window narrower than 400 pixels**: the sentence above the image in "Share Result" can
