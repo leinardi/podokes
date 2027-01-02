@@ -40,7 +40,7 @@ use bench::{
     test::{Access, FileSize, FileSizeSetting, Kind, Quick, Test},
     time::{Clock as _, SystemClock},
 };
-use gtk::{gio, glib, prelude::*};
+use gtk::glib;
 use machine::{
     Root, counters,
     drives::{self, Behind},
@@ -51,6 +51,7 @@ use machine::{
 
 use crate::{
     cli::options::{self, Options},
+    conditions::is_saving_power,
     config,
     paths::{self, Paths},
     words::format::printable,
@@ -433,7 +434,7 @@ fn warn_of(wanted: &str) -> Result<(), HarnessError> {
     let (after, elapsed) = (look(), clock.now());
     let power = Power {
         source: power::read(&root).value().copied(),
-        is_saving: gio::PowerProfileMonitor::get_default().is_power_saver_enabled(),
+        is_saving: is_saving_power(),
     };
     writeln!(
         io::stdout(),

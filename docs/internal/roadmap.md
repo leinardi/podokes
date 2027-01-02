@@ -1766,4 +1766,9 @@ result in the Devel build; and the merge of the pull request, done on the same d
 - Mixed read and write, and copy workloads with large or many small files.
 - A file-based check of a stick's real capacity.
 - Temperature during a run.
-- Whether `podokes run` warns before a start, of the battery for example, as the window does.
+
+**Done** since:
+
+- `podokes run` warns of the battery and of the power saver before a start, as the window does, which
+  the gate left open. (2027-01-02)
+- "Quit" in the primary menu, as in Cautes and GX52. (2027-01-02)

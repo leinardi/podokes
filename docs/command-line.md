@@ -84,6 +84,8 @@ podokes run block-sizes --limit 4GiB,60s
   measured by then are missing.
 - **The amount of a sustained write** is 10 % of the capacity unless you give another. It never uses
   more than 90 % of the free space.
+- **On battery or in power-saver mode** a warning comes first, on standard error, because both can
+  slow the drive and the processor down. The test starts all the same.
 - **Ctrl+C** stops the test, and keeps what was measured.
 
 [The three tests](tests.md) says what each one does, and what it writes.

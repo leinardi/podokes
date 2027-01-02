@@ -28,9 +28,15 @@ use bench::{
     analysis::{Load, Power, WATCHED, Warning, warnings},
     time::{Clock, SystemClock},
 };
+use gtk::{gio, glib, prelude::*};
 use machine::{Root, counters, load, power, power::PowerSource};
 
 use crate::places_worker::Machine;
+
+/// How long a command gives the desktop to say that it saves power.
+const DESKTOP_ANSWERS: Duration = Duration::from_millis(200);
+/// How long a command waits for that in all: a test is not held up by a desktop that hangs.
+const DESKTOP_PATIENCE: Duration = Duration::from_secs(1);
 
 /// What is watched.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,6 +69,32 @@ impl Observed {
     pub(crate) fn is_of(&self, watched: &Watched) -> bool {
         self.watched == *watched
     }
+}
+
+/// Whether the desktop saves power, for a command, which has no main loop; not when it does not say so
+/// in time. The window hears it from the monitor itself.
+pub(crate) fn is_saving_power() -> bool {
+    let (told, is_saving) = mpsc::channel();
+    // The portal is asked with a call that blocks. The thread ends with the process if it never answers.
+    let asked = thread::Builder::new()
+        .name("power-saver".to_owned())
+        .spawn(move || {
+            let context = glib::MainContext::new();
+            let is_saving = context.with_thread_default(|| {
+                context.block_on(async {
+                    let monitor = gio::PowerProfileMonitor::get_default();
+                    // Outside of a sandbox the monitor says no until the desktop has answered, and does
+                    // not say when it has.
+                    if !monitor.is_power_saver_enabled() {
+                        glib::timeout_future(DESKTOP_ANSWERS).await;
+                    }
+                    monitor.is_power_saver_enabled()
+                })
+            });
+            // Nobody listens any more when the answer comes too late.
+            let _ = told.send(is_saving.unwrap_or(false));
+        });
+    asked.is_ok() && is_saving.recv_timeout(DESKTOP_PATIENCE).unwrap_or(false)
 }
 
 /// Tells the thread what to watch. The thread ends when the last one is dropped.
