@@ -13,11 +13,9 @@ the tasks of the current milestone and their results; what to build is in
 [`docs/architecture.md`](docs/architecture.md) and [`docs/internal/ui.md`](docs/internal/ui.md), and
 why is in the [research](docs/internal/research/README.md).
 
-**State**: M0 to M6 are complete. Of M7 (public,
-`0.9.0` and `1.0.0`), the repository is public, `0.9.0` is released and tested on two laptops, and
-the audit and the documentation are done, with the site at <https://leinardi.github.io/podokes/>;
-the gate has passed on 2027-01-02, and left is `1.0.0`, on GitHub only. M8 (a grid as a second view
-of a finished quick test) is complete. In place
+**State**: M0 to M8 are complete, and `1.0.0` is released since 2027-01-02, on GitHub only. The site
+is at <https://leinardi.github.io/podokes/>. No milestone is planned; ideas are in the roadmap, under
+"After `1.0.0`". In place
 are the tooling, the Cargo workspaces, the Meson build, the Flatpak manifests with fio, the CI and
 release workflows, the `machine` crate with the recorded trees of four computers, the `bench` crate
 with records of real drives as test data, the command line (`run`, `places`, `history`, `export`,
@@ -219,5 +217,5 @@ or a `BREAKING CHANGE:` footer. Examples: `fix(runner): stop fio before the fold
 **Pick the type by whether the change should ship, not by what kind of change it is.** Anything that
 changes the application and that users should receive is `fix` (or `feat`), even when it is a
 performance improvement, a refactor or a revert: the `feat` and `fix` subjects become the release
-notes. Until `1.0.0` the version is set by hand with `make release-bump`; from then on it is derived
-from the types (`!` a major, `feat` a minor, `fix` a patch, everything else nothing).
+notes. Since `1.0.0` the version is derived from the types (`!` a major, `feat` a minor, `fix` a
+patch, everything else nothing).

@@ -28,7 +28,8 @@ A release leaves behind:
 - the tag `vX.Y.Z` on the merge commit, made only after the gate has passed;
 - a GitHub release with three files built from that commit: `podokes-x86_64.flatpak`,
   `podokes-aarch64.flatpak` and `flathub-payload.tar`. A `0.x` is a pre-release, so
-  `releases/latest` does not find it.
+  `releases/latest` does not find it. From `1.0.0` on, the shared workflow also moves the tags `v1`
+  (the major version) and `latest` to the newest release; only `vX.Y.Z` stays where it is.
 
 ### Versions
 
@@ -36,8 +37,8 @@ A release leaves behind:
   to be given and takes only `0.x.y` and `1.0.0`.
 - From `1.0.0` on, a run without a version derives it from the types of the commits since the last
   release ([AGENTS.md](../../AGENTS.md#commit-messages)). With nothing that ships, it fails.
-- A version is higher than every tag and than the one the tree carries. A tag is never moved or
-  deleted, so a number never stands for two states of the code.
+- A version is higher than every tag and than the one the tree carries. A tag `vX.Y.Z` is never
+  moved or deleted, so a number never stands for two states of the code.
 
 ### The gate
 
@@ -122,7 +123,7 @@ as of 2026-12-25:
 | Screenshots: English, tagged | taken in English, the language of the untagged ones |
 | Screenshots: only the window, its shadow and corners, on Linux, default settings, at most 1000 × 700 | taken so by `make screenshots`, [below](#screenshots) |
 | Screenshots: good content, up to date | the made-up computers of the demo, with results; taken again when what they show changes |
-| Release notes: for every release, short, no boilerplate | written by `make release-bump`, those of the first release in `build-aux/release-notes/first.txt` |
+| Release notes: for every release, short, no boilerplate | written by `make release-bump`, those of `0.9.0` and `1.0.0` in `build-aux/release-notes/` |
 | Age rating | OARS 1.1 with nothing that applies: no content of others, no network |
 
 No other product is named, but fio: it is a part of the application, and does the reading and
@@ -163,8 +164,9 @@ exists.
 ## Release notes
 
 `make release-bump` writes the entry of a new version. The notes of the first release are
-`build-aux/release-notes/first.txt`, one line for each thing that a new user can do; those of the
-later ones are the subjects of the `feat` and `fix` commits since the last tag.
+`build-aux/release-notes/first.txt`, one line for each thing that a new user can do. Those of `1.0.0`
+are `first-stable.txt` beside it, in place of the subjects of its commits. Those of every later one
+are the subjects of the `feat` and `fix` commits since the last tag.
 
 ## The linter
 
