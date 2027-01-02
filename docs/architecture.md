@@ -1092,6 +1092,11 @@ Sizes are whole MiB or GiB, times whole seconds, minutes or hours.
   or reached its limit before its last step; 4 it was refused, because another test runs, because
   Podokes is still saving a change of the history, or because it cannot run in that place; 5 its
   results were not recorded; 64 the command line is wrong.
+- **The warnings before a start** are those of the battery and of the power saver, in the words of the
+  window, on standard error, so that neither the text nor the JSON on standard output changes. Those
+  of a busy drive and a busy processor need two looks 5 s apart, which the command line does not wait
+  for; what other programs did during the test is told with the result. The desktop has 0.2 s to
+  say that it saves power, and a test waits 1 s at most for one that hangs.
 - **Ctrl+C** stops the test and keeps what was measured, as SIGINT and SIGTERM do. On a terminal it
   is read as a key (`bench::terminal`): under `flatpak run` a signal would end the wrapper of the
   sandbox too, and the shell would have the terminal back before the test has ended.

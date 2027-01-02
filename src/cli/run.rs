@@ -26,6 +26,7 @@ use std::{
 };
 
 use bench::{
+    analysis::{Load, Power, Warning, warnings},
     event::{EventKind, How, Measurement, RunEvent},
     lock::AcquireError,
     runner::{self, Environment, Finished, Request, StartError, Stop},
@@ -36,8 +37,9 @@ use bench::{
     verify::Trust,
 };
 use machine::{
-    Reading, Reason, drives,
+    Reading, Reason, Root, drives,
     places::{self, Place},
+    power,
 };
 use serde_json::json;
 
@@ -48,11 +50,12 @@ use super::{
     status,
 };
 use crate::{
+    conditions::is_saving_power,
     config,
     i18n::gettext_f,
     paths::Paths,
     run_worker::Bench,
-    words::{cli as words, format, run as run_words, summary},
+    words::{cli as words, format, place as place_words, run as run_words, summary},
 };
 
 /// The version of the JSON.
@@ -165,7 +168,23 @@ fn start(options: &Options) -> Result<u8, NotBegun> {
     // Ctrl+C as a key: under `flatpak run` a SIGINT would end the sandbox's wrapper too, and the shell
     // would have the terminal back before the test has ended.
     let keys = stop.on_terminal_keys(io::stdin())?;
-    start_on(&Bench::live(), &Paths::live(), options, &stop, keys)
+    let bench = Bench::live();
+    // On standard error, so that what reads the output, as text or JSON, finds nothing new in it.
+    for warning in power_warnings(&bench.root, is_saving_power()) {
+        super::complain(Command::Run, &place_words::warning(warning));
+    }
+    start_on(&bench, &Paths::live(), options, &stop, keys)
+}
+
+/// What the power of the computer at `root` can do to a test that is started now. The window also warns
+/// of a busy drive and a busy processor, which takes two looks and the wait between them; here a test
+/// starts at once.
+pub(super) fn power_warnings(root: &Root, is_saving: bool) -> Vec<Warning> {
+    let power = Power {
+        source: power::read(root).value().copied(),
+        is_saving,
+    };
+    warnings(Load::default(), Load::default(), Duration::ZERO, power)
 }
 
 /// Runs the test on `bench` with the files of `paths`. The `keys` of the terminal are given back when it is over.

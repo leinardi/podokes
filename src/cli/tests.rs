@@ -22,6 +22,7 @@ use std::{
 };
 
 use bench::{
+    analysis::Warning,
     lock::ActiveRun,
     record::{Changes, Runs},
     schedule::Refusal,
@@ -599,4 +600,26 @@ fn a_report_is_not_saved_where_only_the_sandbox_sees_it() {
     if Path::new("/mnt").is_dir() {
         assert!(stays(Path::new("/mnt/report.tar.gz")));
     }
+}
+
+/// Each warning comes alone and with the other, and a computer on mains is warned of nothing.
+#[test]
+fn a_test_on_battery_or_in_power_saver_mode_is_warned_of() {
+    let computer = |status: Option<&str>| {
+        let mut machine = Machine::new();
+        if let Some(status) = status {
+            machine.file("/sys/class/power_supply/BAT0/type", "Battery\n");
+            machine.file("/sys/class/power_supply/BAT0/status", format!("{status}\n"));
+        }
+        machine.root()
+    };
+    let of = |status, is_saving| run::power_warnings(&computer(status), is_saving);
+    assert_eq!(of(None, false), []);
+    assert_eq!(of(Some("Charging"), false), []);
+    assert_eq!(of(Some("Discharging"), false), [Warning::OnBattery]);
+    assert_eq!(of(None, true), [Warning::PowerSaver]);
+    assert_eq!(
+        of(Some("Discharging"), true),
+        [Warning::OnBattery, Warning::PowerSaver]
+    );
 }
