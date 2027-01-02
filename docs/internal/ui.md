@@ -83,7 +83,8 @@ and records the result in the research decisions.
    their own, never by changing the case of a title (W4, H20).
 6. **Keyboard shortcuts act only when no dialog is open** (W11, H15). Ctrl+Return starts the quick
    test only while a place page is shown (Q25). Ctrl+F shows History and focuses its search entry
-   (W12). Ctrl+Q quits through the same alert as closing the window and has no menu item (H14).
+   (W12). Ctrl+Q quits through the same alert as closing the window, as "Quit" in the menu
+   does.
    Initial focus is on "Start Quick Test"; the sidebar comes before the content (W13).
 7. **No continuous animation during a test**: the running place's row shows a static run glyph with
    the accessible label "Testing", not a spinner (W3). High contrast comes from libadwaita, and
@@ -156,7 +157,8 @@ and records the result in the research decisions.
     test's own bytes on the drive while a value was measured, a read's warm-up allowed for. Warnings
     before a start, three of them: the drive moved more than 10 MB/s for other programs over the
     last 5 s; the processor was more than 50 % busy over the last 5 s; the computer runs on battery
-    or in power saver, each with its own sentence (Q18, Q19). Checked on real drives in M2 (research
+    or in power saver, each with its own sentence (Q18, Q19). `podokes run` has the last one only, in
+    the same words. Checked on real drives in M2 (research
     decisions, "Thresholds on real drives"): "Varied a lot" and the busy processor are kept; the
     drive's 10 % and 10 MB/s stay provisional, because a hard disk loses 5 to 7 % to 5 MB/s of other
     writes without either.
@@ -368,15 +370,18 @@ The content of a view is centred with a maximum width of 880 pixels; podokes.css
 
 **Sidebar.** An AdwHeaderBar whose end holds the primary menu: a GtkMenuButton with the icon
 open-menu, the tooltip "Main Menu", marked as the primary menu (so F10 opens it). Its menu has
-three sections: (Main 1606-1610, 1725)
+four sections: (Main 1606-1610, 1725)
 
 1. "History" (Ctrl+H), "Test Another Folder…" (Ctrl+O).
 2. "Save Support Report…".
 3. "Preferences" (Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "About Podokes".
+4. "Quit" (Ctrl+Q).
 
 "History" shows the History view; "Test Another Folder…" opens the folder chooser (see "Another
 folder, reached indirectly"); the other items open the dialogs of the same names, described under
-"History, sharing and the dialogs". There is no "Quit" item. (Main 1609-1610)
+"History, sharing and the dialogs". (Main 1609-1610) "Quit" does what closing the window does. The
+prototype has no such item; it came after `1.0.0`, as Cautes and GX52 have it. (maintainer,
+2027-01-02)
 
 **Content.** An AdwHeaderBar that shows the back button of the split view when it is collapsed,
 except with one place only (see "One place only"), where it has no back button and the primary
@@ -545,9 +550,9 @@ banner "Only results of the same kind of test can be compared". (Main 1642, 1650
 ### Closing the window
 
 Podokes has no background mode and no tray icon. Closing the window means the window's close
-button, Ctrl+W or Ctrl+Q; in the prototype the drawn window's close button is not wired, and the
-review control "Close the Window", Ctrl+W and Ctrl+Q stand for it. (Main 347, 1398-1402, 1444;
-research README 56-57)
+button, Ctrl+W, Ctrl+Q or "Quit" in the menu; in the prototype the drawn window's close button is
+not wired, and the review control "Close the Window", Ctrl+W and Ctrl+Q stand for it. (Main 347,
+1398-1402, 1444; research README 56-57)
 
 - **No test running**: the window closes and Podokes quits. (Main 1399-1401)
 - **A test running, or stopping** after "Stop" or Ctrl+.: the AdwAlertDialog opens. Closing while a
@@ -2821,15 +2826,16 @@ A GtkMenuButton with the icon `open-menu` and the tooltip "Main Menu", marked as
 (F10). It sits at the end of the sidebar's AdwHeaderBar; when there is only one place and so no
 sidebar (machine H), it moves to the end of the content's header bar, also in the History view
 before "Select" (Main 1606-1610, 1633, 1643, 1725; Notes 39). It is not shown in History's selection
-mode (Main 1639-1641). Its menu has three sections (Main 1607-1608):
+mode (Main 1639-1641). Its menu has four sections (Main 1607-1608):
 
 1. "History" (Ctrl+H), which shows the History view; "Test Another Folder…" (Ctrl+O), which opens
    the system's folder chooser (described with the places).
 2. "Save Support Report…", which opens the support report dialog.
 3. "Preferences" (Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "About Podokes": each opens its dialog.
+4. "Quit" (Ctrl+Q), which closes the window, during a test through the alert "Stop the Test?".
 
 The prototype binds them to the actions `win.history`, `app.dir`, `app.report`, `app.prefs`,
-`win.keys` and `app.about` (Main 1609-1610). There is no "Quit" item (see the gaps).
+`win.keys` and `app.about` (Main 1609-1610). It has no "Quit" item (gap H14); ours is `app.quit`.
 
 ### History view
 
@@ -4052,7 +4058,7 @@ gaps](#decisions-on-the-gaps), which cites them by the letter of their part and 
 14. **Quit**: the shortcuts list "Quit" (Ctrl+Q, Main 302) but the primary menu has no "Quit"
     (Main 1607-1608), and Ctrl+Q only closes the window (Main 1444). Proposal: since Podokes does
     not run without its window, Ctrl+Q quits through the same alert as closing the window, keeps its
-    row in the shortcuts, and gets no menu item.
+    row in the shortcuts, and gets no menu item. Since 2027-01-02 it has one. (maintainer)
 15. **Keys while a dialog is open and Ctrl+F**: the keys act whatever dialog is open (Main 23,
     1438), and "Search History" does not focus the search entry (Main 1446). Proposal: window
     shortcuts only when no dialog is open; Ctrl+F shows History and focuses its search entry.
