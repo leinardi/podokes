@@ -84,6 +84,19 @@
   </screenshots>
   <!-- Newest first; make release-bump writes the entry of each new version below the opening line. -->
   <releases>
+    <release version="1.0.0" date="2027-01-02">
+      <description translate="no">
+        <ul>
+          <li>See a quick test as a grid of large numbers, as a second view beside the details</li>
+          <li>Be told when the speed of a long write fell in its last seconds, too briefly to measure</li>
+          <li>Podokes writes none of its settings while a test runs, so that they cannot disturb it</li>
+          <li>Use more of the window with the keyboard alone, and hear each value as one sentence with a screen reader</li>
+          <li>Read long messages and choices in full, also in narrow windows and with large text</li>
+          <li>See in each notification which drive was tested</li>
+          <li>Read on the new website what each test measures and when a result can be trusted</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-26">
       <description translate="no">
         <ul>

@@ -65,7 +65,7 @@ disallowed_methods = "deny"
 [package]
 name = "podokes"
 # make release-bump sets the version; 0.0.0 until the first release.
-version = "0.9.0"
+version = "1.0.0"
 description = "Measure how fast a drive is, and whether the result can be trusted"
 edition.workspace = true
 rust-version.workspace = true
